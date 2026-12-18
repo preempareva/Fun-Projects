@@ -18,7 +18,8 @@ Second, what changed. We moved the review to Thursday so design has one more day
 Finally, what I need from you: please share feedback on the draft by Wednesday evening.
 
 Thanks. Let's open it up for questions.`;
-  const st = Object.assign({ speed: 45, font: 26, width: 560, height: 170, opacity: 92, pos: 'top-center', mirror: false, hl: true, voice: 'off', sens: 18 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const st = Object.assign({ speed: 45, font: 26, family: 'system', width: 560, height: 170, opacity: 92, pos: 'top-center', mirror: false, hl: true, voice: 'off', sens: 18 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const FAMILIES = { system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', georgia: 'Georgia, "Times New Roman", serif', consolas: 'Consolas, "Cascadia Mono", Menlo, monospace' };
   const saveSt = () => localStorage.setItem(KEY, JSON.stringify(st));
 
   /* ---------- script rendering ---------- */
@@ -40,7 +41,8 @@ Thanks. Let's open it up for questions.`;
   function apply() {
     const r = document.documentElement.style;
     r.setProperty('--np-w', st.width + 'px'); r.setProperty('--np-h', st.height + 'px'); r.setProperty('--np-font', st.font + 'px'); r.setProperty('--np-op', st.opacity / 100);
-    if (pipWin) { const pr = pipWin.document.documentElement.style; ['--np-font', '--np-op'].forEach(k => pr.setProperty(k, r.getPropertyValue(k))); }
+    r.setProperty('--np-family', FAMILIES[st.family] || FAMILIES.system); $('family').value = FAMILIES[st.family] ? st.family : 'system';
+    if (pipWin) { const pr = pipWin.document.documentElement.style; ['--np-font', '--np-op', '--np-family'].forEach(k => pr.setProperty(k, r.getPropertyValue(k))); }
     $('notch-host').className = 'notch-host ' + st.pos;
     $('notch').classList.toggle('mirror', st.mirror); $('notch').classList.toggle('hl', st.hl);
     ['speed', 'font', 'width', 'height', 'opacity', 'sens'].forEach(k => { $(k).value = st[k]; const v = $('v-' + k); if (v) v.textContent = st[k] + (k === 'opacity' ? '%' : k === 'speed' ? '' : k === 'sens' ? '' : 'px'); });
@@ -221,6 +223,17 @@ Thanks. Let's open it up for questions.`;
   };
   $('saved').onchange = e => { const s = scripts()[+e.target.value]; if (!s) return; $('title').value = s.title; $('text').value = s.text; renderScript(); reset(); };
   $('btn-del').onclick = () => { const i = +$('saved').value; if (isNaN(i) || $('saved').value === '') return; const l = scripts(); l.splice(i, 1); localStorage.setItem(SKEY, JSON.stringify(l)); renderSaved(); };
+  $('family').onchange = e => { st.family = e.target.value; saveSt(); apply(); };
+  // Replace script: swap the whole text for the clipboard, kept on the box's undo stack (Ctrl+Z brings the old one back)
+  $('btn-replace').onclick = async () => {
+    let clip = '';
+    try { clip = (await navigator.clipboard.readText()).trim(); } catch { /* permission denied or unsupported */ }
+    const box = $('text'); box.focus(); box.select();
+    if (!clip) return toast('Script selected: paste or type to replace it.');
+    if (!document.execCommand('insertText', false, clip)) box.value = clip;
+    $('title').value = ''; localStorage.setItem(KEY + '.draft', box.value); renderScript(); reset();
+    toast('Script replaced from the clipboard. Ctrl+Z in the box brings the old one back.');
+  };
   $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('text').value = await f.text(); $('title').value = f.name.replace(/\.\w+$/, ''); renderScript(); reset(); };
 
   /* ---------- controls ---------- */

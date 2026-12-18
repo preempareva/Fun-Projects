@@ -218,7 +218,7 @@ Return JSON {"hooks":[string],"texts":[string],"caption":string,"hashtags":[stri
     const bp = (t % plan.beat) / plan.beat;
     if (bp < 0.12) { g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, 0, W, H); }
     g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, H - 4, W, 4);
-    g.fillStyle = '#ff4f6d'; g.fillRect(0, H - 4, W * t / plan.length, 4);
+    g.fillStyle = '#ff7f50'; g.fillRect(0, H - 4, W * t / plan.length, 4);
   }
   function wrap(text, maxW) { const words = text.split(' '); const out = []; let line = ''; words.forEach(w => { const tt = line ? line + ' ' + w : w; if (g.measureText(tt).width > maxW && line) { out.push(line); line = w; } else line = tt; }); if (line) out.push(line); return out; }
   function click(accent) {

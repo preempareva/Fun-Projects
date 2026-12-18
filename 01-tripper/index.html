@@ -20,13 +20,14 @@
       <div class="ph-top">
         <div class="row"><input id="from" placeholder="From: current location"><button id="btn-gps" title="Use GPS">&#128205;</button></div>
         <div class="row"><input id="to" placeholder="Where to?"><button id="btn-route" class="primary">Go</button></div>
-        <div class="row small"><select id="profile" style="width:auto"><option value="driving">Fastest road route</option></select>
+        <div class="row small"><button id="btn-routing" type="button" title="Routing engine and vehicle">&#9881; Routing</button>
           <label class="row" style="margin:0"><input type="checkbox" id="sim" checked> Simulate ride</label>
           <select id="simspeed" style="width:auto"><option value="30">30 km/h</option><option value="50" selected>50 km/h</option><option value="70">70 km/h</option></select></div>
       </div>
       <div id="map" class="map"></div>
       <div class="ph-bottom">
         <div class="row"><b id="r-summary" class="spacer">Search a destination to plan a route.</b></div>
+        <small id="r-engine" class="engine-note"></small>
         <div class="row"><button id="btn-ride" class="primary" disabled>Start ride</button><button id="btn-stop" disabled>End ride</button><button id="btn-logs">Ride logs</button></div>
         <ol id="steps" class="steps"></ol>
       </div>
@@ -65,11 +66,35 @@
   </section>
 </main>
 
+<dialog id="dlg-routing"><form method="dialog" autocomplete="off">
+  <h2>Routing</h2>
+  <p class="muted small">Public servers are shared and run on goodwill: fine for testing, not something to rely on during a real ride. For real use, run your own <a href="https://github.com/valhalla/valhalla">Valhalla</a>, <a href="https://github.com/graphhopper/graphhopper">GraphHopper</a> or <a href="https://github.com/Project-OSRM/osrm-backend">OSRM</a> server and put its address here. No offline maps: you need a data connection.</p>
+  <label>Engine</label>
+  <select id="c-engine">
+    <option value="osrm">OSRM (demo server is car only)</option>
+    <option value="valhalla">Valhalla (motorcycle profile, avoid motorways)</option>
+    <option value="graphhopper">GraphHopper (API key or your server)</option>
+  </select>
+  <section data-for="osrm"><label>OSRM server</label><input id="c-osrmUrl"></section>
+  <section data-for="valhalla">
+    <label>Valhalla server</label><input id="c-valhallaUrl">
+    <label>Vehicle</label><select id="c-vehicle"><option value="motorcycle">Motorcycle</option><option value="auto">Car</option></select>
+    <label class="row" style="margin-top:.5rem"><input type="checkbox" id="c-avoidMotorways" style="width:auto"> Avoid motorways where possible</label>
+  </section>
+  <section data-for="graphhopper">
+    <label>GraphHopper server</label><input id="c-ghUrl">
+    <label>API key (only for graphhopper.com; stays in this browser)</label><input id="c-ghKey" type="password">
+    <label>Profile</label><select id="c-ghProfile"><option value="car">car</option><option value="scooter">scooter (avoids motorways)</option><option value="bike">bike</option></select>
+  </section>
+  <div class="row" style="margin-top:1rem"><button type="button" id="c-reset" class="ghost">Defaults</button><span class="spacer"></span><button type="button" id="c-cancel" class="ghost">Cancel</button><button type="button" id="c-save" class="primary">Save</button></div>
+</form></dialog>
+
 <dialog id="dlg-logs"><h2>Ride logs</h2><div id="logs"></div><div class="row" style="margin-top:1rem"><span class="spacer"></span><button id="logs-close">Close</button></div></dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="../shared/ai.js"></script>
 <script src="geo.js"></script>
+<script src="routing.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

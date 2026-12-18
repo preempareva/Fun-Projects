@@ -99,8 +99,15 @@
       <div>
         <div class="cutout" id="cutout"><span class="muted">Add a photo</span></div>
         <input type="file" id="i-photo" accept="image/*" capture="environment">
-        <label>Background removal <b id="v-tol"></b></label><input type="range" id="i-tol" min="0" max="80" value="32">
-        <small class="muted">Works best on a plain background (bed, floor, wall). Slide until the edges look right.</small>
+        <label>Background removal</label>
+        <select id="i-cutmode">
+          <option value="smart">Smart: AI model on this device (busy backgrounds OK, ~40 MB download once)</option>
+          <option value="fast">Fast: offline, plain backgrounds only</option>
+          <option value="none">Off: keep the whole photo</option>
+        </select>
+        <small id="cut-status" class="muted"></small>
+        <div id="tol-wrap"><label>Fast mode strength <b id="v-tol"></b></label><input type="range" id="i-tol" min="0" max="80" value="32">
+        <small class="muted">Fast mode needs a plain background (bed, floor, wall). Slide until the edges look right.</small></div>
       </div>
       <div class="stack">
         <div><label>Name</label><input id="i-name" placeholder="White linen shirt"></div>

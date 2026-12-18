@@ -59,7 +59,15 @@
     const crit = P.tasks.filter(t => R.tasks[t.id] && R.tasks[t.id].critical && t.duration > 0);
     const critBy = {}; crit.forEach(t => { if (t.ownerId) critBy[t.ownerId] = (critBy[t.ownerId] || 0) + t.duration; });
     const critTotal = crit.reduce((a, t) => a + t.duration, 0);
-    Object.entries(critBy).forEach(([mid, d]) => { if (critTotal && d / critTotal > 0.45 && crit.length > 3) { const m = member(mid); if (m) out.push({ sev: 'med', text: `Key person risk: ${m.name} owns ${Math.round(d / critTotal * 100)}% of critical-path work. If they are out, the end date moves.` }); } });
+    let keyFlagged = false;
+    Object.entries(critBy).forEach(([mid, d]) => { if (critTotal && d / critTotal > 0.45 && crit.length > 3) { const m = member(mid); if (m) { keyFlagged = true; out.push({ sev: 'med', text: `Key person unavailable: ${m.name} owns ${Math.round(d / critTotal * 100)}% of critical-path work. If they are out, the end date moves. Name a backup now.` }); } } });
+    if (!keyFlagged && critTotal) {
+      // standing risk: whoever carries the most critical-path work is the single point of failure
+      const [topId, topD] = Object.entries(critBy).sort((a, b) => b[1] - a[1])[0] || [];
+      const m = topId && member(topId);
+      const n = crit.filter(t => t.ownerId === topId).length;
+      if (m) out.push({ sev: 'low', text: `Key person unavailable: if ${m.name} is out, ${n} critical task${n > 1 ? 's' : ''} (${topD} working days) stall. Name a backup for each critical-path owner.` });
+    }
     (P.members || []).forEach(m => (m.leave || []).forEach(l => {
       const hit = crit.filter(t => t.ownerId === m.id && R.tasks[t.id].start <= (l.to || l.from) && R.tasks[t.id].end >= l.from);
       if (hit.length) out.push({ sev: 'med', text: `${m.name} is on leave ${fmt(l.from)} to ${fmt(l.to || l.from)} during critical task "${hit[0].title}".` });
@@ -67,6 +75,9 @@
     const unowned = P.tasks.filter(t => !t.ownerId && t.duration > 0 && t.status !== 'done');
     if (unowned.length) out.push({ sev: 'med', text: `${unowned.length} task${unowned.length > 1 ? 's have' : ' has'} no owner.` });
     if (R.cyclic.length) out.push({ sev: 'high', text: `Circular dependencies between ${R.cyclic.length} tasks. Check the Plan tab.` });
+    // standing rule against scope creep: one person decides, after seeing the date impact
+    const lead = (P.members || []).find(m => /\b(pm|lead|manager|owner)\b/i.test(m.team + ' ' + m.name)) || (P.members || [])[0];
+    out.push({ sev: 'low', text: `Scope creep: change requests go through the lead${lead ? ` (${lead.name})` : ''}. Check the date impact in What-if before saying yes.` });
     // team capacity shortfall across the whole project
     teams().forEach(team => {
       const ms = P.members.filter(m => m.team === team);

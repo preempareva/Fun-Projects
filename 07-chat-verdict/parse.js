@@ -112,5 +112,6 @@
     return file.text();
   }
 
-  window.ChatParse = { parse, parseWhatsApp, parseIMessage, readFile };
+  const api = { parse, parseWhatsApp, parseIMessage, readFile, readZipText };
+  if (typeof module === 'object' && module.exports) module.exports = api; else window.ChatParse = api;
 })();

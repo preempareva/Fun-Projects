@@ -2,22 +2,38 @@
 
 Your wardrobe on your phone. Take photos of your clothes, get an outfit for today's weather, and check whether something new goes with what you already own. All photos stay on your device (IndexedDB).
 
-## Features
-- **Add an item**:
-  - The background is removed automatically (with a tolerance slider) and the photo is cropped.
-  - The main colours are detected.
-  - The category, warmth and occasion can be filled in with AI, or you can set them yourself.
+## Status
+Tags are explained in [the root README](../README.md#status-tags).
+
+| Feature | Status |
+|---|---|
+| **Smart** background removal: ML segmentation running in the browser | BUILT+TESTED (smoke: a synthetic shirt on stripes where Fast mode fails; real photos not tested yet, see TESTING.md) |
+| **Fast** background removal (flood fill), offline fallback | BUILT+TESTED (smoke) |
+| Colour palette, outfit of the day, avatar builder, shopping check | BUILT+TESTED (smoke) |
+| Weather (Open-Meteo) driving warmth | BUILT (not in the automated test) |
+| AI auto-tagging | BUILT (needs Ollama or Claude) |
+| Insights, wear log, cost per wear, export/import, offline PWA | BUILT |
+
+## Background removal
+- **Smart** (default): the [`@imgly/background-removal`](https://github.com/imgly/background-removal-js) IS-Net model.
+  - Loaded only the first time you use it. The quantised model, about 40 MB, downloads once and is then cached by the browser.
+  - The photo never leaves your device; the model runs locally in WebAssembly. It copes with beds, patterned floors and hangers.
+  - About 20 seconds the first time (including the download), and a few seconds per photo after that.
+- **Fast**: a flood fill from the photo's edges, with a strength slider. It works offline and instantly, but only on **plain** backgrounds. A patterned sheet or floor will break it. It is used automatically if the smart model can't load, for example when you are offline.
+- **Off**: keeps the whole photo.
+
+The smart library is AGPL-3.0. It is loaded from a CDN, and this repo is public source.
+
+## Other features
 - **Today**:
   - Uses Open-Meteo weather for your city (or GPS) to work out how warm you need to be.
   - Picks a top and bottom, or a dress, plus shoes, and a jacket when it is cold.
   - Choices are scored on colour harmony and how recently you wore them.
   - Shuffle for another outfit, and log what you wore.
-- **Closet**: filter by category, colour or season, and sort by most worn, least worn or cost per wear.
-- **Avatar builder**: dress a figure with your own items and save outfits.
+- **Closet**: filter and sort by category, colour, season, most worn, least worn or cost per wear.
+- **Avatar builder** with saved outfits.
 - **Shopping check**: add a photo of something you are thinking of buying. It shows the similar items you already own, a "pairs with" score, and a try-on view.
-- **Insights**: clothes you never wear, your most-worn colours, and cost per wear.
-- Export and import a full backup, with images, as JSON.
-- Installable PWA that works offline.
+- **Insights**: clothes you never wear, your most-worn colours, and cost per wear. Full backup and restore with images.
 
 ## Run
 Serve the repo root (`serve.cmd`), then open `/04-closetly/`. On a phone, choose **Add to Home Screen**.

@@ -1,22 +1,15 @@
-/* Freebuy: shop with play coins, an append-only hash-chained ledger and a demand-based pricing engine. */
-(function () {
+/* Freebuy: shop with play coins, an append-only SHA-256 chained ledger (tamper-evident, client-side only)
+ * and a demand-based pricing engine. The maths lives in engine.js. */
+(async function () {
   const $ = id => document.getElementById(id);
   const { toast, esc } = window.FP;
+  const E = window.FreebuyEngine;
   const KEY = 'freebuy.v2';
   const CAT = window.CATALOG;
   const byId = Object.fromEntries(CAT.map(i => [i.id, i]));
-  const FLASH_MS = 15 * 60e3, FLASH_OFF = 0.4, DAILY_GAME_CAP = 600, RUN_CAP = 150;
+  const { FLASH_MS, FLASH_OFF } = E;
+  const DAILY_GAME_CAP = 600, RUN_CAP = 150;
   const dayKey = (t = Date.now()) => new Date(t).toDateString();
-
-  /* ---------- hashing (cyrb53, sync) ---------- */
-  function h53(str, seed = 0) {
-    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
-  }
-  const entryHash = e => h53([e.i, e.ts, e.type, e.amount, e.note, e.prev].join('|'));
 
   /* ---------- state ---------- */
   function fresh() {
@@ -25,35 +18,23 @@
     return s;
   }
   let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } })();
-  if (!S) { S = fresh(); append('welcome', 500, 'Welcome bonus'); }
+  if (!S || !Array.isArray(S.ledger)) { S = fresh(); await E.append(S.ledger, 'welcome', 500, 'Welcome bonus'); }
   CAT.forEach(i => { if (!S.market.items[i.id]) S.market.items[i.id] = { demand: 0, hist: [[Date.now(), i.base]] }; });
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
-  function append(type, amount, note) {
-    const prev = S.ledger.length ? S.ledger[S.ledger.length - 1].hash : 'genesis';
-    const e = { i: S.ledger.length, ts: Date.now(), type, amount: Math.round(amount), note, prev };
-    e.hash = entryHash(e);
-    S.ledger.push(e);
-  }
-  function verify() {
-    let prev = 'genesis';
-    for (let k = 0; k < S.ledger.length; k++) {
-      const e = S.ledger[k];
-      if (e.i !== k || e.prev !== prev || entryHash(e) !== e.hash) return k;
-      prev = e.hash;
-    }
-    return -1;
-  }
-  const balance = () => S.ledger.reduce((a, e) => a + e.amount, 0);
-  let broken = verify();
+  // Writes are queued so two quick clicks can never chain off the same previous entry.
+  let queue = Promise.resolve();
+  const append = (type, amount, note) => (queue = queue.then(() => E.append(S.ledger, type, amount, note)));
+  const balance = () => E.balance(S.ledger);
+  // Old saves were chained with a non-cryptographic hash: re-chain them with SHA-256 if they are intact.
+  let broken = (await E.migrate(S.ledger)) ? await E.verify(S.ledger) : 0;
+  if (broken < 0) save();
 
   /* ---------- pricing engine ---------- */
-  function flashItem(t = Date.now()) { const w = Math.floor(t / FLASH_MS); return CAT[parseInt(h53('flash' + w).slice(-6), 16) % CAT.length].id; }
+  function flashItem(t = Date.now()) { return CAT[E.flashIndex(t, CAT.length)].id; }
   function price(id, t = Date.now()) {
-    const it = byId[id], m = S.market.items[id], cd = S.market.cats[it.cat] || 0;
-    let p = it.base * (1 + 0.8 * m.demand + 0.3 * cd);
-    if (flashItem(t) === id) p *= 1 - FLASH_OFF;
-    return Math.max(1, Math.round(p));
+    const it = byId[id], m = S.market.items[id];
+    return E.priceOf(it.base, m.demand, S.market.cats[it.cat], flashItem(t) === id);
   }
   function basePrice(id) { const f = flashItem() === id; const p = price(id); return f ? Math.round(p / (1 - FLASH_OFF)) : p; }
   function record(id, reason) {
@@ -67,7 +48,7 @@
     // demand cools by 15% per day since the last tick
     const now = Date.now(), days = (now - S.market.lastTick) / 864e5;
     if (days < 1 / 288) return; // at most every 5 minutes
-    const k = Math.pow(0.85, days);
+    const k = E.coolFactor(days);
     Object.values(S.market.items).forEach(m => { m.demand *= k; });
     Object.keys(S.market.cats).forEach(c => { S.market.cats[c] *= k; });
     S.market.lastTick = now;
@@ -87,47 +68,47 @@
   }
 
   /* ---------- actions ---------- */
-  function guard() { if (broken >= 0) { toast('Ledger integrity check failed. Wallet frozen. Reset the game in the Ledger tab.', 5000); return false; } return true; }
-  function buy(id) {
+  function guard() { if (broken >= 0) { toast('Ledger check failed: saved data was edited. Wallet frozen. Reset the game in the Ledger tab.', 5000); return false; } return true; }
+  async function buy(id) {
     if (!guard()) return;
+    await queue;
     const p = price(id), it = byId[id];
     if (balance() < p) return toast(`You need ${(p - balance()).toLocaleString()} more coins. Try the daily claim or Coin Runner.`);
-    append('buy', -p, 'Bought ' + it.name);
-    S.owned.push({ uid: Date.now().toString(36), id, paid: p, at: Date.now() });
-    S.market.items[id].demand += 0.12; S.market.cats[it.cat] = (S.market.cats[it.cat] || 0) + 0.04;
+    await append('buy', -p, 'Bought ' + it.name);
+    S.owned.push({ uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), id, paid: p, at: Date.now() });
+    S.market.items[id].demand += E.BUY_DEMAND; S.market.cats[it.cat] = (S.market.cats[it.cat] || 0) + E.BUY_CAT_DEMAND;
     record(id, 'demand: you bought one');
     CAT.filter(x => x.cat === it.cat && x.id !== id).forEach(x => record(x.id, 'category demand'));
     save(); bump(); render(); toast(`${it.emoji} ${it.name} is yours. Price now ${price(id).toLocaleString()}.`);
   }
-  function sell(uid) {
+  async function sell(uid) {
     if (!guard()) return;
     const o = S.owned.find(x => x.uid === uid); if (!o) return;
-    const it = byId[o.id], back = Math.round(price(o.id) * 0.7);
-    append('sell', back, 'Sold back ' + it.name);
     S.owned = S.owned.filter(x => x.uid !== uid);
-    S.market.items[o.id].demand = Math.max(0, S.market.items[o.id].demand - 0.06);
+    const it = byId[o.id], back = E.sellBack(price(o.id));
+    await append('sell', back, 'Sold back ' + it.name);
+    S.market.items[o.id].demand = Math.max(0, S.market.items[o.id].demand - E.SELL_DEMAND);
     record(o.id, 'supply: you sold one');
     save(); bump(); render(); toast(`Sold for ${back.toLocaleString()} coins (70% of today's price).`);
   }
   function toggleWish(id) { if (S.wish[id]) delete S.wish[id]; else S.wish[id] = price(id); save(); render(); }
   function bump() { const b = document.querySelector('.balance'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 
-  function claim() {
+  async function claim() {
     if (!guard()) return;
     const today = dayKey(), yest = dayKey(Date.now() - 864e5);
     if (S.streak.lastDay === today) return toast('Already claimed today. Come back tomorrow.');
     S.streak.count = S.streak.lastDay === yest ? S.streak.count + 1 : 1;
     S.streak.lastDay = today;
-    const amt = Math.min(400, 100 + 25 * (S.streak.count - 1));
-    append('claim', amt, `Daily claim (day ${S.streak.count} streak)`);
+    const amt = E.claimAmount(S.streak.count);
+    await append('claim', amt, `Daily claim (day ${S.streak.count} streak)`);
     save(); bump(); render(); toast(`+${amt} coins. Streak: ${S.streak.count} day${S.streak.count > 1 ? 's' : ''}.`);
   }
-  function gameEnd(r) {
+  async function gameEnd(r) {
     if (S.games.day !== dayKey()) S.games = { day: dayKey(), earned: 0 };
     // plausibility check: coins appear about every second, so more than 2.5 per second of play is impossible
-    const plausible = Math.min(r.coins, Math.floor(r.seconds * 2.5), RUN_CAP);
-    const allowed = Math.max(0, Math.min(plausible, DAILY_GAME_CAP - S.games.earned));
-    if (allowed > 0 && guard()) { append('game', allowed, `Coin Runner: ${r.coins} coins, ${r.meters} m`); S.games.earned += allowed; save(); bump(); }
+    const allowed = E.gamePayout(r.coins, r.seconds, S.games.earned, RUN_CAP, DAILY_GAME_CAP);
+    if (allowed > 0 && guard()) { S.games.earned += allowed; await append('game', allowed, `Coin Runner: ${r.coins} coins, ${r.meters} m`); save(); bump(); }
     $('game-msg').textContent = allowed < r.coins ? `Earned ${allowed} (daily cap ${DAILY_GAME_CAP}, run cap ${RUN_CAP}).` : `Earned ${allowed} coins.`;
     $('btn-play').disabled = false; render();
   }
@@ -184,19 +165,22 @@
       return card(byId[id], `<small class="${drift > 0 ? 'up' : 'down'}">${drift === 0 ? 'no change' : (drift > 0 ? '+' : '') + Math.round(drift * 100) + '%'} since you starred it (${S.wish[id].toLocaleString()})</small>`);
     }).join('') || '<div class="empty">Star items to watch their price drift.</div>';
   }
-  function renderLedger() {
-    broken = verify();
+  function showChain() {
     $('ledger-ok').className = 'pill ' + (broken < 0 ? '' : 'late');
     $('ledger-ok').style.color = broken < 0 ? 'var(--good)' : 'var(--bad)';
     $('ledger-ok').textContent = broken < 0 ? `Chain verified: ${S.ledger.length} entries` : `Broken at entry ${broken}`;
+  }
+  function renderLedger() {
+    showChain();
+    queue.then(() => E.verify(S.ledger)).then(b => { broken = b; showChain(); });
     $('ledger').innerHTML = '<tr><th>#</th><th>When</th><th>Type</th><th>Amount</th><th>Note</th><th>Hash</th></tr>' + S.ledger.slice().reverse().slice(0, 200).map(e =>
-      `<tr><td>${e.i}</td><td>${new Date(e.ts).toLocaleString()}</td><td>${e.type}</td><td class="${e.amount < 0 ? 'up' : 'down'}">${e.amount > 0 ? '+' : ''}${e.amount.toLocaleString()}</td><td>${esc(e.note)}</td><td class="hash">${e.hash}</td></tr>`).join('');
+      `<tr><td>${e.i}</td><td>${new Date(e.ts).toLocaleString()}</td><td>${e.type}</td><td class="${e.amount < 0 ? 'up' : 'down'}">${e.amount > 0 ? '+' : ''}${e.amount.toLocaleString()}</td><td>${esc(e.note)}</td><td class="hash" title="${e.hash}">${e.hash.slice(0, 16)}</td></tr>`).join('');
     $('pricelog').innerHTML = '<tr><th>When</th><th>Item</th><th>From</th><th>To</th><th>Why</th></tr>' + S.priceLog.slice(0, 100).map(l =>
       `<tr><td>${new Date(l.ts).toLocaleString()}</td><td>${byId[l.id].emoji} ${esc(byId[l.id].name)}</td><td>${l.from.toLocaleString()}</td><td class="${l.to > l.from ? 'up' : 'down'}">${l.to.toLocaleString()}</td><td>${esc(l.reason)}</td></tr>`).join('');
   }
   function openItem(id) {
     const it = byId[id], p = price(id);
-    const next = Math.round(it.base * (1 + 0.8 * (S.market.items[id].demand + 0.12) + 0.3 * ((S.market.cats[it.cat] || 0) + 0.04)) * (flashItem() === id ? 1 - FLASH_OFF : 1));
+    const next = E.priceOf(it.base, S.market.items[id].demand + E.BUY_DEMAND, (S.market.cats[it.cat] || 0) + E.BUY_CAT_DEMAND, flashItem() === id);
     $('item-detail').innerHTML = `<div class="detail-emo">${it.emoji}</div><h2>${esc(it.name)}</h2><p class="muted">${esc(it.pitch)}</p>
       <p><span class="coin">&#9679;</span> <b style="font-size:1.4rem">${p.toLocaleString()}</b> <small class="muted">${esc(it.cat)}. After you buy, the price goes to about ${next.toLocaleString()}.</small></p>
       ${spark(id, 400, 120)}<small class="muted">Price history (${S.market.items[id].hist.length} changes)</small>
@@ -217,7 +201,7 @@
   $('q').oninput = render; $('sort').onchange = render;
   $('btn-claim').onclick = claim;
   $('btn-play').onclick = () => { $('btn-play').disabled = true; $('game-msg').textContent = ''; window.CoinRunner.start($('game'), gameEnd); };
-  $('btn-reset').onclick = () => { if (confirm('Reset Freebuy? Coins, items and history are wiped and you start with 500 coins.')) { S = fresh(); append('welcome', 500, 'Welcome bonus'); broken = -1; save(); render(); } };
+  $('btn-reset').onclick = async () => { if (confirm('Reset Freebuy? Coins, items and history are wiped and you start with 500 coins.')) { S = fresh(); await queue; await append('welcome', 500, 'Welcome bonus'); broken = -1; save(); render(); } };
   $('tabs').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab;
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
@@ -235,5 +219,5 @@
     // full redraw only when the flash item changes or once a minute, and never mid-game or with a dialog open
     if ((fid !== lastFlash || Date.now() - lastFull > 60e3) && !window.CoinRunner.running && !$('dlg-item').open) { lastFlash = fid; lastFull = Date.now(); render(); }
   }, 1000);
-  if (broken >= 0) toast('Ledger integrity check failed. Wallet frozen.', 6000);
+  if (broken >= 0) toast('Ledger check failed: saved data was edited. Wallet frozen.', 6000);
 })();

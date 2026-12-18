@@ -190,10 +190,12 @@ class Prompter:
     def apply_capture(self):
         hwnd = self.hwnd()
         if self.cfg["capture_hidden"]:
-            ok = user32.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
-            if not ok:  # older Windows: shows as a black box in captures instead
-                ok = user32.SetWindowDisplayAffinity(hwnd, WDA_MONITOR)
-            self.capture_state = "hidden from capture" if ok else "VISIBLE in capture (unsupported)"
+            if user32.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE):
+                self.capture_state = "hidden from capture"
+            elif user32.SetWindowDisplayAffinity(hwnd, WDA_MONITOR):  # Windows before 10 2004
+                self.capture_state = "black box in capture (old Windows)"
+            else:
+                self.capture_state = "VISIBLE in capture (unsupported)"
         else:
             user32.SetWindowDisplayAffinity(hwnd, WDA_NONE)
             self.capture_state = "visible in capture"

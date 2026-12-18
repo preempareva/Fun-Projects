@@ -1,4 +1,5 @@
-:root { --bg: #0b0c10; --panel: #13151c; --panel-2: #1b1e28; --line: #282c3a; --accent: #ff4f6d; --accent-ink: #fff; }
+:root { --bg: #170d0b; --panel: #231411; --panel-2: #2f1b17; --line: #472a22; --accent: #ff7f50; --accent-ink: #2a0e04; }
+.disclaimer { margin: 0; padding: .7rem 1rem; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 8px; color: var(--muted); font-size: .9rem; }
 main > section + section { margin-top: 1rem; }
 .drop { display: block; text-align: center; padding: 1.6rem; border: 2px dashed var(--line); border-radius: var(--radius); cursor: pointer; }
 .drop.over, .drop:hover { border-color: var(--accent); }

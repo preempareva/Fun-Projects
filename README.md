@@ -17,6 +17,13 @@ Twelve small apps that run in your browser. There is no build step, no account a
 | 11 | [Lyric Lab](11-lyric-lab/) | Song lyrics with structure, in English, Hinglish or Hindi |
 | 12 | [Reel Idea Lab](12-reel-idea-lab/) | Reel plans timed to the beat, from your own media |
 
+## Status tags
+Every app README has a status table. The tags mean:
+- **BUILT+TESTED**: built, and covered by an automated test (unit, or smoke in a real browser). The note says which.
+- **BUILT**: built and working when tried by hand, but no automated test covers it, or it needs real hardware or data (see [TESTING.md](TESTING.md)).
+- **SIMULATED**: a stand-in on purpose, for example a simulated ride, play money, or fictional billionaires.
+- **PLANNED**: not built yet.
+
 ## Run
 ```
 serve.cmd                      (Windows)
@@ -27,15 +34,16 @@ Then open http://localhost:8080. Some apps also work when you open `index.html` 
 ## AI (optional)
 Every app works without AI. The gear button in each app sets the provider:
 - **Ollama** (local, free, private): install it from ollama.com, then run `ollama pull llama3.2` and, for photo features, `ollama pull llama3.2-vision`. Set the environment variable `OLLAMA_ORIGINS=*` before starting Ollama so the browser is allowed to call it.
-- **Claude API**: paste your own API key. It is stored only in that browser's localStorage.
+- **Claude API**: paste your own API key. It is stored only in that browser's localStorage. Never commit it or put it in a shared file. Use a separate key with a low spend limit, and revoke it if the device is shared.
 - **Off**: the built-in offline logic is used.
 
 ## Tests
 ```
-node tests/run-smoke.mjs              all apps (Tripper needs internet for OpenStreetMap / OSRM)
+npm test                              unit tests: scheduler, chat parsers and metrics, Freebuy engine, Tripper routing and geometry
+npm run smoke                         every app end to end in headless Edge or Chrome (Tripper and Closetly's ML check need internet)
 node tests/run-smoke.mjs puff,chat    a subset
 ```
-This runs every app end to end in headless Edge or Chrome. Set `BROWSER=path\to\chrome.exe` if the browser is not found.
+No `npm install` is needed. Set `BROWSER=path\to\chrome.exe` if the browser is not found. Things only real hardware or real data can prove, such as the Bluetooth pod, NotchPrompter in a live Zoom share, or a real WhatsApp export, are checklists in [TESTING.md](TESTING.md).
 
 ## Host it
 Turn on GitHub Pages (Settings > Pages > Deploy from branch `main`, folder `/`). The apps are then served over https, so GPS, offline install and Bloom gift links work for anyone.

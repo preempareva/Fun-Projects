@@ -8,7 +8,7 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const AI_CATS = ['People', 'Food', 'Nature', 'Travel', 'Pets', 'Documents', 'Screenshots', 'Memes', 'Events', 'Other'];
   const LOG = '_media_sorter_log.json';
-  let rootDir = null, items = [], plan = null, groups = [], busy = false;
+  let rootDir = null, items = [], plan = null, groups = [], busy = false, lastRun = null;
 
   if (!('showDirectoryPicker' in window)) { $('unsupported').classList.remove('hidden'); $('btn-pick').disabled = true; }
   $('thr').oninput = () => { $('v-thr').textContent = $('thr').value + ' bits'; if (items.length) buildPlan(); };
@@ -127,6 +127,7 @@
     const similar = groups.filter(g => g.kind === 'similar').reduce((a, g) => a + g.items.length - 1, 0);
     const srcs = {}; items.forEach(i => { srcs[i.dateSource] = (srcs[i.dateSource] || 0) + 1; });
     $('stats').innerHTML = [['Total files', items.length], ['Photos', photos], ['Videos', videos], ['Folders to create', plan.folders.length], ['Exact duplicates', exact], ['Similar shots', similar], ['Files to move', plan.moves.length]]
+      .concat(lastRun ? [['Folders created (last run)', lastRun.folders], ['Files moved (last run)', lastRun.moved]] : [])
       .map(([l, v]) => `<div class="card stat"><div class="muted">${l}</div><b>${v}</b></div>`).join('') +
       `<div class="card stat"><div class="muted">Dates from</div><small>${Object.entries(srcs).map(([k, v]) => `${k}: ${v}`).join('<br>')}</small></div>`;
     $('moves').innerHTML = '<tr><th>File</th><th>Date</th><th>Moves to</th></tr>' + plan.moves.slice(0, 1500).map(m => `<tr><td>${esc(m.it.name)}<div class="src">${esc(['.', ...m.it.path].join('/'))}</div></td>
@@ -154,7 +155,15 @@
   }
 
   /* ---------- apply / undo ---------- */
-  async function dirAt(path) { let d = rootDir; for (const p of path) d = await d.getDirectoryHandle(p, { create: true }); return d; }
+  let created = null; // folder paths made during the current run, for the "Folders created" stat
+  async function dirAt(path) {
+    let d = rootDir;
+    for (let i = 0; i < path.length; i++) {
+      try { d = await d.getDirectoryHandle(path[i]); }
+      catch { d = await d.getDirectoryHandle(path[i], { create: true }); if (created) created.add(path.slice(0, i + 1).join('/')); }
+    }
+    return d;
+  }
   async function uniqueName(dir, name) {
     let n = 1, out = name;
     for (;;) { try { await dir.getFileHandle(out); out = name.replace(/(\.[^.]+)?$/, m => ` (${n++})${m}`); } catch { return out; } }
@@ -178,7 +187,7 @@
   async function apply(movesList, quiet) {
     if (busy || !movesList.length) return 0; busy = true;
     const run = { at: new Date().toISOString(), moves: [] };
-    let ok = 0, fail = 0;
+    let ok = 0, fail = 0; created = new Set();
     try {
       for (let k = 0; k < movesList.length; k++) {
         const m = movesList[k];
@@ -190,9 +199,10 @@
           ok++;
         } catch (e) { fail++; console.warn(e); }
       }
+      run.created = [...created];
       if (run.moves.length) { const log = await readLog(); log.runs.push(run); await writeLog(log); }
-    } finally { busy = false; done(); }
-    if (!quiet) toast(`Moved ${ok} file${ok === 1 ? '' : 's'}${fail ? `, ${fail} failed (left in place)` : ''}. Undo is available.`, 5000);
+    } finally { busy = false; lastRun = { moved: ok, failed: fail, folders: created.size }; created = null; done(); }
+    if (!quiet) toast(`Moved ${ok} file${ok === 1 ? '' : 's'} and created ${lastRun.folders} folder${lastRun.folders === 1 ? '' : 's'}${fail ? `, ${fail} failed (left in place)` : ''}. Undo is available.`, 5000);
     return ok;
   }
   $('btn-apply').onclick = async () => {
@@ -214,9 +224,17 @@
           await moveFile(fh, d, toParts[toParts.length - 1], await dirAt(fromParts.slice(0, -1)), fromParts[fromParts.length - 1]); ok++;
         } catch (e) { console.warn('undo', mv, e); }
       }
+      // remove the folders this run created, deepest first, but only if they are empty now
+      let removed = 0;
+      for (const path of (run.created || []).slice().sort((a, b) => b.split('/').length - a.split('/').length)) {
+        const parts = path.split('/');
+        try { let d = rootDir; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p); await d.removeEntry(parts[parts.length - 1]); removed++; } catch { /* not empty or gone: leave it */ }
+      }
       await writeLog(log);
+      lastRun = null;
+      toast(`Restored ${ok} of ${run.moves.length} files and removed ${removed} empty folder${removed === 1 ? '' : 's'} it had created.`, 5000);
     } finally { busy = false; done(); }
-    toast(`Restored ${ok} of ${run.moves.length} files. Empty folders are left in place.`, 5000); await scan();
+    await scan();
   };
 
   /* ---------- watch mode ---------- */

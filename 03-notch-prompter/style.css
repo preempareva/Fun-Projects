@@ -13,7 +13,7 @@ body { padding-top: calc(var(--np-h) + 24px); }
 .notch { pointer-events: auto; position: relative; width: var(--np-w); height: var(--np-h); background: rgba(0,0,0,var(--np-op)); color: #fff;
   border-radius: 0 0 22px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.5); overflow: hidden; display: flex; flex-direction: column; font-family: var(--font); }
 .notch .viewport { position: relative; flex: 1; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
-.notch .script { position: absolute; left: 0; right: 0; padding: 0 22px; font-size: var(--np-font); line-height: 1.45; font-weight: 600; will-change: transform; }
+.notch .script { position: absolute; left: 0; right: 0; padding: 0 22px; font-size: var(--np-font); font-family: var(--np-family, inherit); line-height: 1.45; font-weight: 600; will-change: transform; }
 .notch .script p { margin: 0 0 .7em; }
 .notch .script .w { transition: color .15s; }
 .notch.hl .script .line-dim { color: rgba(255,255,255,.45); }

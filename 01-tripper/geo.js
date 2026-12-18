@@ -36,5 +36,6 @@
     return best;
   }
   function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : (m >= 100 ? Math.round(m / 10) * 10 : Math.round(m)) + ' m'; }
-  window.Geo = { haversine, bearing, cumulative, pointAt, project, fmtDist };
+  const api = { haversine, bearing, cumulative, pointAt, project, fmtDist };
+  if (typeof module === 'object' && module.exports) module.exports = api; else window.Geo = api;
 })();

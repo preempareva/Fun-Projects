@@ -23,6 +23,7 @@
   <section class="card stack">
     <div class="row"><h2 style="margin:0">Script</h2><span class="spacer"></span>
       <select id="saved" style="width:auto"></select>
+      <button id="btn-replace" title="Replace the whole script with what is on your clipboard">Replace script</button>
       <button id="btn-save">Save</button><button id="btn-del" class="ghost">Delete</button>
     </div>
     <input id="title" placeholder="Script name">
@@ -53,6 +54,7 @@
       <div><label>Width <b id="v-width"></b></label><input type="range" id="width" min="280" max="1100" value="560"></div>
       <div><label>Height <b id="v-height"></b></label><input type="range" id="height" min="80" max="520" value="170"></div>
       <div><label>Opacity <b id="v-opacity"></b></label><input type="range" id="opacity" min="30" max="100" value="92"></div>
+      <div><label>Font</label><select id="family"><option value="system">System sans</option><option value="georgia">Georgia (serif)</option><option value="consolas">Consolas (mono)</option></select></div>
       <div><label>Position</label><select id="pos"><option value="top-left">Top left</option><option value="top-center" selected>Top center</option><option value="top-right">Top right</option></select></div>
     </div>
     <div class="row">

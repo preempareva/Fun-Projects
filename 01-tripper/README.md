@@ -2,17 +2,34 @@
 
 A ride navigator with a phone-style map and a mirror of a small round handlebar pod. Plan a route, then ride it with live GPS or a simulation, and the pod shows speed, the next turn and the ETA.
 
-## Features
-- **Route planning**: type a start and a destination (or tap the pin to use your GPS). Places are found with Nominatim and the road route comes from OSRM, both from OpenStreetMap. No Google Maps data is used.
-- **Pod mirror** with two screens:
-  - **Cruise**: speed, trip distance, ride time and a clock.
-  - **Navigation**: a mini map, a turn arrow, the distance to the turn, the street name, the distance left and the ETA.
-- **Simulated ride** at 4x speed. It slows down for turns, so you can check the pod without going outside.
-- **Live GPS ride**: progress is measured along the route. If you are more than 60 m off the route for 3 readings in a row, it plans a new route.
-- **Ride log**: every ride is saved in this browser. You can download any ride as a GPX file for Strava or Komoot.
+## Status
+Tags are explained in [the root README](../README.md#status-tags).
+
+| Feature | Status |
+|---|---|
+| Place search (Nominatim): 1 request per second at most, cached, de-duplicated | BUILT+TESTED (unit) |
+| Routing via the OSRM public demo server (car profile) | BUILT+TESTED (smoke test against the live server) |
+| Routing via Valhalla, motorcycle or car, avoid motorways | BUILT+TESTED (unit; one live check against the FOSSGIS public server) |
+| Routing via GraphHopper (your key or your server) | BUILT (parser unit-tested; never run against a live GraphHopper server) |
+| Pod mirror: Cruise and Navigation screens | BUILT+TESTED (smoke) |
+| Simulated ride at 4x speed | SIMULATED (smoke) |
+| Live GPS ride, rerouting when off the route | BUILT (needs a real ride, see TESTING.md) |
+| Ride log and GPX export | BUILT |
+| `ble/` decode, scan, log and replay scripts | BUILT (decoder checked once on a synthetic log; nothing tried on the real pod yet) |
+| Web app sending data to the real pod over Bluetooth | PLANNED |
+| Offline maps | PLANNED (you need a data connection) |
+
+## Routing: be honest about the servers
+The **Routing** button picks the engine. The phone screen always shows which one is active.
+- **OSRM public demo** (default): car profile only, fair use only, and sometimes slow or down. It is fine for testing, but don't rely on it during a real ride.
+- **Valhalla**: the default address is the FOSSGIS public server, also fair use. It has a real **motorcycle** profile and can **avoid motorways where possible**.
+- **GraphHopper**: graphhopper.com needs your own API key, which stays in this browser. A self-hosted server needs no key. The `scooter` profile avoids motorways.
+- For real use, run your own [Valhalla](https://github.com/valhalla/valhalla), [GraphHopper](https://github.com/graphhopper/graphhopper) or [OSRM](https://github.com/Project-OSRM/osrm-backend) server and enter its address.
+
+Place search uses Nominatim within its [usage policy](https://operations.osmfoundation.org/policies/nominatim/): one search at a time, at least 1.1 s apart, cached in this browser, and no search-as-you-type. Map data is © OpenStreetMap contributors; the attribution is on the map. No Google Maps data is used.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/01-tripper/`. GPS needs http on localhost or https, so it works on GitHub Pages.
+Serve the repo root (`serve.cmd`), then open `/01-tripper/`. GPS needs https or localhost, so it works on GitHub Pages.
 
 ## Bluetooth tools (`ble/`)
 These Python scripts help you work out how a phone app talks to a Bluetooth handlebar pod you own. Use them only with your own hardware, for personal interoperability.
@@ -27,4 +44,4 @@ pip install -r ble/requirements.txt
 4. **Watch**: `python ble/log_notify.py --address AA:BB:...` logs every notification to a CSV file.
 5. **Replay**: `python ble/replay.py --address AA:BB:... --file att_log.csv --handle 0x0012 --heartbeat 1` sends the captured writes again. `--loop` repeats them and `--speed 2` replays twice as fast.
 
-When the packet format is clear, the web app's pod screen is the place to map speed and turn data to it.
+The full checklist is in [TESTING.md](../TESTING.md).

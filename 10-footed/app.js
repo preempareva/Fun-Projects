@@ -196,14 +196,14 @@
   };
   function shareCard(r, per, yes, sc) {
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1080; const g = c.getContext('2d');
-    g.fillStyle = '#0c0f0c'; g.fillRect(0, 0, 1080, 1080);
-    g.fillStyle = '#c6f432'; g.font = '900 96px Segoe UI, sans-serif'; g.fillText('I GOT FOOTED', 70, 170);
+    g.fillStyle = '#06160e'; g.fillRect(0, 0, 1080, 1080);
+    g.fillStyle = '#3ddc84'; g.font = '900 96px Segoe UI, sans-serif'; g.fillText('I GOT FOOTED', 70, 170);
     g.fillStyle = '#f6f3ea'; g.fillRect(70, 230, 940, 560);
     g.fillStyle = '#1d1d1d'; g.font = '700 44px Consolas, monospace'; g.fillText(r.where.toUpperCase().slice(0, 30), 110, 310);
     g.font = '800 110px Consolas, monospace'; g.fillText(money(r.total), 110, 450);
     g.font = '34px Segoe UI, sans-serif';
     wrap(g, '"' + r.pitch + '"', 110, 530, 860, 44, 5);
-    g.fillStyle = '#c6f432'; g.font = '600 38px Segoe UI, sans-serif';
+    g.fillStyle = '#3ddc84'; g.font = '600 38px Segoe UI, sans-serif';
     g.fillText(`Footed by ${per.name}. ${yes}/3 judges said yes.`, 70, 880);
     g.fillStyle = '#8a9a8a'; g.font = '28px Segoe UI, sans-serif'; g.fillText(`Pitch score ${sc}/100. Satire: play money, fictional billionaires.`, 70, 1000);
     c.toBlob(b => download('i-got-footed.png', b), 'image/png');

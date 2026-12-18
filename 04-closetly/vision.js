@@ -1,6 +1,8 @@
 /*
  * Closetly image tools (all on-device):
- *  - cutout(): background removal by flood fill from the photo's edges, with edge feathering and auto-crop
+ *  - smartCutout(): ML background removal in the browser (lazy-loaded; works on busy backgrounds)
+ *  - cutout(): offline fallback, flood fill from the photo's edges with edge feathering and auto-crop.
+ *    Only reliable on plain backgrounds; a patterned sheet or floor will break it.
  *  - palette(): dominant colours by k-means on the garment pixels
  *  - colorName(), harmony(): name a colour; score how well two colours go together
  */
@@ -79,6 +81,37 @@
       }
       g.putImageData(id, 0, 0);
     }
+    return finish(c, { method: tol > 0 ? 'fast' : 'none' });
+  }
+
+  /* ---------- smart cutout: in-browser ML segmentation (IS-Net via @imgly/background-removal) ----------
+   * Lazy-loaded the first time it is used. The model (~40 MB, quantised) downloads once from IMG.LY's CDN and is
+   * then cached by the browser. The photo itself never leaves the device: inference runs locally in WebAssembly.
+   * Library licence: AGPL-3.0 (this repo is public source, which satisfies it). */
+  const SMART_LIB = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm';
+  let smartLib = null;
+  function smartAvailable() { return typeof WebAssembly === 'object' && 'OffscreenCanvas' in window; }
+  async function smartCutout(source, onProgress, max = 1024) {
+    if (!smartLib) smartLib = import(SMART_LIB).catch(e => { smartLib = null; throw new Error('Could not load the smart cutout library (offline?): ' + e.message); });
+    const lib = await smartLib;
+    const img = source.width ? source : await load(source);
+    const sc = Math.min(1, max / Math.max(img.width, img.height));
+    const src = document.createElement('canvas'); src.width = Math.round(img.width * sc); src.height = Math.round(img.height * sc);
+    src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
+    const input = await new Promise(r => src.toBlob(r, 'image/png'));
+    const outBlob = await lib.removeBackground(input, {
+      model: 'isnet_quint8', output: { format: 'image/png' },
+      progress: (key, cur, total) => { if (onProgress && total) onProgress(key.startsWith('fetch') ? 'Downloading model' : 'Working', cur / total); },
+    });
+    const bmp = await createImageBitmap(outBlob);
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0);
+    return finish(c, { method: 'smart' });
+  }
+
+  /** Crops a cut-out canvas to the garment, adds padding, and returns {canvas, blob, colors, method}. */
+  async function finish(c, extra) {
+    const w = c.width, h = c.height, d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
     // crop to the garment
     let x0 = w, y0 = h, x1 = 0, y1 = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -87,7 +120,7 @@
     const out = document.createElement('canvas'); out.width = cw; out.height = ch;
     out.getContext('2d').drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, pad, pad, x1 - x0 + 1, y1 - y0 + 1);
     const blob = await new Promise(r => out.toBlob(r, 'image/png'));
-    return { canvas: out, blob, colors: palette(out) };
+    return Object.assign({ canvas: out, blob, colors: palette(out) }, extra);
   }
 
   function palette(canvas, k = 3) {
@@ -105,5 +138,5 @@
     return cent.map((c, j) => ({ hex: hex(...c), share: counts[j] / px.length })).filter(c => c.share > 0.08).sort((a, b) => b.share - a.share).map(c => c.hex);
   }
 
-  window.Vision = { cutout, palette, colorName, harmony, isNeutral, hsl };
+  window.Vision = { cutout, smartCutout, smartAvailable, palette, colorName, harmony, isNeutral, hsl };
 })();

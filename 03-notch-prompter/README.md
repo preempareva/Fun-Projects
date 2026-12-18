@@ -1,24 +1,41 @@
 # NotchPrompter
 
-A teleprompter that sits at the top of your screen, next to the webcam, so you keep eye contact on calls and recordings. It comes in two versions: a web app, and a Windows desktop app that screen shares and recordings can't see.
+A teleprompter that sits at the top of your screen, next to the webcam, so you keep eye contact on calls and recordings. It comes in two versions: a web app, and a Windows desktop app that screen shares can't see.
+
+## Status
+Tags are explained in [the root README](../README.md#status-tags).
+
+| Feature | Status |
+|---|---|
+| Constant-speed scrolling, current-line highlight, saved scripts, `.txt` open | BUILT+TESTED (smoke) |
+| Font choice: System sans, Georgia, Consolas | BUILT+TESTED (smoke) |
+| **Replace script** from the clipboard, with undo | BUILT (the button is checked; clipboard permission needs a real click) |
+| Script helper offline: talking points, shorten, more casual, 30 s / 1 min / 2 min | BUILT+TESTED (smoke, offline mode) |
+| Voice-activated scrolling (mic level) and follow-my-speech (speech recognition) | BUILT (needs a real mic) |
+| Pop-out window that stays on top (Chrome / Edge) | BUILT |
+| Desktop app hidden from screen capture | BUILT (startup confirms the Windows setting; not yet checked in a real Zoom/Teams/Meet share, see TESTING.md) |
+| Desktop global hotkeys, with a fallback when a key is taken | BUILT (the fallback was seen working once on one PC) |
 
 ## Web app
-- **Three scrolling modes**:
+- **Three scroll modes**:
   - **Constant**: scrolls at a set speed.
   - **Voice-activated**: scrolls only while you are talking (uses the mic level, with a sensitivity slider).
-  - **Follow my speech**: uses speech recognition and moves to the words you just said.
-- **Pop out**: in Chrome or Edge, the prompter goes into a small window that stays on top of other windows.
-- Current-line highlight, a words-per-minute meter, and mirror and font-size controls.
+  - **Follow my speech**: moves to the words you just said.
+- **Fonts**: System sans, Georgia (serif) or Consolas (monospace), plus size, width, height, opacity, mirror and position controls.
+- **Replace script**: swaps the whole script for what is on your clipboard. Ctrl+Z in the box brings the old one back. If clipboard access is blocked, it selects the text so you can paste over it.
 - **Script helper**:
   - Fits a script to 30 seconds, 1 minute or 2 minutes, or turns it into bullet points.
-  - Can make it shorter or more casual.
+  - Can make it shorter or more conversational.
   - Uses AI when it is set up. Otherwise it uses offline rules.
-- Saved scripts, opening a `.txt` file, and keyboard shortcuts (Space plays or pauses, the arrow keys change speed).
+- A words-per-minute meter, the pop-out window, and keyboard shortcuts (Space plays or pauses, the arrow keys change speed).
 
 Serve the repo root (`serve.cmd`), then open `/03-notch-prompter/`.
 
 ## Desktop app (Windows)
-`desktop/notch_prompter.py` uses only the Python standard library. The window is excluded from screen capture (`SetWindowDisplayAffinity`), so Zoom, Teams, Meet and OBS show your screen without it.
+`desktop/notch_prompter.py` uses only the Python standard library. It calls `SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`, so screen capture skips the window. The status line tells you which mode you got:
+- **hidden from capture**: Windows 10 version 2004 or later.
+- **black box in capture**: older Windows.
+- **VISIBLE in capture**: not supported on this system.
 
 ```
 desktop\run.cmd            (or: pythonw desktop\notch_prompter.py)

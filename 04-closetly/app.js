@@ -41,16 +41,47 @@
     $('cutout').innerHTML = it ? `<img src="${img(it)}" style="max-width:100%;max-height:100%">` : '<span class="muted">Add a photo</span>';
     showColors(it ? it.colors : []);
     $('btn-del-item').classList.toggle('hidden', !it); $('ai-tag-status').textContent = '';
-    $('i-photo').value = '';
+    $('i-photo').value = ''; $('cut-status').textContent = '';
+    $('tol-wrap').classList.toggle('hidden', $('i-cutmode').value !== 'fast');
     $('dlg-item').showModal();
   }
   function showColors(cs) { $('i-colors').innerHTML = (cs || []).map(c => `<span style="background:${c}" title="${V.colorName(c)}"></span>`).join('') + (cs && cs.length ? ` <small class="muted">${V.colorName(cs[0])}</small>` : '<small class="muted">from the photo</small>'); }
+  /* Background removal: Smart (ML model on this device) by default, Fast (flood fill, offline) as the fallback. */
+  const CUTKEY = 'closetly.cutmode';
+  $('i-cutmode').value = localStorage.getItem(CUTKEY) || 'smart';
+  async function cutWith(bmp, mode, tol, status = () => {}) {
+    if (mode === 'smart') {
+      if (V.smartAvailable()) {
+        try {
+          status('Removing the background on this device...');
+          const r = await V.smartCutout(bmp, (what, f) => status(`${what}... ${Math.round(f * 100)}%`));
+          status('Smart cutout. Edges wrong? Switch to Fast.');
+          return r;
+        } catch (e) { status(`Smart cutout unavailable (${e.message}). Used Fast mode instead.`); }
+      } else status('This browser cannot run the smart model. Used Fast mode instead.');
+      return V.cutout(bmp, tol);
+    }
+    status(mode === 'fast' ? 'Fast mode: best on a plain background.' : '');
+    return V.cutout(bmp, mode === 'none' ? 0 : tol);
+  }
+  let smartCache = null, recutToken = 0;
   async function recut() {
     if (!srcPhoto) return;
+    const mode = $('i-cutmode').value, token = ++recutToken, photo = srcPhoto;
     $('v-tol').textContent = $('i-tol').value;
-    cut = await V.cutout(srcPhoto, +$('i-tol').value);
+    $('tol-wrap').classList.toggle('hidden', mode !== 'fast');
+    let r;
+    if (mode === 'smart' && smartCache && smartCache.src === photo) r = smartCache.r;
+    else {
+      r = await cutWith(photo, mode, +$('i-tol').value, s => { if (token === recutToken) $('cut-status').textContent = s; });
+      if (r.method === 'smart') smartCache = { src: photo, r };
+    }
+    if (token !== recutToken) return; // a newer photo or setting won
+    if (mode === 'smart' && r.method !== 'smart') $('tol-wrap').classList.remove('hidden');
+    cut = r;
     $('cutout').innerHTML = ''; $('cutout').appendChild(cut.canvas); showColors(cut.colors);
   }
+  $('i-cutmode').onchange = () => { localStorage.setItem(CUTKEY, $('i-cutmode').value); recut(); };
   $('i-photo').onchange = async e => { const f = e.target.files[0]; if (!f) return; srcPhoto = await createImageBitmap(f); await recut(); if (!$('i-name').value) $('i-name').value = (V.colorName(cut.colors[0] || '#888888') + ' ' + $('i-cat').value.replace(/s$/, '').toLowerCase()).replace(/^\w/, c => c.toUpperCase()); };
   let tt; $('i-tol').oninput = () => { $('v-tol').textContent = $('i-tol').value; clearTimeout(tt); tt = setTimeout(recut, 150); };
   $('v-tol').textContent = $('i-tol').value;
@@ -204,7 +235,8 @@
   /* ---------- shopping check ---------- */
   $('shop-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    const c = await V.cutout(await createImageBitmap(f), 30);
+    // product photos are often on busy backgrounds too, so use the same mode as the closet
+    const c = await cutWith(await createImageBitmap(f), $('i-cutmode').value, 30);
     const cat = $('shop-cat').value, main = c.colors[0] || '#888888', slot = SLOT[cat];
     const similar = items.filter(i => i.category === cat && i.colors[0] && V.colorName(i.colors[0]) === V.colorName(main));
     const partners = { top: ['Bottoms', 'Shoes'], bottom: ['Tops', 'Shoes'], dress: ['Shoes', 'Outerwear'], outer: ['Tops', 'Dresses'], shoes: ['Tops', 'Bottoms', 'Dresses'], acc: ['Tops', 'Dresses'] }[slot];

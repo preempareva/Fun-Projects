@@ -66,7 +66,7 @@
   <section data-view="ledger" class="hidden">
     <div class="card">
       <div class="row"><h2 style="margin:0">Coin ledger</h2><span class="spacer"></span><span id="ledger-ok" class="pill"></span><button id="btn-reset" class="danger">Reset game</button></div>
-      <p class="muted">Append-only: entries are never edited or deleted, and each entry's hash includes the previous one, so editing storage breaks the chain and freezes the wallet. Coins have no cash value and cannot be sold or transferred.</p>
+      <p class="muted">Append-only and tamper-evident: each entry's SHA-256 hash includes the previous one, so a casual edit to saved data breaks the chain and freezes the wallet. This runs only in your browser, so it is not tamper-proof: someone with developer tools can rebuild a valid chain. Coins have no cash value and cannot be sold or transferred.</p>
       <div class="table-wrap"><table class="ledger" id="ledger"></table></div>
     </div>
     <div class="card"><h2>Price changes</h2><p class="muted">Every price change from the pricing engine, newest first.</p><div class="table-wrap"><table class="ledger" id="pricelog"></table></div></div>
@@ -80,6 +80,7 @@
 <footer class="wrap muted foot">Freebuy is a game. Coins are play money: no cash value, no purchase, no withdrawal. Items are imaginary.</footer>
 
 <script src="../shared/ai.js"></script>
+<script src="engine.js"></script>
 <script src="catalog.js"></script>
 <script src="game.js"></script>
 <script src="app.js"></script>

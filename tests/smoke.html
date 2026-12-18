@@ -61,7 +61,8 @@ async function run() {
       const w = await frame('../09-project-planner/'); await sleep(300);
       click($(w, 'btn-new')); $(w, 'n-name').value = 'Checkout app'; $(w, 'n-brief').value = 'Build a mobile app checkout with saved cards'; click($(w, 'n-go')); await sleep(400);
       const kpis = w.document.querySelectorAll('#kpis .kpi').length, risks = w.document.querySelectorAll('#risks li').length;
-      const out = [`kpis ${kpis}`, `status "${$(w, 'p-status').textContent}"`, `dates ${$(w, 'p-dates').textContent}`, `risks ${risks}`];
+      const rtxt = $(w, 'risks').textContent, keyRisk = /Key person unavailable/.test(rtxt), crLine = /change requests go through the lead/.test(rtxt);
+      const out = [`kpis ${kpis}`, `status "${$(w, 'p-status').textContent}"`, `dates ${$(w, 'p-dates').textContent}`, `risks ${risks} (key person ${keyRisk}, change requests ${crLine})`];
       for (const t of ['plan', 'gantt', 'board', 'people', 'whatif', 'report', 'overview']) { click(w.document.querySelector(`#tabs [data-tab=${t}]`)); await sleep(150); }
       click(w.document.querySelector('#tabs [data-tab=gantt]')); await sleep(100); out.push('gantt rects ' + w.document.querySelectorAll('#gantt rect').length);
       click(w.document.querySelector('#tabs [data-tab=whatif]')); await sleep(100); click($(w, 'w-run')); await sleep(100); out.push('whatif: ' + $(w, 'w-out').textContent.slice(0, 80));
@@ -70,7 +71,7 @@ async function run() {
       click(w.document.querySelector('#tabs [data-tab=plan]')); await sleep(100);
       const dur = w.document.querySelector('#plan-table input[data-f=duration]'); dur.value = 9; dur.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(100);
       click(w.document.querySelector('#tabs [data-tab=whatif]')); await sleep(100); out.push('baseline drift: ' + $(w, 'baseline-diff').textContent.slice(0, 70));
-      log('planner', kpis === 5, out.join('; ')); errs(w, 'planner');
+      log('planner', kpis === 5 && keyRisk && crLine, out.join('; ')); errs(w, 'planner');
     },
     async freebuy() {
       const w = await frame('../08-freebuy/'); await sleep(400);
@@ -84,6 +85,34 @@ async function run() {
       const owned = w.document.querySelectorAll('#owned .item').length;
       click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(100);
       log('freebuy', owned === 1 && /verified/.test($(w, 'ledger-ok').textContent), `balance ${b0} -> claim ${b1} -> ${$(w, 'balance').textContent}, owned ${owned}, ${$(w, 'ledger-ok').textContent}, price log rows ${w.document.querySelectorAll('#pricelog tr').length}`); errs(w, 'freebuy');
+    },
+    async freebuytamper() {
+      // edit saved coins by hand: the chain check must catch it on the next load and freeze the wallet
+      const s = JSON.parse(localStorage.getItem('freebuy.v2')); s.ledger[0].amount = 99999; localStorage.setItem('freebuy.v2', JSON.stringify(s));
+      const w = await frame('../08-freebuy/'); await sleep(500);
+      click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(300);
+      const pill = $(w, 'ledger-ok').textContent;
+      click(w.document.querySelector('#tabs [data-tab=earn]')); await sleep(100); const before = $(w, 'balance').textContent; click($(w, 'btn-claim')); await sleep(200);
+      const toastTxt = [...w.document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ');
+      log('freebuytamper', /Broken at entry 0/.test(pill) && /frozen/i.test(toastTxt) && $(w, 'balance').textContent === before, `pill "${pill}", balance stays ${before}, toast: ${toastTxt.slice(0, 90)}`); errs(w, 'freebuytamper');
+    },
+    async restored() {
+      // items from the original artifacts that the first rebuild dropped
+      const out = [], ok = [];
+      let w = await frame('../03-notch-prompter/'); await sleep(300);
+      const fams = [...$(w, 'family').options].map(o => o.text).join('/'); $(w, 'family').value = 'georgia'; $(w, 'family').dispatchEvent(new w.Event('change'));
+      const ff = w.getComputedStyle(w.document.querySelector('.notch .script')).fontFamily;
+      ok.push(/Georgia/.test(fams) && /Consolas/.test(fams) && /Georgia/.test(ff) && !!$(w, 'btn-replace')); out.push(`notch fonts ${fams}, applied ${ff.split(',')[0]}, replace button ${!!$(w, 'btn-replace')}`);
+      w = await frame('../11-lyric-lab/'); await sleep(200);
+      ok.push($(w, 'btn-rewrite').textContent.trim() === 'Rewrite it'); out.push(`lyric "${$(w, 'btn-rewrite').textContent.trim()}"`);
+      w = await frame('../12-reel-idea-lab/'); await sleep(200);
+      const disc = (w.document.querySelector('.disclaimer') || {}).textContent || ''; ok.push(/Nobody can promise virality/.test(disc)); out.push('reel disclaimer ' + /virality/.test(disc));
+      w = await frame('../10-footed/'); await sleep(200);
+      const gate = (w.document.querySelector('.gate') || {}).textContent || ''; ok.push(gate === 'Verified billionaires only'); out.push(`footed gate "${gate}"`);
+      w = await frame('../06-puff-tracker/'); await sleep(300);
+      $(w, 'setup-count').value = 600; $(w, 'setup-budget').value = 10; click($(w, 'setup-go')); click($(w, 'puff')); click($(w, 'puff')); await sleep(100);
+      const avg = $(w, 'avg-day') && $(w, 'avg-day').parentElement.textContent.trim(); ok.push(/avg \/ day/.test(avg || '')); out.push(`puff "${avg}"`);
+      log('restored', ok.every(Boolean), out.join('; '));
     },
     async footed() {
       const w = await frame('../10-footed/'); await sleep(300);
@@ -104,6 +133,7 @@ async function run() {
       log('notch', /translateY\(-\d/.test(tr) && pts > 2, `scrolled: ${tr}; points ${pts}; words now ${$(w, 'words').textContent}`); errs(w, 'notch');
     },
     async closetly() {
+      localStorage.setItem('closetly.cutmode', 'fast'); // the smart (ML) path has its own test: closetsmart
       const w = await frame('../04-closetly/'); await sleep(1200);
       for (const [name, color, cat] of [['shirt.png', '#2255cc', 'Tops'], ['jeans.png', '#223344', 'Bottoms'], ['shoes.png', '#eeeeee', 'Shoes']]) {
         click($(w, 'btn-add')); await sleep(100);
@@ -122,6 +152,28 @@ async function run() {
       setFiles(w, $(w, 'shop-file'), [await canvasFile(w, 'new.png', '#cc3333', '#ffffff')]); await sleep(1000);
       click(w.document.querySelector('#tabs [data-tab=stats]')); await sleep(200);
       log('closetly', n === 3 && sug >= 2 && layers === 1, `items ${n} colours ${colors}; today slots ${sug}; avatar layers ${layers}; shop: ${$(w, 'shop-result').textContent.trim().slice(0, 80)}; weather: ${$(w, 'weather').textContent.slice(0, 50)}`); errs(w, 'closetly');
+    },
+    async closetsmart() {
+      // a garment shape on a busy striped background: flood fill cannot separate it, the ML model should
+      const w = await frame('../04-closetly/'); await sleep(800);
+      const c = w.document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+      for (let i = 0; i < 64; i++) { g.fillStyle = ['#d9c7a3', '#7a5c3e', '#c94f4f', '#3f6f8f'][i % 4]; g.fillRect(i * 8, 0, 8, 512); }
+      g.fillStyle = '#1d3d8f'; g.beginPath(); g.moveTo(150, 110); g.lineTo(210, 90); g.quadraticCurveTo(256, 130, 302, 90); g.lineTo(362, 110); g.lineTo(410, 190); g.lineTo(360, 215); g.lineTo(345, 190);
+      g.lineTo(345, 430); g.lineTo(167, 430); g.lineTo(167, 190); g.lineTo(152, 215); g.lineTo(102, 190); g.closePath(); g.fill();
+      const bmp = await w.createImageBitmap(c);
+      const alphaAt = (r, fx, fy) => r.canvas.getContext('2d').getImageData(Math.floor(r.canvas.width * fx), Math.floor(r.canvas.height * fy), 1, 1).data[3];
+      const fast = await w.Vision.cutout(bmp, 32);
+      const t0 = performance.now(); let smart, err = '';
+      try { smart = await w.Vision.smartCutout(bmp); } catch (e) { err = e.message; }
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      if (!smart) return log('closetsmart', false, 'smart cutout failed: ' + err);
+      // after the crop, the shirt fills the box: centre should be opaque, the top corners (beside the collar) transparent
+      const sc = alphaAt(smart, .5, .5), scorner = alphaAt(smart, .04, .04), fcorner = alphaAt(fast, .04, .04);
+      // the strong signal: every colour left after the cut is the shirt's blue, none of the stripes
+      const blue = h => { const n = parseInt(h.slice(1), 16), r = n >> 16, gg = (n >> 8) & 255, b = n & 255; return b > r + 60 && b > gg + 40; };
+      const kept = smart.colors.length && smart.colors.every(blue);
+      log('closetsmart', smart.method === 'smart' && kept && sc > 100 && scorner < 40, `smart: ${smart.canvas.width}x${smart.canvas.height}, colours left ${smart.colors.join(' ')}, centre alpha ${sc}, corner alpha ${scorner}, ${secs}s (first run includes model download); fast on same photo: ${fast.canvas.width}x${fast.canvas.height} (full photo = removal failed), colours ${fast.colors.join(' ')}`);
+      errs(w, 'closetsmart');
     },
     async reel() {
       const w = await frame('../12-reel-idea-lab/'); await sleep(300);
@@ -154,9 +206,11 @@ async function run() {
       click($(w, 'btn-apply')); await sleep(2500);
       const list = async (d, p = '') => { let out = []; for await (const [n, h] of d.entries()) out = out.concat(h.kind === 'directory' ? await list(h, p + n + '/') : [p + n]); return out; };
       const after = (await list(root)).sort();
+      const statTxt = $(w, 'stats').textContent, fc = (statTxt.match(/Folders created \(last run\)(\d+)/) || [])[1];
       click($(w, 'btn-undo')); await sleep(2500);
       const undone = (await list(root)).filter(p => !p.endsWith('.json')).sort();
-      log('sorter', moves === 4 && groups === 1 && after.includes('_duplicates/copy of photo.png') && undone.includes('IMG_20230514_101010.png'), `moves ${moves}, dup groups ${groups}; plan: ${plan}; after: ${after.join(', ')}; after undo: ${undone.join(', ')}`); errs(w, 'sorter');
+      const dirsLeft = []; for await (const [n, h] of root.entries()) if (h.kind === 'directory') dirsLeft.push(n);
+      log('sorter', moves === 4 && groups === 1 && fc === '7' && after.includes('_duplicates/copy of photo.png') && undone.includes('IMG_20230514_101010.png') && dirsLeft.join() === 'old', `moves ${moves}, dup groups ${groups}, folders created ${fc}; plan: ${plan}; after: ${after.join(', ')}; after undo: ${undone.join(', ')}; folders left after undo: ${dirsLeft.join(', ')}`); errs(w, 'sorter');
     },
     async bloom() {
       const w = await frame('../05-bloom/'); await sleep(2500);

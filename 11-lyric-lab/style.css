@@ -1,4 +1,4 @@
-:root { --bg: #120f17; --panel: #1a1522; --panel-2: #231c2e; --line: #33293f; --accent: #ff7ab6; --accent-ink: #2a0718; }
+:root { --bg: #1a0c17; --panel: #26111f; --panel-2: #33182a; --line: #4c2342; --accent: #ff6fae; --accent-ink: #2a0718; }
 .layout { display: grid; grid-template-columns: 380px 1fr; gap: 1.2rem; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 .row.two > * { flex: 1; min-width: 140px; }

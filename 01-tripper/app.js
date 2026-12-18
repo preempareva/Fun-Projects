@@ -1,14 +1,18 @@
-/* Tripper preview: OpenStreetMap + OSRM routing on the "phone", mirrored to a round navigation pod. */
+/* Tripper preview: OpenStreetMap + a configurable routing engine (OSRM, Valhalla, GraphHopper) on the
+ * "phone", mirrored to a round navigation pod. */
 (function () {
   const $ = id => document.getElementById(id);
   const { toast, esc, download } = window.FP;
-  const G = window.Geo;
-  const LOGS = 'tripper.logs';
+  const G = window.Geo, R = window.Routing;
+  const LOGS = 'tripper.logs', CFG = 'tripper.routing';
   const OSM = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-  const ATTR = '&copy; OpenStreetMap contributors';
+  const ENGINE_CREDIT = { osrm: '<a href="https://project-osrm.org">OSRM</a>', valhalla: '<a href="https://github.com/valhalla/valhalla">Valhalla</a>', graphhopper: '<a href="https://www.graphhopper.com">GraphHopper</a>' };
+  let cfg = Object.assign({}, R.DEFAULTS, JSON.parse(localStorage.getItem(CFG) || '{}'));
+  const attr = () => `&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Search: Nominatim · Routes: ${ENGINE_CREDIT[cfg.engine] || 'OSRM'}`;
+  const geocoder = R.makeGeocoder({ storage: localStorage });
 
   const map = L.map('map', { zoomControl: false }).setView([18.5204, 73.8567], 13);
-  L.tileLayer(OSM, { maxZoom: 19, attribution: ATTR }).addTo(map);
+  L.tileLayer(OSM, { maxZoom: 19, attribution: attr() }).addTo(map);
   const podmap = L.map('podmap', { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false }).setView([18.5204, 73.8567], 16);
   L.tileLayer(OSM, { maxZoom: 19 }).addTo(podmap);
   const meIcon = L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
@@ -21,16 +25,21 @@
     gpsFix = [p.coords.latitude, p.coords.longitude]; $('from').value = 'My location'; map.setView(gpsFix, 15); me.setLatLng(gpsFix);
   }, e => toast('GPS unavailable: ' + e.message), { enableHighAccuracy: true, timeout: 10000 });
 
-  async function geocode(q) {
-    const near = map.getCenter();
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}&viewbox=${near.lng - 1},${near.lat + 1},${near.lng + 1},${near.lat - 1}`;
-    const r = await (await fetch(url, { headers: { 'Accept-Language': navigator.language } })).json();
-    if (!r.length) throw new Error('Place not found: ' + q);
-    return [+r[0].lat, +r[0].lon, r[0].display_name];
-  }
+  // Nominatim: the geocoder spaces requests 1 s apart and caches answers, so repeat searches cost nothing.
+  function geocode(q) { const c = map.getCenter(); return geocoder.search(q, [c.lat, c.lng], navigator.language); }
 
   /* ---------- routing ---------- */
+  function showEngine() {
+    $('r-engine').textContent = R.describeEngine(cfg);
+    $('r-engine').classList.toggle('demo', cfg.engine === 'osrm' && cfg.osrmUrl.replace(/\/$/, '') === R.PUBLIC.osrm);
+    const a = attr();
+    if (a !== shownAttr) { map.attributionControl.removeAttribution(shownAttr); map.attributionControl.addAttribution(a); shownAttr = a; }
+  }
+  let shownAttr = attr();
+  let planning = false, planTimer = 0;
   async function plan() {
+    if (planning) return; // one search at a time: keeps us inside Nominatim's 1 request per second
+    planning = true; $('btn-route').disabled = true;
     try {
       $('r-summary').textContent = 'Routing...';
       let from;
@@ -40,18 +49,14 @@
       const to = await geocode($('to').value.trim() || 'Shaniwar Wada, Pune');
       await routeBetween(from, to.slice(0, 2), to[2]);
     } catch (e) { $('r-summary').textContent = e.message; }
+    finally { planning = false; $('btn-route').disabled = false; }
   }
+  const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(plan, 350); };
   async function routeBetween(from, to, label) {
-    const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson&steps=true`;
-    const d = await (await fetch(url)).json();
-    if (d.code !== 'Ok' || !d.routes.length) throw new Error('No route found');
-    const r = d.routes[0];
-    const line = r.geometry.coordinates.map(c => [c[1], c[0]]);
+    const r = await R.route(cfg, from, to, { lang: navigator.language });
+    const line = r.line;
     const cum = G.cumulative(line);
-    const steps = r.legs[0].steps.map(s => {
-      const loc = [s.maneuver.location[1], s.maneuver.location[0]];
-      return { type: s.maneuver.type, mod: s.maneuver.modifier || '', exit: s.maneuver.exit, name: s.name || s.ref || '', at: G.project(line, cum, loc).d, dist: s.distance };
-    });
+    const steps = r.steps.map(s => Object.assign({}, s, { at: G.project(line, cum, s.loc).d }));
     route = { line, cum, total: cum[cum.length - 1], duration: r.duration, steps, label: label || '' };
     if (routeLayer) map.removeLayer(routeLayer); if (podRoute) podmap.removeLayer(podRoute);
     routeLayer = L.polyline(line, { color: '#ff9f1c', weight: 6, opacity: 0.9 }).addTo(map);
@@ -63,8 +68,28 @@
     $('btn-ride').disabled = false;
     updateNav(0);
   }
-  $('btn-route').onclick = plan;
-  $('to').addEventListener('keydown', e => { if (e.key === 'Enter') plan(); });
+  $('btn-route').onclick = planSoon;
+  $('to').addEventListener('keydown', e => { if (e.key === 'Enter') planSoon(); });
+
+  /* ---------- routing settings ---------- */
+  const F = ['engine', 'osrmUrl', 'valhallaUrl', 'ghUrl', 'ghKey', 'ghProfile', 'vehicle', 'avoidMotorways'];
+  function syncCfgForm() {
+    const e = $('c-engine').value;
+    document.querySelectorAll('#dlg-routing [data-for]').forEach(s => s.classList.toggle('hidden', s.dataset.for !== e));
+  }
+  $('btn-routing').onclick = () => {
+    F.forEach(k => { const el = $('c-' + k); if (el.type === 'checkbox') el.checked = !!cfg[k]; else el.value = cfg[k]; });
+    syncCfgForm(); $('dlg-routing').showModal();
+  };
+  $('c-engine').onchange = syncCfgForm;
+  $('c-cancel').onclick = () => $('dlg-routing').close();
+  $('c-reset').onclick = () => { cfg = Object.assign({}, R.DEFAULTS); F.forEach(k => { const el = $('c-' + k); if (el.type === 'checkbox') el.checked = !!cfg[k]; else el.value = cfg[k]; }); syncCfgForm(); };
+  $('c-save').onclick = () => {
+    F.forEach(k => { const el = $('c-' + k); cfg[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); });
+    localStorage.setItem(CFG, JSON.stringify(cfg)); $('dlg-routing').close(); showEngine();
+    if (route && !ride) routeBetween(route.line[0], route.line[route.line.length - 1], route.label).catch(e => { $('r-summary').textContent = e.message; });
+  };
+  showEngine();
 
   function describe(s) {
     const road = s.name ? ' onto ' + s.name : '';

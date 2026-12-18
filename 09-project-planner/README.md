@@ -2,22 +2,40 @@
 
 Describe a project in one line, add your team, and get a realistic schedule: tasks, dependencies, a critical path and a deadline check. It takes part-time people, leave and holidays into account.
 
+## Status
+Tags are explained in [the root README](../README.md#status-tags).
+
+| Feature | Status |
+|---|---|
+| Scheduler: critical path, slack, milestones, working days, holidays, part-time, leave, cycles, slips, overloads | BUILT+TESTED (unit) |
+| Plan from a template; every tab; what-if; baseline drift | BUILT+TESTED (smoke) |
+| Risks, including "Key person unavailable" and the change-request rule | BUILT+TESTED (smoke) |
+| Plan from AI | BUILT (needs Ollama or Claude) |
+| Drag-and-drop board, CSV/JSON export, import, print report | BUILT |
+
 ## Features
 - **Generate a plan**: from templates (software, marketing, event, general) sized S to XL, or with AI. Tasks go to the least-loaded person on the matching team.
 - **Scheduler**:
   - Uses working days, with dependencies, a forward and backward pass, slack and the critical path.
-  - Part-time people and leave stretch the task durations.
+  - Part-time people and leave stretch task durations.
   - Holidays are skipped.
-- **Overview**: project status against the deadline, milestones, risks, team load (with a one-click rebalance), and what is due next.
-- **Plan**: an editable table. Dependencies are written as task numbers, for example `2, 5`.
-- **Gantt**: dependency arrows, today and deadline lines, the baseline shown as ghost bars, and zoom.
+- **Risks** (on the Overview tab and in the report):
+  - Deadline overrun or a thin buffer.
+  - Overdue tasks.
+  - Overloaded people.
+  - **Key person unavailable**: whoever carries the most critical-path work, with a nudge to name a backup.
+  - Leave that clashes with critical tasks.
+  - Tasks with no owner.
+  - Circular dependencies.
+  - A standing scope-creep rule: **change requests go through the lead**, and the date impact is checked in What-if first.
+- **Gantt** chart with dependency arrows, today and deadline lines, the baseline shown as ghost bars, and zoom.
 - **Board**: a drag-and-drop kanban with person and team filters.
 - **People**:
   - Enter each person as "Name, Team, days/week".
   - Leave ranges are written as `2027-01-05..2027-01-09; ...`.
   - A weekly load heatmap and a "my tasks" view.
-- **What-if**: see how far the end date moves if a task slips by N days, then apply the change. Save a baseline and compare drift.
-- **Report**: a printable summary, or plain text to copy. Export JSON or CSV, and import JSON.
+- **What-if**: see how far the end date moves if a task slips, then apply the change. Save a baseline and compare drift.
+- **Report**: a printable summary, or plain text to copy.
 
 ## Run
 Serve the repo root (`serve.cmd`), then open `/09-project-planner/`, or open `index.html` directly. `schedule.js` also works in Node (`require('./schedule.js')`).

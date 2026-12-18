@@ -2,18 +2,26 @@
 
 An offline puff counter you can install. Your data stays on your device.
 
+## Status
+Tags are explained in [the root README](../README.md#status-tags).
+
+| Feature | Status |
+|---|---|
+| Countdown per device, undo, budget warning, avg / day | BUILT+TESTED (smoke) |
+| Taper mode, streak, run-out projection, charts, history | BUILT |
+| Vibration and system notifications | BUILT (needs permission on a real phone) |
+| Export / import, offline PWA, "Log a puff" app shortcut | BUILT |
+
 ## Features
 - **Countdown per device**: set the starting puffs, tap `+1 puff`, and see how many are left, with a progress bar. When you start a new device the counter resets and your history is kept.
-- **Undo** of the last puff. Press `Space` to log a puff on desktop.
-- **Daily budget** with an amber warning at 80% and a red one at 100%. Optional vibration and a system notification.
+- **Today / avg / day / budget left** at a glance under the counter. **Undo** removes the last puff, and `Space` logs a puff on desktop.
+- **Daily budget** with an amber warning at 80% and a red one at 100%, plus optional vibration and a system notification.
 - **Taper mode**: the budget drops by a set amount each week until it reaches your goal.
 - **Streak** of full days under budget.
 - **Stats**: 7-day average, a projected date the device runs out, and the longest gap between puffs today.
 - **Charts**: the last 7 days against your budget line, an hour-of-day heatmap over 14 days, and 30 days of history.
-- **Export / import JSON** to move to another phone. Erase everything with one confirmation.
+- **Export / import JSON** to move to another phone.
 - **Installable PWA** that works offline. Long-press the app icon and choose "Log a puff" to log one with a single tap (`?action=puff`).
 
 ## Run
-Serve the repo root over http so the service worker can install (`serve.cmd` in the repo root), then open `/06-puff-tracker/`. On a phone, open it and choose **Add to Home Screen**.
-
-Opening `index.html` directly also works, but offline install needs http(s).
+Serve the repo root over http so the service worker can install (`serve.cmd`), then open `/06-puff-tracker/`. On a phone, choose **Add to Home Screen**.

@@ -159,6 +159,7 @@
         </section>
         <section data-for="claude">
           <label>Anthropic API key</label><input data-k="claudeKey" type="password" placeholder="sk-ant-...">
+          <small style="color:var(--warn)">The key stays in this browser only. Never commit it or paste it into a shared file. Use a separate key with a low spend limit, and revoke it if this device is shared.</small>
           <label>Model</label><input data-k="claudeModel">
         </section>
         <p class="muted" data-out style="min-height:1.5em"></p>

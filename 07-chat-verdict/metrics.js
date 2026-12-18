@@ -148,5 +148,6 @@
     return 'Running on fumes';
   }
 
-  window.ChatMetrics = { people, compute, findings, fmtDur, verdictLabel };
+  const api = { people, compute, findings, fmtDur, verdictLabel };
+  if (typeof module === 'object' && module.exports) module.exports = api; else window.ChatMetrics = api;
 })();

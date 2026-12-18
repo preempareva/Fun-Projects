@@ -1,4 +1,4 @@
-:root { --bg: #0f1216; --panel: #161a20; --panel-2: #1d232b; --line: #2a313b; --accent: #5b9dff; --accent-ink: #04122b; --crit: #ff6b6b; }
+:root { --bg: #14100a; --panel: #1d1810; --panel-2: #272015; --line: #3b301f; --accent: #f5a524; --accent-ink: #2a1a00; --crit: #ff6b6b; }
 .wrap.wide { max-width: 1400px; }
 #project > section > * + * { margin-top: 1rem; }
 .status-row { margin-bottom: .8rem; }
@@ -33,7 +33,7 @@ table.plan tr.ms-row input.title { font-style: italic; }
 .gantt-wrap svg .lbl { fill: var(--text); font-size: 12px; }
 .board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: .8rem; overflow-x: auto; }
 .col { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; min-height: 300px; }
-.col.over { border-color: var(--accent); background: #18202b; }
+.col.over { border-color: var(--accent); background: #2a2112; }
 .col h3 { display: flex; justify-content: space-between; font-size: .9rem; color: var(--muted); }
 .kcard { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: .55rem .65rem; margin-bottom: .5rem; cursor: grab; }
 .kcard.crit { border-left: 3px solid var(--crit); }

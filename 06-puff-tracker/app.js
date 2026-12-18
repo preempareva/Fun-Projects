@@ -129,7 +129,7 @@
     } else warn.classList.add('hidden');
 
     const a = avg7();
-    $('avg7').textContent = a.toFixed(a < 10 ? 1 : 0);
+    $('avg7').textContent = $('avg-day').textContent = a.toFixed(a < 10 ? 1 : 0);
     $('streak').textContent = b ? streak() : '-';
     if (a > 0 && left > 0) {
       const days = left / a; const when = new Date(Date.now() + days * DAY);
