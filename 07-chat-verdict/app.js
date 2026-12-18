@@ -1,0 +1,201 @@
+/* Chat Verdict app wiring. */
+(function () {
+  const $ = id => document.getElementById(id);
+  const { toast, esc, download } = window.FP;
+  const P = window.ChatParse, MX = window.ChatMetrics;
+  let msgs = [], M = null, meName = null;
+  AI.mountSettings(() => { $('ai-who').textContent = AI.providerLabel; });
+
+  function show(step) {
+    ['step-upload', 'step-who', 'step-result'].forEach(id => $(id).classList.toggle('hidden', id !== step));
+    $('btn-restart').classList.toggle('hidden', step === 'step-upload');
+  }
+
+  /* ---------- load ---------- */
+  async function loadFile(file) {
+    try {
+      const text = await P.readFile(file);
+      ingest(text);
+    } catch (e) { toast('Could not read that file: ' + e.message, 5000); }
+  }
+  function ingest(text) {
+    const res = P.parse(text);
+    msgs = res.msgs.filter(m => !m.deleted);
+    if (msgs.length < 20) return toast('Found only ' + msgs.length + ' messages. Is this a WhatsApp or iMessage export?', 6000);
+    const people = MX.people(msgs);
+    const first = new Date(msgs[0].t).toLocaleDateString(), last = new Date(msgs[msgs.length - 1].t).toLocaleDateString();
+    $('who-meta').textContent = `${res.format} export: ${msgs.length.toLocaleString()} messages from ${first} to ${last}, ${people.length} people.`;
+    $('who-buttons').innerHTML = people.slice(0, 12).map(p => `<button data-who="${esc(p.name)}">${esc(p.name)} <small class="muted">${p.n}</small></button>`).join('');
+    show('step-who');
+  }
+  $('who-buttons').onclick = e => { const b = e.target.closest('button'); if (!b) return; meName = b.dataset.who; analyse(); };
+
+  const drop = $('drop');
+  $('file').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); };
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+  $('btn-restart').onclick = () => { msgs = []; M = null; $('file').value = ''; show('step-upload'); };
+  $('btn-sample').onclick = () => ingest(sampleChat());
+
+  /* ---------- analyse + render ---------- */
+  function analyse() {
+    M = MX.compute(msgs, meName);
+    const { findings, steps } = MX.findings(M);
+    show('step-result');
+    $('overall').textContent = M.overall;
+    $('overall-label').textContent = MX.verdictLabel(M.overall);
+    $('overall-meta').textContent = `${M.total.toLocaleString()} messages, ${M.sessions} conversations, ${M.spanDays} days`;
+    $('scores').innerHTML = M.scores.map(s => `<div class="score-row"><div>${s.name}<small>${s.hint}</small></div>
+      <div class="bar"><div style="width:0;background:${color(s.score)}" data-w="${s.score}"></div></div><b>${s.score}</b></div>`).join('');
+    requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(d => { d.style.width = d.dataset.w + '%'; }));
+    $('findings').innerHTML = findings.map(f => `<li>${esc(f)}</li>`).join('');
+    $('steps').innerHTML = steps.map(f => `<li>${esc(f)}</li>`).join('');
+    chartMonths(); chartReply(); chartHours(); table();
+    $('ai-who').textContent = AI.providerLabel;
+    $('ai-out').className = 'muted';
+    $('ai-out').textContent = 'Optional. Sends your scores plus about 220 messages, with names replaced, to the AI chosen with the gear button (bottom right).';
+  }
+  const color = s => s >= 70 ? 'var(--good)' : s >= 45 ? 'var(--warn)' : 'var(--bad)';
+
+  function chartMonths() {
+    const ks = M.mkeys.slice(-24), W = 900, H = 240, pad = 24;
+    const max = Math.max(1, ...ks.map(k => M.months[k].me + M.months[k].them));
+    const bw = (W - 10) / Math.max(1, ks.length);
+    $('chart-months').innerHTML = ks.map((k, i) => {
+      const m = M.months[k], x = 5 + i * bw, w = bw * 0.7;
+      const hMe = m.me / max * (H - pad - 10), hTh = m.them / max * (H - pad - 10);
+      return `<rect x="${x}" y="${H - pad - hMe - hTh}" width="${w}" height="${hTh}" fill="var(--them)" rx="2"><title>${k}: them ${m.them}</title></rect>
+        <rect x="${x}" y="${H - pad - hMe}" width="${w}" height="${hMe}" fill="var(--me)" rx="2"><title>${k}: you ${m.me}</title></rect>
+        ${ks.length <= 14 || i % 2 === 0 ? `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${k.slice(2)}</text>` : ''}`;
+    }).join('');
+  }
+  function line(points, color) { return `<polyline fill="none" stroke="${color}" stroke-width="2.5" points="${points.map(p => p.join(',')).join(' ')}"/>` + points.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color}"/>`).join(''); }
+  function med(a) { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }
+  function chartReply() {
+    const ks = M.mkeys.slice(-12), W = 440, H = 200, pad = 22;
+    const vals = ks.map(k => [med(M.months[k].rme), med(M.months[k].rthem)]);
+    const lg = v => v == null ? null : Math.log10(Math.max(1, v / 60e3) + 1);
+    const max = Math.max(0.5, ...vals.flat().map(lg).filter(v => v != null));
+    const x = i => 15 + i * (W - 30) / Math.max(1, ks.length - 1);
+    const y = v => H - pad - lg(v) / max * (H - pad - 12);
+    const pts = side => vals.map((v, i) => v[side] == null ? null : [x(i), y(v[side])]).filter(Boolean);
+    $('chart-reply').innerHTML = line(pts(0), 'var(--me)') + line(pts(1), 'var(--them)') +
+      ks.map((k, i) => i % 2 === 0 ? `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${k.slice(2)}</text>` : '').join('');
+  }
+  function chartHours() {
+    const W = 440, H = 200, pad = 20, max = Math.max(1, ...M.hours.me.map((v, i) => v + M.hours.them[i]));
+    const bw = (W - 10) / 24;
+    $('chart-hours').innerHTML = M.hours.me.map((v, i) => {
+      const t = M.hours.them[i], h1 = v / max * (H - pad - 8), h2 = t / max * (H - pad - 8);
+      return `<rect x="${5 + i * bw}" y="${H - pad - h1 - h2}" width="${bw * 0.8}" height="${h2}" fill="var(--them)"/><rect x="${5 + i * bw}" y="${H - pad - h1}" width="${bw * 0.8}" height="${h1}" fill="var(--me)"/>` +
+        (i % 6 === 0 ? `<text x="${5 + i * bw}" y="${H - 5}">${i}:00</text>` : '');
+    }).join('');
+  }
+  function table() {
+    const r = M.r;
+    const row = (label, a, b) => `<tr><td>${label}</td><td>${a}</td><td>${b}</td></tr>`;
+    const avg = s => s.msgs ? (s.words / s.msgs).toFixed(1) : '0';
+    $('cmp').innerHTML = `<tr><th></th><th style="color:var(--me)">You</th><th style="color:var(--them)">Them</th></tr>` +
+      row('Messages', r.me.msgs.toLocaleString(), r.them.msgs.toLocaleString()) +
+      row('Words per message', avg(r.me), avg(r.them)) +
+      row('Conversations started', r.me.starts, r.them.starts) +
+      row('Last word (conversation enders)', r.me.ends, r.them.ends) +
+      row('Median reply time', MX.fmtDur(r.me.medianReply), MX.fmtDur(r.them.medianReply)) +
+      row('Double texts', r.me.doubles, r.them.doubles) +
+      row('Questions asked', r.me.questions, r.them.questions) +
+      row('Warm words and laughs', r.me.warm, r.them.warm) +
+      row('Emoji', r.me.emoji, r.them.emoji) +
+      row('Apologies', r.me.sorry, r.them.sorry) +
+      row('Media sent', r.me.media, r.them.media) +
+      row('Late night (00:00 to 05:00)', r.me.late, r.them.late);
+  }
+
+  /* ---------- AI read ---------- */
+  function sample() {
+    const textMsgs = msgs.filter(m => !m.media && m.text.length > 1);
+    const recent = textMsgs.slice(-150);
+    const older = textMsgs.slice(0, -150);
+    const step = Math.max(1, Math.floor(older.length / 70));
+    const picked = older.filter((_, i) => i % step === 0).slice(-70).concat(recent);
+    const others = new Set(msgs.map(m => m.who).filter(w => w !== meName));
+    const scrub = t => { let s = t; [meName, ...others].forEach(n => { const first = n.split(' ')[0]; if (first.length > 2) s = s.split(first).join(n === meName ? 'You' : 'Them'); }); return s; };
+    return picked.map(m => `[${new Date(m.t).toISOString().slice(0, 16).replace('T', ' ')}] ${m.who === meName ? 'You' : 'Them'}: ${scrub(m.text).slice(0, 300)}`).join('\n');
+  }
+  $('btn-ai').onclick = async () => {
+    if (!AI.enabled) return toast('AI is off. Turn it on with the gear button (bottom right).');
+    const out = $('ai-out'); out.className = 'muted'; out.textContent = 'Reading with ' + AI.providerLabel + '...';
+    $('btn-ai').disabled = true;
+    try {
+      const { findings, steps } = MX.findings(M);
+      const prompt = `Here are measured patterns from a chat between "You" (the person asking) and "Them":
+Scores (0-100): ${M.scores.map(s => s.name + ' ' + s.score).join(', ')}. Overall ${M.overall}.
+Findings: ${findings.join(' ')}
+Suggested steps so far: ${steps.join(' ')}
+
+A sample of about 220 messages follows, oldest first. Names are replaced.
+${sample()}
+
+Write an honest, kind read of this dynamic in under 250 words, in plain English:
+1. What the patterns and the tone of the messages suggest (cite specific measured numbers or quoted moments).
+2. One thing You are doing well, one thing to change.
+3. Two specific next steps.
+Do not diagnose anyone. Do not claim certainty about feelings. Say if the sample is too small to judge.`;
+      const text = await AI.chat({ system: 'You are a thoughtful, direct friend who is good at reading conversations. You are not a therapist and never present yourself as one.', prompt, maxTokens: 700, temperature: 0.6 });
+      out.className = 'done'; out.textContent = text.trim();
+    } catch (e) { out.textContent = 'AI read failed: ' + e.message; }
+    finally { $('btn-ai').disabled = false; }
+  };
+
+  /* ---------- share card ---------- */
+  $('btn-card').onclick = () => {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 1080, 1350); grad.addColorStop(0, '#151a22'); grad.addColorStop(1, '#2a1d0c');
+    g.fillStyle = grad; g.fillRect(0, 0, 1080, 1350);
+    g.fillStyle = '#ffb347'; g.font = '800 64px Segoe UI, sans-serif'; g.fillText('Chat Verdict', 80, 150);
+    const others = [...new Set(msgs.map(m => m.who).filter(w => w !== meName))];
+    g.fillStyle = '#9aa3b2'; g.font = '36px Segoe UI, sans-serif';
+    g.fillText($('card-names').checked ? meName.split(' ')[0] + ' & ' + (others.length > 1 ? 'the group' : (others[0] || '').split(' ')[0]) : 'Our chat, by the numbers', 80, 210);
+    g.fillStyle = '#ffb347'; g.font = '800 220px Segoe UI, sans-serif'; g.fillText(String(M.overall), 80, 470);
+    g.fillStyle = '#e8eaf0'; g.font = '700 52px Segoe UI, sans-serif'; g.fillText(MX.verdictLabel(M.overall), 80, 560);
+    M.scores.forEach((s, i) => {
+      const y = 680 + i * 110;
+      g.fillStyle = '#e8eaf0'; g.font = '600 40px Segoe UI, sans-serif'; g.fillText(s.name, 80, y);
+      g.fillStyle = '#1c2330'; g.fillRect(80, y + 22, 820, 26);
+      g.fillStyle = s.score >= 70 ? '#3ecf8e' : s.score >= 45 ? '#f5b041' : '#ff6b6b'; g.fillRect(80, y + 22, 820 * s.score / 100, 26);
+      g.fillStyle = '#e8eaf0'; g.font = '700 40px Segoe UI, sans-serif'; g.fillText(String(s.score), 930, y + 46);
+    });
+    g.fillStyle = '#9aa3b2'; g.font = '28px Segoe UI, sans-serif';
+    g.fillText(`${M.total.toLocaleString()} messages over ${M.spanDays} days. No message text included.`, 80, 1280);
+    c.toBlob(b => download('chat-verdict.png', b), 'image/png');
+  };
+  $('btn-print').onclick = () => window.print();
+
+  /* ---------- made-up sample chat (exercises the real parser) ---------- */
+  function sampleChat() {
+    const lines = [];
+    const you = ['hey! how was the interview?', 'lol same', 'miss you, when are you free this week?', 'sorry, was in a meeting', 'did you see the match??', 'haha that is so you', 'okay goodnight ❤️', 'coffee tomorrow?', 'proud of you btw', 'just landed', 'what are you up to?', 'ugh traffic'];
+    const them = ['it went well I think!', 'hahaha', 'thursday works', 'no worries', 'yesss what a finish', 'shut up 😂', 'night!', 'sure, 10?', 'thank you, means a lot', 'nice, safe travels', 'nothing much, you?', 'classic'];
+    let t = new Date(2026, 6, 1, 9, 0).getTime();
+    let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const pad = n => String(n).padStart(2, '0');
+    const fmt = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    lines.push(fmt(new Date(t)) + ' - Messages and calls are end-to-end encrypted.');
+    for (let day = 0; day < 150; day++) {
+      if (r() < (day > 100 ? 0.45 : 0.15)) { t += 864e5; continue; }
+      let cur = t + (8 + r() * 13) * 3600e3;
+      const turns = 2 + Math.floor(r() * 10);
+      let who = r() < 0.7 ? 'Alex' : 'Sam';
+      for (let k = 0; k < turns; k++) {
+        const bank = who === 'Alex' ? you : them;
+        lines.push(`${fmt(new Date(cur))} - ${who}: ${bank[Math.floor(r() * bank.length)]}`);
+        if (r() < 0.12) lines.push('<Media omitted>'.replace(/^/, `${fmt(new Date(cur + 30e3))} - ${who}: `));
+        cur += (who === 'Alex' ? 2 + r() * 40 : 1 + r() * 8) * 60e3;
+        if (r() < 0.8) who = who === 'Alex' ? 'Sam' : 'Alex';
+      }
+      t += 864e5;
+    }
+    return lines.join('\n');
+  }
+})();

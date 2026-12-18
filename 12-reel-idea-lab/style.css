@@ -1,0 +1,25 @@
+:root { --bg: #0b0c10; --panel: #13151c; --panel-2: #1b1e28; --line: #282c3a; --accent: #ff4f6d; --accent-ink: #fff; }
+main > section + section { margin-top: 1rem; }
+.drop { display: block; text-align: center; padding: 1.6rem; border: 2px dashed var(--line); border-radius: var(--radius); cursor: pointer; }
+.drop.over, .drop:hover { border-color: var(--accent); }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .6rem; margin-top: .8rem; }
+.m { position: relative; border-radius: 10px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--line); }
+.m img { width: 100%; aspect-ratio: 9/12; object-fit: cover; display: block; }
+.m .sc { position: absolute; top: .3rem; left: .3rem; background: rgba(0,0,0,.7); border-radius: 6px; padding: 0 .35em; font-size: .75rem; font-weight: 700; }
+.m .tag { position: absolute; top: .3rem; right: .3rem; background: var(--accent); border-radius: 6px; padding: 0 .35em; font-size: .7rem; }
+.m .meta { font-size: .7rem; padding: .3rem .4rem; color: var(--muted); }
+.m button { position: absolute; bottom: 2.1rem; right: .3rem; padding: 0 .4em; font-size: .8rem; }
+.m.busy { opacity: .5; }
+.opts > div { flex: 1; min-width: 140px; }
+.result { grid-template-columns: 380px 1fr; align-items: start; }
+@media (max-width: 900px) { .result { grid-template-columns: 1fr; } }
+.player-card { position: sticky; top: 5rem; text-align: center; }
+#preview { width: 100%; max-width: 360px; aspect-ratio: 9/16; border-radius: 14px; background: #000; }
+.two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.list { margin: 0; padding-left: 1.2rem; } .list li { margin: .35rem 0; }
+table.shots { width: 100%; border-collapse: collapse; font-size: .88rem; }
+table.shots td, table.shots th { padding: .4rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.shots img { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; }
+table.shots input { padding: .25em .4em; font-size: .85rem; }
+.role { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+@media print { .result { display: block; } table.shots td, table.shots th { border-color: #ccc; } table.shots input { border: 0; background: none; color: #000; } }

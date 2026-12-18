@@ -1,0 +1,26 @@
+:root { --bg: #0b0d10; --panel: #13161b; --panel-2: #1a1e25; --line: #272c35; --accent: #a3e635; --accent-ink: #142000; --np-w: 560px; --np-h: 170px; --np-font: 26px; --np-op: .92; }
+body { padding-top: calc(var(--np-h) + 24px); }
+.layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+.small { font-size: .82rem; }
+.ctrls { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .4rem 1rem; }
+.tip { background: #141a0d; border-color: #2c3a14; font-size: .88rem; }
+.meter { height: 6px; background: var(--panel-2); border-radius: 9px; overflow: hidden; margin-top: .3rem; }
+.meter div { height: 100%; width: 0; background: var(--accent); transition: width .05s; }
+
+.notch-host { position: fixed; top: 0; z-index: 100; display: flex; width: 100%; pointer-events: none; }
+.notch-host.top-center { justify-content: center; } .notch-host.top-left { justify-content: flex-start; padding-left: 12px; } .notch-host.top-right { justify-content: flex-end; padding-right: 12px; }
+.notch { pointer-events: auto; position: relative; width: var(--np-w); height: var(--np-h); background: rgba(0,0,0,var(--np-op)); color: #fff;
+  border-radius: 0 0 22px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.5); overflow: hidden; display: flex; flex-direction: column; font-family: var(--font); }
+.notch .viewport { position: relative; flex: 1; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
+.notch .script { position: absolute; left: 0; right: 0; padding: 0 22px; font-size: var(--np-font); line-height: 1.45; font-weight: 600; will-change: transform; }
+.notch .script p { margin: 0 0 .7em; }
+.notch .script .w { transition: color .15s; }
+.notch.hl .script .line-dim { color: rgba(255,255,255,.45); }
+.notch .script .said { color: rgba(163,230,53,.75); }
+.notch .script .here { color: #a3e635; text-decoration: underline; text-underline-offset: 4px; }
+.notch.mirror .script { transform-origin: center; }
+.notch .readline { position: absolute; left: 10px; right: 10px; top: 38%; height: 0; border-top: 1px dashed rgba(163,230,53,.25); pointer-events: none; }
+.notch-bar { display: flex; gap: .8rem; font-size: 11px; color: rgba(255,255,255,.55); padding: 3px 14px 6px; }
+body.pip-mode { padding: 0; background: #000; }
+body.pip-mode .notch { width: 100vw; height: 100vh; border-radius: 0; }

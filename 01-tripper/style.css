@@ -1,0 +1,30 @@
+:root { --bg: #0b0d10; --panel: #14171c; --panel-2: #1b1f26; --line: #2a2f38; --accent: #ff9f1c; --accent-ink: #1e1200; }
+.stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 1.5rem; flex-wrap: wrap; }
+.small { font-size: .82rem; }
+.phone { width: 390px; height: 800px; border-radius: 46px; background: #050608; padding: 14px; box-shadow: 0 0 0 2px #2a2f38, 0 30px 80px rgba(0,0,0,.6); }
+.phone-screen { height: 100%; border-radius: 34px; overflow: hidden; background: var(--panel); display: flex; flex-direction: column; }
+.ph-top { padding: 1rem .9rem .6rem; display: flex; flex-direction: column; gap: .4rem; }
+.ph-top input { padding: .45em .6em; }
+.map { flex: 1; min-height: 260px; }
+.ph-bottom { padding: .7rem .9rem; max-height: 290px; display: flex; flex-direction: column; gap: .5rem; }
+.steps { margin: 0; padding-left: 1.3rem; overflow-y: auto; font-size: .82rem; color: var(--muted); }
+.steps li.now { color: var(--accent); font-weight: 700; }
+.pod-wrap { display: flex; flex-direction: column; align-items: center; gap: 1rem; max-width: 420px; }
+.pod-bezel { width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #3a3f48, #121418 70%); display: grid; place-items: center; box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 2px 6px rgba(255,255,255,.15); }
+.pod { width: 320px; height: 320px; border-radius: 50%; background: #000; overflow: hidden; position: relative; color: #fff; box-shadow: inset 0 0 30px rgba(0,0,0,.9); }
+.pod-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.p-clock { position: absolute; top: 34px; font-size: 15px; color: #aaa; }
+.p-speed { display: flex; align-items: baseline; gap: 6px; } .p-speed b { font-size: 92px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; } .p-speed small { color: var(--accent); }
+.p-row { display: flex; gap: 36px; margin-top: 10px; text-align: center; } .p-row b { display: block; font-size: 24px; } .p-row small { color: #888; font-size: 11px; }
+.p-hint { position: absolute; bottom: 30px; font-size: 11px; color: var(--accent); letter-spacing: .1em; text-transform: uppercase; }
+.podmap { position: absolute; inset: 0; filter: saturate(.8) brightness(.85); }
+.podmap .leaflet-control-container { display: none; }
+.p-nav { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: 240px; display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.78); border-radius: 18px; padding: 8px 12px; z-index: 500; }
+.p-arrow { width: 54px; height: 54px; flex: none; }
+.p-nav b { font-size: 26px; } .p-street { font-size: 12px; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.p-eta { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.78); padding: 4px 12px; border-radius: 12px; font-size: 13px; z-index: 500; white-space: nowrap; }
+.pod-controls button.primary { background: var(--accent); }
+.pod-note { max-width: 380px; }
+.me-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 10px rgba(255,159,28,.8); }
+.log-row { display: flex; gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 860px) { .phone { width: 100%; max-width: 390px; } .pod-bezel { width: 330px; height: 330px; } .pod { width: 280px; height: 280px; } }

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freebuy</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Freebuy</h1>
+  <nav class="tabs" id="tabs" style="margin:0;border:0">
+    <button data-tab="shop" class="active">Shop</button>
+    <button data-tab="earn">Earn coins</button>
+    <button data-tab="owned">My stuff</button>
+    <button data-tab="ledger">Ledger</button>
+  </nav>
+  <span class="spacer"></span>
+  <div class="balance" title="Your coins"><span class="coin">&#9679;</span> <b id="balance">0</b></div>
+</header>
+
+<div class="flash-bar" id="flash-bar"></div>
+
+<main class="wrap">
+  <section data-view="shop">
+    <div class="row filters">
+      <input id="q" placeholder="Search the shop" style="max-width:260px">
+      <div class="row" id="cats"></div>
+      <span class="spacer"></span>
+      <select id="sort" style="width:auto"><option value="trend">Trending</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="wish">Wishlist first</option></select>
+    </div>
+    <div class="grid items" id="items"></div>
+  </section>
+
+  <section data-view="earn" class="hidden">
+    <div class="grid earn">
+      <div class="card">
+        <h2>Daily claim</h2>
+        <p class="muted">Claim once a day. Your streak raises the bonus, up to 400 coins.</p>
+        <div class="streak" id="streak"></div>
+        <button class="primary big" id="btn-claim">Claim</button>
+        <p class="muted" id="claim-note"></p>
+      </div>
+      <div class="card">
+        <div class="row"><h2 style="margin:0">Coin Runner</h2><span class="spacer"></span><small class="muted" id="game-cap"></small></div>
+        <p class="muted">Jump with <span class="kbd">Space</span>, <span class="kbd">&uarr;</span> or tap. Grab coins, dodge boxes. Earnings are checked against play time and capped per day.</p>
+        <canvas id="game" width="640" height="220"></canvas>
+        <div class="row"><button class="primary" id="btn-play">Play</button><span class="muted" id="game-msg"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-view="owned" class="hidden">
+    <div class="card owned-hero">
+      <div class="muted">Total value of everything you own (today's prices)</div>
+      <div class="big-num" id="owned-value">0</div>
+      <div id="owned-joke" class="muted"></div>
+    </div>
+    <h2 style="margin-top:1.2rem">Inventory</h2>
+    <div class="grid items" id="owned"></div>
+    <h2 style="margin-top:1.2rem">Wishlist</h2>
+    <div class="grid items" id="wishlist"></div>
+  </section>
+
+  <section data-view="ledger" class="hidden">
+    <div class="card">
+      <div class="row"><h2 style="margin:0">Coin ledger</h2><span class="spacer"></span><span id="ledger-ok" class="pill"></span><button id="btn-reset" class="danger">Reset game</button></div>
+      <p class="muted">Append-only: entries are never edited or deleted, and each entry's hash includes the previous one, so editing storage breaks the chain and freezes the wallet. Coins have no cash value and cannot be sold or transferred.</p>
+      <div class="table-wrap"><table class="ledger" id="ledger"></table></div>
+    </div>
+    <div class="card"><h2>Price changes</h2><p class="muted">Every price change from the pricing engine, newest first.</p><div class="table-wrap"><table class="ledger" id="pricelog"></table></div></div>
+  </section>
+</main>
+
+<dialog id="dlg-item">
+  <div id="item-detail"></div>
+</dialog>
+
+<footer class="wrap muted foot">Freebuy is a game. Coins are play money: no cash value, no purchase, no withdrawal. Items are imaginary.</footer>
+
+<script src="../shared/ai.js"></script>
+<script src="catalog.js"></script>
+<script src="game.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

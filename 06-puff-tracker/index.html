@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<title>Puff Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Puff Tracker</h1><span class="spacer"></span>
+  <button class="ghost" id="btn-settings" title="Settings">Settings</button>
+</header>
+
+<main class="wrap" id="app">
+  <!-- First run -->
+  <section id="setup" class="card hidden">
+    <h2>How many puffs does this device start with?</h2>
+    <p class="muted">Check the box or listing. Most disposables say 600 to 20,000.</p>
+    <input id="setup-count" type="number" min="1" inputmode="numeric" placeholder="e.g. 6000">
+    <label>Daily budget (optional)</label>
+    <input id="setup-budget" type="number" min="1" inputmode="numeric" placeholder="e.g. 150">
+    <div class="row" style="margin-top:1rem"><button class="primary" id="setup-go">Start tracking</button></div>
+  </section>
+
+  <section id="main" class="hidden">
+    <div class="hero card">
+      <div class="left-label muted">puffs left on this device</div>
+      <div class="left" id="left">0</div>
+      <div class="bar"><div id="left-bar"></div></div>
+      <div class="row center small-stats">
+        <span><b id="today">0</b> today</span>
+        <span id="budget-wrap"><b id="budget-left">-</b> left in budget</span>
+        <span>last puff <b id="since">-</b></span>
+      </div>
+      <div id="warn" class="warn hidden"></div>
+      <button id="puff" class="puff" aria-label="Log a puff">+1 puff</button>
+      <div class="row center">
+        <button id="undo" class="ghost">Undo last</button>
+        <span class="muted">Shortcut: <span class="kbd">Space</span></span>
+      </div>
+    </div>
+
+    <div class="grid stats">
+      <div class="card stat"><div class="muted">7-day average</div><b id="avg7">0</b><small>per day</small></div>
+      <div class="card stat"><div class="muted">Under-budget streak</div><b id="streak">0</b><small>days</small></div>
+      <div class="card stat"><div class="muted">Device runs out</div><b id="runout">-</b><small id="runout-sub">at your pace</small></div>
+      <div class="card stat"><div class="muted">Longest gap today</div><b id="gap">-</b><small>between puffs</small></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><h2>Last 7 days</h2><span class="spacer"></span><small class="muted" id="budget-legend"></small></div>
+      <svg id="chart7" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Puffs per day, last 7 days"></svg>
+    </div>
+
+    <div class="card">
+      <h2>When you puff most</h2>
+      <p class="muted">Each cell is one hour of the day, last 14 days. Darker = more puffs.</p>
+      <div id="heat" class="heat"></div>
+      <div class="heat-axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
+    </div>
+
+    <div class="card">
+      <h2>History</h2>
+      <div id="history"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg-settings">
+  <h2>Settings</h2>
+  <label>Daily budget (blank = none)</label>
+  <input id="s-budget" type="number" min="1" inputmode="numeric">
+  <label class="row" style="margin-top:.8rem"><input type="checkbox" id="s-taper"> Taper mode: step the budget down each week</label>
+  <div id="taper-box" class="grid" style="grid-template-columns:1fr 1fr;gap:.6rem">
+    <div><label>Start budget</label><input id="s-tstart" type="number" min="1"></div>
+    <div><label>Goal budget</label><input id="s-tgoal" type="number" min="0"></div>
+    <div><label>Drop per week</label><input id="s-tstep" type="number" min="1"></div>
+    <div><label>Taper started</label><input id="s-tdate" type="date"></div>
+  </div>
+  <label class="row" style="margin-top:.8rem"><input type="checkbox" id="s-notify"> Warn me at 80% and 100% of budget</label>
+  <hr style="border-color:var(--line);margin:1rem 0">
+  <h3>New device</h3>
+  <div class="row"><input id="s-newcount" type="number" min="1" placeholder="Starting puffs" style="flex:1"><button id="s-newdev">Start new device</button></div>
+  <small class="muted">History is kept. Only the "puffs left" counter resets.</small>
+  <h3 style="margin-top:1rem">Your data</h3>
+  <div class="row"><button id="s-export">Export JSON</button><label class="btn" style="margin:0;color:var(--text)">Import JSON<input type="file" id="s-import" accept="application/json" class="hidden"></label><button id="s-wipe" class="danger">Erase everything</button></div>
+  <small class="muted">Saved on this device only. Export to move it to another phone.</small>
+  <div class="row" style="margin-top:1rem"><span class="spacer"></span><button class="ghost" id="s-cancel">Cancel</button><button class="primary" id="s-save">Save</button></div>
+</dialog>
+
+<script src="../shared/ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

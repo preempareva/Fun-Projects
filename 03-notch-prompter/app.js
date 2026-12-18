@@ -1,0 +1,249 @@
+/* NotchPrompter (web): notch teleprompter with voice control, speech-following and always-on-top pop-out. */
+(function () {
+  // cached lookups: the notch can move into the pop-out window's document, so ids must resolve once
+  const cache = {};
+  const $ = id => cache[id] || (cache[id] = document.getElementById(id));
+  const { toast, esc } = window.FP;
+  const KEY = 'notch-prompter.v2', SKEY = 'notch-prompter.scripts';
+  AI.mountSettings();
+
+  const DEFAULT_SCRIPT = `Hi everyone, thanks for joining.
+
+Today I want to cover three things: where we are, what changed this week, and what I need from you.
+
+First, where we are. We are on track for the launch, and the last two blockers were closed yesterday.
+
+Second, what changed. We moved the review to Thursday so design has one more day.
+
+Finally, what I need from you: please share feedback on the draft by Wednesday evening.
+
+Thanks. Let's open it up for questions.`;
+  const st = Object.assign({ speed: 45, font: 26, width: 560, height: 170, opacity: 92, pos: 'top-center', mirror: false, hl: true, voice: 'off', sens: 18 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const saveSt = () => localStorage.setItem(KEY, JSON.stringify(st));
+
+  /* ---------- script rendering ---------- */
+  let words = [], wordEls = [], y = 0, running = false, curWord = 0;
+  function renderScript() {
+    const txt = $('text').value;
+    let i = 0; words = [];
+    $('script').innerHTML = txt.split(/\n\s*\n/).map(p => '<p>' + p.trim().split(/\s+/).filter(Boolean).map(w => { words.push(norm(w)); return `<span class="w" data-i="${i++}">${esc(w)}</span>`; }).join(' ') + '</p>').join('') + '<p style="height:60vh"></p>';
+    wordEls = [...$('script').querySelectorAll('.w')];
+    const n = words.length;
+    $('words').textContent = n + ' words';
+    $('readtime').textContent = '~' + fmtSec(n / 150 * 60) + ' at 150 wpm';
+    curWord = Math.min(curWord, Math.max(0, n - 1));
+    apply();
+  }
+  const norm = w => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+  const fmtSec = s => s < 60 ? Math.round(s) + 's' : Math.floor(s / 60) + 'm ' + String(Math.round(s % 60)).padStart(2, '0') + 's';
+
+  function apply() {
+    const r = document.documentElement.style;
+    r.setProperty('--np-w', st.width + 'px'); r.setProperty('--np-h', st.height + 'px'); r.setProperty('--np-font', st.font + 'px'); r.setProperty('--np-op', st.opacity / 100);
+    if (pipWin) { const pr = pipWin.document.documentElement.style; ['--np-font', '--np-op'].forEach(k => pr.setProperty(k, r.getPropertyValue(k))); }
+    $('notch-host').className = 'notch-host ' + st.pos;
+    $('notch').classList.toggle('mirror', st.mirror); $('notch').classList.toggle('hl', st.hl);
+    ['speed', 'font', 'width', 'height', 'opacity', 'sens'].forEach(k => { $(k).value = st[k]; const v = $('v-' + k); if (v) v.textContent = st[k] + (k === 'opacity' ? '%' : k === 'speed' ? '' : k === 'sens' ? '' : 'px'); });
+    $('pos').value = st.pos; $('mirror').checked = st.mirror; $('hl').checked = st.hl; $('voice').value = st.voice;
+    $('vad-box').classList.toggle('hidden', st.voice !== 'vad');
+    draw();
+  }
+  function draw() { $('script').style.transform = `translateY(${-y}px)` + (st.mirror ? ' scaleX(-1)' : ''); }
+
+  /* ---------- scrolling loop ---------- */
+  let last = performance.now(), level = 0, speakingUntil = 0, hlTimer = 0, targetY = null;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (running) {
+      const pxPerSec = st.speed * st.font / 26;
+      if (st.voice === 'off') y += pxPerSec * dt;
+      else if (st.voice === 'vad') { if (now < speakingUntil) y += pxPerSec * dt; }
+      else if (st.voice === 'follow' && targetY != null) y += (targetY - y) * Math.min(1, dt * 4);
+      const maxY = Math.max(0, $('script').scrollHeight - $('viewport').clientHeight * 0.6);
+      if (y >= maxY) { y = maxY; if (st.voice !== 'follow') stop(); }
+      draw();
+    }
+    if (now - hlTimer > 120) { hlTimer = now; highlight(); status(); }
+    requestAnimationFrame(frame);
+  }
+  function highlight() {
+    if (!wordEls.length) return;
+    const vh = $('viewport').clientHeight, line = y + vh * 0.38;
+    let top = null;
+    for (const w of wordEls) { if (w.offsetTop + w.offsetHeight > line) { top = w.offsetTop; break; } }
+    for (const w of wordEls) w.classList.toggle('line-dim', st.hl && top != null && w.offsetTop !== top);
+    if (st.voice !== 'follow') { const idx = wordEls.findIndex(w => w.offsetTop === top); if (idx >= 0) curWord = idx; }
+  }
+  let wpmSamples = [];
+  function status() {
+    $('n-state').textContent = running ? (st.voice === 'vad' ? (performance.now() < speakingUntil ? 'listening: speaking' : 'listening: waiting') : st.voice === 'follow' ? 'following your voice' : 'scrolling') : 'paused';
+    const left = Math.max(0, words.length - curWord);
+    $('n-left').textContent = words.length ? `${left} words left, ~${fmtSec(left / 150 * 60)}` : '';
+    const now = performance.now(); wpmSamples = wpmSamples.filter(s => now - s.t < 20000);
+    if (wpmSamples.length > 1) { const a = wpmSamples[0], b = wpmSamples[wpmSamples.length - 1]; const wpm = (b.i - a.i) / ((b.t - a.t) / 60000); $('n-wpm').textContent = wpm > 0 ? Math.round(wpm) + ' wpm' + (wpm > 170 ? ' (slow down)' : wpm < 110 ? ' (a bit slow)' : '') : ''; }
+    else $('n-wpm').textContent = '';
+  }
+  setInterval(() => { if (running) wpmSamples.push({ t: performance.now(), i: curWord }); }, 1000);
+  requestAnimationFrame(frame);
+
+  function start() {
+    running = true; $('btn-start').textContent = 'Pause'; last = performance.now();
+    if (st.voice === 'vad') startMic();
+    if (st.voice === 'follow') startFollow();
+  }
+  function stop() { running = false; $('btn-start').textContent = 'Start'; stopMic(); stopFollow(); }
+  function reset() { y = 0; curWord = 0; targetY = null; wordEls.forEach(w => w.classList.remove('said', 'here')); wpmSamples = []; draw(); }
+
+  /* ---------- voice-activated (mic level) ---------- */
+  let mic = null;
+  async function startMic() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+      an.fftSize = 1024; src.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      const tick = () => {
+        if (!mic) return;
+        an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v;
+        level = Math.sqrt(s / buf.length) * 1000;
+        $('meter').style.width = Math.min(100, level) + '%';
+        if (level > st.sens) speakingUntil = performance.now() + 450; // keep scrolling briefly between words
+        mic.raf = requestAnimationFrame(tick);
+      };
+      mic = { stream, ctx }; tick();
+    } catch (e) { toast('Microphone blocked: ' + e.message); stop(); }
+  }
+  function stopMic() { if (!mic) return; cancelAnimationFrame(mic.raf); mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close(); mic = null; $('meter').style.width = 0; }
+
+  /* ---------- speech-following ---------- */
+  let rec = null;
+  function startFollow() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Speech-following needs Chrome or Edge. Using voice-activated mode.'); st.voice = 'vad'; saveSt(); apply(); return startMic(); }
+    rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+    rec.onresult = e => {
+      let text = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) text += ' ' + e.results[i][0].transcript;
+      const heard = text.split(/\s+/).map(norm).filter(Boolean).slice(-6);
+      if (!heard.length) return;
+      // find where the last spoken words best match the script, searching a window ahead of the cursor
+      let best = -1, bestScore = 0;
+      const from = Math.max(0, curWord - 4), to = Math.min(words.length - 1, curWord + 40);
+      for (let i = from; i <= to; i++) {
+        let sc = 0;
+        for (let k = 0; k < heard.length; k++) { const wi = i - (heard.length - 1 - k); if (wi >= 0 && words[wi] === heard[k]) sc += 1 + k * 0.2; }
+        if (sc > bestScore || (sc === bestScore && sc > 0 && i < best)) { bestScore = sc; best = i; }
+      }
+      if (best >= 0 && bestScore >= 1.2) moveTo(best);
+    };
+    rec.onend = () => { if (running && st.voice === 'follow') try { rec.start(); } catch { /* already started */ } };
+    rec.onerror = e => { if (e.error === 'not-allowed') { toast('Microphone blocked.'); stop(); } };
+    try { rec.start(); } catch { /* ignore */ }
+  }
+  function moveTo(i) {
+    curWord = i;
+    wordEls.forEach((w, k) => { w.classList.toggle('said', k < i); w.classList.toggle('here', k === i); });
+    const el = wordEls[i]; if (el) targetY = el.offsetTop - $('viewport').clientHeight * 0.38;
+  }
+  function stopFollow() { if (rec) { const r = rec; rec = null; r.onend = null; try { r.stop(); } catch { /* ignore */ } } }
+
+  /* ---------- always-on-top pop-out (Document Picture-in-Picture) ---------- */
+  let pipWin = null;
+  $('btn-pip').onclick = async () => {
+    if (pipWin) { pipWin.close(); return; }
+    if (!('documentPictureInPicture' in window)) return toast('Pop-out needs Chrome or Edge 116+. For screen-share-proof use, run the desktop app.', 5000);
+    pipWin = await window.documentPictureInPicture.requestWindow({ width: st.width, height: st.height + 20 });
+    [...document.styleSheets].forEach(ss => {
+      try { const s = pipWin.document.createElement('style'); s.textContent = [...ss.cssRules].map(r => r.cssText).join('\n'); pipWin.document.head.appendChild(s); }
+      catch { const l = pipWin.document.createElement('link'); l.rel = 'stylesheet'; l.href = ss.href; pipWin.document.head.appendChild(l); }
+    });
+    pipWin.document.body.classList.add('pip-mode');
+    pipWin.document.body.appendChild($('notch'));
+    apply();
+    pipWin.document.addEventListener('keydown', keys);
+    pipWin.addEventListener('pagehide', () => { $('notch-host').appendChild(pipWin.document.getElementById('notch')); pipWin = null; $('btn-pip').textContent = 'Pop out (always on top)'; });
+    $('btn-pip').textContent = 'Put it back';
+  };
+
+  /* ---------- AI assistant + offline fallbacks ---------- */
+  const SYS = 'You write scripts people read aloud from a teleprompter: short sentences, natural spoken rhythm, no stage directions, no headings, no markdown. Paragraphs separated by blank lines.';
+  async function assist(kind) {
+    const mine = $('text').value.trim(), topic = $('topic').value.trim();
+    const secs = +kind;
+    let prompt, offline;
+    if (secs) {
+      if (!topic && !mine) return toast('Write a topic first.');
+      const words = Math.round(secs * 2.5);
+      prompt = `Write a ${secs}-second spoken script (about ${words} words) about: ${topic || mine.slice(0, 500)}. Strong first line, one idea per paragraph, clear close.`;
+      offline = () => offlineScript(topic || mine.split('\n')[0], words);
+    } else {
+      if (!mine) return toast('Write or paste a script first.');
+      if (kind === 'points') { prompt = 'Turn this script into 4 to 8 short talking points, one per paragraph, each starting with "- ":\n\n' + mine; offline = () => talkingPoints(mine); }
+      if (kind === 'shorten') { prompt = 'Shorten this script by about 40% while keeping every key point and the speaker\'s voice:\n\n' + mine; offline = () => shorten(mine); }
+      if (kind === 'casual') { prompt = 'Rewrite this script so it sounds natural and conversational when spoken, with contractions and shorter sentences. Keep the meaning:\n\n' + mine; offline = () => casual(mine); }
+    }
+    $('ai-status').textContent = AI.enabled ? 'Working with ' + AI.providerLabel + '...' : 'Offline mode';
+    let out = null;
+    if (AI.enabled) { try { out = (await AI.chat({ system: SYS, prompt, maxTokens: 1200, temperature: 0.7 })).trim(); } catch (e) { toast('AI failed, used offline version: ' + e.message.slice(0, 60)); } }
+    if (!out) out = offline();
+    $('text').value = out; $('ai-status').textContent = (AI.enabled ? 'Done.' : 'Done (offline). Turn on AI for better writing.') + ' Press Ctrl+Z in the box to undo.';
+    renderScript(); reset();
+  }
+  function sentences(t) { return t.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]*/g) || []; }
+  function talkingPoints(t) { return t.split(/\n\s*\n/).map(p => sentences(p)[0]).filter(Boolean).map(s => '- ' + s.trim()).join('\n\n'); }
+  function shorten(t) {
+    const fillers = /\b(really|very|just|basically|actually|literally|kind of|sort of|I think that|in order to|at the end of the day)\b\s*/gi;
+    return t.split(/\n\s*\n/).map(p => { const ss = sentences(p.replace(fillers, '').replace(/\bin order to\b/gi, 'to')); return ss.slice(0, Math.max(1, Math.ceil(ss.length * 0.6))).join(' ').trim(); }).join('\n\n');
+  }
+  function casual(t) {
+    const pairs = [[/\bdo not\b/gi, "don't"], [/\bcannot\b/gi, "can't"], [/\bwill not\b/gi, "won't"], [/\bit is\b/gi, "it's"], [/\bwe are\b/gi, "we're"], [/\bI am\b/g, "I'm"], [/\bthey are\b/gi, "they're"], [/\byou are\b/gi, "you're"], [/\bthat is\b/gi, "that's"], [/\bdoes not\b/gi, "doesn't"], [/\bis not\b/gi, "isn't"], [/\bwe will\b/gi, "we'll"], [/\btherefore\b/gi, 'so'], [/\bhowever\b/gi, 'but'], [/\butili[sz]e\b/gi, 'use'], [/\bcommence\b/gi, 'start']];
+    let out = t; pairs.forEach(([a, b]) => { out = out.replace(a, m => (m[0] === m[0].toUpperCase() && b[0] !== 'I' ? b[0].toUpperCase() + b.slice(1) : b)); });
+    return out.replace(/,\s+(and|but|so)\s+/g, '. $1 ').replace(/\. (and|but|so) /g, (m, w) => '. ' + w[0].toUpperCase() + w.slice(1) + ' ');
+  }
+  function offlineScript(topic, n) {
+    const parts = [`Hi everyone. Today I want to talk about ${topic}.`, `Here's why it matters. ${topic[0].toUpperCase() + topic.slice(1)} affects how we work every single day.`, 'The first thing to know is what has changed, and what has not.', 'The second thing is what it means for you, starting this week.', 'And the third thing is how we will measure whether it is working.', 'If you remember one thing, remember this: small steps, done consistently, beat big plans.', `That's ${topic} in a nutshell. Thanks for listening, and I'm happy to take questions.`];
+    const out = []; let count = 0;
+    for (const p of parts) { out.push(p); count += p.split(' ').length; if (count >= n && out.length >= 3) break; }
+    if (out[out.length - 1] !== parts[parts.length - 1]) out.push(parts[parts.length - 1]);
+    return out.join('\n\n');
+  }
+  document.querySelectorAll('[data-ai]').forEach(b => b.onclick = () => assist(b.dataset.ai));
+
+  /* ---------- saved scripts ---------- */
+  const scripts = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || []; } catch { return []; } };
+  function renderSaved(sel) { $('saved').innerHTML = '<option value="">Saved scripts...</option>' + scripts().map((s, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(s.title)}</option>`).join(''); }
+  $('btn-save').onclick = () => {
+    const title = $('title').value.trim() || $('text').value.trim().split(/\s+/).slice(0, 5).join(' ') || 'Untitled';
+    const list = scripts(); const i = list.findIndex(s => s.title === title);
+    const item = { title, text: $('text').value, at: Date.now() };
+    if (i >= 0) list[i] = item; else list.unshift(item);
+    localStorage.setItem(SKEY, JSON.stringify(list)); $('title').value = title; renderSaved(i >= 0 ? i : 0); toast('Saved');
+  };
+  $('saved').onchange = e => { const s = scripts()[+e.target.value]; if (!s) return; $('title').value = s.title; $('text').value = s.text; renderScript(); reset(); };
+  $('btn-del').onclick = () => { const i = +$('saved').value; if (isNaN(i) || $('saved').value === '') return; const l = scripts(); l.splice(i, 1); localStorage.setItem(SKEY, JSON.stringify(l)); renderSaved(); };
+  $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('text').value = await f.text(); $('title').value = f.name.replace(/\.\w+$/, ''); renderScript(); reset(); };
+
+  /* ---------- controls ---------- */
+  ['speed', 'font', 'width', 'height', 'opacity', 'sens'].forEach(k => $(k).addEventListener('input', e => { st[k] = +e.target.value; saveSt(); apply(); }));
+  $('pos').onchange = e => { st.pos = e.target.value; saveSt(); apply(); };
+  $('mirror').onchange = e => { st.mirror = e.target.checked; saveSt(); apply(); };
+  $('hl').onchange = e => { st.hl = e.target.checked; saveSt(); apply(); };
+  $('voice').onchange = e => { const was = running; if (was) stop(); st.voice = e.target.value; saveSt(); apply(); if (was) start(); };
+  $('btn-start').onclick = () => (running ? stop() : start());
+  $('btn-reset').onclick = reset;
+  let rt; $('text').addEventListener('input', () => { clearTimeout(rt); rt = setTimeout(renderScript, 250); });
+  $('viewport').addEventListener('wheel', e => { e.preventDefault(); y = Math.max(0, y + e.deltaY * 0.5); draw(); }, { passive: false });
+  function keys(e) {
+    if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    if (e.code === 'Space') { e.preventDefault(); running ? stop() : start(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); st.speed = Math.min(200, st.speed + 5); saveSt(); apply(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); st.speed = Math.max(5, st.speed - 5); saveSt(); apply(); }
+    else if (e.key === 'r' || e.key === 'R') reset();
+    else if (e.key === 'm' || e.key === 'M') { st.mirror = !st.mirror; saveSt(); apply(); }
+  }
+  document.addEventListener('keydown', keys);
+
+  $('text').value = localStorage.getItem(KEY + '.draft') || DEFAULT_SCRIPT;
+  $('text').addEventListener('input', () => localStorage.setItem(KEY + '.draft', $('text').value));
+  renderSaved(); renderScript();
+})();

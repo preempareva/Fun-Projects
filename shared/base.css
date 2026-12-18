@@ -1,0 +1,68 @@
+/* Shared base styles for Fun Projects. Each app sets its own --accent / --bg. */
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel-2: #1e222b;
+  --line: #2a2f3a;
+  --text: #e8eaf0;
+  --muted: #9aa3b2;
+  --accent: #7c9cff;
+  --accent-ink: #0b0d12;
+  --good: #3ecf8e;
+  --warn: #f5b041;
+  --bad: #ff6b6b;
+  --radius: 14px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+a { color: var(--accent); }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1rem; }
+p { margin: 0 0 .75em; }
+small, .muted { color: var(--muted); }
+button, .btn {
+  font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel-2);
+  color: var(--text); padding: .55em 1em; border-radius: 10px; transition: transform .08s, background .15s;
+}
+button:hover, .btn:hover { background: #262b36; }
+button:active, .btn:active { transform: scale(.97); }
+button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+button.ghost { background: transparent; }
+button.danger { border-color: var(--bad); color: var(--bad); background: transparent; }
+button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+input, select, textarea {
+  font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 10px; padding: .5em .7em; width: 100%;
+}
+input[type=range] { padding: 0; accent-color: var(--accent); }
+input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accent); }
+textarea { resize: vertical; min-height: 5em; }
+label { display: block; font-size: .85rem; color: var(--muted); margin: .4em 0 .2em; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.grid { display: grid; gap: 1rem; }
+.stack > * + * { margin-top: .75rem; }
+.pill { display: inline-block; padding: .15em .6em; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); font-size: .8rem; }
+.spacer { flex: 1; }
+.hidden { display: none !important; }
+.tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; overflow-x: auto; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); white-space: nowrap; }
+.tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); max-width: min(560px, 92vw); padding: 1.2rem; }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+.toast-wrap { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: .4rem; align-items: center; pointer-events: none; }
+.toast { background: var(--panel-2); border: 1px solid var(--line); padding: .6em 1em; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.4); animation: toastIn .2s ease-out; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(8px); } }
+.app-header { display: flex; align-items: center; gap: .8rem; padding: .9rem 1.2rem; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 50; }
+.app-header h1 { font-size: 1.15rem; margin: 0; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 1.2rem; }
+.empty { text-align: center; color: var(--muted); padding: 2rem 1rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+.kbd { font-family: ui-monospace, Consolas, monospace; font-size: .8em; padding: .1em .4em; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); }
+@media print {
+  .app-header, .no-print, .ai-fab { display: none !important; }
+  html, body { background: #fff; color: #000; }
+  .card { border-color: #ccc; background: #fff; }
+}

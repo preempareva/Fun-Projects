@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>smoke</title></head>
+<body><pre id="out"></pre>
+<script>
+// End-to-end smoke tests: drives each app's real UI inside an iframe. Run with: node tests/run-smoke.mjs
+const R = []; window.__results = null;
+const log = (app, ok, msg) => { R.push({ app, ok, msg }); document.getElementById('out').textContent = R.map(r => (r.ok ? 'PASS ' : 'FAIL ') + r.app + ': ' + r.msg).join('\n'); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function frame(url, before) {
+  return new Promise(res => {
+    document.querySelectorAll('iframe').forEach(f => f.remove());
+    const f = document.createElement('iframe'); f.style.cssText = 'width:1280px;height:900px'; f.src = url;
+    f.onload = () => { const w = f.contentWindow; w.__errs = w.__errs || []; res(w); };
+    document.body.appendChild(f);
+    const iv = setInterval(() => { const w = f.contentWindow; if (w && !w.__hooked) { w.__hooked = true; w.__errs = []; w.addEventListener('error', e => w.__errs.push(e.message)); w.addEventListener('unhandledrejection', e => w.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason))); w.confirm = () => true; w.prompt = () => ''; if (before) before(w); clearInterval(iv); } }, 1);
+  });
+}
+const $ = (w, id) => w.document.getElementById(id);
+const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+function errs(w, app) { if (w.__errs.length) log(app, false, 'errors: ' + w.__errs.join(' | ')); }
+async function canvasFile(w, name, color, bg = '#ffffff', size = 400) {
+  const c = w.document.createElement('canvas'); c.width = size; c.height = size; const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size); g.fillStyle = color; g.fillRect(size * .25, size * .2, size * .5, size * .6);
+  g.fillStyle = '#000'; for (let i = 0; i < 20; i++) g.fillRect(size * .3 + i * 7, size * .3, 2, size * .4);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  return new w.File([blob], name, { type: 'image/png', lastModified: Date.now() });
+}
+function setFiles(w, input, files) { const dt = new w.DataTransfer(); files.forEach(f => dt.items.add(f)); input.files = dt.files; input.dispatchEvent(new w.Event('change', { bubbles: true })); }
+
+async function run() {
+  localStorage.clear();
+  localStorage.setItem('funprojects.ai', JSON.stringify({ provider: 'off' }));
+  const tests = {
+    async puff() {
+      const w = await frame('../06-puff-tracker/'); await sleep(300);
+      $(w, 'setup-count').value = 6000; $(w, 'setup-budget').value = 10; click($(w, 'setup-go'));
+      for (let i = 0; i < 9; i++) click($(w, 'puff'));
+      const left = $(w, 'left').textContent, warn = !$(w, 'warn').classList.contains('hidden');
+      click($(w, 'undo')); const left2 = $(w, 'left').textContent;
+      log('puff', left.replace(/\D/g, '') === '5991' && warn && left2.replace(/\D/g, '') === '5992', `left ${left} warn ${warn} after undo ${left2} streak ${$(w, 'streak').textContent}`); errs(w, 'puff');
+    },
+    async chat() {
+      const w = await frame('../07-chat-verdict/'); await sleep(300);
+      click($(w, 'btn-sample')); await sleep(200);
+      const b = w.document.querySelector('#who-buttons button'); click(b); await sleep(300);
+      const ov = $(w, 'overall').textContent, f = w.document.querySelectorAll('#findings li').length, s = w.document.querySelectorAll('#steps li').length, rows = w.document.querySelectorAll('#cmp tr').length;
+      log('chat', +ov > 0 && f > 3 && rows > 5, `overall ${ov} (${$(w, 'overall-label').textContent}), findings ${f}, steps ${s}, table rows ${rows}`); errs(w, 'chat');
+    },
+    async lyric() {
+      const w = await frame('../11-lyric-lab/'); await sleep(300);
+      $(w, 'story').value = 'we missed the last train in Pune and walked home in the rain'; $(w, 'details').value = 'Ria, FC Road';
+      click($(w, 'btn-write')); await sleep(500);
+      const lines = w.document.querySelectorAll('#sections .line').length;
+      const first = w.document.querySelector('#sections .line .txt').textContent;
+      click(w.document.querySelector('#sections .line button[data-act=lock]')); click($(w, 'btn-rewrite')); await sleep(500);
+      const first2 = w.document.querySelector('#sections .line .txt').textContent;
+      click(w.document.querySelectorAll('#sections .line button[data-act=redo]')[1]); await sleep(300);
+      log('lyric', lines > 20 && first === first2, `${lines} lines, title "${$(w, 'title').value}", locked line kept: ${first === first2}, suno: ${$(w, 'suno-text').value.slice(0, 50)}`); errs(w, 'lyric');
+    },
+    async planner() {
+      const w = await frame('../09-project-planner/'); await sleep(300);
+      click($(w, 'btn-new')); $(w, 'n-name').value = 'Checkout app'; $(w, 'n-brief').value = 'Build a mobile app checkout with saved cards'; click($(w, 'n-go')); await sleep(400);
+      const kpis = w.document.querySelectorAll('#kpis .kpi').length, risks = w.document.querySelectorAll('#risks li').length;
+      const out = [`kpis ${kpis}`, `status "${$(w, 'p-status').textContent}"`, `dates ${$(w, 'p-dates').textContent}`, `risks ${risks}`];
+      for (const t of ['plan', 'gantt', 'board', 'people', 'whatif', 'report', 'overview']) { click(w.document.querySelector(`#tabs [data-tab=${t}]`)); await sleep(150); }
+      click(w.document.querySelector('#tabs [data-tab=gantt]')); await sleep(100); out.push('gantt rects ' + w.document.querySelectorAll('#gantt rect').length);
+      click(w.document.querySelector('#tabs [data-tab=whatif]')); await sleep(100); click($(w, 'w-run')); await sleep(100); out.push('whatif: ' + $(w, 'w-out').textContent.slice(0, 80));
+      click($(w, 'btn-baseline')); await sleep(100);
+      click(w.document.querySelector('#tabs [data-tab=overview]')); click($(w, 'btn-balance')); await sleep(200);
+      click(w.document.querySelector('#tabs [data-tab=plan]')); await sleep(100);
+      const dur = w.document.querySelector('#plan-table input[data-f=duration]'); dur.value = 9; dur.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(100);
+      click(w.document.querySelector('#tabs [data-tab=whatif]')); await sleep(100); out.push('baseline drift: ' + $(w, 'baseline-diff').textContent.slice(0, 70));
+      log('planner', kpis === 5, out.join('; ')); errs(w, 'planner');
+    },
+    async freebuy() {
+      const w = await frame('../08-freebuy/'); await sleep(400);
+      const b0 = $(w, 'balance').textContent;
+      click(w.document.querySelector('#tabs [data-tab=earn]')); await sleep(100); click($(w, 'btn-claim')); await sleep(100);
+      const b1 = $(w, 'balance').textContent;
+      click(w.document.querySelector('#tabs [data-tab=shop]')); await sleep(100);
+      click(w.document.querySelector('.item[data-id=samosa]')); await sleep(100);
+      const buy = w.document.querySelector('[data-buy]'); click(buy); await sleep(200);
+      click(w.document.querySelector('#tabs [data-tab=owned]')); await sleep(100);
+      const owned = w.document.querySelectorAll('#owned .item').length;
+      click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(100);
+      log('freebuy', owned === 1 && /verified/.test($(w, 'ledger-ok').textContent), `balance ${b0} -> claim ${b1} -> ${$(w, 'balance').textContent}, owned ${owned}, ${$(w, 'ledger-ok').textContent}, price log rows ${w.document.querySelectorAll('#pricelog tr').length}`); errs(w, 'freebuy');
+    },
+    async footed() {
+      const w = await frame('../10-footed/'); await sleep(300);
+      click(w.document.querySelector('[data-role=rich]')); click($(w, 'btn-187')); click($(w, 'btn-verify')); await sleep(100);
+      click($(w, 'btn-foot')); await sleep(400); click($(w, 'btn-pass')); await sleep(400);
+      const footed = $(w, 'l-footed').textContent, passed = $(w, 'l-passed').textContent;
+      click($(w, 'btn-home')); click(w.document.querySelector('[data-role=poor]'));
+      $(w, 'r-where').value = 'Cafe'; $(w, 'r-total').value = 12; $(w, 'r-name').value = 'Ria'; $(w, 'r-pitch').value = 'My cat knocked my coffee over, technically this is a pet emergency and you would be a hero.';
+      $(w, 'receipt-form').dispatchEvent(new w.Event('submit', { cancelable: true, bubbles: true })); await sleep(2500);
+      log('footed', footed === '1' && passed === '1' && !$(w, 'result').classList.contains('hidden'), `footed ${footed} passed ${passed} wired ${$(w, 'l-wired').textContent}; result: ${$(w, 'result').textContent.trim().slice(0, 70)}`); errs(w, 'footed');
+    },
+    async notch() {
+      const w = await frame('../03-notch-prompter/'); await sleep(300);
+      click($(w, 'btn-start')); await sleep(1200); const tr = $(w, 'script').style.transform; click($(w, 'btn-start'));
+      $(w, 'topic').value = 'team update'; click(w.document.querySelector('[data-ai="points"]')); await sleep(200);
+      const pts = $(w, 'text').value.split('\n').filter(l => l.startsWith('- ')).length;
+      click(w.document.querySelector('[data-ai="60"]')); await sleep(200);
+      log('notch', /translateY\(-\d/.test(tr) && pts > 2, `scrolled: ${tr}; points ${pts}; words now ${$(w, 'words').textContent}`); errs(w, 'notch');
+    },
+    async closetly() {
+      const w = await frame('../04-closetly/'); await sleep(1200);
+      for (const [name, color, cat] of [['shirt.png', '#2255cc', 'Tops'], ['jeans.png', '#223344', 'Bottoms'], ['shoes.png', '#eeeeee', 'Shoes']]) {
+        click($(w, 'btn-add')); await sleep(100);
+        setFiles(w, $(w, 'i-photo'), [await canvasFile(w, name, color, '#f4f0e8')]); await sleep(900);
+        $(w, 'i-cat').value = cat; click($(w, 'btn-save-item')); await sleep(400);
+      }
+      click(w.document.querySelector('#tabs [data-tab=closet]')); await sleep(300);
+      const n = w.document.querySelectorAll('#closet .tile').length;
+      const colors = [...w.document.querySelectorAll('#closet .tile .dots span')].map(s => s.style.background).slice(0, 4).join(' ');
+      click(w.document.querySelector('#tabs [data-tab=today]')); await sleep(300);
+      const sug = w.document.querySelectorAll('#suggest .slot').length;
+      click(w.document.querySelector('#tabs [data-tab=outfits]')); await sleep(200);
+      click(w.document.querySelector('#b-items [data-bid]')); await sleep(100);
+      const layers = w.document.querySelectorAll('#avatar .layer').length;
+      click(w.document.querySelector('#tabs [data-tab=shop]')); await sleep(100);
+      setFiles(w, $(w, 'shop-file'), [await canvasFile(w, 'new.png', '#cc3333', '#ffffff')]); await sleep(1000);
+      click(w.document.querySelector('#tabs [data-tab=stats]')); await sleep(200);
+      log('closetly', n === 3 && sug >= 2 && layers === 1, `items ${n} colours ${colors}; today slots ${sug}; avatar layers ${layers}; shop: ${$(w, 'shop-result').textContent.trim().slice(0, 80)}; weather: ${$(w, 'weather').textContent.slice(0, 50)}`); errs(w, 'closetly');
+    },
+    async reel() {
+      const w = await frame('../12-reel-idea-lab/'); await sleep(300);
+      const files = []; for (const [n, c] of [['a.png', '#ff0000'], ['b.png', '#00aa44'], ['c.png', '#2244ff'], ['d.png', '#ffaa00']]) files.push(await canvasFile(w, n, c));
+      setFiles(w, $(w, 'files'), files); await sleep(1500);
+      const m = w.document.querySelectorAll('#media .m').length;
+      $(w, 'topic').value = 'Goa trip'; click($(w, 'btn-plan')); await sleep(300);
+      const shots = w.document.querySelectorAll('#shots tr').length - 1;
+      click($(w, 'btn-play')); await sleep(800); click($(w, 'btn-play'));
+      log('reel', m === 4 && shots > 4, `media ${m}, shots ${shots}, meta: ${$(w, 'plan-meta').textContent}; hook: ${w.document.querySelector('#shots input').value}`); errs(w, 'reel');
+    },
+    async sorter() {
+      // drive the real sorter against the browser's private file system (OPFS) instead of a picked folder
+      const opfs = await navigator.storage.getDirectory();
+      try { await opfs.removeEntry('sortme', { recursive: true }); } catch (e) { }
+      const root = await opfs.getDirectoryHandle('sortme', { create: true });
+      const w0 = window;
+      const put = async (dir, name, blob) => { const h = await dir.getFileHandle(name, { create: true }); const s = await h.createWritable(); await s.write(blob); await s.close(); };
+      const pic = await canvasFile(w0, 'x.png', '#aa3366');
+      await put(root, 'IMG_20230514_101010.png', pic);
+      await put(root, 'copy of photo.png', pic);   // exact duplicate
+      await put(root, 'Screenshot_2024-01-02-10-00-00.png', await canvasFile(w0, 'y.png', '#3366aa'));
+      const sub = await root.getDirectoryHandle('old', { create: true });
+      await put(sub, 'VID_20221231_235959.mp4', new Blob([new Uint8Array(2048)], { type: 'video/mp4' }));
+      const w = await frame('../02-media-sorter/', ww => { ww.showDirectoryPicker = async () => root; });
+      await sleep(300);
+      click($(w, 'btn-pick')); await sleep(2500);
+      const moves = w.document.querySelectorAll('#moves tr').length - 1, groups = w.document.querySelectorAll('#groups .group').length;
+      const plan = [...w.document.querySelectorAll('#moves .to')].map(t => t.textContent).join(' | ');
+      click($(w, 'btn-apply')); await sleep(2500);
+      const list = async (d, p = '') => { let out = []; for await (const [n, h] of d.entries()) out = out.concat(h.kind === 'directory' ? await list(h, p + n + '/') : [p + n]); return out; };
+      const after = (await list(root)).sort();
+      click($(w, 'btn-undo')); await sleep(2500);
+      const undone = (await list(root)).filter(p => !p.endsWith('.json')).sort();
+      log('sorter', moves === 4 && groups === 1 && after.includes('_duplicates/copy of photo.png') && undone.includes('IMG_20230514_101010.png'), `moves ${moves}, dup groups ${groups}; plan: ${plan}; after: ${after.join(', ')}; after undo: ${undone.join(', ')}`); errs(w, 'sorter');
+    },
+    async bloom() {
+      const w = await frame('../05-bloom/'); await sleep(2500);
+      const hasCanvas = !!w.document.querySelector('#stage canvas');
+      $(w, 'name').value = 'Maa'; $(w, 'name').dispatchEvent(new w.Event('input')); await sleep(400);
+      click($(w, 'btn-add')); $(w, 'name').value = 'Ria'; click($(w, 'btn-add')); await sleep(600);
+      const chips = w.document.querySelectorAll('#bouquet .chip').length;
+      $(w, 'g-to').value = 'Maa'; $(w, 'g-msg').value = 'Happy birthday';
+      log('bloom', hasCanvas && chips === 2, `canvas ${hasCanvas}, bouquet chips ${chips}`); errs(w, 'bloom');
+      // gift link round trip
+      const payload = { f: [['Maa', 5, 2, 3], ['Ria', 7, 1, 4]], to: 'Maa', msg: 'Happy birthday', from: 'P' };
+      const b64 = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const w2 = await frame('../05-bloom/#g=' + b64); await sleep(2500);
+      click($(w2, 'btn-open')); await sleep(2600);
+      log('bloom-gift', $(w2, 'gift-to').textContent === 'For Maa' && $(w2, 'gift-msg').textContent === 'Happy birthday', `${$(w2, 'gift-from').textContent} / ${$(w2, 'gift-to').textContent} / ${$(w2, 'gift-msg').textContent}`); errs(w2, 'bloom-gift');
+    },
+    async tripper() {
+      const w = await frame('../01-tripper/'); await sleep(1500);
+      $(w, 'from').value = 'Pune Railway Station'; $(w, 'to').value = 'Shaniwar Wada, Pune'; click($(w, 'btn-route')); await sleep(6000);
+      const summary = $(w, 'r-summary').textContent, steps = w.document.querySelectorAll('#steps li').length;
+      click($(w, 'btn-ride')); await sleep(3000);
+      const speed = $(w, 'p-speed').textContent, dist = $(w, 'p-dist').textContent, eta = $(w, 'p-eta').textContent, trip = $(w, 'p-trip').textContent;
+      click($(w, 'btn-stop')); await sleep(200);
+      log('tripper', steps > 1 && +speed >= 0 && /km|m/.test(dist), `route: ${summary}; steps ${steps}; pod speed ${speed}, next ${dist} ${$(w, 'p-street').textContent}; ${eta}; trip ${trip} km`); errs(w, 'tripper');
+    },
+  };
+  const only = new URLSearchParams(location.search).get('only');
+  for (const [k, fn] of Object.entries(tests)) { if (only && !only.split(',').includes(k)) continue; try { await fn(); } catch (e) { log(k, false, 'harness exception: ' + e.message); } }
+  window.__results = R;
+}
+run();
+</script>
+</body></html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Planner</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Project Planner</h1>
+  <select id="proj-select" style="max-width:260px"></select>
+  <button id="btn-new" class="primary">New project</button>
+  <span class="spacer"></span>
+  <label class="btn" style="margin:0;color:var(--text)">Import<input type="file" id="file-import" accept=".json,application/json" class="hidden"></label>
+  <button id="btn-export">Export JSON</button>
+  <button id="btn-csv">Export CSV</button>
+  <button id="btn-delete" class="danger">Delete</button>
+</header>
+
+<main class="wrap wide">
+  <div id="no-project" class="empty hidden">
+    <h2>Plan a project in a minute</h2>
+    <p>Write a short brief, list your team, and get phases, tasks, dependencies, a critical path, capacity checks and a Gantt chart.</p>
+    <button class="primary" onclick="document.getElementById('btn-new').click()">Create your first plan</button>
+  </div>
+
+  <div id="project" class="hidden">
+    <div class="row status-row">
+      <h2 id="p-name" style="margin:0"></h2>
+      <span id="p-status" class="pill"></span>
+      <span class="muted" id="p-dates"></span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="plan">Plan</button>
+      <button data-tab="gantt">Gantt</button>
+      <button data-tab="board">Board</button>
+      <button data-tab="people">People and capacity</button>
+      <button data-tab="whatif">What if it slips?</button>
+      <button data-tab="report">Report</button>
+    </nav>
+
+    <section data-view="overview">
+      <div class="grid kpis" id="kpis"></div>
+      <div class="grid two">
+        <div class="card"><h3>Milestones</h3><div id="milestones"></div></div>
+        <div class="card"><div class="row"><h3 style="margin:0">Risks</h3><span class="spacer"></span></div><ul id="risks" class="risks"></ul></div>
+      </div>
+      <div class="grid two">
+        <div class="card"><div class="row"><h3 style="margin:0">Capacity by team</h3><span class="spacer"></span><button id="btn-balance">Auto-balance open tasks</button></div><div id="capacity"></div></div>
+        <div class="card"><h3>Overdue and next 7 days</h3><div id="upcoming"></div></div>
+      </div>
+    </section>
+
+    <section data-view="plan" class="hidden">
+      <div class="row no-print" style="margin-bottom:.8rem">
+        <button id="btn-add-phase">Add phase</button>
+        <span class="muted">Dependencies: type task numbers, e.g. <span class="kbd">3, 5</span>. Duration is in working days; 0 = milestone. Red marks the critical path.</span>
+      </div>
+      <div class="table-wrap"><table class="plan" id="plan-table"></table></div>
+    </section>
+
+    <section data-view="gantt" class="hidden">
+      <div class="row no-print" style="margin-bottom:.6rem">
+        <label class="row" style="margin:0"><input type="checkbox" id="g-baseline" checked> Show baseline</label>
+        <label class="row" style="margin:0"><input type="checkbox" id="g-arrows" checked> Dependency arrows</label>
+        <span class="muted">Zoom</span><input type="range" id="g-zoom" min="8" max="40" value="18" style="width:140px">
+      </div>
+      <div class="gantt-wrap card" id="gantt"></div>
+    </section>
+
+    <section data-view="board" class="hidden">
+      <div class="row" style="margin-bottom:.8rem">
+        <select id="f-team" style="width:auto"></select>
+        <select id="f-person" style="width:auto"></select>
+        <select id="f-phase" style="width:auto"></select>
+        <span class="muted">Drag cards between columns.</span>
+      </div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <section data-view="people" class="hidden">
+      <div class="card">
+        <div class="row"><h3 style="margin:0">Team</h3><span class="spacer"></span><button id="btn-add-member">Add person</button></div>
+        <table class="plan" id="people-table"></table>
+        <small class="muted">Leave: date ranges like <span class="kbd">2027-01-11..2027-01-15</span>, separated by <span class="kbd">;</span>. Part-time people and leave stretch their tasks automatically.</small>
+      </div>
+      <div class="card">
+        <h3>Holidays (no work for anyone)</h3>
+        <textarea id="holidays" rows="2" placeholder="2027-01-26, 2027-03-14"></textarea>
+      </div>
+      <div class="card">
+        <div class="row"><h3 style="margin:0">Weekly load vs capacity</h3><span class="spacer"></span><small class="muted">green = fine, amber = near full, red = overloaded</small></div>
+        <div class="table-wrap" id="heat"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h3 style="margin:0">My tasks</h3><select id="my-person" style="width:auto"></select></div>
+        <div id="my-tasks"></div>
+      </div>
+    </section>
+
+    <section data-view="whatif" class="hidden">
+      <div class="card">
+        <h3>Slip simulator</h3>
+        <div class="row">
+          <select id="w-task" style="flex:2"></select>
+          <input id="w-days" type="number" value="3" style="width:90px"><span class="muted">working days late</span>
+          <button id="w-run" class="primary">Show impact</button>
+          <button id="w-apply">Apply this slip to the plan</button>
+        </div>
+        <div id="w-out" style="margin-top:1rem"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h3 style="margin:0">Baseline</h3><span class="spacer"></span><button id="btn-baseline">Save current plan as baseline</button></div>
+        <p class="muted" id="baseline-meta"></p>
+        <div id="baseline-diff"></div>
+      </div>
+    </section>
+
+    <section data-view="report" class="hidden">
+      <div class="row no-print" style="margin-bottom:.8rem"><button id="btn-print" class="primary">Print / save as PDF</button><button id="btn-copy-report">Copy as text</button></div>
+      <div class="card report" id="report"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg-new">
+  <h2>New project</h2>
+  <label>Name</label><input id="n-name" placeholder="Checkout redesign">
+  <label>Brief: what are you trying to achieve?</label>
+  <textarea id="n-brief" rows="3" placeholder="Rebuild the mobile checkout to cut drop-off, with Apple Pay and saved cards, live before the March sale."></textarea>
+  <div class="row">
+    <div style="flex:1"><label>Type</label><select id="n-type"><option value="auto">Detect from brief</option><option value="software">Software / product</option><option value="marketing">Marketing campaign</option><option value="event">Event</option><option value="generic">General project</option></select></div>
+    <div style="flex:1"><label>Size</label><select id="n-size"><option value="S">Small</option><option value="M" selected>Medium</option><option value="L">Large</option><option value="XL">Extra large</option></select></div>
+  </div>
+  <div class="row">
+    <div style="flex:1"><label>Start</label><input id="n-start" type="date"></div>
+    <div style="flex:1"><label>Deadline</label><input id="n-deadline" type="date"></div>
+  </div>
+  <label>Team: one per line as <span class="kbd">Name, Team, days per week</span></label>
+  <textarea id="n-team" rows="5"></textarea>
+  <label class="row" style="margin-top:.6rem"><input type="checkbox" id="n-ai"> Draft tasks with AI from the brief (falls back to a template)</label>
+  <p class="muted" id="n-status"></p>
+  <div class="row"><span class="spacer"></span><button class="ghost" id="n-cancel">Cancel</button><button class="primary" id="n-go">Generate plan</button></div>
+</dialog>
+
+<script src="../shared/ai.js"></script>
+<script src="schedule.js"></script>
+<script src="generate.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

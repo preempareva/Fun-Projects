@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tripper preview: phone app and pod</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Tripper preview</h1><span class="muted">phone app on the left, the bike's navigation pod mirrors it on the right</span>
+</header>
+
+<main class="stage">
+  <!-- Phone -->
+  <section class="phone">
+    <div class="phone-screen">
+      <div class="ph-top">
+        <div class="row"><input id="from" placeholder="From: current location"><button id="btn-gps" title="Use GPS">&#128205;</button></div>
+        <div class="row"><input id="to" placeholder="Where to?"><button id="btn-route" class="primary">Go</button></div>
+        <div class="row small"><select id="profile" style="width:auto"><option value="driving">Fastest road route</option></select>
+          <label class="row" style="margin:0"><input type="checkbox" id="sim" checked> Simulate ride</label>
+          <select id="simspeed" style="width:auto"><option value="30">30 km/h</option><option value="50" selected>50 km/h</option><option value="70">70 km/h</option></select></div>
+      </div>
+      <div id="map" class="map"></div>
+      <div class="ph-bottom">
+        <div class="row"><b id="r-summary" class="spacer">Search a destination to plan a route.</b></div>
+        <div class="row"><button id="btn-ride" class="primary" disabled>Start ride</button><button id="btn-stop" disabled>End ride</button><button id="btn-logs">Ride logs</button></div>
+        <ol id="steps" class="steps"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pod -->
+  <section class="pod-wrap">
+    <div class="pod-bezel">
+      <div class="pod" id="pod">
+        <div class="pod-screen" data-screen="cruise">
+          <div class="p-clock" id="p-clock"></div>
+          <div class="p-speed"><b id="p-speed">0</b><small>km/h</small></div>
+          <div class="p-row"><div><small>TRIP</small><b id="p-trip">0.0</b><small>km</small></div><div><small>TIME</small><b id="p-time">0:00</b></div></div>
+          <div class="p-hint" id="p-cruise-hint">Cruise</div>
+        </div>
+        <div class="pod-screen hidden" data-screen="nav">
+          <div id="podmap" class="podmap"></div>
+          <div class="p-nav">
+            <svg viewBox="0 0 100 100" class="p-arrow" id="p-arrow"></svg>
+            <div><b id="p-dist">--</b><div class="p-street" id="p-street"></div></div>
+          </div>
+          <div class="p-eta" id="p-eta"></div>
+        </div>
+      </div>
+    </div>
+    <div class="row pod-controls">
+      <button data-screen-btn="cruise" class="primary">Cruise</button>
+      <button data-screen-btn="nav">Navigation</button>
+      <label class="row" style="margin:0"><input type="checkbox" id="auto-screen" checked> auto-switch on ride</label>
+    </div>
+    <div class="card pod-note small">
+      <b>Talking to the real pod.</b> The pod listens over Bluetooth LE. The <span class="kbd">ble/</span> folder has the tools to capture and decode
+      the official app's traffic, list the pod's services, log its notifications and replay packets, so this preview can drive real hardware. See the README.
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg-logs"><h2>Ride logs</h2><div id="logs"></div><div class="row" style="margin-top:1rem"><span class="spacer"></span><button id="logs-close">Close</button></div></dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="../shared/ai.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom - code your own flowers</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+
+<aside class="panel" id="panel">
+  <h1>Bloom</h1>
+  <p class="muted small">A name is a seed. The same name and settings always grow the same flower.</p>
+  <label>Name</label>
+  <div class="row"><input id="name" value="Ria" maxlength="40"><button id="btn-dice" title="Random name">&#127922;</button></div>
+  <label>Grow <b id="v-grow"></b></label><input type="range" id="grow" min="1" max="10" step="0.5" value="5">
+  <label>Fuzz <b id="v-fuzz"></b></label><input type="range" id="fuzz" min="0" max="10" step="0.5" value="2">
+  <label>Spin <b id="v-spin"></b></label><input type="range" id="spin" min="0" max="10" step="0.5" value="3">
+  <div class="row" style="margin-top:.8rem">
+    <button id="btn-regrow">Regrow</button>
+    <button id="btn-save">Save</button>
+    <button id="btn-add" class="primary">Add to bouquet</button>
+  </div>
+
+  <h3>Bouquet <small class="muted" id="bq-count"></small></h3>
+  <div id="bouquet" class="chips"></div>
+  <div class="row"><label class="row" style="margin:0"><input type="checkbox" id="show-bq"> Show bouquet</label></div>
+
+  <h3>Saved flowers</h3>
+  <div id="saved" class="chips"></div>
+
+  <h3>Make it a gift</h3>
+  <label>Who is this bouquet for?</label><input id="g-to" placeholder="Maa">
+  <label>Message</label><textarea id="g-msg" rows="2" placeholder="Happy birthday. These never wilt."></textarea>
+  <label>From</label><input id="g-from" placeholder="Preem">
+  <div class="row" style="margin-top:.6rem"><button class="primary" id="btn-gift">Copy gift link</button><button id="btn-preview">Preview</button></div>
+  <small class="muted">The whole bouquet lives in the link. No server, no account.</small>
+
+  <h3>Export</h3>
+  <div class="row"><button id="btn-png">PNG</button><button id="btn-video">6s video</button></div>
+</aside>
+
+<div class="hint muted">Drag to rotate. Scroll to zoom.</div>
+
+<div id="gift" class="gift hidden">
+  <div class="gift-card">
+    <div class="muted" id="gift-from"></div>
+    <h1 id="gift-to"></h1>
+    <button class="primary big" id="btn-open">Tap to bloom</button>
+    <p id="gift-msg" class="gift-msg hidden"></p>
+    <a href="#" id="gift-make" class="hidden">Make your own bouquet</a>
+  </div>
+</div>
+
+<script src="../shared/ai.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

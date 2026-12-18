@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotchPrompter</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- The notch: always at the top of the page; can pop out into an always-on-top window -->
+<div id="notch-host" class="notch-host top-center">
+  <div id="notch" class="notch">
+    <div class="viewport" id="viewport"><div class="script" id="script"></div></div>
+    <div class="readline"></div>
+    <div class="notch-bar">
+      <span id="n-state">paused</span><span id="n-wpm"></span><span class="spacer"></span><span id="n-left"></span>
+    </div>
+  </div>
+</div>
+
+<main class="wrap layout">
+  <section class="card stack">
+    <div class="row"><h2 style="margin:0">Script</h2><span class="spacer"></span>
+      <select id="saved" style="width:auto"></select>
+      <button id="btn-save">Save</button><button id="btn-del" class="ghost">Delete</button>
+    </div>
+    <input id="title" placeholder="Script name">
+    <textarea id="text" rows="14" placeholder="Paste or write your script. Blank lines start new paragraphs."></textarea>
+    <div class="row muted small"><span id="words">0 words</span><span>&middot;</span><span id="readtime"></span><span class="spacer"></span>
+      <label class="btn small" style="margin:0;color:var(--text)">Open .txt<input type="file" id="file" accept=".txt,.md,text/plain" class="hidden"></label></div>
+
+    <h3>AI script assistant</h3>
+    <div class="row"><input id="topic" placeholder="Topic or key points, e.g. quarterly results for the team" style="flex:1"></div>
+    <div class="row">
+      <button data-ai="30">Write ~30s</button><button data-ai="60">Write ~1 min</button><button data-ai="120">Write ~2 min</button>
+    </div>
+    <div class="row">
+      <button data-ai="points">Make talking points</button><button data-ai="shorten">Shorten mine</button><button data-ai="casual">More conversational</button>
+    </div>
+    <small class="muted" id="ai-status"></small>
+  </section>
+
+  <section class="card stack">
+    <div class="row">
+      <button class="primary" id="btn-start">Start</button>
+      <button id="btn-reset">Reset</button>
+      <button id="btn-pip" title="Always-on-top floating window (Chrome / Edge)">Pop out (always on top)</button>
+    </div>
+    <div class="grid ctrls">
+      <div><label>Speed <b id="v-speed"></b></label><input type="range" id="speed" min="5" max="200" value="45"></div>
+      <div><label>Font size <b id="v-font"></b></label><input type="range" id="font" min="14" max="64" value="26"></div>
+      <div><label>Width <b id="v-width"></b></label><input type="range" id="width" min="280" max="1100" value="560"></div>
+      <div><label>Height <b id="v-height"></b></label><input type="range" id="height" min="80" max="520" value="170"></div>
+      <div><label>Opacity <b id="v-opacity"></b></label><input type="range" id="opacity" min="30" max="100" value="92"></div>
+      <div><label>Position</label><select id="pos"><option value="top-left">Top left</option><option value="top-center" selected>Top center</option><option value="top-right">Top right</option></select></div>
+    </div>
+    <div class="row">
+      <label class="row" style="margin:0"><input type="checkbox" id="mirror"> Mirror (for glass teleprompters)</label>
+      <label class="row" style="margin:0"><input type="checkbox" id="hl" checked> Highlight current line</label>
+    </div>
+    <label>Voice control</label>
+    <select id="voice">
+      <option value="off">Off: constant speed</option>
+      <option value="vad">Voice-activated: scrolls only while you speak</option>
+      <option value="follow">Speech-following: tracks the words you say (Chrome / Edge)</option>
+    </select>
+    <div id="vad-box" class="hidden"><label>Mic sensitivity <b id="v-sens"></b></label><input type="range" id="sens" min="1" max="60" value="18"><div class="meter"><div id="meter"></div></div></div>
+    <p class="muted small">Shortcuts: <span class="kbd">Space</span> start/pause, <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> speed, <span class="kbd">R</span> reset, <span class="kbd">M</span> mirror, scroll wheel over the notch to nudge.</p>
+    <div class="card tip">
+      <b>Hidden from screen sharing?</b> A browser page cannot hide itself from Zoom / Meet capture.
+      The Windows desktop version in <span class="kbd">desktop/notch_prompter.py</span> can: it uses the Windows
+      capture-exclusion flag, stays on top, and has global hotkeys. See the README.
+    </div>
+  </section>
+</main>
+
+<script src="../shared/ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

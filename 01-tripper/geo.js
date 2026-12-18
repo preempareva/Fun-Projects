@@ -1,0 +1,40 @@
+/* Geometry helpers for route following: metre-accurate distances along a polyline. */
+(function () {
+  const R = 6371008.8;
+  const rad = d => d * Math.PI / 180;
+  function haversine(a, b) { // [lat, lon]
+    const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function bearing(a, b) {
+    const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+    const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  /** cumulative distance (m) at each vertex */
+  function cumulative(line) { const c = [0]; for (let i = 1; i < line.length; i++) c.push(c[i - 1] + haversine(line[i - 1], line[i])); return c; }
+  /** point at distance d along the line */
+  function pointAt(line, cum, d) {
+    if (d <= 0) return { p: line[0], i: 0 };
+    for (let i = 1; i < line.length; i++) {
+      if (cum[i] >= d) { const t = (d - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1]); return { p: [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t], i }; }
+    }
+    return { p: line[line.length - 1], i: line.length - 1 };
+  }
+  /** project a GPS fix onto the line, returns distance along the line (m) and offset from it (m) */
+  function project(line, cum, p) {
+    let best = { d: 0, off: Infinity };
+    const kx = Math.cos(rad(p[0])) * 111320, ky = 110540; // local equirectangular metres per degree
+    for (let i = 1; i < line.length; i++) {
+      const ax = line[i - 1][1] * kx, ay = line[i - 1][0] * ky, bx = line[i][1] * kx, by = line[i][0] * ky, px = p[1] * kx, py = p[0] * ky;
+      const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1e-9;
+      const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L2));
+      const off = Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+      if (off < best.off) best = { d: cum[i - 1] + t * (cum[i] - cum[i - 1]), off };
+    }
+    return best;
+  }
+  function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : (m >= 100 ? Math.round(m / 10) * 10 : Math.round(m)) + ' m'; }
+  window.Geo = { haversine, bearing, cumulative, pointAt, project, fmtDist };
+})();

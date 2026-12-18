@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Sorter</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Media Sorter</h1><span class="pill">Nothing leaves your device</span><span class="spacer"></span>
+  <span class="muted" id="folder-name"></span>
+</header>
+
+<main class="wrap">
+  <div id="unsupported" class="card warn hidden">
+    This browser cannot open folders. Use <b>Chrome</b> or <b>Edge</b> on a computer (File System Access API), served from <span class="kbd">localhost</span> or opened as a file.
+  </div>
+
+  <section class="card stack" id="setup">
+    <div class="row">
+      <button class="primary big" id="btn-pick">Choose a folder</button>
+      <span class="muted">Photos and videos in this folder get sorted into folders inside it.</span>
+    </div>
+    <div class="grid opts">
+      <div><label>Folder layout</label>
+        <select id="layout">
+          <option value="ym">2026 / 2026-03 March</option>
+          <option value="ymc">2026 / 2026-03 March / Category</option>
+          <option value="cy">Category / 2026</option>
+          <option value="yp">2026 / Camera photos, Screenshots, WhatsApp, Videos</option>
+        </select></div>
+      <div><label>Duplicates</label>
+        <select id="dups"><option value="both" selected>Exact + near-duplicates (keep the best)</option><option value="exact">Exact copies only</option><option value="off">Ignore duplicates</option></select></div>
+      <div><label>Near-duplicate strictness <b id="v-thr"></b></label><input type="range" id="thr" min="2" max="14" value="6"></div>
+    </div>
+    <div class="row">
+      <label class="row" style="margin:0"><input type="checkbox" id="recurse" checked> Include subfolders</label>
+      <label class="row" style="margin:0"><input type="checkbox" id="ai"> Content categories with local AI (Ollama vision, slower)</label>
+    </div>
+    <p class="muted small">Safety rules: files are only <b>moved</b>, never deleted. Duplicates go to <span class="kbd">_duplicates</span>. Every run is logged in <span class="kbd">_media_sorter_log.json</span> so it can be undone.</p>
+  </section>
+
+  <section id="progress" class="card hidden"><div class="row"><b id="p-label">Scanning...</b><span class="spacer"></span><span class="muted" id="p-count"></span></div><div class="bar"><div id="p-bar"></div></div></section>
+
+  <section id="plan" class="hidden">
+    <div class="grid stats" id="stats"></div>
+    <div class="row actions">
+      <button class="primary big" id="btn-apply">Sort now</button>
+      <button id="btn-undo">Undo last run</button>
+      <label class="row" style="margin:0"><input type="checkbox" id="watch"> Watch this folder: sort new files every 30 s while this tab is open</label>
+      <span class="spacer"></span><span class="muted" id="watch-status"></span>
+    </div>
+    <div class="tabs" id="tabs"><button data-tab="moves" class="active">Planned moves</button><button data-tab="dups">Duplicates and similar shots</button><button data-tab="folders">New folders</button></div>
+    <div data-view="moves" class="card"><div class="table-wrap"><table class="moves" id="moves"></table></div></div>
+    <div data-view="dups" class="hidden"><p class="muted">The highlighted file in each group is kept (largest, then sharpest). Click another to keep it instead. The rest move to <span class="kbd">_duplicates</span>.</p><div id="groups"></div></div>
+    <div data-view="folders" class="card hidden"><ul id="folders" class="tree"></ul></div>
+  </section>
+</main>
+
+<script src="../shared/ai.js"></script>
+<script src="meta.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

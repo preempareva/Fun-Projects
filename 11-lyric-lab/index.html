@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyric Lab</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Lyric Lab</h1><span class="pill" id="ai-label"></span><span class="spacer"></span>
+  <button class="ghost" id="btn-history">Saved songs</button>
+</header>
+
+<main class="wrap layout">
+  <aside class="card stack no-print">
+    <div class="row two">
+      <div><label>Genre</label><select id="genre"></select></div>
+      <div><label>Vibe</label><select id="vibe"></select></div>
+    </div>
+    <div class="row two">
+      <div><label>Language</label>
+        <select id="lang"><option value="en">English</option><option value="hinglish">Hinglish (Roman)</option><option value="hi">Hindi (Devanagari)</option></select></div>
+      <div><label>Rhyme scheme</label>
+        <select id="scheme"><option>AABB</option><option>ABAB</option><option>XAXA</option><option>Free</option></select></div>
+    </div>
+    <div class="row two">
+      <div><label>Structure</label>
+        <select id="structure">
+          <option value="vc">Verse / Chorus / Verse / Chorus</option>
+          <option value="full" selected>Verse / Pre / Chorus / Verse / Pre / Chorus / Bridge / Chorus</option>
+          <option value="rap">Intro / 16 bars / Hook / 16 bars / Hook</option>
+          <option value="short">Hook + one verse (reel length)</option>
+        </select></div>
+      <div><label>Syllables per line: <b id="syl-v">8</b></label><input id="syl" type="range" min="5" max="14" value="8"></div>
+    </div>
+    <label>The moment or story</label>
+    <textarea id="story" rows="5" placeholder="We missed the last train in Pune and ended up walking home in the rain, singing badly..."></textarea>
+    <label>Your details to weave into the hook (names, places, inside jokes)</label>
+    <input id="details" placeholder="Ria, FC Road, chai at 2am">
+    <div class="row">
+      <button class="primary" id="btn-write">Write my song</button>
+      <button id="btn-rewrite" disabled title="Rewrite every line you have not locked">Rewrite unlocked</button>
+    </div>
+    <p class="muted" id="status"></p>
+  </aside>
+
+  <section class="stack">
+    <div id="empty" class="empty">Pick a genre and vibe, describe the moment, then hit <b>Write my song</b>.<br>
+      Lock lines you love, and <b>Rewrite unlocked</b> changes only the rest.</div>
+    <div id="song" class="card hidden">
+      <div class="row no-print">
+        <input id="title" class="title-input" aria-label="Song title">
+        <span class="spacer"></span>
+        <button id="btn-copy">Copy</button>
+        <button id="btn-txt">.txt</button>
+        <button id="btn-print">Lyric sheet</button>
+        <button id="btn-save" class="primary">Save</button>
+      </div>
+      <h1 class="print-only" id="print-title"></h1>
+      <div class="legend muted no-print">Click a line to edit it. <span class="kbd">&#128274;</span> locks it. <span class="kbd">&#8635;</span> rewrites one line. The number shows syllables and turns amber when it is off target. Matching colors mark rhymes.</div>
+      <div id="sections"></div>
+    </div>
+    <div id="suno" class="card hidden">
+      <div class="row"><h2>Music prompt (Suno / Udio style)</h2><span class="spacer"></span><button id="btn-copy-suno">Copy</button></div>
+      <textarea id="suno-text" rows="3"></textarea>
+      <small class="muted">Paste this into the style box of your music generator, and the lyrics into its lyrics box.</small>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg-history">
+  <h2>Saved songs</h2>
+  <div id="history-list"></div>
+  <div class="row" style="margin-top:1rem"><span class="spacer"></span><button id="history-close">Close</button></div>
+</dialog>
+
+<script src="../shared/ai.js"></script>
+<script src="offline.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+# Fun Projects
+
+Twelve small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
+
+| # | App | What it does |
+|---|---|---|
+| 01 | [Tripper](01-tripper/) | Ride navigator with a handlebar pod mirror. Bluetooth reverse-engineering scripts are in `ble/` |
+| 02 | [Media Sorter](02-media-sorter/) | Sorts photo and video folders by date, finds duplicates, and can undo |
+| 03 | [NotchPrompter](03-notch-prompter/) | Teleprompter next to your webcam. The Windows desktop version is hidden from screen capture |
+| 04 | [Closetly](04-closetly/) | Wardrobe: background removal, outfits for the weather, shopping check |
+| 05 | [Bloom](05-bloom/) | 3D flower grown from a name, with gift links |
+| 06 | [Puff Tracker](06-puff-tracker/) | Offline puff counter with budget and taper |
+| 07 | [Chat Verdict](07-chat-verdict/) | Shows how balanced a WhatsApp or iMessage chat is |
+| 08 | [Freebuy](08-freebuy/) | Pretend shop with demand-based prices |
+| 09 | [Project Planner](09-project-planner/) | Plans a schedule with a critical path, a Gantt chart and capacity |
+| 10 | [Footed](10-footed/) | Joke "who pays the bill" app |
+| 11 | [Lyric Lab](11-lyric-lab/) | Song lyrics with structure, in English, Hinglish or Hindi |
+| 12 | [Reel Idea Lab](12-reel-idea-lab/) | Reel plans timed to the beat, from your own media |
+
+## Run
+```
+serve.cmd                      (Windows)
+python -m http.server 8080     (anywhere)
+```
+Then open http://localhost:8080. Some apps also work when you open `index.html` directly, but Bloom, the service workers (offline install) and Media Sorter need http. Media Sorter also needs Chrome or Edge.
+
+## AI (optional)
+Every app works without AI. The gear button in each app sets the provider:
+- **Ollama** (local, free, private): install it from ollama.com, then run `ollama pull llama3.2` and, for photo features, `ollama pull llama3.2-vision`. Set the environment variable `OLLAMA_ORIGINS=*` before starting Ollama so the browser is allowed to call it.
+- **Claude API**: paste your own API key. It is stored only in that browser's localStorage.
+- **Off**: the built-in offline logic is used.
+
+## Tests
+```
+node tests/run-smoke.mjs              all apps (Tripper needs internet for OpenStreetMap / OSRM)
+node tests/run-smoke.mjs puff,chat    a subset
+```
+This runs every app end to end in headless Edge or Chrome. Set `BROWSER=path\to\chrome.exe` if the browser is not found.
+
+## Host it
+Turn on GitHub Pages (Settings > Pages > Deploy from branch `main`, folder `/`). The apps are then served over https, so GPS, offline install and Bloom gift links work for anyone.
+
+## Structure
+- `shared/` holds `base.css` (the theme) and `ai.js` (AI providers, the settings dialog and small helpers).
+- Each app folder has `index.html`, `style.css`, `app.js` and its helper scripts.

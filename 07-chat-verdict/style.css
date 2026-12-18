@@ -1,0 +1,27 @@
+:root { --bg: #0e1116; --panel: #151a22; --panel-2: #1c2330; --accent: #ffb347; --accent-ink: #2a1600; --me: #ffb347; --them: #6fb7ff; }
+.wrap { max-width: 1000px; }
+.privacy { border-color: #3a3220; background: #1a1712; }
+.drop { display: block; text-align: center; padding: 3rem 1rem; border: 2px dashed var(--line); border-radius: var(--radius); cursor: pointer; transition: border-color .2s, background .2s; }
+.drop.over, .drop:hover { border-color: var(--accent); background: #1a1610; }
+.drop .big { font-size: 1.3rem; font-weight: 700; color: var(--text); margin-bottom: .3rem; }
+.hero { display: grid; grid-template-columns: 220px 1fr; gap: 1.5rem; align-items: center; }
+@media (max-width: 700px) { .hero { grid-template-columns: 1fr; } }
+.overall { text-align: center; }
+.overall .num { font-size: 4.5rem; font-weight: 800; line-height: 1; color: var(--accent); }
+.overall .lbl { font-weight: 700; font-size: 1.1rem; margin-top: .3rem; }
+.score-row { display: grid; grid-template-columns: 130px 1fr 40px; gap: .7rem; align-items: center; margin: .45rem 0; }
+.score-row .bar { height: 10px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+.score-row .bar div { height: 100%; border-radius: 99px; transition: width .6s ease-out; }
+.score-row small { display: block; color: var(--muted); font-size: .72rem; }
+.two-col { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.list { margin: 0; padding-left: 1.2rem; }
+.list li { margin: .35rem 0; }
+svg { width: 100%; display: block; }
+svg text { fill: var(--muted); font-size: 11px; }
+#chart-months { height: 240px; } #chart-reply, #chart-hours { height: 200px; }
+.pill.me { border-color: var(--me); color: var(--me); } .pill.them { border-color: var(--them); color: var(--them); }
+.cmp { width: 100%; border-collapse: collapse; }
+.cmp th, .cmp td { padding: .45rem .5rem; border-bottom: 1px solid var(--line); text-align: right; }
+.cmp th:first-child, .cmp td:first-child { text-align: left; color: var(--muted); }
+#ai-out { white-space: pre-wrap; margin-top: .6rem; }
+#ai-out.done { color: var(--text); }

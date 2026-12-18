@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Verdict</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Chat Verdict</h1><span class="pill">Not therapy. Just patterns.</span><span class="spacer"></span>
+  <button class="ghost hidden" id="btn-restart">New chat</button>
+</header>
+
+<main class="wrap">
+  <section id="step-upload" class="stack">
+    <div class="card privacy">
+      <b>Your chat stays in this browser.</b> Parsing and every number below are computed on your device.
+      Only the optional AI read sends anything: a trimmed sample with names replaced by "You" and "Them",
+      to your <b>local Ollama</b> by default (nothing leaves the computer) or to Claude if you choose it.
+      The chat also contains the other person's messages, so treat it with care.
+    </div>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".txt,.zip,text/plain,application/zip" class="hidden">
+      <div class="big">Drop your exported chat here</div>
+      <div class="muted">WhatsApp <span class="kbd">.txt</span> or <span class="kbd">.zip</span> (Chat &rarr; More &rarr; Export chat &rarr; Without media), or an iMessage export from imessage-exporter.</div>
+    </label>
+    <div class="row" style="justify-content:center"><button id="btn-sample">Try a made-up sample chat</button></div>
+  </section>
+
+  <section id="step-who" class="card hidden">
+    <h2>Which one is you?</h2>
+    <p class="muted" id="who-meta"></p>
+    <div class="row" id="who-buttons"></div>
+    <p class="muted" style="margin-top:.8rem">In a group chat, everyone else counts as "them".</p>
+  </section>
+
+  <section id="step-result" class="hidden stack">
+    <div class="card hero">
+      <div class="overall"><div class="num" id="overall">0</div><div class="lbl" id="overall-label"></div><div class="muted" id="overall-meta"></div></div>
+      <div class="scores" id="scores"></div>
+    </div>
+
+    <div class="grid two-col">
+      <div class="card"><h2>Key findings</h2><ul id="findings" class="list"></ul></div>
+      <div class="card"><h2>Honest next steps</h2><ol id="steps" class="list"></ol></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><h2>Messages per month</h2><span class="spacer"></span><span class="pill me">You</span><span class="pill them">Them</span></div>
+      <svg id="chart-months" viewBox="0 0 900 240" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="grid two-col">
+      <div class="card"><h2>Median reply time per month</h2><svg id="chart-reply" viewBox="0 0 440 200" preserveAspectRatio="none"></svg><small class="muted">Lower is faster.</small></div>
+      <div class="card"><h2>Hour of day</h2><svg id="chart-hours" viewBox="0 0 440 200" preserveAspectRatio="none"></svg></div>
+    </div>
+    <div class="card"><h2>Side by side</h2><table class="cmp" id="cmp"></table></div>
+
+    <div class="card">
+      <div class="row"><h2>AI read</h2><span class="spacer"></span><small class="muted" id="ai-who"></small><button id="btn-ai" class="primary">Get an AI read</button></div>
+      <div id="ai-out" class="muted">Optional. Sends your scores plus about 220 messages, with names replaced, to the AI chosen with the gear button (bottom right).</div>
+    </div>
+
+    <div class="row no-print">
+      <button id="btn-card" class="primary">Download share card (scores only)</button>
+      <label class="row" style="margin:0"><input type="checkbox" id="card-names"> include first names</label>
+      <span class="spacer"></span><button id="btn-print">Print / PDF</button>
+    </div>
+  </section>
+</main>
+
+<script src="../shared/ai.js"></script>
+<script src="parse.js"></script>
+<script src="metrics.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

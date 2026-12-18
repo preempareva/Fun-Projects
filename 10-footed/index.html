@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footed - someone else foots the bill</title>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="demo-banner">Satire. Play money only. No real payments, no real billionaires. Every persona is made up.</div>
+<header class="app-header">
+  <h1>Footed</h1><span class="muted">someone else foots the bill</span><span class="spacer"></span>
+  <button class="ghost" id="btn-home">Switch role</button>
+  <button class="ghost" id="btn-board">Leaderboard</button>
+</header>
+
+<main class="wrap">
+  <!-- Role pick -->
+  <section id="v-role" class="roles">
+    <button class="role card" data-role="rich"><div class="emo">&#129333;</div><h2>I'm a billionaire</h2><p class="muted">Swipe through receipts. Right foots the bill, left passes.</p></button>
+    <button class="role card" data-role="poor"><div class="emo">&#129534;</div><h2>I have receipts</h2><p class="muted">Pitch your bill to a panel of bored billionaires and see who bites.</p></button>
+  </section>
+
+  <!-- Billionaire verification -->
+  <section id="v-verify" class="card narrow hidden">
+    <h2>Verify your net worth</h2>
+    <p class="muted">Our verification is extremely rigorous: type a number.</p>
+    <div class="row"><span>$</span><input id="networth" type="number" min="1" placeholder="Net worth in billions" style="flex:1"><span>B</span></div>
+    <div class="row" style="margin-top:.8rem"><button id="btn-187">One-tap: $187B</button><span class="spacer"></span><button class="primary" id="btn-verify">Verified, obviously</button></div>
+  </section>
+
+  <!-- Billionaire swipe -->
+  <section id="v-rich" class="hidden">
+    <div class="persona card" id="persona"></div>
+    <div class="deck" id="deck"></div>
+    <div class="row center controls">
+      <button id="btn-pass" class="big-btn pass" title="Pass (left arrow)">&#10005; Pass</button>
+      <button id="btn-foot" class="big-btn foot" title="Foot it (right arrow)">&#36; Foot it</button>
+    </div>
+    <p class="center muted">Drag the receipt, use the buttons, or press <span class="kbd">&larr;</span> / <span class="kbd">&rarr;</span>.</p>
+    <div class="grid ledger3">
+      <div class="card stat"><div class="muted">Wired</div><b id="l-wired">$0</b></div>
+      <div class="card stat"><div class="muted">Footed</div><b id="l-footed">0</b></div>
+      <div class="card stat"><div class="muted">Passed</div><b id="l-passed">0</b></div>
+      <div class="card stat"><div class="muted">Net worth left</div><b id="l-worth">$0</b></div>
+    </div>
+  </section>
+
+  <!-- Receipt submit -->
+  <section id="v-poor" class="hidden">
+    <div class="grid split">
+      <form class="card stack" id="receipt-form">
+        <h2>Submit your receipt</h2>
+        <div class="row"><div style="flex:2"><label>Where did it happen?</label><input id="r-where" required placeholder="Airport cafe, gate 14"></div>
+          <div style="flex:1"><label>Total ($)</label><input id="r-total" type="number" min="0.01" step="0.01" required placeholder="14.50"></div></div>
+        <label>Your first name</label><input id="r-name" required maxlength="24" placeholder="Ria">
+        <label>Your pitch (why should a stranger pay?)</label>
+        <textarea id="r-pitch" rows="4" required maxlength="280" placeholder="I paid $14.50 for a croissant that was mostly air. Technically you'd be funding aviation."></textarea>
+        <div class="row"><small class="muted" id="pitch-meter"></small><span class="spacer"></span><small class="muted" id="pitch-count">0/280</small></div>
+        <label>Receipt photo (optional, stays on your device)</label><input id="r-photo" type="file" accept="image/*">
+        <button class="primary" type="submit">Pitch it to the panel</button>
+      </form>
+      <div class="stack">
+        <div class="card"><h2>The panel</h2><div id="panel"></div></div>
+        <div class="card hidden" id="result"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg-board"><h2>Best pitches</h2><div id="board"></div><div class="row" style="margin-top:1rem"><span class="spacer"></span><button id="board-close">Close</button></div></dialog>
+
+<script src="../shared/ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

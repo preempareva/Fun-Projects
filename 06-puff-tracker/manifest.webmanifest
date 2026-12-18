@@ -1,0 +1,11 @@
+{
+  "name": "Puff Tracker",
+  "short_name": "Puffs",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101418",
+  "theme_color": "#101418",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
+  "shortcuts": [{ "name": "Log a puff", "short_name": "+1 puff", "url": "./index.html?action=puff", "icons": [{ "src": "icon.svg", "sizes": "any" }] }]
+}

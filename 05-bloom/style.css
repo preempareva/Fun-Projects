@@ -1,0 +1,23 @@
+:root { --bg: #0d0b12; --panel: rgba(22, 18, 30, .88); --panel-2: #241e30; --line: #3a3048; --accent: #ff8fb8; --accent-ink: #2b0516; }
+html, body { height: 100%; overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; }
+.panel { position: fixed; top: 1rem; left: 1rem; bottom: 1rem; width: 320px; overflow-y: auto; background: var(--panel); backdrop-filter: blur(10px);
+  border: 1px solid var(--line); border-radius: 18px; padding: 1.1rem; z-index: 5; }
+.panel h1 { font-size: 1.5rem; margin-bottom: .2rem; }
+.panel h3 { margin: 1.2rem 0 .5rem; font-size: .95rem; }
+.small { font-size: .82rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { display: inline-flex; gap: .3rem; align-items: center; padding: .25em .55em; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); font-size: .8rem; cursor: pointer; }
+.chip .dot { width: 10px; height: 10px; border-radius: 50%; }
+.chip button { padding: 0 .2em; border: 0; background: none; color: var(--muted); }
+.hint { position: fixed; bottom: 1rem; right: 1rem; font-size: .8rem; }
+.gift { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; pointer-events: none; }
+.gift-card { pointer-events: auto; text-align: center; background: rgba(13,11,18,.72); backdrop-filter: blur(8px); padding: 2rem 2.4rem; border-radius: 22px; border: 1px solid var(--line); max-width: 460px; transition: transform .8s, opacity .8s; }
+.gift-card h1 { font-size: 2.2rem; margin: .4rem 0 1rem; }
+.gift.opened { place-items: end center; padding-bottom: 3rem; }
+.gift.opened .gift-card { background: rgba(13,11,18,.55); }
+.gift-msg { font-size: 1.2rem; line-height: 1.5; font-style: italic; }
+button.big { font-size: 1.15rem; padding: .75em 1.8em; border-radius: 99px; }
+body.gift-mode .panel, body.gift-mode .ai-fab { display: none; }
+@media (max-width: 760px) { .panel { top: auto; height: 46vh; left: .5rem; right: .5rem; width: auto; bottom: .5rem; } }
