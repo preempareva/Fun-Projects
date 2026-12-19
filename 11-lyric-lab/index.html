@@ -59,13 +59,38 @@
         <button id="btn-save" class="primary">Save</button>
       </div>
       <h1 class="print-only" id="print-title"></h1>
-      <div class="legend muted no-print">Click a line to edit it. <span class="kbd">&#128274;</span> locks it. <span class="kbd">&#8635;</span> rewrites one line. The number shows syllables and turns amber when it is off target. Matching colors mark rhymes.</div>
+      <div class="legend muted no-print">Click a line to edit it. <span class="kbd">&#128274;</span> locks it. <span class="kbd">&#8635;</span> rewrites one line. <span class="kbd">Aa</span> finds rhymes for its last word. The number shows syllables and turns amber when it is off target. Matching colors mark rhymes.</div>
       <div id="sections"></div>
     </div>
     <div id="suno" class="card hidden">
       <div class="row"><h2>Music prompt (Suno / Udio style)</h2><span class="spacer"></span><button id="btn-copy-suno">Copy</button></div>
       <textarea id="suno-text" rows="3"></textarea>
       <small class="muted">Paste this into the style box of your music generator, and the lyrics into its lyrics box.</small>
+    </div>
+    <div id="tools" class="card no-print">
+      <nav class="tabs" id="tool-tabs"><button data-tool="chords" class="active">Chords</button><button data-tool="rhymes">Rhyme finder</button><button data-tool="tempo">Tap tempo</button></nav>
+      <div data-pane="chords">
+        <div class="row">
+          <b id="ch-key" class="key"></b><button id="ch-down" title="Down a semitone">&minus;</button><button id="ch-up" title="Up a semitone">+</button>
+          <select id="ch-mode" style="width:auto"><option value="">Mode from vibe</option><option value="major">Major</option><option value="minor">Minor</option></select>
+          <span class="spacer"></span><label class="row" style="margin:0"><input type="checkbox" id="ch-show"> Show chords in the lyrics</label>
+        </div>
+        <p class="muted small" id="ch-capo"></p>
+        <div id="ch-grid" class="ch-grid"></div>
+        <small class="muted">Four bars per line, one chord per bar. Changes with the genre and vibe above.</small>
+      </div>
+      <div data-pane="rhymes" class="hidden">
+        <div class="row"><input id="rh-q" placeholder="Type a word, e.g. night" style="flex:1"><button id="rh-go" class="primary">Find rhymes</button></div>
+        <p class="muted small">Tip: the <span class="kbd">Aa</span> button on a lyric line searches its last word. Click a result to copy it. Small numbers are syllables.</p>
+        <div id="rh-out"></div>
+      </div>
+      <div data-pane="tempo" class="hidden">
+        <div class="tempo">
+          <button id="tap" class="tap" title="Tap along (or press T)">TAP</button>
+          <div><div class="bpm"><b id="bpm">-</b> <span>BPM</span></div><div class="muted" id="bpm-word">Tap at least 4 times along with the beat in your head.</div>
+            <div class="row" style="margin-top:.6rem"><button id="metro">&#9654; Metronome</button><button id="bpm-use" disabled>Use in music prompt</button><button class="ghost" id="bpm-reset">Reset</button></div></div>
+        </div>
+      </div>
     </div>
   </section>
 </main>
@@ -78,6 +103,7 @@
 
 <script src="../shared/ai.js"></script>
 <script src="offline.js"></script>
+<script src="music.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

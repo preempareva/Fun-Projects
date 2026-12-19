@@ -12,6 +12,10 @@ Tags are explained in [the root README](../README.md#status-tags).
 | AI lyrics and single-line rewrite | BUILT (needs Ollama or Claude) |
 | Syllable counts (Devanagari too), rhyme colours, chorus edits that update every repeat | BUILT |
 | Copy, `.txt`, print sheet, Suno-style prompt, history | BUILT |
+| Chord progressions for every genre, in a major or minor key from the vibe; transpose, capo hint, chords shown above each section and in the `.txt` | BUILT+TESTED (unit and smoke) |
+| Rhyme finder: perfect and near rhymes with syllable counts, from a built-in word list plus your song's line endings; `Aa` on a line searches its last word | BUILT+TESTED (unit and smoke). English only; the word list is small (about 500 words) |
+| Tap tempo (median of recent taps), metronome, "use in music prompt" | BUILT+TESTED (unit and smoke; the metronome sound is not checked) |
+| `?demo=1` opens an offline draft with chords | BUILT |
 
 ## Features
 - **Generate**: choose a genre, a vibe, a structure and a topic. With AI it writes full lyrics. Without AI, the built-in engine builds rhyming lines.

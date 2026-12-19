@@ -106,7 +106,8 @@ Return JSON: {"line": string}`;
       const counts = {}; keys.forEach(k => { counts[k] = (counts[k] || 0) + 1; });
       const colorOf = {}; let c = 0;
       keys.forEach(k => { if (counts[k] > 1 && !(k in colorOf)) colorOf[k] = RHYME_COLORS[c++ % RHYME_COLORS.length]; });
-      return `<div class="sec"><h3>${esc(s.type)}${s.repeat ? ' <small class="muted">(repeat)</small>' : ''}</h3>` + s.lines.map((l, li) => {
+      const chordStrip = $('ch-show').checked ? `<div class="chord-strip">${prog().sections[MU.SECTION_OF(s.type)].chords.map(c => `<span>${c}</span>`).join('')}</div>` : '';
+      return `<div class="sec"><h3>${esc(s.type)}${s.repeat ? ' <small class="muted">(repeat)</small>' : ''}</h3>${chordStrip}` + s.lines.map((l, li) => {
         const syl = L.syllables(l, o.lang), off = Math.abs(syl - o.syllables) > Math.max(2, o.syllables * 0.3);
         const locked = s.locked && s.locked[li];
         const m = l.match(/^(.*?)(\S+)(\s*)$/);
@@ -116,7 +117,8 @@ Return JSON: {"line": string}`;
           <span class="syl${off ? ' off' : ''}" title="syllables">${syl}</span>
           <span class="txt" contenteditable="true" spellcheck="false">${html}</span>
           <button data-act="lock" class="${locked ? 'on' : ''}" title="${locked ? 'Unlock' : 'Lock (keep on rewrite)'}">${locked ? '&#128274;' : '&#128275;'}</button>
-          <button data-act="redo" title="Rewrite this line">&#8635;</button></div>`;
+          <button data-act="redo" title="Rewrite this line">&#8635;</button>
+          <button data-act="rhyme" title="Find rhymes for the last word">Aa</button></div>`;
       }).join('') + '</div>';
     }).join('');
   }
@@ -127,6 +129,7 @@ Return JSON: {"line": string}`;
     if (btn.dataset.act === 'lock') {
       const s = song.sections[si]; s.locked = s.locked || []; s.locked[li] = !s.locked[li]; render();
     } else if (btn.dataset.act === 'redo') { btn.textContent = '...'; rewriteOne(si, li); }
+    else if (btn.dataset.act === 'rhyme') { showTool('rhymes'); findRhymes(song.sections[si].lines[li].trim().split(/\s+/).pop().replace(/[^\p{L}']/gu, '')); $('tools').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   });
   $('sections').addEventListener('focusout', e => {
     const t = e.target.closest('.txt'); if (!t) return;
@@ -140,8 +143,76 @@ Return JSON: {"line": string}`;
 
   /* ---------- export ---------- */
   function asText() {
-    return song.title + '\n\n' + song.sections.map(s => '[' + s.type + ']\n' + s.lines.join('\n')).join('\n\n') + '\n';
+    const withChords = $('ch-show').checked, p = prog();
+    return song.title + (withChords ? `\nKey: ${p.label}${p.capo ? ` (capo ${p.capo.fret}, play ${p.capo.shape} shapes)` : ''}` : '') + '\n\n' +
+      song.sections.map(s => '[' + s.type + ']\n' + (withChords ? '| ' + p.sections[MU.SECTION_OF(s.type)].chords.join(' | ') + ' |\n' : '') + s.lines.join('\n')).join('\n\n') + '\n';
   }
+
+  /* ---------- writing tools: chords, rhymes, tempo ---------- */
+  const MU = window.LyricMusic;
+  let transpose = 0;
+  const prog = () => MU.progression($('genre').value, $('vibe').value, { transpose, mode: $('ch-mode').value || undefined });
+  function renderChords() {
+    const p = prog();
+    $('ch-key').textContent = 'Key: ' + p.label;
+    $('ch-capo').textContent = p.capo ? `Guitar: capo on fret ${p.capo.fret}, then play the ${p.capo.shape} shapes.` : 'Guitar: open chords, no capo needed.';
+    $('ch-grid').innerHTML = Object.entries(p.sections).map(([sec, s]) => `<div class="ch-row"><span class="sec-name">${sec === 'Pre' ? 'Pre-chorus' : sec}</span>${s.chords.map((c, i) => `<span class="chord" title="${s.roman[i]}">${c}<small>${s.roman[i]}</small></span>`).join('')}</div>`).join('');
+  }
+  $('ch-up').onclick = () => { transpose++; renderChords(); if (song) render(); };
+  $('ch-down').onclick = () => { transpose--; renderChords(); if (song) render(); };
+  ['ch-mode', 'genre', 'vibe'].forEach(id => $(id).addEventListener('change', () => { renderChords(); if (song && $('ch-show').checked) render(); }));
+  $('ch-show').onchange = () => { if (song) render(); };
+
+  function findRhymes(word) {
+    $('rh-q').value = word;
+    const extra = song ? song.sections.flatMap(s => s.lines.map(l => l.trim().split(/\s+/).pop())) : [];
+    const r = MU.rhymes(word, extra);
+    const chips = list => list.map(x => `<button class="rw" data-w="${esc(x.word)}">${esc(x.word)}<small>${x.syl}</small></button>`).join('');
+    $('rh-out').innerHTML = !word.trim() ? '' : (r.perfect.length ? `<h4>Rhymes with "${esc(word)}"</h4><div class="rws">${chips(r.perfect)}</div>` : `<p class="muted">No exact rhymes for "${esc(word)}" in the word list.</p>`) +
+      (r.near.length ? `<h4>Near rhymes (same vowel)</h4><div class="rws near">${chips(r.near)}</div>` : '');
+  }
+  $('rh-go').onclick = () => findRhymes($('rh-q').value);
+  $('rh-q').onkeydown = e => { if (e.key === 'Enter') findRhymes(e.target.value); };
+  $('rh-out').onclick = async e => { const b = e.target.closest('[data-w]'); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.w); toast(`Copied "${b.dataset.w}"`); } catch { toast(b.dataset.w); } };
+
+  let taps = [], bpm = null, metroTimer = 0, ac = null;
+  function tap() {
+    const t = performance.now();
+    if (taps.length && t - taps[taps.length - 1] > 2500) taps = []; // a long pause starts over
+    taps.push(t); if (taps.length > 12) taps.shift();
+    bpm = MU.bpmFromTaps(taps);
+    $('bpm').textContent = bpm || '…'; $('bpm-use').disabled = !bpm;
+    $('bpm-word').textContent = bpm ? MU.tempoWord(bpm) + '. Keep tapping to refine it.' : `${Math.max(0, 4 - taps.length)} more tap${4 - taps.length === 1 ? '' : 's'}...`;
+    $('tap').classList.remove('hit'); void $('tap').offsetWidth; $('tap').classList.add('hit');
+    if (metroTimer) startMetro();
+  }
+  function click(accent) {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.frequency.value = accent ? 1500 : 1000; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.06);
+  }
+  function startMetro() {
+    clearInterval(metroTimer); const b = bpm || (L.GENRES[$('genre').value] || {}).bpm || 100; let n = 0;
+    metroTimer = setInterval(() => click(n++ % 4 === 0), 60000 / b); $('metro').innerHTML = `&#9632; Stop (${b} BPM)`;
+  }
+  $('tap').onclick = tap;
+  $('metro').onclick = () => { if (metroTimer) { clearInterval(metroTimer); metroTimer = 0; $('metro').innerHTML = '&#9654; Metronome'; } else startMetro(); };
+  $('bpm-reset').onclick = () => { taps = []; bpm = null; $('bpm').textContent = '-'; $('bpm-use').disabled = true; $('bpm-word').textContent = 'Tap at least 4 times along with the beat in your head.'; };
+  $('bpm-use').onclick = () => {
+    if (!bpm) return;
+    const cur = $('suno-text').value;
+    const next = /\b\d{2,3}\s*bpm\b/i.test(cur) ? cur.replace(/\b\d{2,3}\s*bpm\b/i, bpm + ' bpm') : (cur ? cur.replace(/\s*$/, '') + ', ' : '') + bpm + ' bpm';
+    $('suno-text').value = next; if (song) song.suno = next; toast(`Music prompt set to ${bpm} BPM.`);
+  };
+  document.addEventListener('keydown', e => { if ((e.key === 't' || e.key === 'T') && !e.target.closest('input,textarea,select,[contenteditable]') && !$('tools').querySelector('[data-pane=tempo]').classList.contains('hidden')) tap(); });
+
+  function showTool(name) {
+    document.querySelectorAll('#tool-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tool === name));
+    document.querySelectorAll('#tools [data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== name));
+  }
+  $('tool-tabs').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); };
+  renderChords();
   $('btn-copy').onclick = async () => { await navigator.clipboard.writeText(asText()); toast('Lyrics copied'); };
   $('btn-copy-suno').onclick = async () => { await navigator.clipboard.writeText(song.suno); toast('Music prompt copied'); };
   $('btn-txt').onclick = () => download((song.title || 'song').replace(/[^\w\- ]+/g, '') + '.txt', asText(), 'text/plain');
@@ -178,4 +249,11 @@ Return JSON: {"line": string}`;
 
   $('btn-write').onclick = () => write(false);
   $('btn-rewrite').onclick = () => write(true);
+  // ?demo=1: an offline draft with chords showing, for a first look
+  if (new URLSearchParams(location.search).has('demo')) {
+    $('story').value = 'we missed the last train and walked home in the rain, singing badly'; $('details').value = 'Ria, FC Road, chai at 2am';
+    $('ch-show').checked = true;
+    song = L.generate(opts(), null); song.suno = song.suno || L.sunoPrompt(opts()); $('btn-rewrite').disabled = false;
+    $('status').textContent = 'Offline sample draft. Write my song uses ' + AI.providerLabel + ' when AI is on.'; render();
+  }
 })();

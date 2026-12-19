@@ -68,7 +68,19 @@ async function run() {
       click(w.document.querySelector('#sections .line button[data-act=lock]')); click($(w, 'btn-rewrite')); await sleep(500);
       const first2 = w.document.querySelector('#sections .line .txt').textContent;
       click(w.document.querySelectorAll('#sections .line button[data-act=redo]')[1]); await sleep(300);
-      log('lyric', lines > 20 && first === first2, `${lines} lines, title "${$(w, 'title').value}", locked line kept: ${first === first2}, suno: ${$(w, 'suno-text').value.slice(0, 50)}`); errs(w, 'lyric');
+      log('lyric', lines > 20 && first === first2, `${lines} lines, title "${$(w, 'title').value}", locked line kept: ${first === first2}, suno: ${$(w, 'suno-text').value.slice(0, 50)}`);
+      // chords: transpose, show in lyrics; rhyme finder from a line; tap tempo into the music prompt
+      const key0 = $(w, 'ch-key').textContent; click($(w, 'ch-up')); const key1 = $(w, 'ch-key').textContent;
+      $(w, 'ch-show').checked = true; $(w, 'ch-show').dispatchEvent(new w.Event('change'));
+      const strips = w.document.querySelectorAll('#sections .chord-strip').length, secs = w.document.querySelectorAll('#sections .sec').length;
+      click(w.document.querySelector('#sections .line button[data-act=rhyme]')); const rhymeHits = w.document.querySelectorAll('#rh-out .rw').length;
+      $(w, 'rh-q').value = 'night'; click($(w, 'rh-go')); const night = [...w.document.querySelectorAll('#rh-out .rw')].map(b => b.dataset.w);
+      click(w.document.querySelector('#tool-tabs [data-tool=tempo]'));
+      for (let i = 0; i < 5; i++) { click($(w, 'tap')); await sleep(250); }
+      const bpm = +$(w, 'bpm').textContent; click($(w, 'bpm-use'));
+      log('lyric-tools', key0 !== key1 && strips === secs && strips > 3 && night.includes('light') && bpm >= 200 && bpm <= 270 && new RegExp(bpm + ' bpm').test($(w, 'suno-text').value),
+        `${key0} -> ${key1}, chord strips ${strips}/${secs}, line rhymes ${rhymeHits}, night: ${night.slice(0, 5).join(' ')}, tapped ${bpm} BPM`);
+      errs(w, 'lyric');
     },
     async plannersample() {
       // sample project, then the .ics and Markdown exports (downloads captured, not saved)
