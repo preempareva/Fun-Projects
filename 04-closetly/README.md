@@ -13,6 +13,11 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Weather (Open-Meteo) driving warmth | BUILT (not in the automated test) |
 | AI auto-tagging | BUILT (needs Ollama or Claude) |
 | Insights, wear log, cost per wear, export/import, offline PWA | BUILT |
+| Sample closet: 13 drawn garments with 60 days of wear history, one click from an empty closet | BUILT+TESTED (smoke) |
+| Trip packing: per-day outfits from the Open-Meteo forecast (up to 16 days ahead, or an assumed temperature), re-wears bottoms and shoes, adds a layer on cold or rainy days, checklist and copy | BUILT+TESTED (unit: planner; smoke: assumed temperature. The live forecast path needs a destination and network) |
+| Laundry: worn tops and dresses go to a laundry basket and drop out of daily picks until marked clean | BUILT+TESTED (smoke) |
+| Wear calendar, last 5 weeks | BUILT+TESTED (smoke) |
+| Delete with undo; the offline cache now updates straight away (network first) | BUILT |
 
 ## Background removal
 - **Smart** (default): the [`@imgly/background-removal`](https://github.com/imgly/background-removal-js) IS-Net model.

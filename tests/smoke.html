@@ -185,6 +185,25 @@ async function run() {
       log('closetsmart', smart.method === 'smart' && kept && sc > 100 && scorner < 40, `smart: ${smart.canvas.width}x${smart.canvas.height}, colours left ${smart.colors.join(' ')}, centre alpha ${sc}, corner alpha ${scorner}, ${secs}s (first run includes model download); fast on same photo: ${fast.canvas.width}x${fast.canvas.height} (full photo = removal failed), colours ${fast.colors.join(' ')}`);
       errs(w, 'closetsmart');
     },
+    async closetsample() {
+      await new Promise(r => { const q = indexedDB.deleteDatabase('closetly'); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+      const w = await frame('../04-closetly/'); await sleep(1000);
+      const btn = w.document.querySelector('[data-sample]'); if (!btn) return log('closetsample', false, 'no sample button on an empty closet');
+      click(btn); await sleep(2500);
+      click(w.document.querySelector('#tabs [data-tab=closet]')); await sleep(300);
+      const n = w.document.querySelectorAll('#closet .tile').length;
+      click(w.document.querySelector('#tabs [data-tab=today]')); await sleep(300);
+      click($(w, 'btn-wear-today')); await sleep(800);
+      const dirty = w.document.querySelectorAll('#laundry .mini').length;
+      click($(w, 'btn-clean')); await sleep(600);
+      const dirty2 = w.document.querySelectorAll('#laundry .mini').length;
+      click(w.document.querySelector('#tabs [data-tab=trip]')); await sleep(200);
+      $(w, 't-days').value = 3; $(w, 't-temp').value = 12; click($(w, 't-plan')); await sleep(1500);
+      const days = w.document.querySelectorAll('#t-days-out .day').length, packed = w.document.querySelectorAll('#t-list .pack').length, list = $(w, 't-list').textContent;
+      click(w.document.querySelector('#tabs [data-tab=stats]')); await sleep(300);
+      const cal = w.document.querySelectorAll('#calendar .cal-d').length, calImgs = w.document.querySelectorAll('#calendar .cal-d img').length;
+      log('closetsample', n === 13 && dirty >= 1 && dirty2 === 0 && days === 3 && packed >= 4 && /Outerwear/.test(list) && cal === 35 && calImgs > 0, `sample items ${n}; laundry after wear ${dirty}, after clean ${dirty2}; trip days ${days}, packed ${packed} (${$(w, 't-count').textContent}), outerwear ${/Outerwear/.test(list)}; calendar days ${cal}, worn thumbs ${calImgs}`); errs(w, 'closetsample');
+    },
     async reel() {
       const w = await frame('../12-reel-idea-lab/'); await sleep(300);
       const files = []; for (const [n, c] of [['a.png', '#ff0000'], ['b.png', '#00aa44'], ['c.png', '#2244ff'], ['d.png', '#ffaa00']]) files.push(await canvasFile(w, n, c));

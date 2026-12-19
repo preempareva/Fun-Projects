@@ -37,3 +37,34 @@ dialog.wide { max-width: min(880px, 95vw); width: 880px; }
 .palette { display: flex; height: 44px; border-radius: 10px; overflow: hidden; }
 .palette div { flex-grow: 1; }
 .score { font-size: 2rem; font-weight: 800; color: var(--accent); }
+.app-header .tabs button.active { color: var(--accent); }
+.tile { position: relative; transition: transform .15s var(--ease), box-shadow .15s; }
+.tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.tile.dirty img { opacity: .55; }
+.tile .wash { position: absolute; top: .6rem; right: .6rem; font-size: 1.1rem; }
+.laundry { border-top: 1px solid var(--line); padding-top: .6rem; }
+.laundry button.small { padding: .3em .7em; font-size: .8rem; }
+.mini-row { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .4rem; }
+.mini-row .mini { width: 52px; }
+.trip { grid-template-columns: 360px 1fr; align-items: start; } @media (max-width: 860px) { .trip { grid-template-columns: 1fr; } }
+.packlist h4 { margin: .8rem 0 .3rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.pack { display: flex; align-items: center; gap: .6rem; margin: .2rem 0; padding: .25rem .4rem; border-radius: 10px; color: var(--text); font-size: .92rem; cursor: pointer; }
+.pack:hover { background: var(--panel-2); }
+.pack img { width: 40px; height: 40px; object-fit: contain; }
+.pack .emo { width: 40px; text-align: center; font-size: 1.4rem; }
+.pack small { margin-left: auto; }
+.pack input:checked ~ span { text-decoration: line-through; color: var(--muted); }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
+.day { border: 1px solid var(--line); border-radius: 12px; padding: .6rem; background: var(--panel-2); }
+.day .dh { display: flex; flex-direction: column; font-size: .85rem; }
+.day .dh span { color: var(--muted); font-size: .78rem; }
+.day .look { display: flex; gap: .3rem; margin-top: .4rem; flex-wrap: wrap; }
+.day .look img { width: 48px; height: 48px; object-fit: contain; background: #fff; border-radius: 8px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-h { font-size: .7rem; color: var(--muted); text-align: center; }
+.cal-d { aspect-ratio: 1; border-radius: 8px; background: var(--panel-2); position: relative; display: flex; flex-wrap: wrap; align-content: flex-end; justify-content: center; padding: 2px; gap: 1px; }
+.cal-d span { position: absolute; top: 2px; left: 4px; font-size: .62rem; color: var(--muted); }
+.cal-d img { width: 42%; aspect-ratio: 1; object-fit: contain; }
+.cal-d em { font-size: .6rem; font-style: normal; color: var(--muted); }
+.cal-d.now { outline: 2px solid var(--accent); }
+.cal-d.future { opacity: .35; }

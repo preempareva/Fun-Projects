@@ -93,7 +93,12 @@
     });
     await putItem(it); $('dlg-item').close(); await reload(); toast('Saved ' + it.name);
   };
-  $('btn-del-item').onclick = async () => { if (editing && confirm('Delete ' + editing.name + '?')) { await delItem(editing.id); $('dlg-item').close(); reload(); } };
+  $('btn-del-item').onclick = async () => {
+    if (!editing) return;
+    const gone = editing; $('dlg-item').close();
+    await delItem(gone.id); await reload();
+    toast('Deleted ' + gone.name, { action: 'Undo', onAction: async () => { await putItem(gone); await reload(); } });
+  };
   $('btn-add').onclick = () => openEditor(null);
   $('btn-ai-tag').onclick = async () => {
     if (!cut) return toast('Add a photo first.');
@@ -111,11 +116,31 @@
     } catch (e) { $('ai-tag-status').textContent = 'AI failed: ' + e.message.slice(0, 80); }
   };
 
+  // Tops and dresses go to the laundry after a wear; bottoms, shoes, layers and accessories stay in rotation.
+  const WASH = new Set(['Tops', 'Dresses']);
   async function logWear(ids) {
-    const d = today();
-    for (const id of ids) { const it = items.find(x => x.id === id); if (it && !it.wears.includes(d)) { it.wears.push(d); await putItem(it); } }
-    await reload(); toast('Logged for today');
+    const d = today(); let washed = 0;
+    for (const id of ids) {
+      const it = items.find(x => x.id === id); if (!it) continue;
+      if (!it.wears.includes(d)) it.wears.push(d);
+      if (WASH.has(it.category) && !it.laundry) { it.laundry = true; washed++; }
+      await putItem(it);
+    }
+    await reload(); toast('Logged for today' + (washed ? `. ${washed} item${washed > 1 ? 's' : ''} went to the laundry.` : ''));
   }
+  async function setClean(list) { for (const it of list) { it.laundry = false; await putItem(it); } await reload(); }
+  $('btn-clean').onclick = async () => { const n = items.filter(i => i.laundry); await setClean(n); toast(`${n.length} item${n.length === 1 ? '' : 's'} back in the closet.`); };
+  $('laundry').onclick = async e => { const m = e.target.closest('[data-clean]'); if (m) await setClean([items.find(i => i.id === m.dataset.clean)]); };
+
+  /* ---------- sample closet ---------- */
+  async function loadSample() {
+    if (items.some(i => i.sample)) return toast('The sample closet is already loaded.');
+    toast('Drawing the sample closet...');
+    for (const it of await window.ClosetSample.build()) await putItem(it);
+    await reload(); toast(`Added ${window.ClosetSample.count} sample pieces. Delete them any time from the Closet tab.`, 5000);
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-sample]')) loadSample(); });
+  const sampleBtn = '<button class="primary" data-sample style="margin-top:.6rem">Load a sample closet</button>';
 
   /* ---------- avatar ---------- */
   const BODY = `<svg class="body" viewBox="0 0 300 520"><g fill="#e9dfd3"><circle cx="150" cy="52" r="34"/><rect x="132" y="80" width="36" height="22" rx="8"/>
@@ -158,7 +183,7 @@
     const occ = $('occasion').value;
     const rnd = (() => { let s = 99 + shuffleSeed * 7919; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     const score = it => 1 - Math.abs(it.warmth - target) / 4 + (daysSince(it.wears[it.wears.length - 1]) <= 3 ? -0.6 : 0.2) + (occ && it.occasion === occ ? 0.4 : occ ? -0.3 : 0) + rnd() * 0.5;
-    const top = (cat, n = 4) => items.filter(i => i.category === cat).map(i => [i, score(i)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+    const top = (cat, n = 4) => items.filter(i => i.category === cat && !i.laundry).map(i => [i, score(i)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
     const reasons = [];
     let pick = {};
     const dresses = top('Dresses'), tops = top('Tops'), bottoms = top('Bottoms');
@@ -179,8 +204,12 @@
     reasons.push(`Picked for warmth level ${target} (about ${Math.round(temp)}°C)${occ ? ' and ' + occ : ''}, favouring things you have not worn in the last 3 days.`);
     todayPick = pick;
     const slots = Object.entries(pick).filter(([, v]) => v);
-    $('suggest').innerHTML = slots.length ? slots.map(([s, it]) => `<div class="slot"><img src="${img(it)}" alt=""><b>${esc(it.name)}</b><small>${it.wears.length ? 'last worn ' + daysSince(it.wears[it.wears.length - 1]) + 'd ago' : 'never worn'}</small></div>`).join('') : '<div class="empty" style="width:100%">Add a few tops, bottoms and shoes to get daily picks.</div>';
+    $('suggest').innerHTML = slots.length ? slots.map(([s, it]) => `<div class="slot fade-in"><img src="${img(it)}" alt=""><b>${esc(it.name)}</b><small>${it.wears.length ? 'last worn ' + daysSince(it.wears[it.wears.length - 1]) + 'd ago' : 'never worn'}</small></div>`).join('') : `<div class="empty" style="width:100%"><span class="big">&#128087;</span>Add a few tops, bottoms and shoes to get daily picks.${items.length ? '' : '<br>' + sampleBtn}</div>`;
     $('reasons').innerHTML = slots.length ? reasons.map(r => `<li>${esc(r)}</li>`).join('') : '';
+    const dirty = items.filter(i => i.laundry);
+    $('laundry-box').classList.toggle('hidden', !dirty.length);
+    $('laundry-n').textContent = dirty.length + ' item' + (dirty.length === 1 ? '' : 's') + ' · tap one when it is clean';
+    $('laundry').innerHTML = dirty.map(i => `<div class="mini" data-clean="${i.id}" title="${esc(i.name)}: mark clean"><img src="${img(i)}" alt=""></div>`).join('');
   }
   $('btn-shuffle').onclick = () => { shuffleSeed++; suggest(); };
   $('occasion').onchange = suggest;
@@ -188,20 +217,20 @@
 
   /* ---------- closet ---------- */
   $('f-cat').innerHTML = '<option value="">All categories</option>' + CATS.map(c => `<option>${c}</option>`).join('');
-  ['f-cat', 'f-season', 'f-sort', 'f-never'].forEach(id => { $(id).onchange = renderCloset; });
+  ['f-cat', 'f-season', 'f-sort', 'f-never', 'f-clean'].forEach(id => { $(id).onchange = renderCloset; });
   const cpw = it => it.price != null && it.wears.length ? it.price / it.wears.length : null;
   function renderCloset() {
-    let list = items.filter(i => (!$('f-cat').value || i.category === $('f-cat').value) && (!$('f-season').value || i.season === $('f-season').value || i.season === 'all-year') && (!$('f-never').checked || !i.wears.length));
+    let list = items.filter(i => (!$('f-cat').value || i.category === $('f-cat').value) && (!$('f-season').value || i.season === $('f-season').value || i.season === 'all-year') && (!$('f-never').checked || !i.wears.length) && (!$('f-clean').checked || !i.laundry));
     const s = $('f-sort').value;
     if (s === 'worn') list.sort((a, b) => b.wears.length - a.wears.length);
     if (s === 'cpw') list.sort((a, b) => (cpw(a) ?? 1e9) - (cpw(b) ?? 1e9));
     if (s === 'never') list.sort((a, b) => a.wears.length - b.wears.length);
     if (s === 'color') list.sort((a, b) => V.hsl(a.colors[0] || '#888888')[0] - V.hsl(b.colors[0] || '#888888')[0]);
     $('count').textContent = `${list.length} of ${items.length} items`;
-    $('closet').innerHTML = list.map(it => `<div class="card tile" data-id="${it.id}"><img src="${img(it)}" alt="">
+    $('closet').innerHTML = list.map(it => `<div class="card tile${it.laundry ? ' dirty' : ''}" data-id="${it.id}"><img src="${img(it)}" alt="">${it.laundry ? '<span class="wash" title="In the laundry">&#129530;</span>' : ''}
       <div class="nm">${esc(it.name)}</div><div class="dots">${it.colors.map(c => `<span style="background:${c}"></span>`).join('')}</div>
       <div class="meta"><span>${it.wears.length ? 'worn ' + it.wears.length + 'x' : '<span class="badge">never worn</span>'}</span><span>${cpw(it) != null ? cpw(it).toFixed(0) + '/wear' : ''}</span></div>
-      <div class="row" style="margin-top:.4rem"><button data-wear="${it.id}" style="flex:1">Wore it today</button></div></div>`).join('') || '<div class="empty">No items yet. Tap "+ Add item" and snap a photo on a plain background.</div>';
+      <div class="row" style="margin-top:.4rem"><button data-wear="${it.id}" style="flex:1">Wore it today</button></div></div>`).join('') || `<div class="empty"><span class="big">&#128090;</span>No items yet. Tap "+ Add item" and snap a photo, or try the app with sample clothes.<br>${sampleBtn}</div>`;
   }
   $('closet').onclick = e => { const w = e.target.dataset.wear; if (w) return logWear([w]); const t = e.target.closest('.tile'); if (t) openEditor(items.find(i => i.id === t.dataset.id)); };
 
@@ -253,8 +282,73 @@
     drawAvatar($('shop-avatar'), look);
   };
 
+  /* ---------- trip packing ---------- */
+  const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  let tripLoc = null, lastTrip = null;
+  $('t-start').value = addDays(today(), 1);
+  $('t-find').onclick = async () => {
+    const q = $('t-city').value.trim(); if (!q) return;
+    try {
+      const d = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(q))).json();
+      const r = d.results && d.results[0]; if (!r) return toast('Place not found');
+      tripLoc = { lat: r.latitude, lon: r.longitude, place: r.name + (r.country_code ? ', ' + r.country_code : '') };
+      $('t-place').textContent = 'Forecast for ' + tripLoc.place + '.';
+    } catch { toast('Could not reach the weather service'); }
+  };
+  $('t-city').addEventListener('keydown', e => { if (e.key === 'Enter') $('t-find').click(); });
+  async function forecastDays(loc, start, n) {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${start}&end_date=${addDays(start, n - 1)}`;
+    const d = await (await fetch(u)).json();
+    if (d.error || !d.daily) throw new Error(d.reason || 'no forecast');
+    return d.daily.time.map((t, i) => ({ date: t, max: d.daily.temperature_2m_max[i], min: d.daily.temperature_2m_min[i], rain: d.daily.precipitation_probability_max[i] || 0, src: 'forecast' }));
+  }
+  $('t-plan').onclick = async () => {
+    if (!items.length) return toast('Add clothes first, or load the sample closet.');
+    const n = Math.max(1, Math.min(14, +$('t-days').value || 4)), start = $('t-start').value || addDays(today(), 1);
+    const loc = tripLoc || (prefs.lat != null ? { lat: prefs.lat, lon: prefs.lon, place: prefs.place } : null);
+    let days = null, note = '';
+    if (loc) {
+      $('t-list').innerHTML = '<div class="skeleton" style="height:120px"></div>';
+      try { days = await forecastDays(loc, start, n); note = `Forecast for ${loc.place}.`; }
+      catch (e) { note = `No forecast for those dates (${e.message.slice(0, 60)}), so ${$('t-temp').value}°C is assumed.`; }
+    }
+    if (!days) { const T = +$('t-temp').value || 24; days = Array.from({ length: n }, (_, i) => ({ date: addDays(start, i), max: T + 3, min: T - 3, rain: 0, src: 'assumed' })); note = note || `No destination, so ${T}°C is assumed.`; }
+    lastTrip = window.ClosetPack.planTrip(items, days, $('t-occ').value, V.harmony);
+    renderTrip(lastTrip, note);
+  };
+  function renderTrip(t, note) {
+    const pieces = t.pack.length;
+    $('t-count').textContent = `${pieces} piece${pieces === 1 ? '' : 's'} for ${t.days.length} day${t.days.length === 1 ? '' : 's'}`;
+    const groups = {}; t.pack.forEach(p => { (groups[p.item.category] = groups[p.item.category] || []).push(p); });
+    $('t-list').innerHTML = `<p class="muted small">${esc(note)}${t.rainy ? ` Rain likely on ${t.rainy} day${t.rainy > 1 ? 's' : ''}: pack an umbrella.` : ''}${t.missing.length ? ` <b>Your closet has no ${t.missing.join(' or ')} for this trip.</b>` : ''}</p>` +
+      Object.entries(groups).map(([cat, list]) => `<h4>${cat}</h4>` + list.map(p => `<label class="pack"><input type="checkbox"><img src="${img(p.item)}" alt=""><span>${esc(p.item.name)}</span><small class="muted">${p.days} day${p.days > 1 ? 's' : ''}</small>${p.item.laundry ? '<small class="badge">wash first</small>' : ''}</label>`).join('')).join('') +
+      (t.rainy ? '<h4>Extras</h4><label class="pack"><input type="checkbox"><span class="emo">&#9748;</span><span>Umbrella</span></label>' : '');
+    const icon = d => (d.rain || 0) > 50 ? '&#127783;' : d.temp >= 28 ? '&#9728;' : d.temp < 12 ? '&#10052;' : '&#9925;';
+    $('t-days-out').innerHTML = t.days.map(d => `<div class="day"><div class="dh"><b>${new Date(d.date + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>${icon(d)} ${Math.round(d.min)}-${Math.round(d.max)}°C${d.rain ? ' · ' + d.rain + '% rain' : ''}${d.src === 'assumed' ? ' · assumed' : ''}</span></div>
+      <div class="look">${Object.values(d.outfit).map(it => `<img src="${img(it)}" title="${esc(it.name)}" alt="${esc(it.name)}">`).join('') || '<small class="muted">Nothing suitable</small>'}</div></div>`).join('');
+  }
+  $('t-copy').onclick = async () => {
+    if (!lastTrip) return toast('Plan a trip first.');
+    const txt = 'Packing list (Closetly)\n' + lastTrip.pack.map(p => `[ ] ${p.item.name} (${p.days} day${p.days > 1 ? 's' : ''})`).join('\n') + (lastTrip.rainy ? '\n[ ] Umbrella' : '');
+    try { await navigator.clipboard.writeText(txt); toast('Packing list copied'); } catch { download('packing-list.txt', txt, 'text/plain'); }
+  };
+
   /* ---------- insights ---------- */
+  function renderCalendar() {
+    // 5 weeks ending this week, Monday first; each day shows what was worn
+    const end = new Date(); end.setHours(12, 0, 0, 0);
+    const start = new Date(end); start.setDate(start.getDate() - 28 - ((end.getDay() + 6) % 7)); // Monday, 4 weeks before this week's Monday
+    const worn = {}; items.forEach(i => i.wears.forEach(d => { (worn[d] = worn[d] || []).push(i); }));
+    let html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="cal-h">${d}</div>`).join('');
+    for (const d = new Date(start); d <= end || (d.getDay() + 6) % 7 !== 0; d.setDate(d.getDate() + 1)) {
+      const iso = d.toISOString().slice(0, 10), list = worn[iso] || [], future = d > end;
+      html += `<div class="cal-d${future ? ' future' : ''}${iso === today() ? ' now' : ''}" title="${iso}${list.length ? ': ' + esc(list.map(i => i.name).join(', ')) : ''}"><span>${d.getDate()}</span>${list.slice(0, 3).map(i => `<img src="${img(i)}" alt="">`).join('')}${list.length > 3 ? `<em>+${list.length - 3}</em>` : ''}</div>`;
+      if (d - start > 50 * 864e5) break;
+    }
+    $('calendar').innerHTML = html;
+  }
   function renderStats() {
+    renderCalendar();
     const value = items.reduce((a, i) => a + (i.price || 0), 0);
     const withCpw = items.filter(i => cpw(i) != null);
     const recent = items.filter(i => daysSince(i.wears[i.wears.length - 1]) <= 30).length;
@@ -289,7 +383,7 @@
 
   /* ---------- tabs ---------- */
   let tab = 'today';
-  function render() { ({ today: () => { suggest(); nudges(); }, closet: renderCloset, outfits: renderBuilder, shop: () => {}, stats: renderStats })[tab](); }
+  function render() { ({ today: () => { suggest(); nudges(); }, closet: renderCloset, outfits: renderBuilder, trip: () => {}, shop: () => {}, stats: renderStats })[tab](); }
   $('tabs').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab;
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
@@ -299,6 +393,7 @@
 
   (async () => {
     db = await open(); await reload(); drawAvatar($('shop-avatar'), {}); loadWeather();
+    if (new URLSearchParams(location.search).has('demo') && !items.length) await loadSample();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
   })();
 })();

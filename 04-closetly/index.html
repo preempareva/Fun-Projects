@@ -17,6 +17,7 @@
     <button data-tab="today" class="active">Today</button>
     <button data-tab="closet">Closet</button>
     <button data-tab="outfits">Outfit builder</button>
+    <button data-tab="trip">Trip packing</button>
     <button data-tab="shop">Shopping check</button>
     <button data-tab="stats">Insights</button>
   </nav>
@@ -39,6 +40,7 @@
         <h3>Occasion</h3>
         <select id="occasion"><option value="">Any</option><option>casual</option><option>work</option><option>party</option><option>sport</option></select>
         <h3>Nudges</h3><div id="nudges" class="small"></div>
+        <div id="laundry-box" class="laundry hidden"><div class="row"><b>&#129530; Laundry</b><span class="muted small" id="laundry-n"></span><span class="spacer"></span><button id="btn-clean" class="small">Mark all clean</button></div><div class="mini-row" id="laundry"></div></div>
       </div>
     </div>
   </section>
@@ -49,6 +51,7 @@
       <select id="f-season" style="width:auto"><option value="">All seasons</option><option>summer</option><option>monsoon</option><option>winter</option><option>all-year</option></select>
       <select id="f-sort" style="width:auto"><option value="recent">Newest</option><option value="worn">Most worn</option><option value="cpw">Best cost per wear</option><option value="never">Never worn first</option><option value="color">By colour</option></select>
       <label class="row" style="margin:0"><input type="checkbox" id="f-never"> Only never worn</label>
+      <label class="row" style="margin:0"><input type="checkbox" id="f-clean"> Hide laundry</label>
       <span class="spacer"></span><span class="muted" id="count"></span>
     </div>
     <div class="grid closet" id="closet"></div>
@@ -63,6 +66,24 @@
       <div class="stack">
         <div class="card"><h3>Tap an item to put it on</h3><div class="row" id="b-cats"></div><div class="mini-grid" id="b-items"></div></div>
         <div class="card"><h3>Saved outfits</h3><div id="saved-outfits" class="outfits"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-view="trip" class="hidden">
+    <div class="grid trip">
+      <div class="card stack">
+        <h2>Pack for a trip</h2>
+        <p class="muted small">Closetly reads the forecast for each day (up to 16 days ahead), picks an outfit per day from your closet, re-wears bottoms and shoes where it can, and turns it into a packing list.</p>
+        <div><label>Destination</label><div class="row" style="flex-wrap:nowrap"><input id="t-city" placeholder="Goa, Manali, London..."><button id="t-find">Find</button></div><small class="muted" id="t-place">No destination set: uses your weather location, or the temperature below.</small></div>
+        <div class="row"><div style="flex:1"><label>First day</label><input type="date" id="t-start"></div><div style="flex:1"><label>Days</label><input type="number" id="t-days" min="1" max="14" value="4"></div></div>
+        <div class="row"><div style="flex:1"><label>Mostly</label><select id="t-occ"><option value="">Mixed</option><option>casual</option><option>work</option><option>party</option><option>sport</option></select></div>
+          <div style="flex:1"><label>If no forecast, assume (&deg;C)</label><input type="number" id="t-temp" value="24"></div></div>
+        <button class="primary" id="t-plan">Plan my packing</button>
+      </div>
+      <div class="stack">
+        <div class="card"><div class="row"><h3 style="margin:0">Packing list</h3><span class="spacer"></span><span class="muted small" id="t-count"></span><button id="t-copy" class="small">Copy list</button></div><div id="t-list" class="packlist"><div class="empty">Plan a trip to see what to pack.</div></div></div>
+        <div class="card"><h3>Day by day</h3><div id="t-days-out" class="days"></div></div>
       </div>
     </div>
   </section>
@@ -84,6 +105,7 @@
     <div class="grid kpis" id="kpis"></div>
     <div class="grid two">
       <div class="card"><h3>Colour palette of your closet</h3><div id="palette" class="palette"></div></div>
+      <div class="card"><h3>Last 5 weeks</h3><div id="calendar" class="cal"></div></div>
       <div class="card"><h3>Never worn</h3><div id="never" class="mini-grid"></div></div>
       <div class="card"><h3>Most worn</h3><div id="most" class="mini-grid"></div></div>
       <div class="card"><h3>Your data</h3><p class="muted">Everything is stored in this browser (IndexedDB). Export to back it up or move it.</p>
@@ -124,6 +146,8 @@
 
 <script src="../shared/ai.js"></script>
 <script src="vision.js"></script>
+<script src="pack.js"></script>
+<script src="sample.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
