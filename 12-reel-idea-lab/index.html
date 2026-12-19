@@ -18,6 +18,7 @@
   <section class="card no-print">
     <label class="drop" id="drop"><input type="file" id="files" multiple accept="image/*,video/*" class="hidden">
       <b>Drop up to 12 photos and clips</b><br><span class="muted">Analysed in your browser: sharpness, exposure, colour, faces, motion. Nothing is uploaded unless you ask the AI.</span></label>
+    <div class="row" style="justify-content:center;margin-top:.6rem"><button id="btn-sample">No photos handy? Try 6 sample shots</button></div>
     <div class="media-grid" id="media"></div>
   </section>
 
@@ -26,9 +27,12 @@
       <div><label>Template</label><select id="tpl"></select></div>
       <div><label>Topic (for on-screen text)</label><input id="topic" placeholder="Goa trip, my morning routine..."></div>
       <div><label>Length</label><select id="len"><option value="7">7 s</option><option value="15" selected>15 s</option><option value="30">30 s</option></select></div>
-      <div><label>Audio BPM</label><input id="bpm" type="number" min="60" max="180" value="120" style="width:90px"></div>
+      <div><label>Audio BPM</label><div class="row bpm-row"><input id="bpm" type="number" min="60" max="180" value="120" style="width:80px">
+        <button id="btn-tap" title="Tap along to the beat (4 or more taps)">Tap</button>
+        <label class="btn" title="Detect the tempo from a song file. It stays on your device.">From a song<input type="file" id="audio-file" accept="audio/*" class="hidden"></label></div></div>
       <div><label>Cut pace</label><select id="pace"><option value="fast">Fast (1 beat)</option><option value="med" selected>Medium (2 beats)</option><option value="slow">Slow (4 beats)</option></select></div>
     </div>
+    <div class="muted small" id="audio-info"></div>
     <div class="row" style="margin-top:.8rem"><button class="primary" id="btn-plan" disabled>Plan my reel</button><button id="btn-ai" disabled>Punch it up with AI</button><span class="muted" id="status"></span></div>
   </section>
 
@@ -42,11 +46,14 @@
         </div>
       </div>
       <div class="stack">
-        <div class="card"><h2>Hook ideas</h2><ol id="hooks" class="list"></ol></div>
+        <div class="card"><div class="row"><h2 style="margin:0">Hook ideas</h2><span class="spacer"></span><button id="btn-more-hooks" class="ghost no-print">More hooks</button></div>
+          <p class="muted small no-print">Click a hook to put it on the first shot.</p><div id="hooks" class="hook-pack"></div></div>
         <div class="card"><h2>Shot list</h2><p class="muted" id="plan-meta"></p><div class="table-wrap"><table class="shots" id="shots"></table></div></div>
         <div class="grid two">
           <div class="card"><h2>Audio</h2><p id="audio"></p></div>
-          <div class="card"><div class="row"><h2 style="margin:0">Caption pack</h2><span class="spacer"></span><button id="btn-copy-cap" class="no-print">Copy</button></div><p id="caption" style="white-space:pre-wrap"></p></div>
+          <div class="card"><div class="row"><h2 style="margin:0">Caption pack</h2><span class="spacer"></span><button id="btn-copy-cap" class="no-print">Copy</button></div><p id="caption" style="white-space:pre-wrap"></p>
+            <div class="row no-print"><small class="muted">Hashtags for</small><select id="niche" style="width:auto"></select></div>
+            <div id="tags" class="tag-chips"></div><small class="muted no-print">A mix of big, mid-size and niche tags. Click to leave one out.</small></div>
         </div>
         <p class="disclaimer">Nobody can promise virality, and this plan does not either. It gives you a clean hook, cuts on the beat and a loop, which helps people watch to the end. What happens after that is up to the audience.</p>
         <div class="card"><div class="row"><h2 style="margin:0">CapCut steps</h2><span class="spacer"></span><button id="btn-copy-steps" class="no-print">Copy</button></div><ol id="steps" class="list"></ol></div>
@@ -57,6 +64,7 @@
 
 <script src="../shared/ai.js"></script>
 <script src="analyze.js"></script>
+<script src="packs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

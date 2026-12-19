@@ -281,6 +281,28 @@ async function run() {
       click($(w, 'btn-play')); await sleep(800); click($(w, 'btn-play'));
       log('reel', m === 4 && shots > 4, `media ${m}, shots ${shots}, meta: ${$(w, 'plan-meta').textContent}; hook: ${w.document.querySelector('#shots input').value}`); errs(w, 'reel');
     },
+    async reelpro() {
+      // sample shots, tap tempo, BPM from a generated 100 BPM click track, hook pack, hashtags
+      const w = await frame('../12-reel-idea-lab/?demo=1'); await sleep(2500);
+      const m = w.document.querySelectorAll('#media .m').length, shots0 = w.document.querySelectorAll('#shots tr').length - 1;
+      for (let i = 0; i < 5; i++) { click($(w, 'btn-tap')); await sleep(400); }
+      const tapped = +$(w, 'bpm').value;
+      // a WAV click track at 100 BPM, 12 s
+      const sr = 22050, n = sr * 12, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+      const str = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+      str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, 'data'); dv.setUint32(40, n * 2, true);
+      for (let t = 0.1; t < 12; t += 0.6) { const s0 = Math.floor(t * sr); for (let k = 0; k < 600; k++) dv.setInt16(44 + (s0 + k) * 2, Math.round(20000 * Math.sin(k * 0.6) * Math.exp(-k / 130)), true); }
+      setFiles(w, $(w, 'audio-file'), [new File([buf], 'click100.wav', { type: 'audio/wav' })]); await sleep(1500);
+      const detected = +$(w, 'bpm').value, info = $(w, 'audio-info').textContent;
+      const groups = w.document.querySelectorAll('#hooks .hook-group').length;
+      click(w.document.querySelectorAll('#hooks .hook')[4]); const hookSet = w.document.querySelector('#shots input').value === w.document.querySelectorAll('#hooks .hook')[4].dataset.hook;
+      const tags = w.document.querySelectorAll('#tags .tg').length; click(w.document.querySelector('#tags .tg')); const cap = $(w, 'caption').textContent;
+      const offOk = !cap.includes('#' + w.document.querySelector('#tags .tg.off').dataset.tag + ' ');
+      log('reelpro', m === 6 && shots0 > 4 && tapped >= 130 && tapped <= 170 && detected === 100 && /100 BPM/.test(info) && groups === 5 && hookSet && tags >= 8 && offOk && /goa/i.test(cap),
+        `sample media ${m}, shots ${shots0}, tapped ${tapped}, detected ${detected} ("${info.slice(0, 60)}"), hook groups ${groups}, hook set ${hookSet}, tags ${tags}, removed tag dropped ${offOk}`);
+      errs(w, 'reelpro');
+    },
     async sorter() {
       // drive the real sorter against the browser's private file system (OPFS) instead of a picked folder
       const opfs = await navigator.storage.getDirectory();

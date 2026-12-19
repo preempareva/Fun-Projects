@@ -14,6 +14,10 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Face detection | BUILT (only where the browser has `FaceDetector`; otherwise it falls back to skin tones) |
 | AI punch-up | BUILT (needs Ollama or Claude) |
 | CapCut steps, caption pack, print, JSON | BUILT |
+| Tap tempo; BPM, beat phase and loudest section from a song file (decoded in the browser) | BUILT+TESTED (unit: click tracks at 84, 100, 120, 128 and 140 BPM; smoke: a generated 100 BPM WAV gives exactly 100) |
+| Hook pack (5 styles × 3 lines, click to put on shot 1), hashtag pack by niche with toggles | BUILT+TESTED (unit + smoke) |
+| 6 sample shots drawn on canvas, `?demo=1` | BUILT+TESTED (smoke) |
+| Preview plays the song from its loudest part | BUILT (not in the automated test) |
 
 ## Features
 - **Media analysis** (done locally):

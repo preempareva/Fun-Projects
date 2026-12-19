@@ -12,6 +12,7 @@ main > section + section { margin-top: 1rem; }
 .m button { position: absolute; bottom: 2.1rem; right: .3rem; padding: 0 .4em; font-size: .8rem; }
 .m.busy { opacity: .5; }
 .opts > div { flex: 1; min-width: 140px; }
+.opts > div:has(.bpm-row) { flex: 0 0 auto; }
 .result { grid-template-columns: 380px 1fr; align-items: start; }
 @media (max-width: 900px) { .result { grid-template-columns: 1fr; } }
 .player-card { position: sticky; top: 5rem; text-align: center; }
@@ -23,4 +24,16 @@ table.shots td, table.shots th { padding: .4rem; border-bottom: 1px solid var(--
 table.shots img { width: 54px; height: 72px; object-fit: cover; border-radius: 6px; }
 table.shots input { padding: .25em .4em; font-size: .85rem; }
 .role { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.small { font-size: .85rem; }
+.bpm-row { gap: .35rem; flex-wrap: nowrap; }
+.bpm-row button, .bpm-row .btn { padding: .45em .7em; white-space: nowrap; margin: 0; }
+#audio-info { margin-top: .5rem; min-height: 1.2em; }
+.hook-pack { display: grid; gap: .7rem; }
+.hook-group small { display: block; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .3rem; }
+.hook { display: block; width: 100%; text-align: left; margin: .2rem 0; padding: .45em .7em; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+.hook:hover { border-color: var(--accent); }
+.hook.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.tag-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0 .3rem; }
+.tg { padding: .2em .6em; border-radius: 99px; font-size: .82rem; color: var(--accent); background: rgba(255,127,80,.1); border: 1px solid rgba(255,127,80,.35); }
+.tg.off { opacity: .4; text-decoration: line-through; }
 @media print { .result { display: block; } table.shots td, table.shots th { border-color: #ccc; } table.shots input { border: 0; background: none; color: #000; } }

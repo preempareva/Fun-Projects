@@ -103,23 +103,101 @@
       const sh = { i, role: s.role, start: t, end: t + dur, beats: s.beats, mediaId: m.id, inPoint, move: moves[n % moves.length], text };
       t += dur; return sh;
     });
+    const pack = PK.hashtagPack($('topic').value.trim(), $('tpl').value, nicheChoice());
     plan = {
       template: $('tpl').value, topic, length: L, bpm, beat, shots,
       hooks: tpl.hooks.map(h => h.replace('{t}', topic).replace('{n}', L)),
-      audio: tpl.audio + ` Your plan is timed for ${bpm} BPM: pick a sound at that tempo, or change the BPM to match yours.`,
-      caption: `${tpl.hooks[1].replace('{t}', topic).replace('{n}', L)}\n\nWhich part was your favourite? 👇\n\n#${topic.replace(/[^\w]/g, '').toLowerCase() || 'reels'} #reels #${tpl.name.replace(/[^\w]/g, '').toLowerCase()} #fyp`,
+      audio: song && song.bpm === bpm
+        ? `Use "${song.name}" from ${mmss(song.loudest)} (its loudest ${L} seconds, starting on a beat). Detected ${song.bpm} BPM, so every cut lands on its beat. ` + tpl.audio
+        : tpl.audio + ` Your plan is timed for ${bpm} BPM: pick a sound at that tempo, tap it in, or load the song to detect it.`,
+      caption: `${tpl.hooks[1].replace('{t}', topic).replace('{n}', L)}\n\nWhich part was your favourite? 👇`,
+      tags: pack.tags, niche: pack.niche, offTags: [],
     };
     renderPlan();
   }
+  const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const nicheChoice = () => $('niche').value || undefined;
+  const captionText = () => plan.caption + '\n\n' + plan.tags.filter(t => !plan.offTags.includes(t)).map(t => '#' + t).join(' ');
+
+  /* ---------- tempo: tap, or detect from a song ---------- */
+  const PK = window.ReelPacks;
+  let taps = [], song = null, songEl = null;
+  $('btn-tap').onclick = () => {
+    const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2500) taps = [];
+    taps.push(t); if (taps.length > 12) taps.shift();
+    const b = PK.bpmFromTaps(taps);
+    $('btn-tap').textContent = b ? `Tap (${b})` : `Tap ${taps.length}/4`;
+    if (b) { $('bpm').value = Math.max(60, Math.min(180, b)); $('audio-info').textContent = `Tapped ${b} BPM. Keep tapping to refine it.`; if (plan) makePlan(); }
+  };
+  $('audio-file').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    $('audio-info').textContent = `Listening to "${f.name}"...`;
+    try {
+      const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const buf = await new AC(1, 1, 22050).decodeAudioData(await f.arrayBuffer());
+      // mono at about 11 kHz is plenty for finding the beat, and keeps a 4-minute song fast
+      const step = Math.max(1, Math.floor(buf.sampleRate / 11025)), len = Math.floor(buf.length / step), mono = new Float32Array(len);
+      for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) mono[i] += d[i * step] / buf.numberOfChannels; }
+      const r = PK.detectBPM(mono, buf.sampleRate / step, +$('len').value);
+      if (!r) throw new Error('no clear beat found');
+      if (song && song.url) URL.revokeObjectURL(song.url);
+      song = Object.assign({ name: f.name, url: URL.createObjectURL(f), duration: buf.duration }, r);
+      songEl = new Audio(song.url); songEl.preload = 'auto';
+      $('bpm').value = Math.max(60, Math.min(180, r.bpm));
+      $('audio-info').innerHTML = `<b>${esc(f.name)}</b>: about <b>${r.bpm} BPM</b> (${r.confidence > 0.5 ? 'clear beat' : r.confidence > 0.2 ? 'fairly clear' : 'unclear, check by tapping'}). Loudest part starts at ${mmss(r.loudest)}; the preview plays it.`;
+      if (media.length) makePlan();
+    } catch (err) { $('audio-info').textContent = `Could not read a tempo from "${f.name}" (${err.message}). Tap it in instead.`; }
+  };
+
+  /* ---------- hooks and hashtags ---------- */
+  let hookSeed = 0;
+  function renderHooks() {
+    const groups = (plan.aiHooks ? [{ label: 'From ' + AI.providerLabel, lines: plan.aiHooks }] : []).concat(PK.hookPack(plan.topic, plan.length, hookSeed));
+    $('hooks').innerHTML = groups.map(g => `<div class="hook-group"><small>${esc(g.label)}</small>${g.lines.map(l => `<button class="hook ${plan.shots[0].text === l ? 'on' : ''}" data-hook="${esc(l)}">${esc(l)}</button>`).join('')}</div>`).join('');
+  }
+  $('hooks').onclick = e => { const b = e.target.closest('[data-hook]'); if (!b) return; plan.shots[0].text = b.dataset.hook; renderPlan(); toast('Hook set on shot 1.'); };
+  $('btn-more-hooks').onclick = () => { hookSeed++; renderHooks(); };
+  function renderTags() {
+    $('caption').textContent = captionText();
+    $('tags').innerHTML = plan.tags.map(t => `<button class="tg ${plan.offTags.includes(t) ? 'off' : ''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
+  }
+  $('tags').onclick = e => { const b = e.target.closest('[data-tag]'); if (!b) return; const t = b.dataset.tag; plan.offTags = plan.offTags.includes(t) ? plan.offTags.filter(x => x !== t) : plan.offTags.concat(t); renderTags(); };
+  $('niche').innerHTML = '<option value="">Auto</option>' + PK.NICHES.map(n => `<option value="${n}">${n}</option>`).join('');
+  $('niche').onchange = () => { if (!plan) return; const p = PK.hashtagPack($('topic').value.trim(), plan.template, nicheChoice()); plan.tags = p.tags; plan.niche = p.niche; plan.offTags = []; renderTags(); };
+
+  /* ---------- sample shots, drawn here so nothing is downloaded ---------- */
+  async function sampleFiles() {
+    const scenes = [
+      ['sunrise.jpg', ['#ff9a5a', '#ffd27a', '#3a6ea5'], 'sun'], ['beach.jpg', ['#7fd6ff', '#f5deb3', '#1b8fd1'], 'waves'],
+      ['cafe.jpg', ['#5a3a2a', '#c58b5a', '#f2e3c9'], 'cup'], ['street-night.jpg', ['#0b1030', '#ff3d7f', '#ffd166'], 'lights'],
+      ['hills.jpg', ['#9fd3a6', '#3b7a57', '#e9f5ff'], 'hills'], ['friends.jpg', ['#ffb3a7', '#f6e1c3', '#6b4f3a'], 'faces'],
+    ];
+    const out = [];
+    for (const [name, [a, b, c], kind] of scenes) {
+      const cv = document.createElement('canvas'); cv.width = 540; cv.height = 960; const x = cv.getContext('2d');
+      const gr = x.createLinearGradient(0, 0, 0, 960); gr.addColorStop(0, a); gr.addColorStop(1, b); x.fillStyle = gr; x.fillRect(0, 0, 540, 960);
+      x.fillStyle = c;
+      if (kind === 'sun') { x.beginPath(); x.arc(270, 560, 120, 0, 7); x.fill(); x.fillStyle = '#2b3a55'; x.fillRect(0, 640, 540, 320); }
+      if (kind === 'waves') for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? c : '#ffffffaa'; x.beginPath(); for (let k = 0; k <= 540; k += 10) x.lineTo(k, 520 + i * 30 + Math.sin(k / 40 + i) * 12); x.lineTo(540, 960); x.lineTo(0, 960); x.fill(); }
+      if (kind === 'cup') { x.beginPath(); x.ellipse(270, 520, 170, 60, 0, 0, 7); x.fill(); x.fillStyle = '#7a4a2a'; x.beginPath(); x.ellipse(270, 520, 140, 45, 0, 0, 7); x.fill(); x.fillStyle = '#fff8'; x.beginPath(); x.arc(270, 520, 30, 0, 7); x.fill(); }
+      if (kind === 'lights') for (let i = 0; i < 60; i++) { x.fillStyle = i % 3 ? c : '#7cc6ff'; x.globalAlpha = 0.4 + (i % 5) / 8; x.beginPath(); x.arc((i * 97) % 540, 200 + (i * 53) % 700, 6 + (i % 7) * 4, 0, 7); x.fill(); }
+      if (kind === 'hills') { [[620, '#3b7a57'], [700, '#2f6146'], [780, '#244d38']].forEach(([y, col], i) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, 960); for (let k = 0; k <= 540; k += 20) x.lineTo(k, y - Math.sin(k / (90 + i * 30) + i) * 90); x.lineTo(540, 960); x.fill(); }); }
+      if (kind === 'faces') [[180, 430], [360, 470]].forEach(([fx, fy]) => { x.fillStyle = '#e0ac8a'; x.beginPath(); x.ellipse(fx, fy, 85, 105, 0, 0, 7); x.fill(); x.fillStyle = '#3a2a20'; x.beginPath(); x.arc(fx - 28, fy - 15, 9, 0, 7); x.arc(fx + 28, fy - 15, 9, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = '#8a4a3a'; x.beginPath(); x.arc(fx, fy + 25, 32, 0.2, Math.PI - 0.2); x.stroke(); });
+      x.globalAlpha = 1;
+      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+      out.push(new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() - (6 - out.length) * 3600e3 }));
+    }
+    return out;
+  }
+  $('btn-sample').onclick = async () => { $('btn-sample').disabled = true; await addFiles(await sampleFiles()); if (!$('topic').value) $('topic').value = 'Goa trip'; makePlan(); $('btn-sample').disabled = false; };
 
   function renderPlan() {
     $('out').classList.remove('hidden');
     $('btn-print').disabled = $('btn-json').disabled = false;
     const byId = Object.fromEntries(media.map(m => [m.id, m]));
     $('plan-meta').textContent = `${T[plan.template].name}, ${plan.length}s at ${plan.bpm} BPM, ${plan.shots.length} cuts. Every cut lands on a beat.`;
-    $('hooks').innerHTML = plan.hooks.map(h => `<li>${esc(h)}</li>`).join('');
+    renderHooks(); renderTags();
     $('audio').textContent = plan.audio;
-    $('caption').textContent = plan.caption;
     $('shots').innerHTML = '<tr><th>#</th><th>Time</th><th>Shot</th><th>Role</th><th>On-screen text</th><th>Move</th></tr>' + plan.shots.map(s => {
       const m = byId[s.mediaId];
       return `<tr><td>${s.i + 1}</td><td>${s.start.toFixed(2)}s<br><small class="muted">${s.beats} beat${s.beats > 1 ? 's' : ''}</small></td>
@@ -166,9 +244,10 @@ Write: 3 hook lines under 8 words that match what is actually in image 1; on-scr
 Return JSON {"hooks":[string],"texts":[string],"caption":string,"hashtags":[string],"audio":string}`,
         images, maxTokens: 1200, temperature: 0.8,
       });
-      if (Array.isArray(data.hooks) && data.hooks.length) plan.hooks = data.hooks.map(String);
+      if (Array.isArray(data.hooks) && data.hooks.length) plan.hooks = plan.aiHooks = data.hooks.map(String);
       if (Array.isArray(data.texts)) data.texts.forEach((t, i) => { if (plan.shots[i] && typeof t === 'string') plan.shots[i].text = t; });
-      if (data.caption) plan.caption = String(data.caption) + (Array.isArray(data.hashtags) ? '\n\n' + data.hashtags.map(h => '#' + String(h).replace(/^#/, '')).join(' ') : '');
+      if (data.caption) plan.caption = String(data.caption);
+      if (Array.isArray(data.hashtags) && data.hashtags.length) { plan.tags = [...new Set(data.hashtags.map(h => String(h).replace(/^#/, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean))].slice(0, 15); plan.offTags = []; }
       if (data.audio) plan.audio = String(data.audio) + ` Timed for ${plan.bpm} BPM.`;
       if (plan.hooks[0]) plan.shots[0].text = plan.hooks[0];
       renderPlan(); $('status').textContent = 'Punched up by ' + AI.providerLabel + '.';
@@ -229,23 +308,30 @@ Return JSON {"hooks":[string],"texts":[string],"caption":string,"hashtags":[stri
       o.connect(gn).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.06);
     } catch { /* audio not allowed */ }
   }
+  const withSong = () => songEl && song && plan && song.bpm === plan.bpm;
   function loop(now) {
-    playT = ((now - t0) / 1000) % plan.length;
+    const next = ((now - t0) / 1000) % plan.length;
+    if (next < playT && withSong()) songEl.currentTime = song.loudest; // the reel loops, so the song section does too
+    playT = next;
     drawFrame(playT); raf = requestAnimationFrame(loop);
   }
   $('btn-play').onclick = () => {
     if (!plan) return;
     playing = !playing; $('btn-play').textContent = playing ? 'Pause' : 'Play';
     Object.values(els).forEach(e => { if (e.pause) e.pause(); });
-    if (playing) { curShot = -1; t0 = performance.now() - playT * 1000; raf = requestAnimationFrame(loop); }
-    else cancelAnimationFrame(raf);
+    if (songEl) songEl.pause();
+    if (playing) {
+      curShot = -1; t0 = performance.now() - playT * 1000; raf = requestAnimationFrame(loop);
+      if (withSong()) { songEl.currentTime = song.loudest + playT; songEl.play().catch(() => {}); }
+    } else cancelAnimationFrame(raf);
   };
 
   /* ---------- export ---------- */
   $('btn-plan').onclick = () => { if (playing) $('btn-play').click(); makePlan(); };
   $('btn-print').onclick = () => window.print();
   $('btn-json').onclick = () => download('reel-plan.json', JSON.stringify(Object.assign({}, plan, { media: media.map(m => ({ id: m.id, name: m.name, type: m.type, scores: m.scores })) }), null, 2), 'application/json');
-  $('btn-copy-cap').onclick = async () => { await navigator.clipboard.writeText(plan.caption); toast('Caption copied'); };
+  $('btn-copy-cap').onclick = async () => { try { await navigator.clipboard.writeText(captionText()); toast('Caption and hashtags copied'); } catch { toast('Copy blocked by the browser.'); } };
   $('btn-copy-steps').onclick = async () => { await navigator.clipboard.writeText(capcutSteps().map((s, i) => (i + 1) + '. ' + s).join('\n')); toast('Steps copied'); };
   ['tpl', 'len', 'bpm', 'pace'].forEach(id => $(id).addEventListener('change', () => { if (plan) makePlan(); }));
+  if (new URLSearchParams(location.search).has('demo')) $('btn-sample').click();
 })();
