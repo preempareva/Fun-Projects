@@ -28,3 +28,13 @@ Each app was opened in headless Edge at 1280x860 and the code was read. This fil
 | Footed | Swipe cards have no motion; few personas | Swipe physics with fly-off animation, more personas, stats |
 | Lyric Lab | No help with music or rhymes beyond the lyric text | Chord progression per genre and vibe, rhyme finder, tap tempo |
 | Reel Idea Lab | BPM has to be typed in | Tap tempo, BPM detection from an audio file, hook and hashtag packs |
+
+## Result
+
+Every upgrade above has shipped, one commit per app. Each app also opens with sample data at `?demo=1`. What is tested is listed in each README; the points below are where the delivery differs from the plan.
+
+- Puff Tracker: the "goals" are milestone badges, with money saved counted from the second week on.
+- Freebuy: the daily bonus is the daily claim that was already there (100 coins, plus 25 for each day of the streak, up to 400). No second bonus was added.
+- Lyric Lab: the rhyme finder uses a built-in list of 395 words, so rarer words may not find a rhyme.
+- Reel Idea Lab: the song tempo is found in two passes, a coarse one and then a finer one. On click tracks it gives the exact BPM; on real songs it may land on half or double the tempo, so Tap is still offered.
+- Not in the automated tests: video analysis in Reel Idea Lab, playback of the song in the preview, and the voice of Tripper's spoken turn prompts (only their distance rounding is unit-tested).

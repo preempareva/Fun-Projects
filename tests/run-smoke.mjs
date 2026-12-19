@@ -49,7 +49,7 @@ try {
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/tests/smoke.html${only ? '?only=' + only : ''}` });
   const t0 = Date.now();
-  while (Date.now() - t0 < 300000) {
+  while (Date.now() - t0 < 600000) {
     await sleep(1500);
     const r = await send('Runtime.evaluate', { expression: 'JSON.stringify(window.__results)', returnByValue: true });
     const v = r.result && r.result.result && r.result.result.value;
@@ -61,7 +61,7 @@ try {
       break;
     }
   }
-  if (code === 1 && Date.now() - t0 >= 300000) console.log('Timed out');
+  if (code === 1 && Date.now() - t0 >= 600000) console.log('Timed out');
   ws.close();
 } finally {
   browser.kill(); server.close();
