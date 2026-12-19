@@ -258,10 +258,12 @@ async function run() {
       $(w, 'name').value = 'Maa'; $(w, 'name').dispatchEvent(new w.Event('input')); await sleep(400);
       click($(w, 'btn-add')); $(w, 'name').value = 'Ria'; click($(w, 'btn-add')); await sleep(600);
       const chips = w.document.querySelectorAll('#bouquet .chip').length;
+      $(w, 'form').value = 'tulip'; $(w, 'form').dispatchEvent(new w.Event('change')); await sleep(300);
+      if (!/^Tulip/.test($(w, 'form-info').textContent)) log('bloom', false, 'form picker: ' + $(w, 'form-info').textContent);
       $(w, 'g-to').value = 'Maa'; $(w, 'g-msg').value = 'Happy birthday';
       log('bloom', hasCanvas && chips === 2, `canvas ${hasCanvas}, bouquet chips ${chips}`); errs(w, 'bloom');
       // gift link round trip
-      const payload = { f: [['Maa', 5, 2, 3], ['Ria', 7, 1, 4]], to: 'Maa', msg: 'Happy birthday', from: 'P' };
+      const payload = { f: [['Maa', 5, 2, 3], ['Ria', 7, 1, 4, 'lily']], to: 'Maa', msg: 'Happy birthday', from: 'P' };
       const b64 = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       const w2 = await frame('../05-bloom/#g=' + b64); await sleep(2500);
       click($(w2, 'btn-open')); await sleep(2600);

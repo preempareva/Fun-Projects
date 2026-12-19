@@ -12,6 +12,12 @@ html, body { height: 100%; overflow: hidden; }
 .chip .dot { width: 10px; height: 10px; border-radius: 50%; }
 .chip button { padding: 0 .2em; border: 0; background: none; color: var(--muted); }
 .hint { position: fixed; bottom: 1rem; right: 1rem; font-size: .8rem; }
+.name-row { flex-wrap: nowrap; }
+.form-info { margin-top: .45rem; font-size: .75rem; color: var(--muted); display: flex; align-items: center; gap: .5rem; font-family: var(--mono); }
+.form-info::before { content: ""; width: 34px; height: 12px; border-radius: 99px; flex: none; background: linear-gradient(90deg, var(--c1, #888), var(--c2, #ccc)); }
+.panel { box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.home-link.floating { left: auto; right: 1rem; bottom: 3.4rem; }
+@media (max-width: 760px) { .hint { display: none; } }
 .gift { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; pointer-events: none; }
 .gift-card { pointer-events: auto; text-align: center; background: rgba(13,11,18,.72); backdrop-filter: blur(8px); padding: 2rem 2.4rem; border-radius: 22px; border: 1px solid var(--line); max-width: 460px; transition: transform .8s, opacity .8s; }
 .gift-card h1 { font-size: 2.2rem; margin: .4rem 0 1rem; }

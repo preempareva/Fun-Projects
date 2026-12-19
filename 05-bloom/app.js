@@ -1,7 +1,7 @@
 /* Bloom app: scene, controls, bouquet, gift links, PNG/video export. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildFlower, species } from './flower.js';
+import { buildFlower, species, FORMS } from './flower.js';
 
 const $ = id => document.getElementById(id);
 const { toast, download, esc } = window.FP;
@@ -13,19 +13,33 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#0d0b12');
-scene.fog = new THREE.Fog('#0d0b12', 9, 22);
+// soft gradient sky drawn once to a canvas
+const sky = document.createElement('canvas'); sky.width = 16; sky.height = 512;
+{ const g = sky.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#1b1430'); gr.addColorStop(0.55, '#120e1c'); gr.addColorStop(1, '#0a0810'); g.fillStyle = gr; g.fillRect(0, 0, 16, 512); }
+const skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = skyTex;
+scene.fog = new THREE.Fog('#100c18', 10, 24);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 2.4, 6.2);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.4, 0); controls.enableDamping = true; controls.minDistance = 2.5; controls.maxDistance = 14;
-scene.add(new THREE.HemisphereLight('#fff4f8', '#2a2040', 1.1));
-const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(3, 6, 4); scene.add(key);
-const rim = new THREE.DirectionalLight('#9fb8ff', 1.2); rim.position.set(-4, 2, -5); scene.add(rim);
-const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.MeshStandardMaterial({ color: '#16121e', roughness: 1 }));
-ground.rotation.x = -Math.PI / 2; ground.position.y = -1.2; scene.add(ground);
+scene.add(new THREE.HemisphereLight('#fff4f8', '#2a2040', 1.0));
+const key = new THREE.DirectionalLight('#fff3e8', 2.4); key.position.set(3, 7, 4); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024); key.shadow.camera.left = -4; key.shadow.camera.right = 4; key.shadow.camera.top = 6; key.shadow.camera.bottom = -3; key.shadow.radius = 4; key.shadow.bias = -0.0005;
+scene.add(key);
+const rim = new THREE.DirectionalLight('#9fb8ff', 1.4); rim.position.set(-4, 3, -5); scene.add(rim);
+const fill = new THREE.PointLight('#ff8fb8', 6, 8); fill.position.set(-2, 1, 3); scene.add(fill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(7, 96), new THREE.MeshStandardMaterial({ color: '#1a1424', roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -1.2; ground.receiveShadow = true; scene.add(ground);
+// drifting pollen
+const POLLEN = 220, pollenPos = new Float32Array(POLLEN * 3);
+for (let i = 0; i < POLLEN; i++) { pollenPos[i * 3] = (Math.random() - 0.5) * 12; pollenPos[i * 3 + 1] = Math.random() * 6 - 1; pollenPos[i * 3 + 2] = (Math.random() - 0.5) * 10 - 1; }
+const pollenGeo = new THREE.BufferGeometry(); pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
+const pollen = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: '#ffd9e8', size: 0.035, transparent: true, opacity: 0.55, depthWrite: false }));
+scene.add(pollen);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 let root = new THREE.Group(); scene.add(root);
@@ -33,7 +47,12 @@ let flowers = []; // {group, setBloom}
 let bloomT = 1, bloomTarget = 1, autoSpin = 0;
 
 /* ---------- state ---------- */
-const params = () => ({ name: $('name').value.trim() || 'Bloom', grow: +$('grow').value, fuzz: +$('fuzz').value, spin: +$('spin').value });
+const params = () => { const p = { name: $('name').value.trim() || 'Bloom', grow: +$('grow').value, fuzz: +$('fuzz').value, spin: +$('spin').value }; if ($('form').value) p.form = $('form').value; return p; };
+function showSpecies() {
+  const sp = species(params());
+  $('form-info').textContent = `${sp.form[0].toUpperCase() + sp.form.slice(1)}${$('form').value ? '' : ' (from the name)'} · #${sp.baseColor.getHexString()} to #${sp.tipColor.getHexString()}`;
+  $('form-info').style.setProperty('--c1', '#' + sp.baseColor.getHexString()); $('form-info').style.setProperty('--c2', '#' + sp.tipColor.getHexString());
+}
 let bouquet = [];
 
 function dispose(obj) { obj.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); }
@@ -56,7 +75,9 @@ function rebuild(list, animate = true) {
   if (animate) { bloomT = 0; bloomTarget = 1; } else flowers.forEach(f => f.setBloom(1));
 }
 function current() { return $('show-bq').checked && bouquet.length ? bouquet : [params()]; }
-function refresh(animate) { ['grow', 'fuzz', 'spin'].forEach(k => { $('v-' + k).textContent = $(k).value; }); rebuild(current(), animate); }
+function refresh(animate) { ['grow', 'fuzz', 'spin'].forEach(k => { $('v-' + k).textContent = $(k).value; }); showSpecies(); rebuild(current(), animate); }
+$('form').innerHTML = '<option value="">Auto (from the name)</option>' + FORMS.map(f => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`).join('');
+$('form').onchange = () => refresh(true);
 
 /* ---------- UI ---------- */
 let t;
@@ -75,7 +96,7 @@ function renderChips() {
   $('saved').innerHTML = saved.map((p, i) => `<span class="chip" data-saved="${i}"><span class="dot" style="background:${colorOf(p)}"></span>${esc(p.name)}<button data-unsave="${i}">&times;</button></span>`).join('') || '<small class="muted">Saved flowers regrow exactly.</small>';
 }
 const getSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
-const setParams = p => { $('name').value = p.name; $('grow').value = p.grow; $('fuzz').value = p.fuzz; $('spin').value = p.spin; };
+const setParams = p => { $('name').value = p.name; $('grow').value = p.grow; $('fuzz').value = p.fuzz; $('spin').value = p.spin; $('form').value = p.form || ''; };
 $('btn-add').onclick = () => { if (bouquet.length >= 13) return toast('Bouquet is full (13).'); bouquet.push(params()); $('show-bq').checked = true; renderChips(); refresh(true); };
 $('btn-save').onclick = () => { const s = getSaved(); s.unshift(params()); localStorage.setItem(SAVED_KEY, JSON.stringify(s.slice(0, 40))); renderChips(); toast('Saved ' + params().name); };
 document.addEventListener('click', e => {
@@ -91,7 +112,7 @@ const b64u = s => { const bytes = new TextEncoder().encode(s); let bin = ''; byt
 const unb64u = s => { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
 function giftPayload() {
   const list = bouquet.length ? bouquet : [params()];
-  return { f: list.map(p => [p.name, p.grow, p.fuzz, p.spin]), to: $('g-to').value.trim(), msg: $('g-msg').value.trim(), from: $('g-from').value.trim() };
+  return { f: list.map(p => p.form ? [p.name, p.grow, p.fuzz, p.spin, p.form] : [p.name, p.grow, p.fuzz, p.spin]), to: $('g-to').value.trim(), msg: $('g-msg').value.trim(), from: $('g-from').value.trim() };
 }
 const giftUrl = () => location.href.split('#')[0] + '#g=' + b64u(JSON.stringify(giftPayload()));
 $('btn-gift').onclick = async () => { const url = giftUrl(); try { await navigator.clipboard.writeText(url); toast('Gift link copied. Paste it anywhere.'); } catch { prompt('Copy this link', url); } };
@@ -99,7 +120,7 @@ $('btn-preview').onclick = () => { open(giftUrl(), '_blank'); };
 
 function openGift(g) {
   document.body.classList.add('gift-mode');
-  const list = g.f.map(([name, grow, fuzz, spin]) => ({ name, grow, fuzz, spin }));
+  const list = g.f.map(([name, grow, fuzz, spin, form]) => ({ name, grow, fuzz, spin, form }));
   rebuild(list, false); flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 0;
   $('gift').classList.remove('hidden');
   $('gift-from').textContent = g.from ? `A bouquet from ${g.from}` : 'Someone grew you a bouquet';
@@ -136,6 +157,9 @@ function loop() {
     flowers.forEach(f => f.setBloom(bloomT));
   }
   if (autoSpin) root.rotation.y += autoSpin * dt;
+  const pp = pollenGeo.attributes.position.array;
+  for (let i = 0; i < POLLEN; i++) { pp[i * 3 + 1] += dt * 0.08; pp[i * 3] += Math.sin(clock.elapsedTime * 0.3 + i) * dt * 0.05; if (pp[i * 3 + 1] > 5) pp[i * 3 + 1] = -1; }
+  pollenGeo.attributes.position.needsUpdate = true;
   root.children.forEach((c, i) => { c.rotation.y += Math.sin(clock.elapsedTime * 0.6 + i) * 0.0008; }); // gentle sway
   controls.update(); renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -143,6 +167,8 @@ function loop() {
 
 /* ---------- boot ---------- */
 renderChips();
+// deep link to one flower: ?name=Ria&form=lily&grow=6
+{ const q = new URLSearchParams(location.search); if (q.get('name')) setParams({ name: q.get('name'), grow: +q.get('grow') || 5, fuzz: q.has('fuzz') ? +q.get('fuzz') : 2, spin: q.has('spin') ? +q.get('spin') : 3, form: FORMS.includes(q.get('form')) ? q.get('form') : '' }); }
 const m = location.hash.match(/#g=([\w-]+)/);
 if (m) { try { openGift(JSON.parse(unb64u(m[1]))); } catch { toast('That gift link looks broken.'); refresh(true); } }
 else refresh(true);
