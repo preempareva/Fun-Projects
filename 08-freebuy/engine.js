@@ -82,6 +82,53 @@
     return Math.max(0, Math.min(plausible, dailyCap - earnedToday));
   }
 
+  /* ---------- a market that moves on its own ---------- */
+  /** Other (imaginary) shoppers: a smooth demand swing per item between -0.12 and +0.22,
+   * from one seeded value per 3-hour step, eased between steps. Same for everyone at the same time. */
+  const MOOD_STEP = 3 * 3600e3;
+  const moodKey = (id, k) => parseInt(h53('mood:' + id + ':' + k).slice(-6), 16) / 0xffffff * 0.34 - 0.12;
+  function mood(id, t) {
+    const k = Math.floor(t / MOOD_STEP), f = (t - k * MOOD_STEP) / MOOD_STEP, e = (1 - Math.cos(Math.PI * f)) / 2;
+    return moodKey(id, k) * (1 - e) + moodKey(id, k + 1) * e;
+  }
+  /** Your own demand at time t from snapshots [[t, demand], ...] (oldest first), cooling 15% a day after each. */
+  function demandAt(snaps, t) {
+    let s = null; for (const x of snaps || []) { if (x[0] <= t) s = x; else break; }
+    return s ? s[1] * coolFactor((t - s[0]) / 864e5) : 0;
+  }
+  /** Full-price (no flash) series of n+1 points from `from` to `to`. */
+  function series(base, id, itemSnaps, catSnaps, from, to, n = 48) {
+    const out = [];
+    for (let i = 0; i <= n; i++) { const t = from + (to - from) * i / n; out.push([t, priceOf(base, demandAt(itemSnaps, t) + mood(id, t), demandAt(catSnaps, t), false)]); }
+    return out;
+  }
+
+  /* ---------- achievements ---------- */
+  const ACHIEVEMENTS = [
+    ['first_buy', 'First purchase', 'Buy anything', 50, c => c.buys >= 1],
+    ['wish5', 'Window shopper', 'Star 5 items', 50, c => c.wish >= 5],
+    ['collector5', 'Collector', 'Own 5 items at once', 100, c => c.owned >= 5],
+    ['flash', 'Flash grab', 'Buy the flash drop', 100, c => c.flashBuys >= 1],
+    ['flip', 'Flipper', 'Sell something for more than you paid', 150, c => c.profitSells >= 1],
+    ['cart3', 'Big basket', 'Check out 3 or more items at once', 75, c => c.bigCart >= 3],
+    ['runner', 'Runner', 'Collect 100 coins in one Coin Runner run', 75, c => c.bestRun >= 100],
+    ['streak7', 'Regular', 'Claim 7 days in a row', 200, c => c.streak >= 7],
+    ['hoarder15', 'Hoarder', 'Own 15 items at once', 250, c => c.owned >= 15],
+    ['set', 'Complete set', 'Own every item in one category', 400, c => c.fullSet],
+    ['tycoon', 'Imaginary tycoon', 'Own things worth 10,000 coins', 300, c => c.value >= 10000],
+  ].map(([id, name, desc, reward, test]) => ({ id, name, desc, reward, test }));
+  /** Achievements met by `ctx` that are not in `have` ({id: time}). */
+  const newAchievements = (ctx, have) => ACHIEVEMENTS.filter(a => !have[a.id] && a.test(ctx));
+  /** Estimated cost of buying ids in order, each purchase pushing up demand for the next. */
+  function cartTotal(ids, base, demand, catOf, catDemand, flashId, moodOf) {
+    const d = Object.assign({}, demand), c = Object.assign({}, catDemand);
+    return ids.reduce((sum, id) => {
+      const p = priceOf(base[id], (d[id] || 0) + (moodOf ? moodOf(id) : 0), c[catOf[id]] || 0, id === flashId);
+      d[id] = (d[id] || 0) + BUY_DEMAND; c[catOf[id]] = (c[catOf[id]] || 0) + BUY_CAT_DEMAND;
+      return sum + p;
+    }, 0);
+  }
+
   return { FLASH_MS, FLASH_OFF, BUY_DEMAND, BUY_CAT_DEMAND, SELL_DEMAND, h53, sha256, append, verify, migrate, balance,
-    flashIndex, priceOf, coolFactor, sellBack, claimAmount, gamePayout };
+    flashIndex, priceOf, coolFactor, sellBack, claimAmount, gamePayout, mood, demandAt, series, ACHIEVEMENTS, newAchievements, cartTotal };
 });

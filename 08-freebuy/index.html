@@ -17,6 +17,7 @@
     <button data-tab="ledger">Ledger</button>
   </nav>
   <span class="spacer"></span>
+  <button class="ghost cart-btn" id="btn-cart" title="Cart">🛒 <b id="cart-n">0</b></button>
   <div class="balance" title="Your coins"><span class="coin">&#9679;</span> <b id="balance">0</b></div>
 </header>
 
@@ -28,7 +29,7 @@
       <input id="q" placeholder="Search the shop" style="max-width:260px">
       <div class="row" id="cats"></div>
       <span class="spacer"></span>
-      <select id="sort" style="width:auto"><option value="trend">Trending</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="wish">Wishlist first</option></select>
+      <select id="sort" style="width:auto"><option value="trend">Trending up</option><option value="drop">Biggest drops</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="wish">Wishlist first</option></select>
     </div>
     <div class="grid items" id="items"></div>
   </section>
@@ -48,6 +49,11 @@
         <canvas id="game" width="640" height="220"></canvas>
         <div class="row"><button class="primary" id="btn-play">Play</button><span class="muted" id="game-msg"></span></div>
       </div>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <div class="row"><h2 style="margin:0">Achievements</h2><span class="spacer"></span><small class="muted" id="ach-count"></small></div>
+      <p class="muted">Each one pays coins once.</p>
+      <div class="achs" id="achievements"></div>
     </div>
   </section>
 
@@ -75,6 +81,11 @@
 
 <dialog id="dlg-item">
   <div id="item-detail"></div>
+</dialog>
+<dialog id="dlg-cart">
+  <h2>Cart</h2>
+  <div id="cart-body"></div>
+  <div class="row" style="margin-top:1rem"><span class="spacer"></span><button class="ghost" data-close>Close</button><button class="primary" id="btn-checkout">Check out</button></div>
 </dialog>
 
 <footer class="wrap muted foot">Freebuy is a game. Coins are play money: no cash value, no purchase, no withdrawal. Items are imaginary.</footer>

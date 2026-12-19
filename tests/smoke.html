@@ -97,7 +97,24 @@ async function run() {
       click(w.document.querySelector('#tabs [data-tab=owned]')); await sleep(100);
       const owned = w.document.querySelectorAll('#owned .item').length;
       click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(100);
-      log('freebuy', owned === 1 && /verified/.test($(w, 'ledger-ok').textContent), `balance ${b0} -> claim ${b1} -> ${$(w, 'balance').textContent}, owned ${owned}, ${$(w, 'ledger-ok').textContent}, price log rows ${w.document.querySelectorAll('#pricelog tr').length}`); errs(w, 'freebuy');
+      log('freebuy', owned === 1 && /verified/.test($(w, 'ledger-ok').textContent), `balance ${b0} -> claim ${b1} -> ${$(w, 'balance').textContent}, owned ${owned}, ${$(w, 'ledger-ok').textContent}, price log rows ${w.document.querySelectorAll('#pricelog tr').length}`);
+      // sparklines move, cart checkout, price alert, achievements paid into the ledger
+      click(w.document.querySelector('#tabs [data-tab=shop]')); await sleep(100);
+      const flat = [...w.document.querySelectorAll('#items .spark polyline')].filter(p => new Set(p.getAttribute('points').split(' ').map(s => s.split(',')[1])).size === 1).length;
+      for (const id of ['donut', 'ramen', 'pizza']) { click(w.document.querySelector(`.item[data-id=${id}]`)); await sleep(50); click(w.document.querySelector('#item-detail [data-cart]')); await sleep(50); }
+      const cartN = $(w, 'cart-n').textContent; click($(w, 'btn-cart')); await sleep(50);
+      const est = $(w, 'cart-body').textContent.match(/Estimated total\D*([\d,]+)/);
+      click($(w, 'btn-checkout')); await sleep(300); click(w.document.querySelector('#dlg-cart [data-close]'));
+      click(w.document.querySelector('.item[data-id=cake]')); await sleep(50); $(w, 'alert-at').value = 99999; click(w.document.querySelector('[data-alert]')); await sleep(50); click(w.document.querySelector('#item-detail [data-close]'));
+      const bell = !!w.document.querySelector('.item[data-id=cake] .bell');
+      click(w.document.querySelector('#tabs [data-tab=owned]')); await sleep(100);
+      const owned2 = w.document.querySelectorAll('#owned .item').length;
+      click(w.document.querySelector('#tabs [data-tab=earn]')); await sleep(100);
+      const achOn = w.document.querySelectorAll('#achievements .ach.on').length, badgeRows = JSON.parse(w.localStorage.getItem('freebuy.v2')).ledger.filter(e => e.type === 'badge').length;
+      click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(300);
+      log('freebuy-pro', flat === 0 && cartN === '3' && est && owned2 === 4 && bell && achOn >= 2 && badgeRows === achOn && /verified/.test($(w, 'ledger-ok').textContent),
+        `flat sparklines ${flat}, cart ${cartN} est ${est && est[1]}, owned after checkout ${owned2}, alert bell ${bell}, achievements ${achOn} (ledger ${badgeRows}), ${$(w, 'ledger-ok').textContent}`);
+      errs(w, 'freebuy');
     },
     async freebuytamper() {
       // edit saved coins by hand: the chain check must catch it on the next load and freeze the wallet
