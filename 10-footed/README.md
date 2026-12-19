@@ -13,6 +13,12 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Receipts mode: panel of 3 judges, result | BUILT+TESTED (smoke, written-template reactions) |
 | AI reactions | BUILT (needs Ollama or Claude) |
 | "I got footed" PNG card, leaderboard | BUILT |
+| Swipe physics: flick speed counts, fly-off along the throw, tilt from where you grab, the next card rises as you drag, springy snap-back | BUILT+TESTED (smoke flicks a card) |
+| Take back the last swipe (button or Backspace), with refunds | BUILT+TESTED (smoke) |
+| More personas: 26 first names, 20 surnames, 16 fortunes, 9 weak spots, 5 play styles that change how they judge (pickiness and bill size) | BUILT |
+| 21 starter receipts, with weak-spot tags and a "your type of pitch" hint | BUILT |
+| Stats: your billionaire type, % footed, average and biggest bill, streak, what you fall for; your pitching record in receipts mode | BUILT+TESTED (smoke) |
+| `?demo=1` opens as a billionaire with a dozen swipes | BUILT |
 
 ## Billionaire mode
 Pretend to be the rich one. Get past the **Verified billionaires only** gate by verifying your net worth (one tap: $187B), then swipe through people asking you to cover their bill. Swipe right to pay and left to pass. A ledger tracks how much you have given away.

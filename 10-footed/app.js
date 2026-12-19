@@ -6,10 +6,21 @@
   AI.mountSettings();
 
   /* ---------- fictional personas ---------- */
-  const FIRST = ['Chadwick', 'Ophelia', 'Thaddeus', 'Valentina', 'Rex', 'Imogen', 'Bartholomew', 'Seraphina', 'Kip', 'Lucinda', 'Montgomery', 'Zara'];
-  const LAST = ['Moneybags', 'Goldvault', 'Yachtsworth', 'Offshore', 'Dividend', 'Bezelton', 'Hedgefield', 'Trustfund', 'Liquidity', 'Van Assets'];
-  const SUFFIX = ['III', 'Jr.', 'the Second', '', '', 'Esq.'];
-  const SOURCE = ['inherited a sock empire', 'invented the self-stirring spoon', 'owns 40% of all beige paint', 'sold an app that does nothing', 'mines asteroids (allegedly)', 'runs a chain of moon spas', 'patented the concept of Tuesdays', 'flips private islands'];
+  const FIRST = ['Chadwick', 'Ophelia', 'Thaddeus', 'Valentina', 'Rex', 'Imogen', 'Bartholomew', 'Seraphina', 'Kip', 'Lucinda', 'Montgomery', 'Zara',
+    'Percival', 'Anastasia', 'Leopold', 'Genevieve', 'Ignatius', 'Marisol', 'Fitzgerald', 'Odessa', 'Barnaby', 'Celestine', 'Rupert', 'Priyanka', 'Haruto', 'Ines'];
+  const LAST = ['Moneybags', 'Goldvault', 'Yachtsworth', 'Offshore', 'Dividend', 'Bezelton', 'Hedgefield', 'Trustfund', 'Liquidity', 'Van Assets',
+    'Coinsworth', 'Bullion', 'Capitalgain', 'Overdraft-Never', 'Penthouse', 'Escrow', 'Blue-Chip', 'Mintwood', 'Taxhaven', 'Riche'];
+  const SUFFIX = ['III', 'Jr.', 'the Second', '', '', 'Esq.', 'IV', '', 'of the Cayman branch'];
+  const SOURCE = ['inherited a sock empire', 'invented the self-stirring spoon', 'owns 40% of all beige paint', 'sold an app that does nothing', 'mines asteroids (allegedly)', 'runs a chain of moon spas', 'patented the concept of Tuesdays', 'flips private islands',
+    'owns the rights to the word "synergy"', 'invented a subscription for oxygen (paused)', 'sells bottled fog', 'built a startup that rents out shadows', 'married into a cheese dynasty', 'won the lottery, then the other lottery', 'runs a podcast that only billionaires hear', 'franchised the high five'];
+  // how a persona plays the game: how picky, how big a bill they will stomach, and their catchphrase
+  const STYLES = [
+    { key: 'soft', label: 'a soft touch', gen: [0.65, 0.9], cap: 500, quip: 'Oh, go on then.' },
+    { key: 'shrewd', label: 'shrewd', gen: [0.3, 0.5], cap: 80, quip: 'Show me the numbers.' },
+    { key: 'chaotic', label: 'chaotic', gen: [0.2, 0.95], cap: 1000, quip: 'I decide by coin flip. A gold coin.' },
+    { key: 'showoff', label: 'a show-off', gen: [0.5, 0.75], cap: 2000, quip: 'Make it big or make it go away.' },
+    { key: 'frugal', label: 'frugal (somehow)', gen: [0.25, 0.45], cap: 30, quip: 'I still reuse tea bags.' },
+  ];
   const TASTE = [
     { key: 'pets', label: 'soft spot for pets', re: /\b(cat|dog|puppy|kitten|pet|parrot|hamster|goldfish)\b/i },
     { key: 'sob', label: 'loves a sob story', re: /\b(sad|cried|crying|broke|rent|emergency|hospital|sick|alone|heartbroken)\b/i },
@@ -17,14 +28,19 @@
     { key: 'food', label: 'cannot resist food bills', re: /\b(pizza|biryani|croissant|coffee|chai|burger|sushi|dinner|lunch|brunch|snack|tacos?)\b/i },
     { key: 'romance', label: 'a hopeless romantic', re: /\b(date|anniversary|proposal|girlfriend|boyfriend|wife|husband|crush|wedding)\b/i },
     { key: 'family', label: 'calls their mum daily', re: /\b(mom|mum|mother|dad|father|grandma|nani|dadi|kids?|baby)\b/i },
+    { key: 'travel', label: 'a frequent flyer', re: /\b(flight|airport|gate|train|taxi|uber|cab|bus|hotel|visa|passport|luggage)\b/i },
+    { key: 'nerd', label: 'a closet nerd', re: /\b(thesis|exam|book|laptop|code|bug|wifi|usb|charger|game|library)\b/i },
+    { key: 'fitness', label: 'a gym evangelist', re: /\b(gym|protein|run|marathon|yoga|shoes|bike|cycle|workout)\b/i },
   ];
-  const FACES = ['🤵', '👸', '🧔', '👩‍💼', '🧑‍🚀', '🤴', '👴', '👵'];
+  const FACES = ['🤵', '👸', '🧔', '👩‍💼', '🧑‍🚀', '🤴', '👴', '👵', '🧑‍🎤', '👩‍🦳', '🧕', '👨‍🍳', '🧙', '🦹'];
   const rand = a => a[Math.floor(Math.random() * a.length)];
   function persona(worthB) {
-    const t = rand(TASTE);
+    const t = rand(TASTE), st = rand(STYLES);
     return { name: `${rand(FIRST)} ${rand(LAST)} ${rand(SUFFIX)}`.trim(), face: rand(FACES), source: rand(SOURCE), taste: t.key, tasteLabel: t.label,
-      generosity: 0.35 + Math.random() * 0.5, worth: (worthB || (20 + Math.random() * 300)) * 1e9 };
+      style: st.key, styleLabel: st.label, cap: st.cap, quip: st.quip,
+      generosity: st.gen[0] + Math.random() * (st.gen[1] - st.gen[0]), worth: (worthB || (20 + Math.random() * 300)) * 1e9 };
   }
+  const tastesIn = text => TASTE.filter(t => t.re.test(text || ''));
   const tasteRe = k => TASTE.find(t => t.key === k).re;
 
   /* ---------- pitch scoring ---------- */
@@ -46,7 +62,8 @@
   function decide(per, r) {
     const base = score(r) / 100;
     const bias = tasteRe(per.taste).test(r.pitch) ? 0.25 : 0;
-    return base * 0.7 + per.generosity * 0.35 + bias + (Math.random() - 0.5) * 0.2 > 0.62;
+    const pricey = per.cap && +r.total > per.cap ? 0.15 : 0; // over their comfort zone
+    return base * 0.7 + per.generosity * 0.35 + bias - pricey + (Math.random() - 0.5) * 0.2 > 0.62;
   }
   const YES = ['Fine. Wiring it before I change my mind.', 'This amuses me. Done.', 'I have spent more on a single grape. Approved.', 'My accountant will weep. Footed.', 'You had me at "{where}".', 'Consider it a rounding error.'];
   const NO = ['I did not become rich by paying for {where}.', 'Pitch needs more drama. Pass.', 'I only fund things that make me laugh or cry. Neither.', 'My yacht needs new curtains. Pass.', 'Bold. Wrong, but bold. Pass.', '{name}, I respect the hustle. Still no.'];
@@ -75,15 +92,28 @@
     { where: 'Bookstore', total: 23.99, name: 'Dev', pitch: 'Bought a book about minimalism. Also bought four other books. Honestly I see the irony.' },
     { where: 'Grandma\'s birthday cake', total: 41, name: 'Mira', pitch: 'Nani is turning 90 and asked for a cake shaped like a cricket bat. It is ugly and perfect.' },
     { where: 'Parking ticket', total: 60, name: 'Jon', pitch: 'Parked for 4 minutes to rescue a pigeon. The pigeon left without saying thanks. So did the warden.' },
+    { where: 'Airport taxi', total: 48, name: 'Noor', pitch: 'Flight landed at 3am, the train was asleep, and the taxi driver told me his whole life story. Honestly worth it.' },
+    { where: 'Phone charger, again', total: 19, name: 'Tom', pitch: 'This is my fourth charger this year. The other three are in hotels I will never visit again.' },
+    { where: 'Gym day pass', total: 15, name: 'Aisha', pitch: 'Paid for a day pass, did one squat, then sat in the sauna for an hour. Technically a workout.' },
+    { where: 'Library late fee', total: 3.4, name: 'Felix', pitch: 'Returned a book about time management 41 days late. I see it. You see it. Let us move on.' },
+    { where: 'Kids birthday party', total: 140, name: 'Rosa', pitch: 'Twelve kids, one bouncy castle, zero survivors. My son says it was the best day of his life.' },
+    { where: 'Sushi, regrettably', total: 72, name: 'Ken', pitch: 'Tried to impress a date with omakase. She ordered the most expensive thing and then told me she has a boyfriend.' },
+    { where: 'Vet, emergency', total: 210, name: 'Lina', pitch: 'My dog ate an entire birthday cake, candles included. He is fine. He is also smug.' },
+    { where: 'Coffee for the team', total: 27.5, name: 'Omar', pitch: 'Bought 9 coffees to apologise for breaking the build. Apparently 9 coffees do not fix a build.' },
+    { where: 'Wedding gift', total: 95, name: 'Sara', pitch: 'My best friend is getting married and registered for a single, very specific, very expensive pan.' },
+    { where: 'Marathon entry', total: 85, name: 'Dan', pitch: 'Signed up for a marathon at 1am after one motivational video. I currently run for buses only.' },
+    { where: 'Late-night tacos', total: 11, name: 'Lupe', pitch: 'Three tacos at 1am after my shift. The taco guy knows my name, my order and my secrets.' },
+    { where: 'Game on sale', total: 29.99, name: 'Ash', pitch: 'It was 70% off, which by my maths means I saved money. My bank disagrees with my maths.' },
   ];
-  let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || { worth: 0, wired: 0, footed: 0, passed: 0, persona: null, queue: [], mine: [], board: [] };
+  const fresh = () => ({ worth: 0, wired: 0, footed: 0, passed: 0, persona: null, queue: [], mine: [], board: [], history: [] });
+  let S = Object.assign(fresh(), (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || {});
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
   const money = n => '$' + (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 }));
 
   function view(id) { ['v-role', 'v-verify', 'v-rich', 'v-poor'].forEach(v => $(v).classList.toggle('hidden', v !== id)); }
   document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     if (b.dataset.role === 'rich') { if (S.persona) startRich(); else view('v-verify'); }
-    else { view('v-poor'); renderPanel(); }
+    else { view('v-poor'); renderPanel(); renderPitchStats(); }
   });
   $('btn-home').onclick = () => view('v-role');
   $('btn-187').onclick = () => { $('networth').value = 187; };
@@ -100,55 +130,125 @@
   function startRich() {
     view('v-rich'); refill(); save();
     const p = S.persona;
-    $('persona').innerHTML = `<div class="face">${p.face}</div><div><b>${esc(p.name)}</b><div class="muted">Fortune: ${esc(p.source)}. Known for a ${esc(p.tasteLabel)}.</div></div><span class="spacer"></span><button class="ghost" id="btn-newp">New persona</button>`;
+    $('persona').innerHTML = `<div class="face">${p.face}</div><div><b>${esc(p.name)}</b><div class="muted">Fortune: ${esc(p.source)}. Weak spot: ${esc(p.tasteLabel)}.${p.styleLabel ? ` Style: ${esc(p.styleLabel)}.` : ''}</div>${p.quip ? `<div class="quip">"${esc(p.quip)}"</div>` : ''}</div><span class="spacer"></span><button class="ghost" id="btn-newp">New persona</button>`;
     $('btn-newp').onclick = () => { S.persona = persona(S.worth / 1e9); save(); startRich(); };
     renderDeck(); renderLedger();
   }
   function renderLedger() {
     $('l-wired').textContent = money(S.wired); $('l-footed').textContent = S.footed; $('l-passed').textContent = S.passed; $('l-worth').textContent = money(S.worth);
+    $('btn-rewind').disabled = !S.history.length;
+    renderStats();
+  }
+  /** what kind of billionaire your swipes say you are */
+  function verdict(rate, n) {
+    if (n < 5) return ['Still deciding', 'Swipe a few more receipts to get a verdict.'];
+    if (rate >= 0.8) return ['Walking ATM', 'You say yes to nearly everything. Your accountant has stopped sleeping.'];
+    if (rate >= 0.55) return ['Soft touch', 'A good story gets you every time.'];
+    if (rate >= 0.3) return ['Discerning patron', 'You fund the best pitches and pass on the rest.'];
+    if (rate >= 0.1) return ['Tough crowd', 'It takes something special to get your card out.'];
+    return ['Dragon on a hoard', 'You have passed on almost everything. Respect.'];
+  }
+  function renderStats() {
+    const h = S.history, yes = h.filter(x => x.dir > 0), n = h.length, rate = n ? yes.length / n : 0;
+    const [title, sub] = verdict(rate, n);
+    const big = yes.reduce((a, x) => (!a || x.r.total > a.r.total ? x : a), null);
+    const avg = yes.length ? yes.reduce((a, x) => a + +x.r.total, 0) / yes.length : 0;
+    const byTaste = {}; yes.forEach(x => tastesIn(x.r.pitch).forEach(t => { byTaste[t.label] = (byTaste[t.label] || 0) + 1; }));
+    const tops = Object.entries(byTaste).sort((a, b) => b[1] - a[1]).slice(0, 4), max = Math.max(1, ...tops.map(t => t[1]));
+    let streak = 0; for (let i = h.length - 1; i >= 0 && h[i].dir === h[h.length - 1].dir; i--) streak++;
+    $('rich-stats').innerHTML = `<div class="verdict"><span class="muted">Your billionaire type</span><b>${title}</b><small class="muted">${sub}</small></div>
+      <div class="kpi-row">
+        <div class="kpi"><b>${Math.round(rate * 100)}%</b><span>footed</span></div>
+        <div class="kpi"><b>${money(avg)}</b><span>average bill footed</span></div>
+        <div class="kpi"><b>${big ? money(big.r.total) : '-'}</b><span>${big ? 'biggest: ' + esc(big.r.where) : 'biggest bill footed'}</span></div>
+        <div class="kpi"><b>${n ? streak : 0}</b><span>${n ? (h[h.length - 1].dir > 0 ? 'yeses' : 'passes') + ' in a row' : 'streak'}</span></div>
+      </div>
+      ${tops.length ? `<div class="soft-spots"><small class="muted">What you fall for</small>${tops.map(([l, c]) => `<div class="ss"><span>${esc(l)}</span><div class="b"><div style="width:${c / max * 100}%"></div></div><b>${c}</b></div>`).join('')}</div>` : ''}`;
   }
   function renderDeck() {
-    $('deck').innerHTML = S.queue.slice(0, 3).reverse().map(r => `<div class="rc" data-id="${r.id}">
+    const top = S.persona;
+    $('deck').innerHTML = S.queue.slice(0, 3).reverse().map(r => {
+      const tags = tastesIn(r.pitch), likes = top && tags.some(t => t.key === top.taste);
+      return `<div class="rc" data-id="${r.id}">
       <span class="stamp yes">FOOTED</span><span class="stamp no">PASS</span>
       <div class="where">${esc(r.where)}</div><div class="total">${money(r.total)}</div>
       <div class="pitch">${esc(r.pitch)}</div>${r.photo ? `<img src="${r.photo}" alt="receipt">` : ''}
-      <div class="who">from ${esc(r.name)} &middot; pitch score ${score(r)}</div></div>`).join('');
+      ${tags.length ? `<div class="tags">${tags.map(t => `<span class="${top && t.key === top.taste ? 'hit' : ''}">${esc(t.key)}</span>`).join('')}</div>` : ''}
+      <div class="who">from ${esc(r.name)} &middot; pitch score ${score(r)}${likes ? ' &middot; <b class="like">your type of pitch</b>' : ''}</div></div>`;
+    }).join('');
     attachDrag($('deck').lastElementChild);
   }
-  function swipe(dir) {
-    const card = $('deck').lastElementChild; if (!card) return;
+  let flying = false;
+  /** v = horizontal speed in px/ms at release (0 for buttons and keys) */
+  function swipe(dir, v = 0) {
+    const card = $('deck').lastElementChild; if (!card || flying) return;
     const r = S.queue.shift();
     if (dir > 0) { S.wired += +r.total; S.worth -= +r.total; S.footed++; markMine(r, true); }
     else { S.passed++; markMine(r, false); }
-    card.style.transition = 'transform .35s ease-in, opacity .35s';
-    card.style.transform = `translateX(${dir * 600}px) rotate(${dir * 25}deg)`; card.style.opacity = 0;
+    S.history.push({ dir, r, at: Date.now() }); if (S.history.length > 200) S.history.shift();
+    // fly off along the throw: faster throws leave faster
+    const cur = new DOMMatrixReadOnly(getComputedStyle(card).transform);
+    const ms = v ? Math.max(180, Math.min(380, 380 - Math.abs(v) * 160)) : 300;
+    card.querySelector(dir > 0 ? '.stamp.yes' : '.stamp.no').style.opacity = 1;
+    card.style.transition = `transform ${ms}ms cubic-bezier(.2,.7,.3,1), opacity ${ms}ms`;
+    card.style.transform = `translate(${dir * (innerWidth * 0.8 + 300)}px, ${cur.m42 + 60}px) rotate(${dir * 35}deg)`; card.style.opacity = 0;
+    flying = true;
+    const next = card.previousElementSibling; if (next) { next.style.transition = `transform ${ms}ms, filter ${ms}ms`; next.style.transform = 'none'; next.style.filter = 'none'; }
     refill(); save(); renderLedger();
-    setTimeout(renderDeck, 300);
+    setTimeout(() => { flying = false; renderDeck(); }, ms);
     if (dir > 0) toast(`Wired ${money(r.total)} to ${r.name}. Your net worth barely noticed.`);
   }
-  function markMine(r, yes) { const m = S.mine.find(x => x.receipt.pitch === r.pitch && x.receipt.name === r.name); if (m) { m.votes = (m.votes || 0) + (yes ? 1 : 0); } }
+  function rewind() {
+    const last = S.history.pop(); if (!last || flying) return;
+    if (last.dir > 0) { S.wired -= +last.r.total; S.worth += +last.r.total; S.footed--; markMine(last.r, false, true); } else S.passed--;
+    S.queue.unshift(last.r); save(); renderLedger(); renderDeck();
+    const card = $('deck').lastElementChild;
+    card.style.transition = 'none'; card.style.transform = `translateX(${last.dir * 500}px) rotate(${last.dir * 30}deg)`; card.style.opacity = 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => { card.style.transition = 'transform .45s cubic-bezier(.2,1.4,.4,1), opacity .3s'; card.style.transform = ''; card.style.opacity = 1; }));
+    toast(last.dir > 0 ? `Took back ${money(last.r.total)}. ${last.r.name} is confused.` : 'Second thoughts. It is back on the pile.');
+  }
+  function markMine(r, yes, undo) { const m = S.mine.find(x => x.receipt.pitch === r.pitch && x.receipt.name === r.name); if (m && (yes || undo)) m.votes = Math.max(0, (m.votes || 0) + (undo ? -1 : 1)); }
   function attachDrag(card) {
     if (!card) return;
-    let x0 = 0, dx = 0, drag = false;
-    const yes = card.querySelector('.stamp.yes'), no = card.querySelector('.stamp.no');
-    card.onpointerdown = e => { drag = true; x0 = e.clientX; card.setPointerCapture(e.pointerId); card.style.transition = 'none'; };
+    let x0 = 0, y0 = 0, dx = 0, dy = 0, drag = false, grabTop = true, samples = [];
+    const yes = card.querySelector('.stamp.yes'), no = card.querySelector('.stamp.no'), next = card.previousElementSibling;
+    card.onpointerdown = e => {
+      if (flying) return;
+      drag = true; x0 = e.clientX; y0 = e.clientY; samples = [[e.timeStamp, e.clientX]];
+      const box = card.getBoundingClientRect(); grabTop = e.clientY < box.top + box.height / 2; // grab low and it tilts the other way, like a real card
+      try { card.setPointerCapture(e.pointerId); } catch { /* synthetic events have no capturable pointer */ }
+      card.style.transition = 'none'; card.classList.add('grab');
+      if (next) next.style.transition = 'none';
+    };
     card.onpointermove = e => {
-      if (!drag) return; dx = e.clientX - x0;
-      card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
-      yes.style.opacity = Math.max(0, dx / 120); no.style.opacity = Math.max(0, -dx / 120);
+      if (!drag) return; dx = e.clientX - x0; dy = e.clientY - y0;
+      samples.push([e.timeStamp, e.clientX]); if (samples.length > 6) samples.shift();
+      card.style.transform = `translate(${dx}px, ${dy * 0.3}px) rotate(${(grabTop ? 1 : -1) * dx / 16}deg)`;
+      yes.style.opacity = Math.max(0, dx / 110); no.style.opacity = Math.max(0, -dx / 110);
+      card.classList.toggle('lean-yes', dx > 40); card.classList.toggle('lean-no', dx < -40);
+      // the card behind rises as you drag
+      if (next) { const k = Math.min(1, Math.abs(dx) / 140); next.style.transform = `scale(${0.96 + 0.04 * k}) translateY(${10 - 10 * k}px)`; next.style.filter = `brightness(${0.9 + 0.1 * k})`; }
     };
-    card.onpointerup = () => {
-      drag = false;
-      if (Math.abs(dx) > 110) swipe(Math.sign(dx));
-      else { card.style.transition = 'transform .2s'; card.style.transform = ''; yes.style.opacity = no.style.opacity = 0; }
-      dx = 0;
+    const release = () => {
+      if (!drag) return; drag = false; card.classList.remove('grab', 'lean-yes', 'lean-no');
+      const [t0, xA] = samples[0], [t1, xB] = samples[samples.length - 1], v = t1 > t0 ? (xB - xA) / (t1 - t0) : 0;
+      // a quick flick counts even if it is short
+      if (Math.abs(dx) > 110 || (Math.abs(v) > 0.6 && Math.abs(dx) > 30 && Math.sign(v) === Math.sign(dx))) swipe(Math.sign(dx), v);
+      else {
+        card.style.transition = 'transform .45s cubic-bezier(.2,1.5,.4,1)'; card.style.transform = ''; yes.style.opacity = no.style.opacity = 0;
+        if (next) { next.style.transition = 'transform .3s, filter .3s'; next.style.transform = ''; next.style.filter = ''; }
+      }
+      dx = dy = 0;
     };
+    card.onpointerup = release; card.onpointercancel = release;
   }
   $('btn-foot').onclick = () => swipe(1);
   $('btn-pass').onclick = () => swipe(-1);
+  $('btn-rewind').onclick = rewind;
   document.addEventListener('keydown', e => {
     if ($('v-rich').classList.contains('hidden') || e.target.closest('input,textarea')) return;
     if (e.key === 'ArrowRight') swipe(1); if (e.key === 'ArrowLeft') swipe(-1);
+    if (e.key === 'Backspace' || (e.key === 'z' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); rewind(); }
   });
 
   /* ---------- receipts mode ---------- */
@@ -193,7 +293,18 @@
       <p class="muted">Pitch score ${sc}/100. Your receipt is now in the billionaire deck on this device.</p><button class="primary" id="btn-share">Download "I got footed" card</button>`
       : `<h2>Nobody bit.</h2><p class="muted">Pitch score ${sc}/100. Try something more specific, funnier, or about a pet. Cheaper helps too.</p>`;
     const sb = $('btn-share'); if (sb) sb.onclick = () => shareCard(r, footer, yesCount, sc);
+    renderPitchStats();
   };
+  function renderPitchStats() {
+    const b = S.board; if (!b.length) { $('pitch-stats').classList.add('hidden'); return; }
+    const n = b.length, won = b.filter(x => x.yes > 0).length, votes = b.reduce((a, x) => a + x.yes, 0), avg = b.reduce((a, x) => a + x.score, 0) / n;
+    const best = b.slice().sort((x, y) => y.score - x.score)[0];
+    $('pitch-stats').classList.remove('hidden');
+    $('pitch-stats').innerHTML = `<h2>Your pitching record</h2><div class="kpi-row">
+      <div class="kpi"><b>${n}</b><span>pitches</span></div><div class="kpi"><b>${Math.round(won / n * 100)}%</b><span>got footed</span></div>
+      <div class="kpi"><b>${(votes / n).toFixed(1)}</b><span>judges won per pitch</span></div><div class="kpi"><b>${Math.round(avg)}</b><span>average pitch score</span></div></div>
+      <p class="muted small" style="margin-top:.6rem">Best: "${esc(best.pitch.slice(0, 90))}${best.pitch.length > 90 ? '...' : ''}" (${best.score}/100)</p>`;
+  }
   function shareCard(r, per, yes, sc) {
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1080; const g = c.getContext('2d');
     g.fillStyle = '#06160e'; g.fillRect(0, 0, 1080, 1080);
@@ -221,4 +332,10 @@
   };
   $('board-close').onclick = () => $('dlg-board').close();
   renderPanel();
+  // ?demo=1 on a fresh device: a verified billionaire with a dozen swipes behind them
+  if (new URLSearchParams(location.search).has('demo') && !S.persona) {
+    S.persona = persona(187); S.worth = 187e9;
+    SEED.slice(0, 12).forEach((r, i) => { const dir = (i % 3) ? 1 : -1; S.history.push({ dir, r, at: Date.now() - (12 - i) * 6e4 }); if (dir > 0) { S.wired += r.total; S.worth -= r.total; S.footed++; } else S.passed++; });
+    save(); startRich();
+  }
 })();

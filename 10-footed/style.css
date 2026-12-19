@@ -35,5 +35,23 @@
 .judge .say { font-style: italic; }
 .judge .v-yes { color: var(--good); font-weight: 700; } .judge .v-no { color: var(--bad); font-weight: 700; }
 .thinking { animation: blink 1s infinite; } @keyframes blink { 50% { opacity: .4; } }
+.rc { will-change: transform; }
+.rc.grab { cursor: grabbing; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.rc.lean-yes { outline: 3px solid rgba(31,157,85,.6); } .rc.lean-no { outline: 3px solid rgba(214,69,69,.6); }
+.rc .tags { display: flex; gap: .3rem; flex-wrap: wrap; margin: .4rem 0; }
+.rc .tags span { font-family: var(--font); font-size: .72rem; padding: .1em .55em; border-radius: 99px; background: #e6e1d3; color: #555; }
+.rc .tags span.hit { background: #1f9d55; color: #fff; }
+.rc .like { color: #1f9d55; }
+.round-btn { width: 3rem; height: 3rem; border-radius: 50%; font-size: 1.3rem; padding: 0; display: grid; place-items: center; }
+.round-btn:disabled { opacity: .35; }
+.quip { font-style: italic; color: var(--gold); font-size: .9rem; margin-top: .2rem; }
+.verdict { display: flex; flex-direction: column; margin-bottom: .8rem; }
+.verdict b { font-size: 1.5rem; color: var(--gold); }
+.soft-spots { margin-top: .8rem; }
+.ss { display: grid; grid-template-columns: 10rem 1fr 2rem; gap: .6rem; align-items: center; padding: .2rem 0; font-size: .9rem; }
+.ss .b { height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+.ss .b div { height: 100%; background: var(--accent); }
+.ss b { text-align: right; }
+.small { font-size: .85rem; }
 .lb { display: flex; gap: .7rem; padding: .5rem 0; border-bottom: 1px solid var(--line); align-items: baseline; }
 .lb b { color: var(--accent); min-width: 2.5rem; }

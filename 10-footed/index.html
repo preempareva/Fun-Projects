@@ -37,15 +37,17 @@
     <div class="deck" id="deck"></div>
     <div class="row center controls">
       <button id="btn-pass" class="big-btn pass" title="Pass (left arrow)">&#10005; Pass</button>
+      <button id="btn-rewind" class="round-btn" title="Take back the last swipe (Backspace)" aria-label="Undo last swipe">&#8634;</button>
       <button id="btn-foot" class="big-btn foot" title="Foot it (right arrow)">&#36; Foot it</button>
     </div>
-    <p class="center muted">Drag the receipt, use the buttons, or press <span class="kbd">&larr;</span> / <span class="kbd">&rarr;</span>.</p>
+    <p class="center muted">Drag or flick the receipt, use the buttons, or press <span class="kbd">&larr;</span> / <span class="kbd">&rarr;</span>. <span class="kbd">Backspace</span> takes the last one back.</p>
     <div class="grid ledger3">
       <div class="card stat"><div class="muted">Wired</div><b id="l-wired">$0</b></div>
       <div class="card stat"><div class="muted">Footed</div><b id="l-footed">0</b></div>
       <div class="card stat"><div class="muted">Passed</div><b id="l-passed">0</b></div>
       <div class="card stat"><div class="muted">Net worth left</div><b id="l-worth">$0</b></div>
     </div>
+    <div class="card" id="rich-stats" style="margin-top:1rem"></div>
   </section>
 
   <!-- Receipt submit -->
@@ -65,6 +67,7 @@
       <div class="stack">
         <div class="card"><h2>The panel</h2><div id="panel"></div></div>
         <div class="card hidden" id="result"></div>
+        <div class="card hidden" id="pitch-stats"></div>
       </div>
     </div>
   </section>

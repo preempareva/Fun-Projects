@@ -166,6 +166,14 @@ async function run() {
       click(w.document.querySelector('[data-role=rich]')); click($(w, 'btn-187')); click($(w, 'btn-verify')); await sleep(100);
       click($(w, 'btn-foot')); await sleep(400); click($(w, 'btn-pass')); await sleep(400);
       const footed = $(w, 'l-footed').textContent, passed = $(w, 'l-passed').textContent;
+      // rewind the pass, then a quick short flick to the right (60 px in about 40 ms) must count as a swipe
+      click($(w, 'btn-rewind')); await sleep(100); const passedAfterRewind = $(w, 'l-passed').textContent;
+      const top = $(w, 'deck').lastElementChild, bx = top.getBoundingClientRect(), y = bx.top + 40, x = bx.left + bx.width / 2;
+      const pe = (type, cx, t) => top.dispatchEvent(new w.PointerEvent(type, { clientX: cx, clientY: y, pointerId: 1, bubbles: true, timeStamp: t }));
+      pe('pointerdown', x); await sleep(20); pe('pointermove', x + 30); await sleep(20); pe('pointermove', x + 60); pe('pointerup', x + 60); await sleep(450);
+      const footed2 = $(w, 'l-footed').textContent, stats = $(w, 'rich-stats').textContent;
+      log('footed-swipe', passedAfterRewind === '0' && footed2 === '2' && /billionaire type/.test(stats) && /footed/.test(stats),
+        `after rewind passed ${passedAfterRewind}, after flick footed ${footed2}, stats "${stats.replace(/\s+/g, ' ').trim().slice(0, 80)}"`);
       click($(w, 'btn-home')); click(w.document.querySelector('[data-role=poor]'));
       $(w, 'r-where').value = 'Cafe'; $(w, 'r-total').value = 12; $(w, 'r-name').value = 'Ria'; $(w, 'r-pitch').value = 'My cat knocked my coffee over, technically this is a pet emergency and you would be a hero.';
       $(w, 'receipt-form').dispatchEvent(new w.Event('submit', { cancelable: true, bubbles: true })); await sleep(2500);
