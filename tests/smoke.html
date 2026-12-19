@@ -53,7 +53,11 @@ async function run() {
       click($(w, 'btn-sample')); await sleep(200);
       const b = w.document.querySelector('#who-buttons button'); click(b); await sleep(300);
       const ov = $(w, 'overall').textContent, f = w.document.querySelectorAll('#findings li').length, s = w.document.querySelectorAll('#steps li').length, rows = w.document.querySelectorAll('#cmp tr').length;
-      log('chat', +ov > 0 && f > 3 && rows > 5, `overall ${ov} (${$(w, 'overall-label').textContent}), findings ${f}, steps ${s}, table rows ${rows}`); errs(w, 'chat');
+      log('chat', +ov > 0 && f > 3 && rows > 5, `overall ${ov} (${$(w, 'overall-label').textContent}), findings ${f}, steps ${s}, table rows ${rows}`);
+      const q = s => w.document.querySelectorAll(s).length;
+      const cal = q('#chart-cal rect'), starts = q('#chart-starts rect'), spread = q('#reply-spread .spread-row'), heat = q('#week-heat div'), em = q('#top-me .emoji span'), wd = q('#top-them .words span'), k = q('#kpis .kpi');
+      log('chat-extras', cal > 140 && starts >= 4 && spread === 6 && heat === 168 && em >= 1 && wd >= 5 && k === 4, `calendar ${cal} days, starts bars ${starts}, spread rows ${spread}, week cells ${heat}, my emoji ${em}, their words ${wd}, kpis ${k}`);
+      errs(w, 'chat');
     },
     async lyric() {
       const w = await frame('../11-lyric-lab/'); await sleep(300);

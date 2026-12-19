@@ -47,6 +47,13 @@
       <div class="card"><h2>Honest next steps</h2><ol id="steps" class="list"></ol></div>
     </div>
 
+    <div class="kpi-row" id="kpis"></div>
+
+    <div class="card">
+      <div class="row"><h2>Timeline</h2><span class="spacer"></span><small class="muted" id="cal-note"></small></div>
+      <div class="cal-wrap"><svg id="chart-cal" role="img" aria-label="Messages per day"></svg></div>
+    </div>
+
     <div class="card">
       <div class="row"><h2>Messages per month</h2><span class="spacer"></span><span class="pill me">You</span><span class="pill them">Them</span></div>
       <svg id="chart-months" viewBox="0 0 900 240" preserveAspectRatio="none"></svg>
@@ -54,6 +61,18 @@
     <div class="grid two-col">
       <div class="card"><h2>Median reply time per month</h2><svg id="chart-reply" viewBox="0 0 440 200" preserveAspectRatio="none"></svg><small class="muted">Lower is faster.</small></div>
       <div class="card"><h2>Hour of day</h2><svg id="chart-hours" viewBox="0 0 440 200" preserveAspectRatio="none"></svg></div>
+    </div>
+    <div class="grid two-col">
+      <div class="card"><div class="row"><h2>Who starts conversations</h2><span class="spacer"></span><small class="muted">share started by you</small></div><svg id="chart-starts" viewBox="0 0 440 200" preserveAspectRatio="none"></svg><small class="muted">A new conversation starts after 6 hours of silence. Dashed line = even.</small></div>
+      <div class="card"><h2>How fast replies come</h2><div id="reply-spread" class="spread"></div></div>
+    </div>
+    <div class="card">
+      <h2>When you talk</h2><p class="muted small">Day of week by hour. Darker = more messages.</p>
+      <div id="week-heat" class="week-heat"></div>
+    </div>
+    <div class="grid two-col">
+      <div class="card"><h2>Your words and emoji</h2><div id="top-me" class="top"></div></div>
+      <div class="card"><h2>Their words and emoji</h2><div id="top-them" class="top"></div></div>
     </div>
     <div class="card"><h2>Side by side</h2><table class="cmp" id="cmp"></table></div>
 

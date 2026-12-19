@@ -148,6 +148,49 @@
     return 'Running on fumes';
   }
 
-  const api = { people, compute, findings, fmtDur, verdictLabel };
+  /* ---------- extras: timeline, reply-time spread, who starts by month, emoji and words ---------- */
+  const STOP = new Set(('a an the and or but if so to of in on at for from with by is are was were be been am i im i\'m me my you your u ur we us our ' +
+    'it its it\'s this that these those he she they them his her their what when where who how why which do does did done not no yes ' +
+    'ok okay oh ya ye yeah yep just can could will would should have has had get got go going like also too then than there here ' +
+    'all any some one more very really about up out as into what\'s that\'s don\'t dont can\'t cant didn\'t didnt i\'ll ill i\'ve ive ' +
+    'hai hain ka ki ke ko se na nahi kya toh to bhi aur mein main hu hoon tha thi media omitted').split(' '));
+  const BUCKETS = [[60e3, '< 1 min'], [5 * 60e3, '1-5 min'], [30 * 60e3, '5-30 min'], [2 * 3600e3, '30 min-2 h'], [6 * 3600e3, '2-6 h']];
+  const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+  function extras(msgs, me, M) {
+    const side = m => (m.who === me ? 'me' : 'them');
+    const daily = {}, week = Array.from({ length: 7 }, () => new Array(24).fill(0));
+    const emoji = { me: {}, them: {} }, words = { me: {}, them: {} };
+    const starts = {};
+    let prev = null;
+    for (const m of msgs) {
+      const s = side(m), d = new Date(m.t), mk = dayKey(m.t).slice(0, 7);
+      daily[dayKey(m.t)] = (daily[dayKey(m.t)] || 0) + 1;
+      week[(d.getDay() + 6) % 7][d.getHours()]++;
+      if (!prev || m.t - prev.t >= SESSION_GAP) { starts[mk] = starts[mk] || { me: 0, them: 0 }; starts[mk][s]++; }
+      prev = m;
+      if (m.media) continue;
+      for (const e of m.text.match(EMOJI) || []) emoji[s][e] = (emoji[s][e] || 0) + 1;
+      for (const w of m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}'][\p{L}\p{N}']+/gu) || []) {
+        if (w.length < 3 || STOP.has(w)) continue;
+        words[s][w] = (words[s][w] || 0) + 1;
+      }
+    }
+    const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n);
+    const spread = side => {
+      const rs = (M ? M.r[side].replies : []), out = BUCKETS.map(([, label]) => ({ label, n: 0 })).concat([{ label: '6 h+', n: 0 }]);
+      rs.forEach(ms => { const i = BUCKETS.findIndex(([lim]) => ms < lim); out[i < 0 ? out.length - 1 : i].n++; });
+      return out;
+    };
+    // longest run of consecutive days with at least one message
+    const keys = Object.keys(daily).sort();
+    let bestRun = 0, run = 0, last = null;
+    keys.forEach(k => { const t = new Date(k + 'T12:00:00').getTime(); run = last != null && Math.round((t - last) / 864e5) === 1 ? run + 1 : 1; bestRun = Math.max(bestRun, run); last = t; });
+    const busiest = keys.reduce((a, k) => (!a || daily[k] > daily[a] ? k : a), null);
+    return { daily, week, starts, emoji: { me: top(emoji.me, 8), them: top(emoji.them, 8) }, words: { me: top(words.me, 12), them: top(words.them, 12) },
+      replySpread: { me: spread('me'), them: spread('them') }, bestRun, busiest: busiest && { day: busiest, n: daily[busiest] } };
+  }
+
+  const api = { people, compute, findings, fmtDur, verdictLabel, extras, dayKey };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.ChatMetrics = api;
 })();

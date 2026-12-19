@@ -7,6 +7,29 @@ const M = require('../../07-chat-verdict/metrics.js');
 
 const at = (y, mo, d, h, mi, s = 0) => new Date(y, mo - 1, d, h, mi, s).getTime();
 
+test('extras: daily counts, longest run, who starts, reply spread, top emoji and words', () => {
+  const m = (t, who, text) => ({ t, who, text, media: false });
+  const msgs = [
+    m(at(2026, 3, 1, 9, 0), 'Me', 'coffee coffee tomorrow? 😂'),
+    m(at(2026, 3, 1, 9, 0, 30), 'Bo', 'yes coffee 😂😂'),
+    m(at(2026, 3, 2, 10, 0), 'Bo', 'pizza tonight'),
+    m(at(2026, 3, 2, 13, 0), 'Me', 'sure pizza'),
+    m(at(2026, 3, 3, 10, 0), 'Me', 'the and you'),
+    m(at(2026, 3, 9, 10, 0), 'Bo', 'back'),
+  ];
+  const X = M.extras(msgs, 'Me', M.compute(msgs, 'Me'));
+  assert.equal(X.daily['2026-03-01'], 2);
+  assert.equal(X.bestRun, 3);
+  assert.deepEqual(X.busiest, { day: '2026-03-01', n: 2 });
+  assert.deepEqual(X.starts['2026-03'], { me: 2, them: 2 });
+  assert.equal(X.replySpread.them[0].n, 1); // 30 s reply
+  assert.equal(X.replySpread.me[4].n, 1);   // 3 h reply falls in 2-6 h
+  assert.deepEqual(X.emoji.them[0], ['😂', 2]);
+  assert.deepEqual(X.words.me[0], ['coffee', 2]);
+  assert.ok(!X.words.me.some(([w]) => w === 'the' || w === 'and'));
+  assert.equal(X.week[6][9], 2); // 1 Mar 2026 is a Sunday
+});
+
 test('WhatsApp Android, 24-hour, day first, with a system line and a multi-line message', () => {
   const txt = [
     '31/12/2023, 21:41 - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.',

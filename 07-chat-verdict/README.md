@@ -10,6 +10,12 @@ Tags are explained in [the root README](../README.md#status-tags).
 | WhatsApp parser: Android and iOS, 12-hour and 24-hour, day-first and month-first, dotted and year-first dates, `.txt` and `.zip` | BUILT+TESTED (unit, with made-up fixtures) |
 | iMessage parser (imessage-exporter `.txt`) | BUILT+TESTED (unit, with made-up fixtures) |
 | Scores, findings, charts, comparison table | BUILT+TESTED (unit and smoke) |
+| Timeline calendar (messages per day), days talked, longest run, busiest day, longest silence | BUILT+TESTED (unit and smoke) |
+| Who starts conversations, month by month | BUILT+TESTED (unit and smoke) |
+| Reply-time spread (under 1 min to 6 h+) for each side | BUILT+TESTED (unit and smoke) |
+| Day-of-week by hour heatmap | BUILT+TESTED (unit and smoke) |
+| Top emoji and top words per side (common words filtered, English and some Hinglish) | BUILT+TESTED (unit and smoke) |
+| `?demo=1` opens straight to the sample chat's results | BUILT |
 | A real export from your phone | Not checked yet (see TESTING.md) |
 | AI read on a name-scrubbed sample | BUILT (needs Ollama or Claude) |
 | Share card PNG (scores only) | BUILT |

@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const { toast, esc, download } = window.FP;
   const P = window.ChatParse, MX = window.ChatMetrics;
-  let msgs = [], M = null, meName = null;
+  let msgs = [], M = null, X = null, meName = null;
   AI.mountSettings(() => { $('ai-who').textContent = AI.providerLabel; });
 
   function show(step) {
@@ -37,6 +37,7 @@
   drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
   $('btn-restart').onclick = () => { msgs = []; M = null; $('file').value = ''; show('step-upload'); };
   $('btn-sample').onclick = () => ingest(sampleChat());
+  setTimeout(() => { if (new URLSearchParams(location.search).has('demo')) { ingest(sampleChat()); meName = 'Alex'; analyse(); } });
 
   /* ---------- analyse + render ---------- */
   function analyse() {
@@ -51,7 +52,9 @@
     requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(d => { d.style.width = d.dataset.w + '%'; }));
     $('findings').innerHTML = findings.map(f => `<li>${esc(f)}</li>`).join('');
     $('steps').innerHTML = steps.map(f => `<li>${esc(f)}</li>`).join('');
+    X = MX.extras(msgs, meName, M);
     chartMonths(); chartReply(); chartHours(); table();
+    kpis(); chartCal(); chartStarts(); replySpread(); weekHeat(); tops();
     $('ai-who').textContent = AI.providerLabel;
     $('ai-out').className = 'muted';
     $('ai-out').textContent = 'Optional. Sends your scores plus about 220 messages, with names replaced, to the AI chosen with the gear button (bottom right).';
@@ -91,6 +94,67 @@
       return `<rect x="${5 + i * bw}" y="${H - pad - h1 - h2}" width="${bw * 0.8}" height="${h2}" fill="var(--them)"/><rect x="${5 + i * bw}" y="${H - pad - h1}" width="${bw * 0.8}" height="${h1}" fill="var(--me)"/>` +
         (i % 6 === 0 ? `<text x="${5 + i * bw}" y="${H - 5}">${i}:00</text>` : '');
     }).join('');
+  }
+  const fmtDay = k => new Date(k + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  function kpis() {
+    const k = (v, l) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+    $('kpis').innerHTML = k(M.days.toLocaleString(), `days with messages, of ${M.spanDays}`) + k(X.bestRun, 'days in a row, longest run') +
+      k(X.busiest ? X.busiest.n : '-', X.busiest ? 'messages on ' + fmtDay(X.busiest.day) : 'busiest day') + k(MX.fmtDur(M.longestSilence || null), 'longest silence');
+  }
+  function chartCal() {
+    // one column per week (Monday first), the last 53 weeks of the chat
+    const lastT = msgs[msgs.length - 1].t, end = new Date(lastT); end.setHours(12, 0, 0, 0);
+    const start = new Date(Math.max(msgs[0].t, lastT - 370 * 864e5)); start.setHours(12, 0, 0, 0);
+    start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+    const cs = 12, gap = 3, left = 28, top = 16;
+    const max = Math.max(1, ...Object.values(X.daily));
+    let svg = '', col = 0, lastMonth = -1, active = 0, days = 0;
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const row = (d.getDay() + 6) % 7; if (row === 0 && d > start) col++;
+      const k = MX.dayKey(d.getTime()), n = X.daily[k] || 0, x = left + col * (cs + gap), y = top + row * (cs + gap);
+      days++; if (n) active++;
+      if (d.getMonth() !== lastMonth && row === 0 && (lastMonth === -1 ? d.getDate() <= 21 : true)) { lastMonth = d.getMonth(); svg += `<text x="${x}" y="10">${d.toLocaleDateString(undefined, { month: 'short' })}</text>`; }
+      svg += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="${n ? `rgba(255,179,71,${(0.18 + 0.82 * Math.sqrt(n / max)).toFixed(2)})` : 'var(--panel-2)'}"><title>${fmtDay(k)}: ${n} messages</title></rect>`;
+    }
+    ['Mon', 'Wed', 'Fri'].forEach((l, i) => { svg += `<text x="0" y="${top + i * 2 * (cs + gap) + 10}">${l}</text>`; });
+    const W = left + (col + 1) * (cs + gap), H = top + 7 * (cs + gap);
+    const el = $('chart-cal'); el.setAttribute('viewBox', `0 0 ${W} ${H}`); el.style.maxWidth = W * 1.4 + 'px'; el.innerHTML = svg;
+    $('cal-note').textContent = `talked on ${active} of ${days} days shown`;
+  }
+  function chartStarts() {
+    const ks = Object.keys(X.starts).sort().slice(-12), W = 440, H = 200, pad = 22;
+    const x = i => 56 + i * (W - 76) / Math.max(1, ks.length - 1), y = v => 8 + (1 - v) * (H - pad - 16);
+    const bw = Math.min(26, (W - 40) / Math.max(1, ks.length) * 0.6);
+    let svg = `<line x1="0" x2="${W}" y1="${y(0.5)}" y2="${y(0.5)}" stroke="var(--muted)" stroke-dasharray="4 4" opacity=".6"/>`;
+    ks.forEach((k, i) => {
+      const s = X.starts[k], tot = s.me + s.them, share = tot ? s.me / tot : 0.5;
+      svg += `<rect x="${x(i) - bw / 2}" y="${y(share)}" width="${bw}" height="${H - pad - 8 - y(share) + 8}" fill="var(--me)" opacity=".85" rx="2"><title>${k}: you started ${s.me} of ${tot}</title></rect>`;
+      if (ks.length <= 8 || i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${k.slice(2)}</text>`;
+    });
+    svg += `<text x="2" y="${y(1) + 9}">100%</text><text x="2" y="${y(0.5) - 3}">50%</text>`;
+    $('chart-starts').innerHTML = svg;
+  }
+  function replySpread() {
+    const me = X.replySpread.me, th = X.replySpread.them;
+    const tm = Math.max(1, me.reduce((a, b) => a + b.n, 0)), tt = Math.max(1, th.reduce((a, b) => a + b.n, 0));
+    const bar = (n, tot, c) => `<div class="b"><div style="width:${n / tot * 100}%;background:${c}"></div><small>${Math.round(n / tot * 100)}%</small></div>`;
+    $('reply-spread').innerHTML = `<div class="spread-head"><span></span><span style="color:var(--me)">You</span><span style="color:var(--them)">Them</span></div>` +
+      me.map((b, i) => `<div class="spread-row"><span>${b.label}</span>${bar(b.n, tm, 'var(--me)')}${bar(th[i].n, tt, 'var(--them)')}</div>`).join('') +
+      '<small class="muted">Replies within a conversation. Gaps over 6 hours start a new conversation instead.</small>';
+  }
+  function weekHeat() {
+    const max = Math.max(1, ...X.week.flat()), names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    $('week-heat').innerHTML = X.week.map((row, d) => `<span>${names[d]}</span>` + row.map((n, h) =>
+      `<div title="${names[d]} ${h}:00: ${n} messages" style="${n ? `background:rgba(111,183,255,${(0.15 + 0.85 * n / max).toFixed(2)})` : ''}"></div>`).join('')).join('') +
+      '<span></span>' + Array.from({ length: 24 }, (_, h) => `<span style="text-align:center">${h % 6 === 0 ? h : ''}</span>`).join('');
+  }
+  function tops() {
+    const block = s => {
+      const e = X.emoji[s], w = X.words[s];
+      return (e.length ? `<div class="emoji">${e.map(([k, n]) => `<span>${k}<small>${n}</small></span>`).join('')}</div>` : '<p class="muted small">No emoji.</p>') +
+        (w.length ? `<div class="words">${w.map(([k, n]) => `<span>${esc(k)}<small>${n}</small></span>`).join('')}</div>` : '<p class="muted small">Not enough text.</p>');
+    };
+    $('top-me').innerHTML = block('me'); $('top-them').innerHTML = block('them');
   }
   function table() {
     const r = M.r;
