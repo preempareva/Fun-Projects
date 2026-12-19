@@ -18,12 +18,47 @@
   const meIcon = L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
   const me = L.marker([18.5204, 73.8567], { icon: meIcon }).addTo(map);
   const podMe = L.marker([18.5204, 73.8567], { icon: meIcon }).addTo(podmap);
-  let routeLayer = null, podRoute = null, route = null, gpsFix = null;
+  let routeLayer = null, podRoute = null, route = null, gpsFix = null, destMarker = null;
+  podmap.getContainer().classList.add('night');
 
   /* ---------- location + search ---------- */
   $('btn-gps').onclick = () => navigator.geolocation.getCurrentPosition(p => {
     gpsFix = [p.coords.latitude, p.coords.longitude]; $('from').value = 'My location'; map.setView(gpsFix, 15); me.setLatLng(gpsFix);
   }, e => toast('GPS unavailable: ' + e.message), { enableHighAccuracy: true, timeout: 10000 });
+  $('btn-swap').onclick = () => { const f = $('from').value; $('from').value = $('to').value; $('to').value = f === 'My location' ? '' : f; };
+
+  // Recent destinations feed a <datalist>: suggestions without calling Nominatim per keystroke.
+  const RECENT = 'tripper.recent';
+  const recent = () => JSON.parse(localStorage.getItem(RECENT) || '[]');
+  function remember(q) {
+    if (!q || q === 'My location' || /^Dropped pin/.test(q)) return;
+    localStorage.setItem(RECENT, JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 12)));
+    fillRecent();
+  }
+  function fillRecent() { $('places').innerHTML = recent().map(r => `<option value="${esc(r)}">`).join(''); }
+  fillRecent();
+
+  // Night map (main map); the pod is always night.
+  const NIGHT = 'tripper.night';
+  function setNight(on) { map.getContainer().classList.toggle('night', on); $('btn-night').classList.toggle('on', on); localStorage.setItem(NIGHT, on ? '1' : ''); }
+  $('btn-night').onclick = () => setNight(!map.getContainer().classList.contains('night'));
+  setNight(!!localStorage.getItem(NIGHT));
+  $('btn-fit').onclick = () => { if (routeLayer) map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] }); };
+
+  // Long-press / right-click on the map routes to that point.
+  map.on('contextmenu', e => {
+    if (ride) return toast('End the ride before picking a new destination.');
+    const to = [e.latlng.lat, e.latlng.lng];
+    $('to').value = `Dropped pin ${to[0].toFixed(5)}, ${to[1].toFixed(5)}`;
+    const fq = $('from').value.trim();
+    const go = async () => {
+      const from = (!fq || fq === 'My location') ? (gpsFix || [me.getLatLng().lat, me.getLatLng().lng]) : (await geocode(fq)).slice(0, 2);
+      await routeBetween(from, to, 'Dropped pin');
+    };
+    $('r-summary').textContent = 'Routing...';
+    go().catch(err => { $('r-summary').textContent = err.message; });
+  });
+  setTimeout(() => { $('map-hint').style.opacity = 0; }, 7000);
 
   // Nominatim: the geocoder spaces requests 1 s apart and caches answers, so repeat searches cost nothing.
   function geocode(q) { const c = map.getCenter(); return geocoder.search(q, [c.lat, c.lng], navigator.language); }
@@ -46,8 +81,10 @@
       const fq = $('from').value.trim();
       if (!fq || fq === 'My location') from = gpsFix || [map.getCenter().lat, map.getCenter().lng];
       else from = (await geocode(fq)).slice(0, 2);
-      const to = await geocode($('to').value.trim() || 'Shaniwar Wada, Pune');
+      const tq = $('to').value.trim() || 'Shaniwar Wada, Pune';
+      const to = await geocode(tq);
       await routeBetween(from, to.slice(0, 2), to[2]);
+      remember(tq);
     } catch (e) { $('r-summary').textContent = e.message; }
     finally { planning = false; $('btn-route').disabled = false; }
   }
@@ -59,15 +96,52 @@
     const steps = r.steps.map(s => Object.assign({}, s, { at: G.project(line, cum, s.loc).d }));
     route = { line, cum, total: cum[cum.length - 1], duration: r.duration, steps, label: label || '' };
     if (routeLayer) map.removeLayer(routeLayer); if (podRoute) podmap.removeLayer(podRoute);
-    routeLayer = L.polyline(line, { color: '#ff9f1c', weight: 6, opacity: 0.9 }).addTo(map);
+    if (destMarker) map.removeLayer(destMarker);
+    routeLayer = L.layerGroup([L.polyline(line, { color: '#000', weight: 9, opacity: 0.35 }), L.polyline(line, { color: '#ff9f1c', weight: 6, opacity: 0.95 })]).addTo(map);
+    routeLayer.getBounds = () => L.latLngBounds(line);
     podRoute = L.polyline(line, { color: '#ff9f1c', weight: 8 }).addTo(podmap);
+    destMarker = L.circleMarker(line[line.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ff9f1c', fillOpacity: 1 }).addTo(map);
     map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
     me.setLatLng(line[0]); podMe.setLatLng(line[0]); podmap.setView(line[0], 16);
-    $('r-summary').textContent = `${G.fmtDist(route.total)}, about ${Math.round(r.duration / 60)} min`;
+    $('r-summary').textContent = `${G.fmtDist(route.total)} · ${fmtMin(r.duration)}`;
+    $('r-arrive').textContent = 'arrive ' + clock(Date.now() + r.duration * 1000);
     $('steps').innerHTML = steps.map((s, i) => `<li data-i="${i}">${esc(describe(s))} <span>(${G.fmtDist(s.dist)})</span></li>`).join('');
     $('btn-ride').disabled = false;
+    spoken.clear();
     updateNav(0);
   }
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const fmtMin = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s / 60) % 60} min` : `${Math.max(1, Math.round(s / 60))} min`;
+  $('steps').onclick = e => { const li = e.target.closest('li'); if (!li || !route) return; const s = route.steps[+li.dataset.i]; if (s && s.loc) map.flyTo(s.loc, 17, { duration: .6 }); };
+
+  /* ---------- voice prompts ---------- */
+  // Speaks each manoeuvre twice: an early warning and "now". Uses the browser's built-in speech (offline on most systems).
+  const spoken = new Set();
+  function say(text) {
+    if (!$('voice').checked || !('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text); u.lang = navigator.language || 'en'; u.rate = 1.05;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  function voiceFor(i, s, ahead, kmh) {
+    if (s.type === 'depart') return;
+    const early = Math.max(200, Math.min(800, kmh * 12)); // about 12 s of warning at current speed
+    const key = (k) => i + ':' + k;
+    const what = s.type === 'arrive' ? 'you will arrive at your destination' : describe(s).replace(/^./, c => c.toLowerCase());
+    if (ahead <= 40 && !spoken.has(key('now'))) { spoken.add(key('now')); spoken.add(key('early')); say(s.type === 'arrive' ? 'You have arrived.' : describe(s) + ' now.'); }
+    else if (ahead <= early && ahead > 120 && !spoken.has(key('early'))) { spoken.add(key('early')); say(`In ${G.spokenDist(ahead)}, ${what}.`); }
+  }
+  $('voice').checked = localStorage.getItem('tripper.voice') !== '0';
+  $('voice').onchange = () => { localStorage.setItem('tripper.voice', $('voice').checked ? '1' : '0'); if (!$('voice').checked && 'speechSynthesis' in window) speechSynthesis.cancel(); };
+
+  /* ---------- keep the screen awake while riding ---------- */
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); }
+      else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch { /* not allowed (no user gesture / unsupported): harmless */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (ride && document.visibilityState === 'visible') keepAwake(true); });
   $('btn-route').onclick = planSoon;
   $('to').addEventListener('keydown', e => { if (e.key === 'Enter') planSoon(); });
 
@@ -125,18 +199,24 @@
     $('p-street').textContent = next.type === 'arrive' ? 'Destination' : next.name || describe(next);
     const left = Math.max(0, route.total - d);
     const avg = ride && ride.moving > 30 ? ride.dist / ride.moving : route.total / route.duration;
-    const eta = new Date(Date.now() + left / Math.max(1, avg) * 1000);
-    $('p-eta').textContent = `${G.fmtDist(left)} left · ETA ${eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    document.querySelectorAll('#steps li').forEach(li => li.classList.toggle('now', +li.dataset.i === nextI));
+    const eta = Date.now() + left / Math.max(1, avg) * 1000;
+    $('p-eta').textContent = `${G.fmtDist(left)} left · ETA ${clock(eta)}`;
+    if (ride) $('r-arrive').textContent = 'arrive ' + clock(eta);
+    $('p-ring').setAttribute('stroke-dasharray', `${(d / route.total * 100).toFixed(2)} 100`);
+    $('p-ring').style.opacity = d > 1 ? 1 : 0;
+    document.querySelectorAll('#steps li').forEach(li => { const i = +li.dataset.i; li.classList.toggle('now', i === nextI); li.classList.toggle('done', nextI > 0 && i < nextI); });
+    if (ride) voiceFor(nextI < 0 ? route.steps.length - 1 : nextI, next, next.at - d, ride.kmh || 30);
   }
   function setPos(p, speedKmh) {
     me.setLatLng(p); podMe.setLatLng(p); podmap.setView(p, podmap.getZoom(), { animate: false });
     $('p-speed').textContent = Math.round(speedKmh);
+    if (ride) ride.kmh = speedKmh;
   }
   function startRide() {
     if (!route) return;
     ride = { start: Date.now(), dist: 0, moving: 0, max: 0, d: 0, last: performance.now(), track: [], lastTrack: 0, off: 0, sim: $('sim').checked, prev: null };
     $('btn-ride').disabled = true; $('btn-stop').disabled = false;
+    spoken.clear(); keepAwake(true);
     if ($('auto-screen').checked) show('nav');
     map.setView(route.line[0], 16);
     if (ride.sim) ride.raf = requestAnimationFrame(simTick);
@@ -185,21 +265,43 @@
     const log = { id: Date.now(), at: ride.start, to: route.label.split(',')[0] || 'Ride', dist: ride.dist, secs, max: ride.max, avg: secs ? ride.dist / secs * 3.6 : 0, track: ride.track, sim: ride.sim };
     const logs = JSON.parse(localStorage.getItem(LOGS) || '[]'); logs.unshift(log); localStorage.setItem(LOGS, JSON.stringify(logs.slice(0, 100)));
     toast((arrived ? 'Arrived. ' : 'Ride ended. ') + `${(ride.dist / 1000).toFixed(1)} km, avg ${log.avg.toFixed(0)} km/h. Saved to ride logs.`, 5000);
-    ride = null; $('btn-ride').disabled = false; $('btn-stop').disabled = true; $('p-speed').textContent = '0';
+    ride = null; keepAwake(false); $('btn-ride').disabled = false; $('btn-stop').disabled = true; $('p-speed').textContent = '0';
     if ($('auto-screen').checked) show('cruise');
   }
   $('btn-ride').onclick = startRide;
   $('btn-stop').onclick = () => finish(false);
 
   /* ---------- logs + GPX ---------- */
-  $('btn-logs').onclick = () => {
-    const logs = JSON.parse(localStorage.getItem(LOGS) || '[]');
-    $('logs').innerHTML = logs.length ? logs.map(l => `<div class="log-row"><div style="flex:1"><b>${esc(l.to)}</b>${l.sim ? ' <span class="pill">simulated</span>' : ''}<br><small class="muted">${new Date(l.at).toLocaleString()} · ${(l.dist / 1000).toFixed(1)} km · ${Math.round(l.secs / 60)} min · avg ${l.avg.toFixed(0)} / max ${l.max.toFixed(0)} km/h</small></div><button data-gpx="${l.id}">GPX</button></div>`).join('') : '<div class="empty">No rides yet.</div>';
-    $('dlg-logs').showModal();
-  };
+  const getLogs = () => JSON.parse(localStorage.getItem(LOGS) || '[]');
+  let logMap = null, logLine = null;
+  function renderLogs() {
+    const logs = getLogs();
+    const km = logs.reduce((a, l) => a + l.dist, 0) / 1000, secs = logs.reduce((a, l) => a + l.secs, 0);
+    const top = logs.reduce((a, l) => Math.max(a, l.max || 0), 0);
+    $('log-totals').innerHTML = logs.length ? `<div class="kpi"><b>${logs.length}</b><span>rides</span></div><div class="kpi"><b>${km.toFixed(1)}</b><span>km in total</span></div><div class="kpi"><b>${fmtMin(secs)}</b><span>riding time</span></div><div class="kpi"><b>${top.toFixed(0)}</b><span>top km/h</span></div>` : '';
+    $('logs').innerHTML = logs.length ? logs.map(l => `<div class="log-row"><div style="flex:1"><b>${esc(l.to)}</b>${l.sim ? ' <span class="pill">simulated</span>' : ''}<br><small class="muted">${new Date(l.at).toLocaleString()} · ${(l.dist / 1000).toFixed(1)} km · ${Math.round(l.secs / 60)} min · avg ${l.avg.toFixed(0)} / max ${l.max.toFixed(0)} km/h</small></div><div class="acts"><button data-show="${l.id}" ${l.track.length < 2 ? 'disabled' : ''}>Map</button><button data-gpx="${l.id}">GPX</button><button data-del="${l.id}" class="ghost" title="Delete" aria-label="Delete ride">&#10005;</button></div></div>`).join('') : '<div class="empty"><span class="big">&#127949;</span>No rides yet. Plan a route and press Start ride.</div>';
+  }
+  $('btn-logs').onclick = () => { $('log-map').classList.add('hidden'); renderLogs(); $('dlg-logs').showModal(); };
   $('logs').onclick = e => {
-    const id = e.target.dataset.gpx; if (!id) return;
-    const l = JSON.parse(localStorage.getItem(LOGS) || '[]').find(x => String(x.id) === id); if (!l) return;
+    const b = e.target.closest('button'); if (!b) return;
+    const logs = getLogs();
+    if (b.dataset.del) {
+      const i = logs.findIndex(x => String(x.id) === b.dataset.del); if (i < 0) return;
+      const [gone] = logs.splice(i, 1); localStorage.setItem(LOGS, JSON.stringify(logs)); renderLogs();
+      toast('Ride deleted', { action: 'Undo', onAction: () => { const now = getLogs(); now.splice(i, 0, gone); localStorage.setItem(LOGS, JSON.stringify(now)); renderLogs(); } });
+      return;
+    }
+    if (b.dataset.show) {
+      const l = logs.find(x => String(x.id) === b.dataset.show); if (!l) return;
+      $('log-map').classList.remove('hidden');
+      if (!logMap) { logMap = L.map('log-map', { zoomControl: false, attributionControl: true }); L.tileLayer(OSM, { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(logMap); }
+      if (logLine) logMap.removeLayer(logLine);
+      logLine = L.polyline(l.track.map(t => [t[0], t[1]]), { color: '#ff9f1c', weight: 5 }).addTo(logMap);
+      setTimeout(() => { logMap.invalidateSize(); logMap.fitBounds(logLine.getBounds(), { padding: [16, 16] }); }, 60);
+      return;
+    }
+    const id = b.dataset.gpx; if (!id) return;
+    const l = logs.find(x => String(x.id) === id); if (!l) return;
     const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Tripper preview" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(l.to)}</name><trkseg>\n` +
       l.track.map(([la, lo, t]) => `<trkpt lat="${la}" lon="${lo}"><time>${new Date(t).toISOString()}</time></trkpt>`).join('\n') + '\n</trkseg></trk></gpx>';
     download(`ride-${new Date(l.at).toISOString().slice(0, 10)}.gpx`, gpx, 'application/gpx+xml');

@@ -186,12 +186,45 @@
   };
 
   /* Small shared UI helpers */
-  function toast(msg, ms = 2600) {
+  /** toast('Saved') or toast('Deleted', { action: 'Undo', onAction: fn, ms: 5000 }) */
+  function toast(msg, opts) {
+    const o = typeof opts === 'number' ? { ms: opts } : (opts || {});
     let wrap = document.querySelector('.toast-wrap');
-    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; document.body.appendChild(wrap); }
-    const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
-    wrap.appendChild(el); setTimeout(() => el.remove(), ms);
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite'); document.body.appendChild(wrap); }
+    const el = document.createElement('div'); el.className = 'toast';
+    const span = document.createElement('span'); span.textContent = msg; el.appendChild(span);
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
+    if (o.action) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = o.action;
+      b.onclick = () => { close(); if (o.onAction) o.onAction(); }; el.appendChild(b);
+    }
+    wrap.appendChild(el); setTimeout(close, o.ms || (o.action ? 6000 : 2600));
+    return el;
   }
+  /** Styled replacement for window.confirm. Resolves true/false. Tests set window.__autoConfirm. */
+  function confirmDialog(message, { ok = 'OK', cancel = 'Cancel', danger = false, title = '' } = {}) {
+    if (window.__autoConfirm !== undefined) return Promise.resolve(!!window.__autoConfirm);
+    return new Promise(resolve => {
+      const d = document.createElement('dialog'); d.className = 'fp-confirm';
+      d.innerHTML = (title ? '<h2></h2>' : '') + '<p></p><div class="row"><button type="button" data-v="0" class="ghost"></button><button type="button" data-v="1"></button></div>';
+      if (title) d.querySelector('h2').textContent = title;
+      d.querySelector('p').textContent = message;
+      const [bc, bo] = d.querySelectorAll('button'); bc.textContent = cancel; bo.textContent = ok; bo.className = danger ? 'danger' : 'primary';
+      let val = false;
+      d.querySelectorAll('button').forEach(b => { b.onclick = () => { val = b.dataset.v === '1'; d.close(); }; });
+      d.addEventListener('close', () => { d.remove(); resolve(val); });
+      document.body.appendChild(d); d.showModal(); bo.focus();
+    });
+  }
+  /** Adds a small "all apps" link at the start of the app header. */
+  function mountHome() {
+    const h = document.querySelector('.app-header');
+    if (!h || h.querySelector('.home-link') || !/\/\d\d-[^/]+\/?/.test(location.pathname)) return;
+    const a = document.createElement('a'); a.href = '../'; a.className = 'home-link'; a.title = 'All apps'; a.setAttribute('aria-label', 'All apps');
+    a.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z" opacity=".9"/></svg>';
+    h.prepend(a);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountHome); else mountHome();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function download(name, data, type = 'application/octet-stream') {
     const blob = data instanceof Blob ? data : new Blob([data], { type });
@@ -210,5 +243,5 @@
   }
 
   window.AI = AI;
-  window.FP = { toast, esc, download, imageToBase64 };
+  window.FP = { toast, confirm: confirmDialog, esc, download, imageToBase64 };
 })();

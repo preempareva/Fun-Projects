@@ -3,35 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Twelve small apps that run in your browser. Your data stays on your device.">
 <title>Fun Projects</title>
 <link rel="stylesheet" href="shared/base.css">
 <style>
-  main { max-width: 960px; margin: 0 auto; padding: 2rem 1rem; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
-  a.card { display: block; color: inherit; text-decoration: none; transition: transform .15s; }
-  a.card:hover { transform: translateY(-2px); }
-  a.card h3 { margin: 0 0 .3rem; }
-  a.card p { margin: 0; }
+  body { background: radial-gradient(1200px 600px at 10% -10%, #1b2340 0%, transparent 60%), radial-gradient(900px 500px at 110% 10%, #2a1630 0%, transparent 55%), var(--bg); }
+  main { max-width: 1080px; margin: 0 auto; padding: 3rem 1.2rem 4rem; }
+  .hero h1 { font-size: clamp(2rem, 5vw, 3rem); margin-bottom: .3rem; letter-spacing: -.03em; }
+  .hero p { max-width: 640px; font-size: 1.05rem; }
+  .bar { display: flex; gap: .75rem; align-items: center; margin: 1.6rem 0 1rem; flex-wrap: wrap; }
+  .bar input { max-width: 320px; }
+  .chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .chips button { padding: .35em .8em; font-size: .85rem; border-radius: 99px; }
+  .chips button.on { background: var(--text); color: var(--bg); border-color: transparent; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+  a.app { --c: var(--accent); position: relative; display: flex; gap: 1rem; padding: 1.1rem; color: inherit; text-decoration: none; background: color-mix(in srgb, var(--panel) 92%, transparent);
+    border: 1px solid var(--line); border-radius: 16px; transition: transform .18s var(--ease), border-color .18s, box-shadow .18s; overflow: hidden; }
+  a.app::before { content: ""; position: absolute; inset: 0; background: radial-gradient(400px 140px at 0% 0%, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%); opacity: .7; transition: opacity .18s; pointer-events: none; }
+  a.app:hover, a.app:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c) 55%, var(--line)); box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 18%, transparent); }
+  a.app:hover::before { opacity: 1; }
+  .ico { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem;
+    background: color-mix(in srgb, var(--c) 18%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+  .app h3 { margin: .1rem 0 .25rem; font-size: 1.05rem; display: flex; gap: .5rem; align-items: center; }
+  .app p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .tags { display: flex; gap: .35rem; margin-top: .55rem; flex-wrap: wrap; }
+  .tags span { font-size: .72rem; padding: .1em .55em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .num { font: 600 .72rem var(--mono); color: color-mix(in srgb, var(--c) 80%, var(--text)); opacity: .8; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+  .none { display: none; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Fun Projects</h1>
-  <p class="muted">Twelve small apps that run in your browser. Your data stays on your device. AI is optional: use local Ollama or your own Claude key, or leave it off.</p>
-  <div class="grid">
-    <a class="card" href="01-tripper/"><h3>Tripper</h3><p class="muted">Ride navigator with a handlebar pod mirror, live GPS or simulated rides, and GPX logs.</p></a>
-    <a class="card" href="02-media-sorter/"><h3>Media Sorter</h3><p class="muted">Sort a photo folder by date, find duplicates, preview the moves, and undo them.</p></a>
-    <a class="card" href="03-notch-prompter/"><h3>NotchPrompter</h3><p class="muted">Teleprompter next to your webcam that can follow your voice. The Windows version is hidden from screen shares.</p></a>
-    <a class="card" href="04-closetly/"><h3>Closetly</h3><p class="muted">Wardrobe app: removes photo backgrounds, picks outfits for the weather, and checks new buys.</p></a>
-    <a class="card" href="05-bloom/"><h3>Bloom</h3><p class="muted">A 3D flower grown from a name. Make a bouquet and send it as a link.</p></a>
-    <a class="card" href="06-puff-tracker/"><h3>Puff Tracker</h3><p class="muted">Offline puff counter with a daily budget, taper mode and charts.</p></a>
-    <a class="card" href="07-chat-verdict/"><h3>Chat Verdict</h3><p class="muted">How balanced is your WhatsApp or iMessage chat? Scores are based on real counts.</p></a>
-    <a class="card" href="08-freebuy/"><h3>Freebuy</h3><p class="muted">Pretend shop with prices that move with demand, a mini game, and a tamper-evident wallet.</p></a>
-    <a class="card" href="09-project-planner/"><h3>Project Planner</h3><p class="muted">One line to a schedule: critical path, Gantt chart, team load and what-if slips.</p></a>
-    <a class="card" href="10-footed/"><h3>Footed</h3><p class="muted">Joke app: swipe on people asking you to pay their bill, or pitch your own to the judges.</p></a>
-    <a class="card" href="11-lyric-lab/"><h3>Lyric Lab</h3><p class="muted">Song lyrics in English, Hinglish or Hindi. Lock the lines you like and rewrite the rest.</p></a>
-    <a class="card" href="12-reel-idea-lab/"><h3>Reel Idea Lab</h3><p class="muted">Shot-by-shot reel plan timed to the beat, with a preview, captions and CapCut steps.</p></a>
+  <section class="hero">
+    <h1>Fun Projects</h1>
+    <p class="muted">Twelve small apps that run in your browser. Your data stays on your device. AI is optional: use local Ollama or your own Claude key, or leave it off.</p>
+  </section>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search apps  ( / )" aria-label="Search apps" autocomplete="off">
+    <div class="chips" id="chips" role="group" aria-label="Filter">
+      <button type="button" class="on" data-t="">All</button>
+      <button type="button" data-t="tools">Tools</button>
+      <button type="button" data-t="create">Create</button>
+      <button type="button" data-t="play">Play</button>
+      <button type="button" data-t="offline">Works offline</button>
+    </div>
   </div>
+  <div class="apps" id="apps">
+    <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth tools</span></div></div></a>
+    <a class="app" style="--c:#38bdf8" href="02-media-sorter/" data-t="tools offline"><div class="ico">🗂️</div><div><h3>Media Sorter <span class="num">02</span></h3><p>Sort a photo folder by date, find duplicates, preview the moves, and undo them.</p><div class="tags"><span>files</span><span>duplicates</span></div></div></a>
+    <a class="app" style="--c:#a3e635" href="03-notch-prompter/" data-t="tools offline"><div class="ico">🎙️</div><div><h3>NotchPrompter <span class="num">03</span></h3><p>Teleprompter next to your webcam that can follow your voice. The Windows version is hidden from screen shares.</p><div class="tags"><span>meetings</span><span>voice</span></div></div></a>
+    <a class="app" style="--c:#e07a4a" href="04-closetly/" data-t="tools offline"><div class="ico">👕</div><div><h3>Closetly <span class="num">04</span></h3><p>Wardrobe app: removes photo backgrounds, picks outfits for the weather, packs for trips, and checks new buys.</p><div class="tags"><span>ML cutout</span><span>PWA</span></div></div></a>
+    <a class="app" style="--c:#ff8fb8" href="05-bloom/" data-t="create offline"><div class="ico">🌸</div><div><h3>Bloom <span class="num">05</span></h3><p>A 3D flower grown from a name. Make a bouquet and send it as a link.</p><div class="tags"><span>3D</span><span>gift</span></div></div></a>
+    <a class="app" style="--c:#4fd1c5" href="06-puff-tracker/" data-t="tools offline"><div class="ico">💨</div><div><h3>Puff Tracker <span class="num">06</span></h3><p>Offline puff counter with a daily budget, taper mode, cravings log and charts.</p><div class="tags"><span>habits</span><span>PWA</span></div></div></a>
+    <a class="app" style="--c:#ffb347" href="07-chat-verdict/" data-t="play offline"><div class="ico">💬</div><div><h3>Chat Verdict <span class="num">07</span></h3><p>How balanced is your WhatsApp or iMessage chat? Scores are based on real counts.</p><div class="tags"><span>private</span><span>charts</span></div></div></a>
+    <a class="app" style="--c:#ffcc33" href="08-freebuy/" data-t="play offline"><div class="ico">🪙</div><div><h3>Freebuy <span class="num">08</span></h3><p>Pretend shop with prices that move with demand, a mini game, and a tamper-evident wallet.</p><div class="tags"><span>game</span><span>SHA-256</span></div></div></a>
+    <a class="app" style="--c:#f5a524" href="09-project-planner/" data-t="tools offline"><div class="ico">📐</div><div><h3>Project Planner <span class="num">09</span></h3><p>One line to a schedule: critical path, Gantt chart, team load and what-if slips.</p><div class="tags"><span>Gantt</span><span>export</span></div></div></a>
+    <a class="app" style="--c:#3ddc84" href="10-footed/" data-t="play"><div class="ico">🧾</div><div><h3>Footed <span class="num">10</span></h3><p>Joke app: swipe on people asking you to pay their bill, or pitch your own to the judges.</p><div class="tags"><span>satire</span><span>swipe</span></div></div></a>
+    <a class="app" style="--c:#ff6fae" href="11-lyric-lab/" data-t="create offline"><div class="ico">🎵</div><div><h3>Lyric Lab <span class="num">11</span></h3><p>Song lyrics in English, Hinglish or Hindi. Lock the lines you like and rewrite the rest.</p><div class="tags"><span>writing</span><span>chords</span></div></div></a>
+    <a class="app" style="--c:#ff7f50" href="12-reel-idea-lab/" data-t="create offline"><div class="ico">🎬</div><div><h3>Reel Idea Lab <span class="num">12</span></h3><p>Shot-by-shot reel plan timed to the beat, with a preview, captions and CapCut steps.</p><div class="tags"><span>video</span><span>beat sync</span></div></div></a>
+  </div>
+  <p id="none" class="empty none">No app matches that search.</p>
+  <footer><span>Status of every feature: each app's README (BUILT+TESTED, BUILT, SIMULATED, PLANNED).</span><a href="https://github.com/preempareva/Fun-Projects">Source on GitHub</a></footer>
 </main>
+<script>
+  const q = document.getElementById('q'), apps = [...document.querySelectorAll('.app')];
+  let tag = '';
+  function filter() {
+    const s = q.value.trim().toLowerCase(); let shown = 0;
+    apps.forEach(a => { const ok = (!s || a.textContent.toLowerCase().includes(s)) && (!tag || a.dataset.t.split(' ').includes(tag)); a.classList.toggle('none', !ok); shown += ok; });
+    document.getElementById('none').classList.toggle('none', shown > 0);
+  }
+  q.oninput = filter;
+  document.getElementById('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; tag = b.dataset.t; document.querySelectorAll('#chips button').forEach(x => x.classList.toggle('on', x === b)); filter(); };
+  addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+    if (e.key === 'Enter' && document.activeElement === q) { const first = apps.find(a => !a.classList.contains('none')); if (first) location.href = first.href; }
+  });
+</script>
 </body>
 </html>

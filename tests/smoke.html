@@ -12,7 +12,7 @@ function frame(url, before) {
     const f = document.createElement('iframe'); f.style.cssText = 'width:1280px;height:900px'; f.src = url;
     f.onload = () => { const w = f.contentWindow; w.__errs = w.__errs || []; res(w); };
     document.body.appendChild(f);
-    const iv = setInterval(() => { const w = f.contentWindow; if (w && !w.__hooked) { w.__hooked = true; w.__errs = []; w.addEventListener('error', e => w.__errs.push(e.message)); w.addEventListener('unhandledrejection', e => w.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason))); w.confirm = () => true; w.prompt = () => ''; if (before) before(w); clearInterval(iv); } }, 1);
+    const iv = setInterval(() => { const w = f.contentWindow; if (w && !w.__hooked) { w.__hooked = true; w.__errs = []; w.addEventListener('error', e => w.__errs.push(e.message)); w.addEventListener('unhandledrejection', e => w.__errs.push('rejection: ' + (e.reason && e.reason.message || e.reason))); w.confirm = () => true; w.__autoConfirm = true; w.prompt = () => ''; if (before) before(w); clearInterval(iv); } }, 1);
   });
 }
 const $ = (w, id) => w.document.getElementById(id);
@@ -233,8 +233,11 @@ async function run() {
       const summary = $(w, 'r-summary').textContent, steps = w.document.querySelectorAll('#steps li').length;
       click($(w, 'btn-ride')); await sleep(3000);
       const speed = $(w, 'p-speed').textContent, dist = $(w, 'p-dist').textContent, eta = $(w, 'p-eta').textContent, trip = $(w, 'p-trip').textContent;
+      const ring = parseFloat($(w, 'p-ring').getAttribute('stroke-dasharray')), arrive = $(w, 'r-arrive').textContent;
       click($(w, 'btn-stop')); await sleep(200);
-      log('tripper', steps > 1 && +speed >= 0 && /km|m/.test(dist), `route: ${summary}; steps ${steps}; pod speed ${speed}, next ${dist} ${$(w, 'p-street').textContent}; ${eta}; trip ${trip} km`); errs(w, 'tripper');
+      click($(w, 'btn-logs')); await sleep(200);
+      const kpis = w.document.querySelectorAll('#log-totals .kpi').length, recent = w.document.querySelectorAll('#places option').length;
+      log('tripper', steps > 1 && +speed >= 0 && /km|m/.test(dist) && ring > 0 && /arrive/.test(arrive) && kpis === 4 && recent >= 1, `route: ${summary} ${arrive}; steps ${steps}; pod speed ${speed}, next ${dist} ${$(w, 'p-street').textContent}; ${eta}; trip ${trip} km; ring ${ring}%; log totals ${kpis}; recent places ${recent}`); errs(w, 'tripper');
     },
   };
   const only = new URLSearchParams(location.search).get('only');

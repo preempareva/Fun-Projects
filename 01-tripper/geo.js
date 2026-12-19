@@ -36,6 +36,12 @@
     return best;
   }
   function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : (m >= 100 ? Math.round(m / 10) * 10 : Math.round(m)) + ' m'; }
-  const api = { haversine, bearing, cumulative, pointAt, project, fmtDist };
+  /** distance for voice prompts: rounded the way a person says it ("400 metres", "1.5 kilometres") */
+  function spokenDist(m) {
+    if (m >= 950) { const km = Math.round(m / 100) / 10; return (km % 1 ? km.toFixed(1) : km.toFixed(0)) + (km === 1 ? ' kilometre' : ' kilometres'); }
+    const r = m >= 300 ? Math.round(m / 100) * 100 : Math.max(50, Math.round(m / 50) * 50);
+    return r + ' metres';
+  }
+  const api = { haversine, bearing, cumulative, pointAt, project, fmtDist, spokenDist };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.Geo = api;
 })();

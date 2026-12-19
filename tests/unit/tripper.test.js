@@ -37,6 +37,11 @@ test('distance formatting', () => {
   assert.deepEqual([12, 149, 951, 1500, 15400].map(G.fmtDist), ['12 m', '150 m', '950 m', '1.5 km', '15 km']);
 });
 
+test('spoken distances round the way people say them', () => {
+  assert.deepEqual([20, 140, 260, 430, 980, 1040, 1460, 12000].map(G.spokenDist),
+    ['50 metres', '150 metres', '250 metres', '400 metres', '1 kilometre', '1 kilometre', '1.5 kilometres', '12 kilometres']);
+});
+
 test('polyline decoding (Google reference example, precision 5)', () => {
   const pts = R.decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@', 5);
   assert.deepEqual(pts, [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);

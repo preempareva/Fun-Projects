@@ -18,17 +18,25 @@
   <section class="phone">
     <div class="phone-screen">
       <div class="ph-top">
-        <div class="row"><input id="from" placeholder="From: current location"><button id="btn-gps" title="Use GPS">&#128205;</button></div>
-        <div class="row"><input id="to" placeholder="Where to?"><button id="btn-route" class="primary">Go</button></div>
-        <div class="row small"><button id="btn-routing" type="button" title="Routing engine and vehicle">&#9881; Routing</button>
-          <label class="row" style="margin:0"><input type="checkbox" id="sim" checked> Simulate ride</label>
-          <select id="simspeed" style="width:auto"><option value="30">30 km/h</option><option value="50" selected>50 km/h</option><option value="70">70 km/h</option></select></div>
+        <div class="search">
+          <div class="field"><span class="dot from"></span><input id="from" placeholder="From: current location" list="places" autocomplete="off"><button id="btn-gps" class="icon ghost" title="Use my GPS location" aria-label="Use my GPS location"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button></div>
+          <div class="field"><span class="dot to"></span><input id="to" placeholder="Where to?" list="places" autocomplete="off"><button id="btn-swap" class="icon ghost" title="Swap start and destination" aria-label="Swap">&#8645;</button></div>
+          <datalist id="places"></datalist>
+        </div>
+        <div class="row tools small"><button id="btn-route" class="primary">Route</button><button id="btn-routing" type="button" class="ghost" title="Routing engine and vehicle">&#9881; Routing</button>
+          <span class="spacer"></span>
+          <label class="toggle" title="Spoken turn prompts"><input type="checkbox" id="voice" checked> Voice</label>
+          <label class="toggle"><input type="checkbox" id="sim" checked> Simulate</label>
+          <select id="simspeed" aria-label="Simulated speed"><option value="30">30</option><option value="50" selected>50</option><option value="70">70</option></select></div>
       </div>
-      <div id="map" class="map"></div>
+      <div class="map-wrap"><div id="map" class="map"></div>
+        <div class="map-btns"><button id="btn-night" class="icon" title="Night map" aria-label="Night map">&#9790;</button><button id="btn-fit" class="icon" title="Show whole route" aria-label="Show whole route">&#10530;</button></div>
+        <div class="map-hint" id="map-hint">Tip: long-press or right-click the map to route there.</div>
+      </div>
       <div class="ph-bottom">
-        <div class="row"><b id="r-summary" class="spacer">Search a destination to plan a route.</b></div>
+        <div class="summary"><b id="r-summary">Search a destination to plan a route.</b><span id="r-arrive" class="arrive"></span></div>
         <small id="r-engine" class="engine-note"></small>
-        <div class="row"><button id="btn-ride" class="primary" disabled>Start ride</button><button id="btn-stop" disabled>End ride</button><button id="btn-logs">Ride logs</button></div>
+        <div class="row"><button id="btn-ride" class="primary" disabled>&#9654; Start ride</button><button id="btn-stop" disabled>End ride</button><span class="spacer"></span><button id="btn-logs" class="ghost">Ride logs</button></div>
         <ol id="steps" class="steps"></ol>
       </div>
     </div>
@@ -37,6 +45,7 @@
   <!-- Pod -->
   <section class="pod-wrap">
     <div class="pod-bezel">
+      <svg class="pod-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="track"/><circle cx="50" cy="50" r="47" class="prog" id="p-ring" pathLength="100" stroke-dasharray="0 100"/></svg>
       <div class="pod" id="pod">
         <div class="pod-screen" data-screen="cruise">
           <div class="p-clock" id="p-clock"></div>
@@ -89,7 +98,7 @@
   <div class="row" style="margin-top:1rem"><button type="button" id="c-reset" class="ghost">Defaults</button><span class="spacer"></span><button type="button" id="c-cancel" class="ghost">Cancel</button><button type="button" id="c-save" class="primary">Save</button></div>
 </form></dialog>
 
-<dialog id="dlg-logs"><h2>Ride logs</h2><div id="logs"></div><div class="row" style="margin-top:1rem"><span class="spacer"></span><button id="logs-close">Close</button></div></dialog>
+<dialog id="dlg-logs" class="logs-dlg"><h2>Ride logs</h2><div id="log-totals" class="kpi-row"></div><div id="log-map" class="log-map hidden"></div><div id="logs"></div><div class="row" style="margin-top:1rem"><span class="spacer"></span><button id="logs-close">Close</button></div></dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="../shared/ai.js"></script>

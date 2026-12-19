@@ -14,7 +14,11 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Pod mirror: Cruise and Navigation screens | BUILT+TESTED (smoke) |
 | Simulated ride at 4x speed | SIMULATED (smoke) |
 | Live GPS ride, rerouting when off the route | BUILT (needs a real ride, see TESTING.md) |
-| Ride log and GPX export | BUILT |
+| Ride log: totals, delete with undo, track on a map, GPX export | BUILT+TESTED (smoke: totals; map and GPX by hand) |
+| Search bar with swap, recent destinations, route by right-click / long-press on the map | BUILT+TESTED (smoke: recent places) |
+| Arrival time, route progress ring on the pod, tappable turn list, night map | BUILT+TESTED (smoke: arrival time and ring) |
+| Spoken turn prompts (browser speech): early warning scaled to speed, then "now" | BUILT (spoken-distance rounding unit-tested; voice quality depends on the system's voices) |
+| Screen kept awake during a ride (Wake Lock API) | BUILT (Chrome / Edge / Safari 16.4+; silently skipped elsewhere) |
 | `ble/` decode, scan, log and replay scripts | BUILT (decoder checked once on a synthetic log; nothing tried on the real pod yet) |
 | Web app sending data to the real pod over Bluetooth | PLANNED |
 | Offline maps | PLANNED (you need a data connection) |
