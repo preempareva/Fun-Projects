@@ -13,6 +13,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Near-duplicates by perceptual hash (dHash) | BUILT |
 | AI categories (local Ollama vision model) | BUILT (needs Ollama) |
 | Watch mode (top folder, every 30 s) | BUILT |
+| Demo folder: 14 generated photos (with exact copies and burst shots) written to the browser's private storage, then sorted for real | BUILT+TESTED (smoke) |
+| Drag and drop a folder onto the page (Chrome / Edge) | BUILT (needs a real drag; headless tests cannot drag from the desktop) |
+| Thumbnails, filter by name / type / duplicates, timeline of files per month, space held by duplicates | BUILT+TESTED (smoke) |
 
 ## Features
 - **Date detection** in this order: JPEG EXIF date, then the MP4/MOV creation time, then the date in the file name (`IMG_20230514_...`, `Screenshot_2024-01-02-...`, WhatsApp names), then the file's modified time.

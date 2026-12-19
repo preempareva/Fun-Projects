@@ -212,6 +212,17 @@ async function run() {
       const dirsLeft = []; for await (const [n, h] of root.entries()) if (h.kind === 'directory') dirsLeft.push(n);
       log('sorter', moves === 4 && groups === 1 && fc === '7' && after.includes('_duplicates/copy of photo.png') && undone.includes('IMG_20230514_101010.png') && dirsLeft.join() === 'old', `moves ${moves}, dup groups ${groups}, folders created ${fc}; plan: ${plan}; after: ${after.join(', ')}; after undo: ${undone.join(', ')}; folders left after undo: ${dirsLeft.join(', ')}`); errs(w, 'sorter');
     },
+    async sorterdemo() {
+      const w = await frame('../02-media-sorter/'); await sleep(300);
+      click($(w, 'btn-demo')); await sleep(5000);
+      const moves = w.document.querySelectorAll('#moves tr').length - 1, groups = w.document.querySelectorAll('#groups .group').length;
+      const exact = w.document.querySelectorAll('#groups .group').length && [...w.document.querySelectorAll('#groups .group b')].map(b => b.textContent).join(',');
+      const bars = w.document.querySelectorAll('#timeline rect').length, thumbs = w.document.querySelectorAll('#moves img').length;
+      $(w, 'kind').value = 'dup'; $(w, 'kind').dispatchEvent(new w.Event('change')); const dupRows = w.document.querySelectorAll('#moves tr').length - 1;
+      click($(w, 'btn-apply')); await sleep(3000);
+      const after = w.document.querySelectorAll('#moves tr').length - 1;
+      log('sorterdemo', moves >= 12 && groups >= 2 && bars > 0 && thumbs > 5 && dupRows >= 3 && /Everything is already sorted/.test($(w, 'moves').textContent), `moves ${moves}, groups ${groups} (${exact}), dup rows ${dupRows}, timeline bars ${bars}, thumbs ${thumbs}, after sort rows ${after}`); errs(w, 'sorterdemo');
+    },
     async bloom() {
       const w = await frame('../05-bloom/'); await sleep(2500);
       const hasCanvas = !!w.document.querySelector('#stage canvas');
