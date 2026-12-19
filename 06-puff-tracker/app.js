@@ -3,10 +3,11 @@
   const KEY = 'puff-tracker.v2';
   const DAY = 86400000;
   const $ = id => document.getElementById(id);
-  const { toast, download } = window.FP;
+  const { toast, download, esc } = window.FP;
+  const ST = window.PuffStats;
 
   /* ---------- state ---------- */
-  const blank = () => ({ devices: [], puffs: [], budget: null, taper: { on: false, start: 150, goal: 50, step: 10, date: isoDay(Date.now()) }, notify: true });
+  const blank = () => ({ devices: [], puffs: [], budget: null, taper: { on: false, start: 150, goal: 50, step: 10, date: isoDay(Date.now()) }, notify: true, tags: {}, resisted: [], price: null });
   let S = load();
 
   function load() {
@@ -42,14 +43,7 @@
   const device = () => S.devices[S.devices.length - 1];
   function countBetween(a, b) { let n = 0; for (const t of S.puffs) if (t >= a && t < b) n++; return n; }
   function countDay(dayStart) { const end = new Date(dayStart); end.setDate(end.getDate() + 1); return countBetween(dayStart, end.getTime()); }
-  function budgetFor(dayStart) {
-    if (S.taper.on) {
-      const t0 = new Date(S.taper.date + 'T00:00:00').getTime();
-      const weeks = Math.max(0, Math.floor((dayStart - t0) / (7 * DAY)));
-      return Math.max(+S.taper.goal || 0, (+S.taper.start || 0) - weeks * (+S.taper.step || 0));
-    }
-    return S.budget ? +S.budget : null;
-  }
+  const budgetFor = ds => ST.budgetFor(S, ds);
   function leftOnDevice() { const d = device(); return d ? d.count - countBetween(d.start, Infinity) : 0; }
   function avg7() {
     // average over the last 7 completed days, but only days since first use
@@ -80,16 +74,43 @@
   let lastWarnLevel = 0;
   function logPuff() {
     if (!device()) return;
-    S.puffs.push(Date.now()); save();
+    const t = Date.now();
+    S.puffs.push(t); save();
     const btn = $('puff'); btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
     if (navigator.vibrate) navigator.vibrate(15);
     render();
     maybeWarn();
+    askTag({ kind: 'puff', t });
   }
   function undo() {
     if (!S.puffs.length) return toast('Nothing to undo');
-    S.puffs.pop(); save(); render(); toast('Removed last puff');
+    const t = S.puffs.pop(); delete S.tags[t]; save(); render(); hideTags(); toast('Removed last puff');
   }
+
+  /* ---------- triggers and cravings ---------- */
+  // After a puff (or a resisted craving) the trigger chips show for a few seconds; one tap tags it.
+  let tagFor = null, tagTimer = 0;
+  $('tags').innerHTML = ST.TAGS.map(t => `<button type="button" data-tag="${t}">${t}</button>`).join('');
+  function askTag(what) {
+    tagFor = what; clearTimeout(tagTimer);
+    $('tag-q').textContent = what.kind === 'puff' ? 'What set it off? (optional)' : 'Nice. What was the craving about? (optional)';
+    $('tagbar').classList.add('show');
+    tagTimer = setTimeout(hideTags, 6000);
+  }
+  function hideTags() { $('tagbar').classList.remove('show'); tagFor = null; }
+  $('tags').onclick = e => {
+    const b = e.target.closest('[data-tag]'); if (!b || !tagFor) return;
+    if (tagFor.kind === 'puff') S.tags[tagFor.t] = b.dataset.tag;
+    else { const r = S.resisted.find(x => x.t === tagFor.t); if (r) r.tag = b.dataset.tag; }
+    save(); hideTags(); render(); toast('Tagged: ' + b.dataset.tag);
+  };
+  $('resist').onclick = () => {
+    const t = Date.now(); S.resisted.push({ t }); save();
+    if (navigator.vibrate) navigator.vibrate([10, 40, 10]);
+    render(); askTag({ kind: 'resist', t });
+    const n = ST.resisted(S).today;
+    toast(n === 1 ? 'Craving resisted. That counts.' : `${n} cravings resisted today.`);
+  };
   function maybeWarn() {
     if (!S.notify) return;
     const b = budgetFor(dayKeyOffset(0)); if (!b) return;
@@ -138,8 +159,52 @@
     } else { $('runout').textContent = '-'; $('runout-sub').textContent = 'at your pace'; }
     const g = longestGapToday(); $('gap').textContent = g ? dur(g) : '-';
 
-    renderChart(); renderHeat(); renderHistory();
+    renderChart(); renderHeat(); renderHistory(); renderMoney(); renderTrend(); renderTriggers(); renderBadges(); tickSince();
   }
+
+  const fmtMoney = v => v == null ? '-' : v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(v >= 10 ? 1 : 2);
+  function renderMoney() {
+    const m = ST.money(S);
+    $('money').hidden = !m; if (!m) return;
+    $('m-today').textContent = fmtMoney(m.today);
+    $('m-per').textContent = fmtMoney(m.cpp) + ' per puff';
+    $('m-month').textContent = fmtMoney(m.month);
+    $('m-saved').textContent = m.saved == null ? '-' : fmtMoney(m.saved);
+    $('m-saved-sub').textContent = m.saved == null ? 'shown after your first week' : `vs your first week (${m.baseline.toFixed(0)}/day)`;
+  }
+  function renderTrend() {
+    const t = ST.trend(S), W = 700, H = 180, pad = 22, bw = W / t.length;
+    const max = Math.max(5, ...t.map(x => Math.max(x.n, x.budget || 0))) * 1.12;
+    const y = v => H - pad - v / max * (H - pad - 10);
+    let svg = t.map((x, i) => x.tracked ? `<rect x="${i * bw + 2}" y="${y(x.n)}" width="${bw - 4}" height="${H - pad - y(x.n)}" rx="3" class="${x.budget && x.n > x.budget ? 'over' : ''}"><title>${new Date(x.ds).toLocaleDateString()}: ${x.n}</title></rect>` : '').join('');
+    const pts = t.map((x, i) => x.tracked ? `${i * bw + bw / 2},${y(x.avg)}` : null).filter(Boolean);
+    if (pts.length > 1) svg += `<polyline points="${pts.join(' ')}" class="avg"/>`;
+    [0, 7, 14, 21, 29].forEach(i => { svg += `<text x="${i ? i === 29 ? W - 2 : i * bw + bw / 2 : 2}" y="${H - 4}" text-anchor="${i ? i === 29 ? 'end' : 'middle' : 'start'}">${new Date(t[i].ds).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</text>`; });
+    $('trend').innerHTML = svg;
+    const tracked = t.filter(x => x.tracked);
+    if (tracked.length >= 8) {
+      const now = tracked[tracked.length - 1].avg, then = tracked[Math.max(0, tracked.length - 8)].avg;
+      const ch = then ? (now - then) / then * 100 : 0;
+      $('trend-note').textContent = `line = 7-day average · ${ch <= 0 ? 'down' : 'up'} ${Math.abs(ch).toFixed(0)}% on last week`;
+    } else $('trend-note').textContent = 'line = 7-day average';
+  }
+  function renderTriggers() {
+    const tr = ST.triggers(S), max = Math.max(1, ...tr.list.map(x => x[1]));
+    $('triggers').innerHTML = tr.list.length ? tr.list.map(([tag, n]) => `<div class="trig"><span>${esc(tag)}</span><div class="b"><div style="width:${n / max * 100}%"></div></div><b>${n}</b></div>`).join('') +
+      `<small class="muted">${tr.tagged} of ${tr.total} puffs tagged.</small>` : '<div class="empty small">No tags yet. Tap a reason right after logging a puff.</div>';
+    const r = ST.resisted(S);
+    $('res-today').textContent = r.today; $('res-week').textContent = r.week; $('res-all').textContent = r.all;
+    $('res-note').textContent = r.all ? 'Every craving you ride out makes the next one a little easier.' : 'Felt a craving and let it pass? Log it with the button under +1.';
+  }
+  function renderBadges() {
+    $('badges').innerHTML = ST.badges(S).map(b => `<div class="badge ${b.done ? 'done' : ''}" title="${esc(b.desc)}"><div class="ring" style="--p:${b.progress}"><span>${b.done ? '&#10003;' : Math.round(b.progress * 100) + '%'}</span></div><b>${esc(b.label)}</b><small>${esc(b.desc)}</small></div>`).join('');
+  }
+  function tickSince() {
+    const last = S.puffs[S.puffs.length - 1];
+    $('since-live').textContent = last ? clockSince(Date.now() - last) + ' since last' : '';
+  }
+  const clockSince = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s % 60).padStart(2, '0')}s`; };
+  setInterval(() => { if (device() && !document.hidden) tickSince(); }, 1000);
 
   function renderChart() {
     const days = []; for (let i = 6; i >= 0; i--) { const ds = dayKeyOffset(i); days.push({ ds, n: countDay(ds), b: budgetFor(ds) }); }
@@ -185,7 +250,7 @@
 
   /* ---------- settings ---------- */
   function openSettings() {
-    $('s-budget').value = S.budget || '';
+    $('s-budget').value = S.budget || ''; $('s-price').value = S.price || '';
     $('s-taper').checked = S.taper.on;
     $('s-tstart').value = S.taper.start; $('s-tgoal').value = S.taper.goal; $('s-tstep').value = S.taper.step; $('s-tdate').value = S.taper.date;
     $('s-notify').checked = S.notify;
@@ -194,7 +259,7 @@
   }
   $('s-taper').onchange = e => { $('taper-box').style.opacity = e.target.checked ? 1 : .5; };
   $('s-save').onclick = () => {
-    S.budget = +$('s-budget').value || null;
+    S.budget = +$('s-budget').value || null; S.price = +$('s-price').value || null;
     S.taper = { on: $('s-taper').checked, start: +$('s-tstart').value || 0, goal: +$('s-tgoal').value || 0, step: +$('s-tstep').value || 0, date: $('s-tdate').value || isoDay(Date.now()) };
     S.notify = $('s-notify').checked;
     if (S.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
@@ -214,8 +279,8 @@
       S = Object.assign(blank(), data); S.puffs.sort((a, b) => a - b); save(); render(); $('dlg-settings').close(); toast('Imported ' + S.puffs.length + ' puffs');
     } catch (err) { toast('Import failed: ' + err.message); }
   };
-  $('s-wipe').onclick = () => {
-    if (!confirm('Erase all puffs, devices and settings on this device? This cannot be undone.')) return;
+  $('s-wipe').onclick = async () => {
+    if (!await FP.confirm('Erase all puffs, devices and settings on this device? This cannot be undone. Export first if you might want them back.', { ok: 'Erase everything', danger: true, title: 'Erase all data?' })) return;
     S = blank(); save(); $('dlg-settings').close(); render();
   };
 
@@ -224,8 +289,10 @@
     const n = +$('setup-count').value; if (!n) return toast('Enter how many puffs the device starts with');
     S.devices.push({ start: Date.now(), count: n });
     const b = +$('setup-budget').value; if (b) S.budget = b;
+    const p = +$('setup-price').value; if (p) S.price = p;
     save(); render();
   };
+  $('presets').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; $('setup-count').value = b.dataset.n; document.querySelectorAll('#presets button').forEach(x => x.classList.toggle('on', x === b)); };
   $('puff').onclick = logPuff;
   $('undo').onclick = undo;
   $('btn-settings').onclick = openSettings;
@@ -237,6 +304,21 @@
 
   // home-screen shortcut: index.html?action=puff
   const params = new URLSearchParams(location.search);
+  // ?demo=1 on an empty tracker: three weeks of sample data that taper down, for a first look
+  if (params.has('demo') && !S.puffs.length) {
+    const now = Date.now(); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const S2 = blank(); S2.devices = [{ start: dayKeyOffset(21), count: 6000 }]; S2.budget = 120; S2.price = 1500;
+    for (let d = 21; d >= 0; d--) {
+      const ds = dayKeyOffset(d), n = Math.round(150 - (21 - d) * 2.6 + rnd() * 30 - 15);
+      for (let i = 0; i < n; i++) {
+        const t = ds + (8 + rnd() * 15) * 3600000; if (t > now) continue;
+        S2.puffs.push(Math.floor(t)); if (rnd() < .25) S2.tags[Math.floor(t)] = ST.TAGS[Math.floor(rnd() * 5)];
+      }
+      for (let i = 0; i < 2; i++) if (rnd() < .6) { const t = ds + (9 + rnd() * 12) * 3600000; if (t < now) S2.resisted.push({ t: Math.floor(t) }); }
+    }
+    S2.puffs.sort((a, b) => a - b); S2.resisted.sort((a, b) => a.t - b.t);
+    S = S2; save();
+  }
   const b0 = budgetFor(dayKeyOffset(0)); const u0 = countDay(dayKeyOffset(0));
   lastWarnLevel = b0 ? (u0 >= b0 ? 2 : u0 >= 0.8 * b0 ? 1 : 0) : 0;
   render();

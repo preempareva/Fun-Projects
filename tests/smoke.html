@@ -33,11 +33,20 @@ async function run() {
   const tests = {
     async puff() {
       const w = await frame('../06-puff-tracker/'); await sleep(300);
-      $(w, 'setup-count').value = 6000; $(w, 'setup-budget').value = 10; click($(w, 'setup-go'));
+      click(w.document.querySelector('#presets [data-n="6000"]'));
+      $(w, 'setup-budget').value = 10; $(w, 'setup-price').value = 1200; click($(w, 'setup-go'));
       for (let i = 0; i < 9; i++) click($(w, 'puff'));
       const left = $(w, 'left').textContent, warn = !$(w, 'warn').classList.contains('hidden');
       click($(w, 'undo')); const left2 = $(w, 'left').textContent;
-      log('puff', left.replace(/\D/g, '') === '5991' && warn && left2.replace(/\D/g, '') === '5992', `left ${left} warn ${warn} after undo ${left2} streak ${$(w, 'streak').textContent}`); errs(w, 'puff');
+      log('puff', left.replace(/\D/g, '') === '5991' && warn && left2.replace(/\D/g, '') === '5992', `left ${left} warn ${warn} after undo ${left2} streak ${$(w, 'streak').textContent}`);
+      // trigger tag, resisted craving, money, milestones
+      click($(w, 'puff')); const shown = $(w, 'tagbar').classList.contains('show');
+      click(w.document.querySelector('#tags [data-tag="stress"]')); click($(w, 'resist'));
+      const trig = $(w, 'triggers').textContent, money = !$(w, 'money').hidden, spent = $(w, 'm-today').textContent;
+      const badges = w.document.querySelectorAll('#badges .badge').length, done = w.document.querySelectorAll('#badges .badge.done').length;
+      log('puff-extras', shown && /stress/.test(trig) && $(w, 'res-today').textContent === '1' && money && spent === '1.80' && badges === 12 && done >= 1 && /since last/.test($(w, 'since-live').textContent),
+        `tagbar ${shown}, triggers "${trig.slice(0, 30)}", resisted ${$(w, 'res-today').textContent}, spent ${spent}, badges ${done}/${badges}, live "${$(w, 'since-live').textContent}"`);
+      errs(w, 'puff');
     },
     async chat() {
       const w = await frame('../07-chat-verdict/'); await sleep(300);

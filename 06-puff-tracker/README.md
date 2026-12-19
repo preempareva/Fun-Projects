@@ -9,6 +9,12 @@ Tags are explained in [the root README](../README.md#status-tags).
 |---|---|
 | Countdown per device, undo, budget warning, avg / day | BUILT+TESTED (smoke) |
 | Taper mode, streak, run-out projection, charts, history | BUILT |
+| Device presets, live "time since last puff" on the button | BUILT+TESTED (smoke) |
+| Trigger tags after each puff, "resisted a craving" log, trigger ranking | BUILT+TESTED (unit + smoke) |
+| Money: spent today, monthly projection, saved vs first week (needs device price) | BUILT+TESTED (unit + smoke) |
+| 30-day trend with 7-day average line | BUILT+TESTED (unit) |
+| 12 milestones with progress rings | BUILT+TESTED (unit + smoke) |
+| `?demo=1` sample data (only when the tracker is empty) | BUILT |
 | Vibration and system notifications | BUILT (needs permission on a real phone) |
 | Export / import, offline PWA, "Log a puff" app shortcut | BUILT |
 
