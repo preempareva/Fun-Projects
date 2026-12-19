@@ -70,6 +70,23 @@ async function run() {
       click(w.document.querySelectorAll('#sections .line button[data-act=redo]')[1]); await sleep(300);
       log('lyric', lines > 20 && first === first2, `${lines} lines, title "${$(w, 'title').value}", locked line kept: ${first === first2}, suno: ${$(w, 'suno-text').value.slice(0, 50)}`); errs(w, 'lyric');
     },
+    async plannersample() {
+      // sample project, then the .ics and Markdown exports (downloads captured, not saved)
+      const keep = localStorage.getItem('project-planner.v2'); localStorage.removeItem('project-planner.v2');
+      const w = await frame('../09-project-planner/?demo=1'); await sleep(400);
+      const files = [];
+      w.URL.createObjectURL = b => { files.push(b); return 'blob:x'; }; w.HTMLAnchorElement.prototype.click = function () {};
+      const name = $(w, 'p-name').textContent, risks = [...w.document.querySelectorAll('#risks li')].map(l => l.textContent).join(' ');
+      click($(w, 'btn-ics')); click($(w, 'btn-md')); await sleep(50);
+      const ics = files[0] ? await files[0].text() : '', md = files[1] ? await files[1].text() : '';
+      const events = (ics.match(/BEGIN:VEVENT/g) || []).length, done = (md.match(/- \[x\]/g) || []).length, open = (md.match(/- \[ \]/g) || []).length;
+      click(w.document.querySelector('#tabs [data-tab=whatif]')); await sleep(100);
+      const drift = $(w, 'baseline-diff').textContent.trim().length > 0;
+      log('plannersample', /sample/.test(name) && /overdue/i.test(risks) && /^BEGIN:VCALENDAR/.test(ics) && /END:VCALENDAR\r\n$/.test(ics) && events >= 4 && done >= 3 && open >= 5 && /## Milestones/.test(md) && drift,
+        `"${name}", overdue risk ${/overdue/i.test(risks)}, ics events ${events}, markdown done ${done} open ${open}, baseline drift ${drift}`);
+      errs(w, 'plannersample');
+      if (keep) localStorage.setItem('project-planner.v2', keep); else localStorage.removeItem('project-planner.v2');
+    },
     async planner() {
       const w = await frame('../09-project-planner/'); await sleep(300);
       click($(w, 'btn-new')); $(w, 'n-name').value = 'Checkout app'; $(w, 'n-brief').value = 'Build a mobile app checkout with saved cards'; click($(w, 'n-go')); await sleep(400);

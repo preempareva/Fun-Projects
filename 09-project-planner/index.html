@@ -14,8 +14,17 @@
   <button id="btn-new" class="primary">New project</button>
   <span class="spacer"></span>
   <label class="btn" style="margin:0;color:var(--text)">Import<input type="file" id="file-import" accept=".json,application/json" class="hidden"></label>
-  <button id="btn-export">Export JSON</button>
-  <button id="btn-csv">Export CSV</button>
+  <details class="menu" id="export-menu">
+    <summary class="btn">Export &#9662;</summary>
+    <div class="menu-list">
+      <button id="btn-ics">Calendar: milestones (.ics)</button>
+      <button id="btn-ics-all">Calendar: every task (.ics)</button>
+      <button id="btn-md">Markdown summary (.md)</button>
+      <button id="btn-md-copy">Copy Markdown</button>
+      <button id="btn-csv">Spreadsheet (.csv)</button>
+      <button id="btn-export">Plan file (.json, re-importable)</button>
+    </div>
+  </details>
   <button id="btn-delete" class="danger">Delete</button>
 </header>
 
@@ -23,7 +32,8 @@
   <div id="no-project" class="empty hidden">
     <h2>Plan a project in a minute</h2>
     <p>Write a short brief, list your team, and get phases, tasks, dependencies, a critical path, capacity checks and a Gantt chart.</p>
-    <button class="primary" onclick="document.getElementById('btn-new').click()">Create your first plan</button>
+    <div class="row" style="justify-content:center"><button class="primary" onclick="document.getElementById('btn-new').click()">Create your first plan</button><button id="btn-sample">Open a sample project</button></div>
+    <p class="muted small">The sample is a software project already a few weeks in, with some tasks done, one running late and a saved baseline, so every tab has something to show.</p>
   </div>
 
   <div id="project" class="hidden">
@@ -149,6 +159,7 @@
 <script src="../shared/ai.js"></script>
 <script src="schedule.js"></script>
 <script src="generate.js"></script>
+<script src="export.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

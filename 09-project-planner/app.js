@@ -115,7 +115,8 @@
     P = DB.projects.find(p => p.id === DB.current) || DB.projects[0] || null;
     $('no-project').classList.toggle('hidden', !!P);
     $('project').classList.toggle('hidden', !P);
-    ['btn-export', 'btn-csv', 'btn-delete'].forEach(id => { $(id).disabled = !P; });
+    ['btn-delete'].forEach(id => { $(id).disabled = !P; });
+    $('export-menu').classList.toggle('hidden', !P);
     if (!P) return;
     DB.current = P.id;
     R = SCH.compute(P);
@@ -439,10 +440,60 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
 
   /* ---------- project switching, import / export ---------- */
   $('proj-select').onchange = e => { DB.current = e.target.value; commit(); };
-  $('btn-delete').onclick = () => {
-    if (!P || !confirm('Delete "' + P.name + '"? Export it first if you might need it.')) return;
-    DB.projects = DB.projects.filter(p => p.id !== P.id); DB.current = (DB.projects[0] || {}).id || null; commit();
+  $('btn-delete').onclick = async () => {
+    if (!P) return;
+    const gone = P, idx = DB.projects.indexOf(P);
+    if (!await FP.confirm(`Delete "${P.name}"? You can undo for a few seconds; after that only an exported file brings it back.`, { title: 'Delete project?', ok: 'Delete', danger: true })) return;
+    DB.projects = DB.projects.filter(p => p.id !== gone.id); DB.current = (DB.projects[0] || {}).id || null; commit();
+    toast(`Deleted "${gone.name}".`, { ms: 7000, action: 'Undo', onAction: () => { DB.projects.splice(idx, 0, gone); DB.current = gone.id; commit(); } });
   };
+
+  /* ---------- calendar and Markdown export ---------- */
+  function exportModel() {
+    const rs = risks();
+    return {
+      name: P.name, brief: P.brief, statusText: status().text, progress: progress(), start: P.start, end: R.endDate, deadline: P.deadline,
+      phases: P.phases.map(ph => ({ name: ph.name, tasks: P.tasks.filter(t => t.phaseId === ph.id).map(t => ({
+        id: t.id, title: t.title, owner: (member(t.ownerId) || {}).name || '', start: R.tasks[t.id].start, end: R.tasks[t.id].end,
+        status: t.status, critical: !!R.tasks[t.id].critical, milestone: !!t.milestone || t.duration === 0 })) })),
+      risks: rs.map(r => r.text),
+    };
+  }
+  const fileBase = () => P.name.replace(/[^\w\- ]+/g, '').trim() || 'plan';
+  const closeMenu = () => { $('export-menu').open = false; };
+  const ics = which => { const x = PlanExport.toICS(exportModel(), { which }); download(fileBase() + (which === 'all' ? '.tasks' : '.milestones') + '.ics', x.text, 'text/calendar'); toast(`${x.events} calendar events exported. Open the file to add them to your calendar.`); closeMenu(); };
+  $('btn-ics').onclick = () => ics('milestones');
+  $('btn-ics-all').onclick = () => ics('all');
+  $('btn-md').onclick = () => { download(fileBase() + '.md', PlanExport.toMarkdown(exportModel()), 'text/markdown'); closeMenu(); };
+  $('btn-md-copy').onclick = async () => { try { await navigator.clipboard.writeText(PlanExport.toMarkdown(exportModel())); toast('Markdown copied. Paste it into a doc, issue or wiki.'); } catch { toast('Copy blocked by the browser. Use the .md download.'); } closeMenu(); };
+  document.addEventListener('click', e => { if (!e.target.closest('#export-menu')) closeMenu(); });
+
+  /* ---------- sample project: a few weeks in, so every tab has something to show ---------- */
+  function sampleProject() {
+    const start = SCH.addDays(today, -28);
+    const members = GEN.parseMembers('Asha, Design, 5\nRavi, Engineering, 5\nMeera, Engineering, 3\nJon, Marketing, 4\nPriya, PM, 5\nKabir, QA, 5');
+    const plan = GEN.fromTemplate('software', 'M');
+    GEN.assign(plan.tasks, members);
+    const p = { id: GEN.uid('proj'), name: 'Checkout redesign (sample)', brief: 'Rebuild the mobile checkout to cut drop-off, with saved cards and a one-page flow, live before the spring sale.',
+      type: 'software', size: 'M', start, deadline: SCH.addDays(today, 70), holidays: [], members, phases: plan.phases, tasks: plan.tasks, created: Date.now(), sample: true };
+    // status from the schedule: finished before today = done, running today = in progress; one early task left open to show "overdue"
+    let r = SCH.compute(p), leftLate = false;
+    p.tasks.forEach(t => {
+      const s = r.tasks[t.id]; if (!s) return;
+      if (s.end < today) { if (!leftLate && t.duration > 2 && s.critical) { t.status = 'doing'; leftLate = true; } else t.status = 'done'; }
+      else if (s.start <= today) t.status = 'doing';
+    });
+    const sched = {}; Object.entries(r.tasks).forEach(([id, s]) => { sched[id] = { es: s.es, ef: s.ef, start: s.start, end: s.end }; });
+    p.baseline = { savedAt: Date.now() - 14 * 864e5, end: r.end, endDate: r.endDate, tasks: sched, sched };
+    // after the baseline, one future task grew by 3 days, so What-if shows drift
+    const grow = p.tasks.find(t => t.duration > 2 && r.tasks[t.id].start > today && r.tasks[t.id].critical);
+    if (grow) grow.duration += 3;
+    members[2].leave = [{ from: SCH.addDays(today, 10), to: SCH.addDays(today, 14) }]; // part-timer on leave soon
+    return p;
+  }
+  function openSample() { const p = sampleProject(); DB.projects.push(p); DB.current = p.id; commit(); toast('Sample project loaded. Delete it any time.'); }
+  $('btn-sample').onclick = openSample;
+  if (new URLSearchParams(location.search).has('demo') && !DB.projects.length) openSample();
   $('btn-export').onclick = () => download(P.name.replace(/[^\w\- ]+/g, '') + '.plan.json', JSON.stringify(P, null, 2), 'application/json');
   $('btn-csv').onclick = () => {
     const no = taskNo();

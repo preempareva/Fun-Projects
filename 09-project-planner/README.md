@@ -12,6 +12,10 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Risks, including "Key person unavailable" and the change-request rule | BUILT+TESTED (smoke) |
 | Plan from AI | BUILT (needs Ollama or Claude) |
 | Drag-and-drop board, CSV/JSON export, import, print report | BUILT |
+| Sample project a few weeks in (done, in progress, one overdue, leave, a saved baseline); also `?demo=1` | BUILT+TESTED (smoke) |
+| Calendar export (.ics): milestones and deadline, or every task, as all-day events | BUILT+TESTED (unit and smoke; not yet opened in Google Calendar or Outlook by a test) |
+| Markdown summary: status, milestones table, task checklist per phase, risks; download or copy | BUILT+TESTED (unit and smoke) |
+| Delete with undo | BUILT |
 
 ## Features
 - **Generate a plan**: from templates (software, marketing, event, general) sized S to XL, or with AI. Tasks go to the least-loaded person on the matching team.
