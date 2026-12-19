@@ -7,28 +7,64 @@
   const KEY = 'notch-prompter.v2', SKEY = 'notch-prompter.scripts';
   AI.mountSettings();
 
-  const DEFAULT_SCRIPT = `Hi everyone, thanks for joining.
+  const DEFAULT_SCRIPT = `# Intro
+Hi everyone, thanks for joining.
 
-Today I want to cover three things: where we are, what changed this week, and what I need from you.
+Today I want to cover three things: where we are, what changed this week, and what I need from you. [pause]
 
-First, where we are. We are on track for the launch, and the last two blockers were closed yesterday.
+# Status
+First, where we are. We are *on track* for the launch, and the last two blockers were closed yesterday.
 
 Second, what changed. We moved the review to Thursday so design has one more day.
 
-Finally, what I need from you: please share feedback on the draft by Wednesday evening.
+# Ask
+Finally, what I need from you: please share feedback on the draft by *Wednesday evening*. [pause]
 
 Thanks. Let's open it up for questions.`;
-  const st = Object.assign({ speed: 45, font: 26, family: 'system', width: 560, height: 170, opacity: 92, pos: 'top-center', mirror: false, hl: true, voice: 'off', sens: 18 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const st = Object.assign({ speed: 45, font: 26, family: 'system', width: 560, height: 170, opacity: 92, pos: 'top-center', mirror: false, hl: true, voice: 'off', sens: 18, countdown: true, target: 0 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
   const FAMILIES = { system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', georgia: 'Georgia, "Times New Roman", serif', consolas: 'Consolas, "Cascadia Mono", Menlo, monospace' };
   const saveSt = () => localStorage.setItem(KEY, JSON.stringify(st));
 
   /* ---------- script rendering ---------- */
-  let words = [], wordEls = [], y = 0, running = false, curWord = 0;
+  let words = [], wordEls = [], cueEls = [], secEls = [], paraEls = [], y = 0, running = false, curWord = 0;
+  /**
+   * Script markup (all optional):
+   *   # Heading     a section title shown in the notch and in the jump list (not read aloud, not counted)
+   *   [pause]       a pause cue; at constant speed the scroll holds for 1.5 s when it reaches the line
+   *   *words*       emphasis, shown in the accent colour
+   */
   function renderScript() {
     const txt = $('text').value;
-    let i = 0; words = [];
-    $('script').innerHTML = txt.split(/\n\s*\n/).map(p => '<p>' + p.trim().split(/\s+/).filter(Boolean).map(w => { words.push(norm(w)); return `<span class="w" data-i="${i++}">${esc(w)}</span>`; }).join(' ') + '</p>').join('') + '<p style="height:60vh"></p>';
+    let i = 0, sec = 0, em = false; words = [];
+    // blocks split on blank lines; inside a block, heading lines stand alone and the other lines form one paragraph
+    const blocks = [];
+    txt.split(/\n\s*\n/).forEach(b => {
+      let para = [];
+      b.split('\n').forEach(line => {
+        if (/^\s*#{1,3}\s+/.test(line)) { if (para.length) blocks.push(para.join(' ')); para = []; blocks.push(line.trim()); }
+        else if (line.trim()) para.push(line.trim());
+      });
+      if (para.length) blocks.push(para.join(' '));
+    });
+    const html = blocks.map(line => {
+      if (/^#{1,3}\s+/.test(line)) return `<h4 class="sec" data-sec="${sec++}">${esc(line.replace(/^#+\s+/, ''))}</h4>`;
+      return '<p>' + line.split(/\s+/).filter(Boolean).map(w => {
+        if (/^\[(pause|breathe|beat)\]$/i.test(w)) return `<span class="cue">${esc(w.slice(1, -1).toLowerCase())}</span>`;
+        const open = w.startsWith('*'), close = /\*[.,!?;:'")]*$/.test(w) && w.length > 1;
+        const clean = w.replace(/\*/g, '');
+        if (!clean) return '';
+        if (open) em = true;
+        const cls = 'w' + (em ? ' em' : '');
+        if (close) em = false;
+        words.push(norm(clean)); return `<span class="${cls}" data-i="${i++}">${esc(clean)}</span>`;
+      }).join(' ') + '</p>';
+    }).join('') + '<p style="height:60vh"></p>';
+    $('script').innerHTML = html;
     wordEls = [...$('script').querySelectorAll('.w')];
+    cueEls = [...$('script').querySelectorAll('.cue')].map(el => ({ el, done: false }));
+    secEls = [...$('script').querySelectorAll('.sec')];
+    paraEls = [...$('script').querySelectorAll('p, .sec')].filter(el => el.textContent.trim());
+    $('sections').innerHTML = secEls.length ? secEls.map((s, k) => `<button type="button" data-jump="${k}">${esc(s.textContent)}</button>`).join('') : '<span class="muted small">Start a line with <span class="kbd"># </span> to add sections you can jump to.</span>';
     const n = words.length;
     $('words').textContent = n + ' words';
     $('readtime').textContent = '~' + fmtSec(n / 150 * 60) + ' at 150 wpm';
@@ -47,18 +83,26 @@ Thanks. Let's open it up for questions.`;
     $('notch').classList.toggle('mirror', st.mirror); $('notch').classList.toggle('hl', st.hl);
     ['speed', 'font', 'width', 'height', 'opacity', 'sens'].forEach(k => { $(k).value = st[k]; const v = $('v-' + k); if (v) v.textContent = st[k] + (k === 'opacity' ? '%' : k === 'speed' ? '' : k === 'sens' ? '' : 'px'); });
     $('pos').value = st.pos; $('mirror').checked = st.mirror; $('hl').checked = st.hl; $('voice').value = st.voice;
+    $('countdown').checked = st.countdown; if (document.activeElement !== $('target')) $('target').value = st.target || '';
     $('vad-box').classList.toggle('hidden', st.voice !== 'vad');
     draw();
   }
   function draw() { $('script').style.transform = `translateY(${-y}px)` + (st.mirror ? ' scaleX(-1)' : ''); }
 
   /* ---------- scrolling loop ---------- */
-  let last = performance.now(), level = 0, speakingUntil = 0, hlTimer = 0, targetY = null;
+  let last = performance.now(), level = 0, speakingUntil = 0, hlTimer = 0, targetY = null, holdUntil = 0, elapsed = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (running) {
+      elapsed += dt;
       const pxPerSec = st.speed * st.font / 26;
-      if (st.voice === 'off') y += pxPerSec * dt;
+      if (st.voice === 'off') {
+        // hold briefly at [pause] cues as they reach the reading line
+        const line = y + $('viewport').clientHeight * 0.38;
+        const cue = cueEls.find(c => !c.done && c.el.offsetTop <= line);
+        if (cue) { cue.done = true; holdUntil = now + 1500; cue.el.classList.add('hit'); }
+        if (now >= holdUntil) y += pxPerSec * dt;
+      }
       else if (st.voice === 'vad') { if (now < speakingUntil) y += pxPerSec * dt; }
       else if (st.voice === 'follow' && targetY != null) y += (targetY - y) * Math.min(1, dt * 4);
       const maxY = Math.max(0, $('script').scrollHeight - $('viewport').clientHeight * 0.6);
@@ -77,10 +121,26 @@ Thanks. Let's open it up for questions.`;
     if (st.voice !== 'follow') { const idx = wordEls.findIndex(w => w.offsetTop === top); if (idx >= 0) curWord = idx; }
   }
   let wpmSamples = [];
+  const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  /** seconds ahead (+) or behind (-) of an even pace that ends exactly at the target time */
+  function paceDelta() {
+    if (!st.target || !words.length) return null;
+    const tgt = st.target * 60, expectedWord = elapsed / tgt * words.length;
+    return (curWord - expectedWord) / words.length * tgt;
+  }
   function status() {
-    $('n-state').textContent = running ? (st.voice === 'vad' ? (performance.now() < speakingUntil ? 'listening: speaking' : 'listening: waiting') : st.voice === 'follow' ? 'following your voice' : 'scrolling') : 'paused';
+    const holding = running && performance.now() < holdUntil;
+    $('n-state').textContent = running ? (holding ? 'pause cue' : st.voice === 'vad' ? (performance.now() < speakingUntil ? 'listening: speaking' : 'listening: waiting') : st.voice === 'follow' ? 'following your voice' : 'scrolling') : 'paused';
     const left = Math.max(0, words.length - curWord);
     $('n-left').textContent = words.length ? `${left} words left, ~${fmtSec(left / 150 * 60)}` : '';
+    $('n-time').textContent = elapsed > 0.5 || st.target ? clock(elapsed) + (st.target ? ' / ' + clock(st.target * 60) : '') : '';
+    const pd = paceDelta();
+    $('n-pace').textContent = pd == null || elapsed < 3 ? '' : Math.abs(pd) < 5 ? 'on pace' : pd > 0 ? `${Math.round(pd)}s ahead` : `${Math.round(-pd)}s behind`;
+    $('n-pace').className = pd == null || Math.abs(pd) < 5 ? '' : pd > 0 ? 'ahead' : 'behind';
+    $('n-prog').style.width = words.length ? (curWord / Math.max(1, words.length - 1) * 100) + '%' : '0';
+    const cur = secEls.filter(s => s.offsetTop <= y + $('viewport').clientHeight * 0.38 + 4).pop();
+    $('n-sec').textContent = cur ? cur.textContent : '';
+    document.querySelectorAll('#sections [data-jump]').forEach(b => b.classList.toggle('on', cur && +b.dataset.jump === secEls.indexOf(cur)));
     const now = performance.now(); wpmSamples = wpmSamples.filter(s => now - s.t < 20000);
     if (wpmSamples.length > 1) { const a = wpmSamples[0], b = wpmSamples[wpmSamples.length - 1]; const wpm = (b.i - a.i) / ((b.t - a.t) / 60000); $('n-wpm').textContent = wpm > 0 ? Math.round(wpm) + ' wpm' + (wpm > 170 ? ' (slow down)' : wpm < 110 ? ' (a bit slow)' : '') : ''; }
     else $('n-wpm').textContent = '';
@@ -88,13 +148,52 @@ Thanks. Let's open it up for questions.`;
   setInterval(() => { if (running) wpmSamples.push({ t: performance.now(), i: curWord }); }, 1000);
   requestAnimationFrame(frame);
 
+  let counting = 0;
   function start() {
+    if (counting) return;
+    if (st.countdown && elapsed < 0.5 && y < 1) {
+      // 3-2-1 before the first start (not after a pause)
+      let n = 3; const cd = $('n-count'); cd.textContent = n; cd.classList.remove('hidden'); $('btn-start').textContent = 'Cancel';
+      counting = setInterval(() => {
+        n--; if (n > 0) { cd.textContent = n; return; }
+        clearInterval(counting); counting = 0; cd.classList.add('hidden'); go();
+      }, 800);
+      return;
+    }
+    go();
+  }
+  function go() {
     running = true; $('btn-start').textContent = 'Pause'; last = performance.now();
     if (st.voice === 'vad') startMic();
     if (st.voice === 'follow') startFollow();
   }
-  function stop() { running = false; $('btn-start').textContent = 'Start'; stopMic(); stopFollow(); }
-  function reset() { y = 0; curWord = 0; targetY = null; wordEls.forEach(w => w.classList.remove('said', 'here')); wpmSamples = []; draw(); }
+  function stop() {
+    if (counting) { clearInterval(counting); counting = 0; $('n-count').classList.add('hidden'); }
+    running = false; $('btn-start').textContent = elapsed > 0.5 ? 'Resume' : 'Start'; stopMic(); stopFollow();
+  }
+  function reset() { y = 0; curWord = 0; targetY = null; elapsed = 0; holdUntil = 0; cueEls.forEach(c => { c.done = false; c.el.classList.remove('hit'); }); wordEls.forEach(w => w.classList.remove('said', 'here')); wpmSamples = []; if (!running) $('btn-start').textContent = 'Start'; draw(); }
+  /** scroll so an element sits on the reading line; cues above it count as passed */
+  function jumpTo(el) {
+    if (!el) return;
+    y = Math.max(0, el.offsetTop - $('viewport').clientHeight * 0.38 + 2); targetY = null;
+    cueEls.forEach(c => { c.done = c.el.offsetTop < el.offsetTop; c.el.classList.toggle('hit', c.done); });
+    draw(); highlight(); status();
+  }
+  function nextPara(dir) {
+    const line = y + $('viewport').clientHeight * 0.38;
+    const el = dir > 0 ? paraEls.find(p => p.offsetTop > line + 4) : paraEls.filter(p => p.offsetTop < line - 4).pop();
+    jumpTo(el || (dir < 0 ? paraEls[0] : null));
+  }
+  $('sections').onclick = e => { const b = e.target.closest('[data-jump]'); if (b) jumpTo(secEls[+b.dataset.jump]); };
+  /** speed that finishes the script exactly at the target time (constant-speed mode) */
+  $('btn-fit').onclick = () => {
+    if (!st.target) return toast('Set a target length first.');
+    const maxY = Math.max(1, $('script').scrollHeight - $('viewport').clientHeight * 0.6);
+    const holds = cueEls.length * 1.5;
+    const secs = Math.max(5, st.target * 60 - holds);
+    st.speed = Math.max(5, Math.min(200, Math.round(maxY / secs * 26 / st.font)));
+    saveSt(); apply(); toast(`Speed set to ${st.speed} so the script ends at ${clock(st.target * 60)}.`);
+  };
 
   /* ---------- voice-activated (mic level) ---------- */
   let mic = null;
@@ -192,7 +291,7 @@ Thanks. Let's open it up for questions.`;
     renderScript(); reset();
   }
   function sentences(t) { return t.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]*/g) || []; }
-  function talkingPoints(t) { return t.split(/\n\s*\n/).map(p => sentences(p)[0]).filter(Boolean).map(s => '- ' + s.trim()).join('\n\n'); }
+  function talkingPoints(t) { return t.replace(/^\s*#.*$/gm, '').replace(/\[(pause|breathe|beat)\]/gi, '').replace(/\*/g, '').split(/\n\s*\n/).map(p => sentences(p)[0]).filter(Boolean).map(s => '- ' + s.trim()).join('\n\n'); }
   function shorten(t) {
     const fillers = /\b(really|very|just|basically|actually|literally|kind of|sort of|I think that|in order to|at the end of the day)\b\s*/gi;
     return t.split(/\n\s*\n/).map(p => { const ss = sentences(p.replace(fillers, '').replace(/\bin order to\b/gi, 'to')); return ss.slice(0, Math.max(1, Math.ceil(ss.length * 0.6))).join(' ').trim(); }).join('\n\n');
@@ -241,6 +340,8 @@ Thanks. Let's open it up for questions.`;
   $('pos').onchange = e => { st.pos = e.target.value; saveSt(); apply(); };
   $('mirror').onchange = e => { st.mirror = e.target.checked; saveSt(); apply(); };
   $('hl').onchange = e => { st.hl = e.target.checked; saveSt(); apply(); };
+  $('countdown').onchange = e => { st.countdown = e.target.checked; saveSt(); };
+  $('target').oninput = e => { st.target = Math.max(0, +e.target.value || 0); saveSt(); status(); };
   $('voice').onchange = e => { const was = running; if (was) stop(); st.voice = e.target.value; saveSt(); apply(); if (was) start(); };
   $('btn-start').onclick = () => (running ? stop() : start());
   $('btn-reset').onclick = reset;
@@ -251,6 +352,9 @@ Thanks. Let's open it up for questions.`;
     if (e.code === 'Space') { e.preventDefault(); running ? stop() : start(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); st.speed = Math.min(200, st.speed + 5); saveSt(); apply(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); st.speed = Math.max(5, st.speed - 5); saveSt(); apply(); }
+    else if (e.key === 'PageDown' || e.key === 'ArrowRight') { e.preventDefault(); nextPara(1); } // presentation clickers send PageDown / PageUp
+    else if (e.key === 'PageUp' || e.key === 'ArrowLeft') { e.preventDefault(); nextPara(-1); }
+    else if (e.key === 'b' || e.key === 'B' || e.key === '.') { running ? stop() : start(); } // clicker "blank screen" button
     else if (e.key === 'r' || e.key === 'R') reset();
     else if (e.key === 'm' || e.key === 'M') { st.mirror = !st.mirror; saveSt(); apply(); }
   }

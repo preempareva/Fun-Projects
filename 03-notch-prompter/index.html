@@ -13,9 +13,12 @@
   <div id="notch" class="notch">
     <div class="viewport" id="viewport"><div class="script" id="script"></div></div>
     <div class="readline"></div>
+    <div class="n-sec" id="n-sec"></div>
+    <div class="n-count hidden" id="n-count">3</div>
     <div class="notch-bar">
-      <span id="n-state">paused</span><span id="n-wpm"></span><span class="spacer"></span><span id="n-left"></span>
+      <span id="n-state">paused</span><span id="n-time"></span><span id="n-pace"></span><span id="n-wpm"></span><span class="spacer"></span><span id="n-left"></span>
     </div>
+    <div class="n-prog"><div id="n-prog"></div></div>
   </div>
 </div>
 
@@ -60,7 +63,11 @@
     <div class="row">
       <label class="row" style="margin:0"><input type="checkbox" id="mirror"> Mirror (for glass teleprompters)</label>
       <label class="row" style="margin:0"><input type="checkbox" id="hl" checked> Highlight current line</label>
+      <label class="row" style="margin:0"><input type="checkbox" id="countdown" checked> 3-2-1 countdown</label>
     </div>
+    <div class="row target"><label for="target" style="margin:0">Target length</label><input id="target" type="number" min="0" max="120" step="0.5" placeholder="min"><span class="muted small">min</span>
+      <button id="btn-fit" title="Set the speed so the script ends at the target time">Fit speed to target</button></div>
+    <div><label>Jump to section</label><div class="sections" id="sections"></div></div>
     <label>Voice control</label>
     <select id="voice">
       <option value="off">Off: constant speed</option>
@@ -68,7 +75,8 @@
       <option value="follow">Speech-following: tracks the words you say (Chrome / Edge)</option>
     </select>
     <div id="vad-box" class="hidden"><label>Mic sensitivity <b id="v-sens"></b></label><input type="range" id="sens" min="1" max="60" value="18"><div class="meter"><div id="meter"></div></div></div>
-    <p class="muted small">Shortcuts: <span class="kbd">Space</span> start/pause, <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> speed, <span class="kbd">R</span> reset, <span class="kbd">M</span> mirror, scroll wheel over the notch to nudge.</p>
+    <p class="muted small">Shortcuts: <span class="kbd">Space</span> start/pause, <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> speed, <span class="kbd">PgDn</span>/<span class="kbd">PgUp</span> or <span class="kbd">&rarr;</span>/<span class="kbd">&larr;</span> next/previous paragraph (works with presentation clickers), <span class="kbd">R</span> reset, <span class="kbd">M</span> mirror, scroll wheel over the notch to nudge.<br>
+      Script marks: <span class="kbd"># Section</span> heading, <span class="kbd">[pause]</span> hold 1.5 s, <span class="kbd">*word*</span> emphasis.</p>
     <div class="card tip">
       <b>Hidden from screen sharing?</b> A browser page cannot hide itself from Zoom / Meet capture.
       The Windows desktop version in <span class="kbd">desktop/notch_prompter.py</span> can: it uses the Windows

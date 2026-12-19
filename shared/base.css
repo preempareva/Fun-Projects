@@ -94,6 +94,7 @@ dialog::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
 .app-header h1 { font-size: 1.15rem; margin: 0; }
 .home-link { display: inline-grid; place-items: center; width: 2em; height: 2em; border-radius: 8px; color: var(--muted); text-decoration: none; border: 1px solid transparent; font-size: 1rem; flex: none; }
 .home-link:hover { color: var(--text); border-color: var(--line); background: var(--panel-2); }
+.home-link.floating { position: fixed; left: 1rem; bottom: 1rem; z-index: 60; width: 2.4em; height: 2.4em; border-radius: 99px; background: var(--panel-2); border-color: var(--line); box-shadow: var(--shadow-1); }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 1.2rem; }
 .empty { text-align: center; color: var(--muted); padding: 2rem 1rem; border: 1px dashed var(--line); border-radius: var(--radius); }
 .empty .big { font-size: 2.4rem; line-height: 1; margin-bottom: .4rem; display: block; }

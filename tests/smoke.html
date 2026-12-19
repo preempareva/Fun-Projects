@@ -126,7 +126,17 @@ async function run() {
     },
     async notch() {
       const w = await frame('../03-notch-prompter/'); await sleep(300);
-      click($(w, 'btn-start')); await sleep(1200); const tr = $(w, 'script').style.transform; click($(w, 'btn-start'));
+      // markup: sections, cues and emphasis from the default script
+      const secs = w.document.querySelectorAll('#sections [data-jump]').length, cues = w.document.querySelectorAll('#script .cue').length, ems = w.document.querySelectorAll('#script .em').length;
+      // countdown shows first, then scrolling starts
+      click($(w, 'btn-start')); await sleep(300); const cdShown = !$(w, 'n-count').classList.contains('hidden'); await sleep(2400);
+      const cdGone = $(w, 'n-count').classList.contains('hidden');
+      await sleep(1200); const tr = $(w, 'script').style.transform; click($(w, 'btn-start'));
+      $(w, 'target').value = 1; $(w, 'target').dispatchEvent(new w.Event('input')); click($(w, 'btn-fit')); await sleep(200);
+      const time = $(w, 'n-time').textContent;
+      click(w.document.querySelector('#sections [data-jump="2"]')); await sleep(300); const sec = $(w, 'n-sec').textContent;
+      const ok2 = secs === 3 && cues === 2 && ems >= 3 && cdShown && cdGone && /\/ 1:00/.test(time) && sec === 'Ask';
+      if (!ok2) log('notch', false, `markup/countdown/target: sections ${secs} cues ${cues} em ${ems} countdown ${cdShown}/${cdGone} time "${time}" jumped to "${sec}"`);
       $(w, 'topic').value = 'team update'; click(w.document.querySelector('[data-ai="points"]')); await sleep(200);
       const pts = $(w, 'text').value.split('\n').filter(l => l.startsWith('- ')).length;
       click(w.document.querySelector('[data-ai="60"]')); await sleep(200);

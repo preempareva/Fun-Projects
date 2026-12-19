@@ -13,6 +13,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Script helper offline: talking points, shorten, more casual, 30 s / 1 min / 2 min | BUILT+TESTED (smoke, offline mode) |
 | Voice-activated scrolling (mic level) and follow-my-speech (speech recognition) | BUILT (needs a real mic) |
 | Pop-out window that stays on top (Chrome / Edge) | BUILT |
+| Script marks (web app): `# Section` headings with a jump list, `[pause]` cues that hold the scroll 1.5 s, `*emphasis*` | BUILT+TESTED (smoke) |
+| 3-2-1 countdown, elapsed time, target length with ahead / behind pace, "Fit speed to target", progress bar | BUILT+TESTED (smoke) |
+| Presentation clicker keys: PageDown / PageUp (or arrows) jump a paragraph, B / `.` pause | BUILT (keys checked in code; try your clicker, they usually send these keys) |
 | Desktop app hidden from screen capture | BUILT (startup confirms the Windows setting; not yet checked in a real Zoom/Teams/Meet share, see TESTING.md) |
 | Desktop global hotkeys, with a fallback when a key is taken | BUILT (the fallback was seen working once on one PC) |
 

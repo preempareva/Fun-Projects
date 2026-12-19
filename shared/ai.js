@@ -218,11 +218,11 @@
   }
   /** Adds a small "all apps" link at the start of the app header. */
   function mountHome() {
+    if (document.querySelector('.home-link') || !/\/\d\d-[^/]+\/?/.test(location.pathname) || document.body.classList.contains('pip-mode')) return;
     const h = document.querySelector('.app-header');
-    if (!h || h.querySelector('.home-link') || !/\/\d\d-[^/]+\/?/.test(location.pathname)) return;
-    const a = document.createElement('a'); a.href = '../'; a.className = 'home-link'; a.title = 'All apps'; a.setAttribute('aria-label', 'All apps');
+    const a = document.createElement('a'); a.href = '../'; a.className = 'home-link' + (h ? '' : ' floating no-print'); a.title = 'All apps'; a.setAttribute('aria-label', 'All apps');
     a.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z" opacity=".9"/></svg>';
-    h.prepend(a);
+    if (h) h.prepend(a); else document.body.appendChild(a);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountHome); else mountHome();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
