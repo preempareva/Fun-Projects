@@ -49,7 +49,7 @@ try {
     if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
   });
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-  const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'eval failed'); return r.result.result.value; };
+  const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'eval failed'); return r.result.result.value; };
   await send('Runtime.enable');
   const W = mobile ? 390 : 1100;
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: mobile ? 844 : 1300, deviceScaleFactor: 1, mobile });
@@ -114,6 +114,10 @@ try {
   const gc = await ev(`['2027-01-04','2027-01-11','2027-01-18','2027-01-25','2027-02-01','2027-02-15'].map(d=>eventsOn(d).some(e=>e.title==='Gym closed')?1:0).join('')`);
   console.log(`${gc === '101011' ? 'PASS' : 'FAIL'} gym closed on 1st and 3rd Mondays: ${gc}`);
   if (gc !== '101011') fails.push('gym closed');
+  // Import data merges a backup back in
+  const im = await ev(`(async()=>{await importJSON(new File([JSON.stringify({bucket:{bk_qa:{artist:'QA band',seen:false,u:Date.now()+1}}})],'all.json'));const r=one('bucket','bk_qa');drop('bucket','bk_qa');return r?r.artist:''})()`);
+  console.log(`${im === 'QA band' ? 'PASS' : 'FAIL'} import data: ${im || 'nothing'}`);
+  if (im !== 'QA band') fails.push('import');
   if (errs.length) { fails.push('script errors'); console.log('script errors:\n' + errs.join('\n')); }
   console.log(fails.length ? `\n${fails.length} failed: ${fails.join(', ')}` : '\nall passed');
   code = fails.length ? 1 : 0;

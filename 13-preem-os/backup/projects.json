@@ -1,0 +1,130 @@
+{
+  "s_ab": {
+    "kind": "Work",
+    "name": "Independent AB experiments",
+    "note": "Own AB testing since Oct 30: create in console, monitor, read out. Notion Big 8.",
+    "o": 2,
+    "status": "Active",
+    "u": 1797847584186
+  },
+  "s_aiops": {
+    "kind": "Past",
+    "name": "AI-Powered Enterprise Operations Platform",
+    "note": "Python, Flask, SAP APIs, Power BI. Role-based access, real-time APIs.",
+    "o": 12,
+    "status": "Live",
+    "u": 1797847584191
+  },
+  "s_amc": {
+    "kind": "Side",
+    "name": "Alpha Mission Control",
+    "note": "",
+    "o": 10,
+    "status": "Backburner",
+    "u": 1797847584190
+  },
+  "s_fun": {
+    "kind": "Side",
+    "name": "Fun projects (12 browser apps)",
+    "note": "Tripper, Closetly, Bloom, Freebuy, Reel Idea Lab and more. Audited and upgraded Dec 2026.",
+    "o": 8,
+    "status": "Live",
+    "u": 1797847584189
+  },
+  "s_ieee": {
+    "kind": "Extracurricular",
+    "name": "IEEE HSWTech-2025 paper",
+    "note": "Decentralized blockchain ticketing, presented at MIT-WPU Pune.",
+    "o": 16,
+    "status": "Live",
+    "u": 1797847584194
+  },
+  "s_m2p": {
+    "kind": "Work",
+    "name": "One Algo / RPLI match-to-post",
+    "note": "HP waterfall and match-to-post backtest. Notion Big 19.",
+    "o": 4,
+    "status": "Active",
+    "u": 1797847584187
+  },
+  "s_mc": {
+    "kind": "Work",
+    "name": "Leadgen Mission Control",
+    "note": "Daily monitor for leadgen: alerts, changes, experiments, offers, weekend watch. Notion Big 15.",
+    "o": 1,
+    "status": "Live",
+    "u": 1797847584184
+  },
+  "s_mis": {
+    "kind": "Past",
+    "name": "Logistics Intelligence & Automated MIS",
+    "note": "Python + SAP API pipeline, 4 exception rules, coordinator-wise reports.",
+    "o": 13,
+    "status": "Live",
+    "u": 1797847584192
+  },
+  "s_os": {
+    "kind": "Side",
+    "name": "Preem OS",
+    "note": "This dashboard: calendar, gym, runs, exams, builds, music.",
+    "o": 7,
+    "status": "Active",
+    "u": 1797847584188
+  },
+  "s_pb": {
+    "kind": "Work",
+    "name": "Conversion postback failures",
+    "note": "MAX postback failure rate with fallback offers excluded. Notion Big 17.",
+    "o": 6,
+    "status": "Live",
+    "u": 1797847584188
+  },
+  "s_port": {
+    "kind": "Side",
+    "name": "Portfolio site",
+    "note": "Next.js personal site with resume.",
+    "o": 9,
+    "status": "Active",
+    "u": 1797847584190
+  },
+  "s_risk": {
+    "kind": "Past",
+    "name": "Enterprise Risk Intelligence & Control Assessment",
+    "note": "Power BI + Excel. Risks spotted 25% faster across 5 audit teams.",
+    "o": 11,
+    "status": "Live",
+    "u": 1797847584191
+  },
+  "s_rp": {
+    "kind": "Past",
+    "name": "RP tech India: AI CoE internship",
+    "note": "Feb–May 2026. Automation worth ~4 FTEs a month.",
+    "o": 14,
+    "status": "Live",
+    "u": 1797847584192
+  },
+  "s_tcs": {
+    "kind": "Work",
+    "name": "Traffic Cohort Signatures",
+    "note": "Device and app signatures per CID, traffic source and PID. Notion Big 16.",
+    "o": 5,
+    "status": "Live",
+    "u": 1797847584187
+  },
+  "s_trin": {
+    "kind": "Extracurricular",
+    "name": "TRINITY: Vice Chairperson",
+    "note": "Jan 2024–May 2025. 5,000+ attendees, 40-member team.",
+    "o": 15,
+    "status": "Live",
+    "u": 1797847584193
+  },
+  "s_vid": {
+    "kind": "Work",
+    "name": "VID lifetime patterns",
+    "note": "Visitor lifetime and repeat-visit levers for linkout ranking. Notion Big 18.",
+    "o": 3,
+    "status": "Active",
+    "u": 1797847584186
+  }
+}

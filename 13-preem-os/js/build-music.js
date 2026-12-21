@@ -158,7 +158,26 @@ function openSettings(){
    <div class="sub"><b>Sync</b>: ${S.db?'on. Saved to your Claude account, so this page follows you across devices.':'this browser only right now. It syncs once the page connects.'}</div>
    <div class="sub" style="margin-top:11px"><b>Notion</b>: projects and the exam syllabus come from ${NOTION.synced?'a snapshot of your Notion ('+short(NOTION.synced)+')':'js/data.js'}. For live reading, sign in to the Notion connector in claude.ai settings, then ask Claude to wire it.</div>
    <div class="sub" style="margin-top:9px"><b>Google Calendar</b>: not signed in. This calendar works on its own; sign in to the Google Calendar connector and ask Claude to pull your events in.</div>
-   <div class="row wrap" style="gap:8px;margin-top:14px"><button class="btn" onclick="setExamDates()">Exam dates</button><button class="btn" onclick="setGoal()">Body targets</button><button class="btn" onclick="exportJSON()">Export data</button></div>`);
+   <div class="sub" style="margin-top:11px"><b>GitHub backup</b>: ${(()=>{const b=meta('backup');return b.at?'last saved '+esc(nice(b.at.slice(0,10)))+(b.n?' · '+b.n+' records':''):'not backed up yet'})()}${meta('backupAsk').at?' · asked '+esc(short(iso(new Date(meta('backupAsk').at)))):''}. The page can't reach GitHub itself, so Claude does it: tap the button, then paste the message to Claude.</div>
+   <button class="btn p" style="width:100%;margin-top:10px" onclick="backupGH()">Back up to GitHub</button>
+   <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn" onclick="setExamDates()">Exam dates</button><button class="btn" onclick="setGoal()">Body targets</button><button class="btn" onclick="exportJSON()">Export data</button><button class="btn" onclick="$('#impF').click()">Import data</button></div>
+   <input type="file" id="impF" accept="application/json,.json" style="display:none" onchange="importJSON(this.files[0])">`);
+}
+async function backupGH(){
+  put('meta','backupAsk',{at:now()});
+  const msg='Back up Preem OS to GitHub';
+  try{await navigator.clipboard.writeText(msg);toast('Copied: paste it to Claude')}catch(e){toast('Tell Claude: '+msg)}
+  openSettings();
+}
+// Merges an export (or a GitHub backup) back in: per record, the newer "u" wins.
+async function importJSON(f){
+  if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());let n=0;
+    COLS.forEach(c=>{const src=j[c];if(!src||typeof src!=='object')return;
+      Object.entries(src).forEach(([id,v])=>{const cur=S.data[c][id];if(v&&typeof v==='object'&&(!cur||(v.u||0)>(cur.u||0))){S.data[c][id]=v;saveLocal(c);if(S.db){try{S.db.doc(c+'/'+id).set(v)}catch(e){}}n++}})});
+    closeSheet();render();toast(n?'Imported '+n+' records':'Nothing newer to import');
+  }catch(e){toast('That file is not a Preem OS export')}
 }
 async function exportJSON(){
   const json=JSON.stringify(S.data,null,2), name='preemos-'+today()+'.json';
