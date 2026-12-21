@@ -1,0 +1,13 @@
+{
+  "name": "preem-os",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A phone-first personal dashboard: calendar, gym splits and running log, exam study tracker, projects and music.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve -l 5173 .",
+    "test": "node tests/qa.mjs && node tests/qa.mjs --sample --mobile",
+    "shots": "node tests/qa.mjs --shots=shots && node tests/qa.mjs --mobile --shots=shots"
+  },
+  "engines": { "node": ">=22" }
+}

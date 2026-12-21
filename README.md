@@ -1,6 +1,6 @@
 # Fun Projects
 
-Twelve small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
+Thirteen small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
 
 | # | App | What it does |
 |---|---|---|
@@ -16,6 +16,7 @@ Twelve small apps that run in your browser. There is no build step, no account a
 | 10 | [Footed](10-footed/) | Joke "who pays the bill" app |
 | 11 | [Lyric Lab](11-lyric-lab/) | Song lyrics with structure, in English, Hinglish or Hindi |
 | 12 | [Reel Idea Lab](12-reel-idea-lab/) | Reel plans timed to the beat, from your own media |
+| 13 | [Preem OS](13-preem-os/) | Personal dashboard: calendar with office days, gym and runs, CAT / CET / GMAT syllabus, projects, music |
 
 ## Status tags
 Every app README has a status table. The tags mean:
