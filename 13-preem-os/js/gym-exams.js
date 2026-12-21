@@ -23,7 +23,7 @@ function vGym(){
   ins.push(kmWk>=10?`<b>${kmWk.toFixed(1)} km</b> run this week. Good cardio base for cutting.`:`<b>${kmWk.toFixed(1)} km</b> run this week. 2–3 easy runs (10–15 km) help the cut without eating into lifting.`);
   return `
   <div class="between" style="margin:6px 2px 14px"><h1>Gym</h1><button class="btn o sm" onclick="logGym('${t}')">${dt.gym?'Edit today':'Log today'}</button></div>
-  ${gymClosed(t)?`<div class="card full" style="margin-bottom:10px;border-color:rgba(251,146,60,.5)"><div class="sub"><b>Gym closed today</b> · ${gymClosed(t).toLowerCase()} Monday of the month. Run or do abs at home.</div></div>`:''}
+  ${gymClosed(t)?`<div class="card full" style="margin-bottom:10px;border-color:rgba(255,92,138,.5)"><div class="sub"><b>Gym closed today</b> · ${gymClosed(t).toLowerCase()} Monday of the month. Run or do abs at home.</div></div>`:''}
   <div class="hint" style="margin:-6px 2px 10px">Gym is shut on the 1st and 3rd Monday. Next: ${(()=>{let d=addDays(t,1);while(!gymClosed(d))d=addDays(d,1);return esc(nice(d))})()}</div>
   <div class="grid">
     <div class="card hot full">

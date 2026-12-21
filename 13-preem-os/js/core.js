@@ -74,7 +74,7 @@ function seed(){
 }
 
 /* ---------- training model ---------- */
-const MUSCLES=[['chest','Chest','#F87171'],['back','Back','#5CD7E0'],['triceps','Triceps','#FB923C'],['biceps','Biceps','#E3B341'],['legs','Legs','#4ADE80'],['shoulders','Shoulders','#A9A9FF'],['abs','Abs','#F472B6']];
+const MUSCLES=[['chest','Chest','#F87171'],['back','Back','#5CD7E0'],['triceps','Triceps','#C4B5FD'],['biceps','Biceps','#E3B341'],['legs','Legs','#4ADE80'],['shoulders','Shoulders','#93C5FD'],['abs','Abs','#F472B6']];
 const MN=Object.fromEntries(MUSCLES.map(m=>[m[0],m[1]])), MC=Object.fromEntries(MUSCLES.map(m=>[m[0],m[2]]));
 const LEGACY={'Push':['chest','shoulders','triceps'],'Pull':['back','biceps'],'Legs':['legs'],'Upper':['chest','back','shoulders','biceps','triceps'],'Lower':['legs'],'Full body':['chest','back','legs','shoulders']};
 const day=ds=>one('days',ds)||{};
@@ -130,7 +130,7 @@ const topicDone=id=>{const r=one('cet',id)||{};return r.done!=null?!!r.done:r.s=
 const EXSEC={cat:['VARC','DILR','QA','Mixed'],cet:['Logical reasoning','Abstract reasoning','Quant','Verbal & RC','Mixed'],gmat:['Quant','Verbal','Data insights','Mixed']};
 
 /* ---------- calendar model ---------- */
-const CATS={Work:'#7C7CF5',Gym:'#FB923C',Study:'#E3B341',Personal:'#4ADE80',Gig:'#5CD7E0',Exam:'#F87171',Leave:'#F472B6',Holiday:'#A3E635'};
+const CATS={Work:'#8FD3FF',Gym:'#FF5C8A',Study:'#E3B341',Personal:'#4ADE80',Gig:'#5CD7E0',Exam:'#F87171',Leave:'#C4B5FD',Holiday:'#A3E635'};
 // Office: Mon-Fri, except holidays (js/data.js or a Holiday event) and leave (a Leave event).
 const HOL=Object.fromEntries(HOLIDAYS);
 // The gym is shut on the first and third Monday of every month. Returns 'First' / 'Third' or ''.
@@ -143,7 +143,7 @@ function workDay(ds){
   if(ev.some(e=>e.cat==='Leave'))return {k:'leave',l:'On leave'};
   return {k:'office',l:'Office day'};
 }
-const WDC={office:'#7C7CF5',holiday:'#A3E635',leave:'#F472B6',weekend:'transparent'};
+const WDC={office:'#8FD3FF',holiday:'#A3E635',leave:'#C4B5FD',weekend:'transparent'};
 function leavesIn(y){let n=0,d=y+'-01-01';while(d.slice(0,4)===String(y)){if(workDay(d).k==='leave')n++;d=addDays(d,1)}return n}
 const wkLbl=ds=>+ds.slice(8)+'/'+ +ds.slice(5,7);
 function eventsOn(ds){
