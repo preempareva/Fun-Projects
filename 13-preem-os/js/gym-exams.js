@@ -55,7 +55,7 @@ function vGym(){
         <div><div class="hint">All time</div><div class="big sm">${sum(runs.map(r=>r.km)).toFixed(1)}<span class="unit">km</span></div></div>
         <div><div class="hint">Best pace (3k+)</div><div class="big sm" style="font-size:19px">${best?fmtPace(runPace(best)):'–'}</div></div></div>
       ${bars(rw.map(x=>+x[1].toFixed(1)),rw.map(x=>wkLbl(x[0])),'var(--green)',0,v=>v+' km')}
-      <div style="margin-top:10px">${runs.slice(0,5).map(r=>`<div class="item"><div class="pill">${short(r.date)}</div><div class="t">${r.km} km · ${fmtMin(r.mins)} <span class="hint">· ${esc(r.place||'')}${r.type?' · '+esc(r.type):''}</span></div><div class="hint">${fmtPace(runPace(r))}</div><button class="x" onclick="logRun('${r.date}','${r.id}')">✎</button></div>`).join('')||'<div class="sub">No runs yet. Log treadmill runs at the gym and runs from home.</div>'}</div>
+      <div style="margin-top:10px">${runs.slice(0,5).map(r=>`<div class="item"><div class="pill">${short(r.date)}</div><div class="t">${r.km} km · ${fmtMin(r.mins)} <span class="hint">· ${esc(r.place||'')}${runInfo(r)?' · '+esc(runInfo(r)):''}</span></div><div class="hint">${fmtPace(runPace(r))}</div><button class="x" onclick="logRun('${r.date}','${r.id}')">✎</button></div>`).join('')||'<div class="sub">No runs yet. Log treadmill runs at the gym and runs from home.</div>'}</div>
     </div>
 
     <div class="card full"><div class="chead"><div class="lbl">8 weeks</div><div class="hint">older → newer</div></div>
@@ -84,26 +84,34 @@ function saveGym(ds,didIt){
   put('days',ds,{gym:didIt,muscles:ms,split:didIt?ms.map(m=>MN[m]).join(' + '):''});
   closeSheet();render();toast(didIt?'Gym logged':'Removed');
 }
+// Treadmill: km, minutes, incline, level, pace worked out. Outdoor: km, time, steps.
+let RMODE='tread';
 function logRun(ds,id){
-  const r=id?one('runs',id):{date:ds,place:'Treadmill (gym)',type:'Easy'};
+  const r=id?one('runs',id):{date:ds};
+  if(id)RMODE=/tread/i.test(r.place||'')?'tread':'out';
+  const tr=RMODE==='tread';
   sheet(sheetHead(id?'Edit run':'Log a run','g')+`
-   <div class="f2"><div><div class="fl">Date</div><input id="rD" type="date" value="${esc(r.date||ds)}"></div>
-     <div><div class="fl">Where</div><select id="rP">${['Treadmill (gym)','Outdoor (home)','Outdoor (other)'].map(p=>`<option ${r.place===p?'selected':''}>${p}</option>`).join('')}</select></div></div>
-   <div class="f3"><div><div class="fl">Km</div><input id="rK" type="number" inputmode="decimal" step="0.01" value="${esc(r.km||'')}" placeholder="5"></div>
-     <div><div class="fl">Minutes</div><input id="rM" type="number" inputmode="decimal" value="${esc(r.mins||'')}" placeholder="30"></div>
-     <div><div class="fl">Type</div><select id="rT">${['Easy','Tempo','Intervals','Long','Incline walk'].map(p=>`<option ${r.type===p?'selected':''}>${p}</option>`).join('')}</select></div></div>
-   <div class="fl">Note</div><input id="rN" value="${esc(r.note||'')}" placeholder="Felt light, shins ok">
-   <div class="hint" id="rPace" style="margin-top:8px"></div>
+   <div class="seg" style="margin-bottom:4px">${[['tread','Treadmill'],['out','Outdoor']].map(([k,l])=>`<button class="pill ${RMODE===k?'on':''}" style="min-height:40px;padding:8px 16px;font-size:13px" onclick="RMODE='${k}';logRun('${esc(ds)}','${id||''}')">${l}</button>`).join('')}</div>
+   <div class="fl">Date</div><input id="rD" type="date" value="${esc(r.date||ds)}">
+   <div class="f2"><div><div class="fl">Km</div><input id="rK" type="number" inputmode="decimal" step="0.01" value="${esc(r.km||'')}" placeholder="5"></div>
+     <div><div class="fl">${tr?'Minutes':'Time (minutes)'}</div><input id="rM" type="number" inputmode="decimal" value="${esc(r.mins||'')}" placeholder="30"></div></div>
+   ${tr?`<div class="f2"><div><div class="fl">Incline %</div><input id="rI" type="number" inputmode="decimal" step="0.5" value="${esc(r.incline||'')}" placeholder="2"></div>
+     <div><div class="fl">Level</div><input id="rL" type="number" inputmode="decimal" step="0.1" value="${esc(r.level||'')}" placeholder="8"></div></div>`
+     :`<div class="fl">Steps</div><input id="rS" type="number" inputmode="numeric" value="${esc(r.steps||'')}" placeholder="6500">`}
+   <div class="big sm" id="rPace" style="margin-top:14px;color:var(--green)"></div>
    <div class="row" style="gap:8px;margin-top:14px"><button class="btn" style="flex:1;background:var(--green);color:#03130a;border:0;font-weight:700" onclick="saveRun('${id||''}')">Save run</button>
    ${id?`<button class="btn" onclick="confirmDel('runs','${id}','Delete this run?')">Delete</button>`:''}</div>`,()=>{
      const up=()=>{$('#rPace').textContent='Pace '+fmtPace(runPace({km:+$('#rK').value,mins:+$('#rM').value}))};$('#rK').oninput=up;$('#rM').oninput=up;up()});
 }
 function saveRun(id){
-  const km=+$('#rK').value||0, mins=+$('#rM').value||0, date=$('#rD').value||today();
+  const km=+$('#rK').value||0, mins=+$('#rM').value||0, date=$('#rD').value||today(), tr=RMODE==='tread';
   if(!km){toast('Add the distance');return}
-  put('runs',id||uid(),{date,km,mins,place:$('#rP').value,type:$('#rT').value,note:$('#rN').value.trim()});
+  const rec={date,km,mins,place:tr?'Treadmill':'Outdoor'};
+  if(tr){rec.incline=+$('#rI').value||0;rec.level=+$('#rL').value||0;rec.steps=null}else{rec.steps=+$('#rS').value||0;rec.incline=null;rec.level=null}
+  put('runs',id||uid(),rec);
   closeSheet();render();toast('Run logged');
 }
+const runInfo=r=>[r.incline?r.incline+'% incline':'',r.level?'level '+r.level:'',r.steps?(+r.steps).toLocaleString('en-IN')+' steps':''].filter(Boolean).join(' · ');
 function logBody(){
   const bl=bodyLog(),l=bl[bl.length-1]||{};
   sheet(sheetHead('Measurements','o')+`
@@ -136,7 +144,6 @@ function vExams(){
   const st=all('study').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const l8=[];for(let w=7;w>=0;w--){const s=addDays(ws,-7*w),e=addDays(s,6);l8.push([s,sum(st.filter(r=>r.date>=s&&r.date<=e).map(r=>r.mins))/60])}
   const byEx=k=>st.filter(r=>r.exam===k);
-  const acc=k=>{const r=byEx(k).filter(x=>x.q);const q=sum(r.map(x=>x.q)),c=sum(r.map(x=>x.correct));return q?Math.round(c/q*100):null};
   const mocks=all('cet').filter(x=>x.type==='mock').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const days30=lastN(30).filter(didStudy).length;
   // syllabus in Notion order, filtered to the chosen exam
@@ -148,10 +155,10 @@ function vExams(){
   return `
   <div class="between" style="margin:6px 2px 14px"><h1>Exams 2027</h1><div class="row" style="gap:6px"><button class="btn sm gold" onclick="logStudy('${t}')">+ Log study</button><button class="btn sm" onclick="addMock()">+ Mock</button></div></div>
   <div class="grid">
-    <div class="full ex3">${Object.entries(EXAMS).map(([k,x])=>{const d=ed[k],left=d?daysBetween(t,d):null,a=acc(k);
+    <div class="full ex3">${Object.entries(EXAMS).map(([k,x])=>{const d=ed[k],left=d?daysBetween(t,d):null;
       return `<div class="card ${d&&left>=0?'glow':''}" style="cursor:pointer" onclick="EXF='${k}';render()"><div class="chead"><div class="lbl" style="color:${x.c}">${x.name}</div><button class="btn sm gh" onclick="event.stopPropagation();setExamDates()">${d?short(d)+' '+d.slice(0,4):'Set date'}</button></div>
       ${d&&left>=0?`<div class="row" style="align-items:baseline"><div class="big" style="color:${x.c}">${left}</div><div class="unit">days left</div></div>`:`<div class="sub">Date not set yet.</div>`}
-      <div class="row" style="gap:14px;margin-top:10px"><div><div class="hint">Logged</div><div style="font-family:var(--mono)">${fmtMin(sum(byEx(k).map(r=>r.mins)))}</div></div><div><div class="hint">Questions</div><div style="font-family:var(--mono)">${sum(byEx(k).map(r=>r.q))}</div></div><div><div class="hint">Accuracy</div><div style="font-family:var(--mono)">${a==null?'–':a+'%'}</div></div></div></div>`}).join('')}</div>
+      <div class="row" style="gap:14px;margin-top:10px"><div><div class="hint">Logged</div><div style="font-family:var(--mono)">${fmtMin(sum(byEx(k).map(r=>r.mins)))}</div></div><div><div class="hint">Sessions</div><div style="font-family:var(--mono)">${byEx(k).length}</div></div><div><div class="hint">This week</div><div style="font-family:var(--mono)">${fmtMin(sum(byEx(k).filter(r=>r.date>=ws).map(r=>r.mins)))}</div></div></div></div>`}).join('')}</div>
 
     <div class="card full" id="syl"><div class="chead"><div class="lbl">Syllabus</div><div class="pill g">${dn} of ${tot} done</div></div>
       <div class="seg" style="margin-bottom:10px">${[['all','All'],...Object.entries(EXAMS).map(([k,x])=>[k,x.name.replace('MBA ','')])].map(([k,l])=>`<button class="pill ${EXF===k?'on':''}" onclick="EXF='${k}';render()">${l}</button>`).join('')}</div>
@@ -173,7 +180,7 @@ function vExams(){
     <div class="card full"><div class="chead"><div class="lbl">Study hours · 8 weeks</div><div class="pill">${days30} of 30 days studied</div></div>
       ${bars(l8.map(x=>+x[1].toFixed(1)),l8.map(x=>wkLbl(x[0])),'var(--gold)',0,v=>v+' h')}
       <div class="hint" style="margin-top:8px">Log any day: pick the date in the form, so a session from last Tuesday still counts.</div>
-      <div style="margin-top:10px">${st.slice(0,6).map(s=>`<div class="item"><div class="pill">${short(s.date)}</div><div class="t">${esc((EXAMS[s.exam]||{}).name||'')} · ${esc(s.section||'')}${s.topic?' <span class="hint">· '+esc(s.topic)+'</span>':''}</div><div class="hint">${fmtMin(s.mins||0)}${s.q?' · '+(s.correct||0)+'/'+s.q:''}</div><button class="x" onclick="logStudy('${s.date}','${s.id}')">✎</button></div>`).join('')||'<div class="sub">No sessions yet.</div>'}</div>
+      <div style="margin-top:10px">${st.slice(0,6).map(s=>`<div class="item"><div class="pill">${short(s.date)}</div><div class="t">${esc((EXAMS[s.exam]||{}).name||'')} · ${esc(s.section||'')}${s.topic?' <span class="hint">· '+esc(s.topic)+'</span>':''}</div><div class="hint">${fmtMin(s.mins||0)}</div><button class="x" onclick="logStudy('${s.date}','${s.id}')">✎</button></div>`).join('')||'<div class="sub">No sessions yet.</div>'}</div>
     </div>
 
     <div class="card full"><div class="chead"><div class="lbl">Mocks</div><div class="pill">${mocks.length} logged</div></div>
@@ -199,18 +206,15 @@ function logStudy(ds,id){
      <div><div class="fl">Exam</div><select id="sE" onchange="fillSec()">${Object.entries(EXAMS).map(([k,x])=>`<option value="${k}" ${r.exam===k?'selected':''}>${x.name}</option>`).join('')}</select></div></div>
    <div class="f2"><div><div class="fl">Section</div><select id="sS"></select></div>
      <div><div class="fl">Topic</div><input id="sT" list="topList" value="${esc(r.topic||'')}" placeholder="Percentages"><datalist id="topList">${tops.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div></div>
-   <div class="f3"><div><div class="fl">Minutes</div><input id="sM" type="number" inputmode="numeric" value="${esc(r.mins||'')}" placeholder="60"></div>
-     <div><div class="fl">Questions</div><input id="sQ" type="number" inputmode="numeric" value="${esc(r.q||'')}" placeholder="30"></div>
-     <div><div class="fl">Correct</div><input id="sC" type="number" inputmode="numeric" value="${esc(r.correct||'')}" placeholder="24"></div></div>
-   <div class="fl">Note</div><input id="sN" value="${esc(r.note||'')}" placeholder="What tripped you up">
+   <div class="fl">Minutes</div><input id="sM" type="number" inputmode="numeric" value="${esc(r.mins||'')}" placeholder="60">
    <div class="row" style="gap:8px;margin-top:14px"><button class="btn gold" style="flex:1" onclick="saveStudy('${id||''}')">Save</button>
    ${id?`<button class="btn" onclick="confirmDel('study','${id}','Delete this session?')">Delete</button>`:''}</div>`,()=>{fillSec(r.section)});
 }
 function fillSec(v){const k=$('#sE').value;$('#sS').innerHTML=EXSEC[k].map(s=>`<option ${s===v?'selected':''}>${s}</option>`).join('')}
 function saveStudy(id){
-  const mins=+$('#sM').value||0,q=+$('#sQ').value||0;
-  if(!mins&&!q){toast('Add minutes or questions');return}
-  put('study',id||uid(),{date:$('#sD').value||today(),exam:$('#sE').value,section:$('#sS').value,topic:$('#sT').value.trim(),mins,q,correct:Math.min(q,+$('#sC').value||0),note:$('#sN').value.trim()});
+  const mins=+$('#sM').value||0;
+  if(!mins){toast('Add the minutes');return}
+  put('study',id||uid(),{date:$('#sD').value||today(),exam:$('#sE').value,section:$('#sS').value,topic:$('#sT').value.trim(),mins});
   closeSheet();render();toast('Study logged');
 }
 function setExamDates(){

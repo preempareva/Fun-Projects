@@ -171,8 +171,8 @@ function vCalendar(){
       <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
         <div class="lbl m" style="margin-bottom:6px">Logged</div>
         ${sd.gym?`<div class="item"><span class="pill o">Gym</span><div class="t">${esc(musclesOf(sd).map(m=>MN[m]).join(' + ')||sd.split||'Session')}${sd.mins?' · '+sd.mins+' min':''}</div><button class="x" onclick="logGym('${CALSEL}')">✎</button></div>`:''}
-        ${sr.map(r=>`<div class="item"><span class="pill g">Run</span><div class="t">${r.km} km · ${r.mins} min · ${esc(r.place||'')} <span class="hint">${fmtPace(runPace(r))}</span></div><button class="x" onclick="logRun('${CALSEL}','${r.id}')">✎</button></div>`).join('')}
-        ${ss.map(s=>`<div class="item"><span class="pill on">${esc((EXAMS[s.exam]||{}).name||'Study')}</span><div class="t">${esc(s.section||'')}${s.topic?' · '+esc(s.topic):''} · ${fmtMin(s.mins||0)}${s.q?' · '+s.q+' q':''}</div><button class="x" onclick="logStudy('${CALSEL}','${s.id}')">✎</button></div>`).join('')}
+        ${sr.map(r=>`<div class="item"><span class="pill g">Run</span><div class="t">${r.km} km · ${r.mins} min · ${esc(r.place||'')}${runInfo(r)?' · '+esc(runInfo(r)):''} <span class="hint">${fmtPace(runPace(r))}</span></div><button class="x" onclick="logRun('${CALSEL}','${r.id}')">✎</button></div>`).join('')}
+        ${ss.map(s=>`<div class="item"><span class="pill on">${esc((EXAMS[s.exam]||{}).name||'Study')}</span><div class="t">${esc(s.section||'')}${s.topic?' · '+esc(s.topic):''} · ${fmtMin(s.mins||0)}</div><button class="x" onclick="logStudy('${CALSEL}','${s.id}')">✎</button></div>`).join('')}
         ${!sd.gym&&!sr.length&&!ss.length?'<div class="sub">Nothing logged for this day.</div>':''}
         <div class="f3" style="margin-top:10px"><button class="btn sm" onclick="logGym('${CALSEL}')">Gym</button><button class="btn sm" onclick="logRun('${CALSEL}')">Run</button><button class="btn sm" onclick="logStudy('${CALSEL}')">Study</button></div>
       </div>

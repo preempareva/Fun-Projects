@@ -64,7 +64,7 @@ try {
   await ev(`(()=>{const t=today();
     put('events','qa1',{title:'Standup',date:addDays(t,-7),time:'13:00',cat:'Work',repeat:'weekly'});
     put('runs','qa1',{date:t,km:5,mins:28,place:'Treadmill (gym)'});
-    put('study','qa1',{date:addDays(t,-1),exam:'gmat',section:'Quant',mins:60,q:20,correct:15});
+    put('study','qa1',{date:addDays(t,-1),exam:'gmat',section:'Quant',mins:60});
     put('body','b_qa',{date:t,kg:72,waist:84});
     logGym(t);togM('abs');togM('chest');saveGym(t,true);render()})()`);
 
@@ -114,6 +114,16 @@ try {
   const gc = await ev(`['2027-01-04','2027-01-11','2027-01-18','2027-01-25','2027-02-01','2027-02-15'].map(d=>eventsOn(d).some(e=>e.title==='Gym closed')?1:0).join('')`);
   console.log(`${gc === '101011' ? 'PASS' : 'FAIL'} gym closed on 1st and 3rd Mondays: ${gc}`);
   if (gc !== '101011') fails.push('gym closed');
+  // run form: treadmill asks km, minutes, incline, level; outdoor asks km, time, steps. Study asks minutes only.
+  const rf = await ev(`(()=>{const ids=()=>[...document.querySelectorAll('#sheetIn input')].map(i=>i.id).join(',');
+    RMODE='tread';logRun(today());const tr=ids();$('#rK').value=3;$('#rM').value=20;$('#rI').value=4;$('#rL').value=7;saveRun('');
+    RMODE='out';logRun(today());const out=ids();$('#rK').value=2;$('#rM').value=25;$('#rS').value=3100;saveRun('');
+    const rs=all('runs').filter(r=>r.date===today());const t=rs.find(r=>r.incline===4),o=rs.find(r=>r.steps===3100);
+    [t,o].forEach(r=>r&&drop('runs',r.id));logStudy(today());const st=ids();closeSheet();render();
+    return {tr,out,st,ok:!!(t&&t.level===7&&o&&o.place==='Outdoor')}})()`);
+  const rfOk = rf.tr === 'rD,rK,rM,rI,rL' && rf.out === 'rD,rK,rM,rS' && rf.st === 'sD,sT,sM' && rf.ok;
+  console.log(`${rfOk ? 'PASS' : 'FAIL'} run and study forms: treadmill [${rf.tr}], outdoor [${rf.out}], study [${rf.st}], saved ${rf.ok}`);
+  if (!rfOk) fails.push('run/study forms');
   // Import data merges a backup back in
   const im = await ev(`(async()=>{await importJSON(new File([JSON.stringify({bucket:{bk_qa:{artist:'QA band',seen:false,u:Date.now()+1}}})],'all.json'));const r=one('bucket','bk_qa');drop('bucket','bk_qa');return r?r.artist:''})()`);
   console.log(`${im === 'QA band' ? 'PASS' : 'FAIL'} import data: ${im || 'nothing'}`);

@@ -146,7 +146,7 @@ function openDay(ds){
   sheet(sheetHead(esc(nice(ds)))+`
    ${ev.length?ev.map(agRow).join(''):''}
    ${d.gym?`<div class="item"><span class="pill o">Gym</span><div class="t">${esc(musclesOf(d).map(m=>MN[m]).join(' + ')||d.split||'Session')}</div></div>`:''}
-   ${rs.map(r=>`<div class="item"><span class="pill g">Run</span><div class="t">${r.km} km · ${fmtMin(r.mins)} · ${esc(r.place||'')}</div></div>`).join('')}
+   ${rs.map(r=>`<div class="item"><span class="pill g">Run</span><div class="t">${r.km} km · ${fmtMin(r.mins)} · ${esc(r.place||'')}${runInfo(r)?' · '+esc(runInfo(r)):''}</div></div>`).join('')}
    ${ss.map(s=>`<div class="item"><span class="pill on">${esc((EXAMS[s.exam]||{}).name||'')}</span><div class="t">${esc(s.section||'')} · ${fmtMin(s.mins||0)}</div></div>`).join('')}
    <div class="item"><button class="tick ${d.read?'on':''}" onclick="put('days','${ds}',{read:${!d.read}});openDay('${ds}');render()"></button><div class="t">Read</div></div>
    <div class="item"><button class="tick ${d.noscroll?'on':''}" onclick="put('days','${ds}',{noscroll:${!d.noscroll}});openDay('${ds}');render()"></button><div class="t">No doom-scroll</div></div>
