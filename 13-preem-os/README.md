@@ -1,17 +1,17 @@
 # Preem OS
 
-A phone-first personal dashboard. It covers the day (calendar and habits), training (muscles trained, body measurements, runs), exam prep for MBA CET and GMAT, projects, and music. It is plain HTML, CSS and JavaScript, with no build step and no dependencies.
+A phone-first personal dashboard. It covers the day (calendar and habits), training (muscles trained, body measurements, runs), exam prep for CAT, MBA CET and GMAT, projects, and music. It is plain HTML, CSS and JavaScript, with no build step and no dependencies.
 
 ## Tabs
 
 | Tab | What it does |
 |---|---|
-| Home | One-tap logging for gym, runs and study, with the muscle you have gone longest without training. Also a countdown to the body goal, agenda, habits, the week at a glance, a playlist for the moment and open tasks. |
-| Calendar | Month grid. Events are coloured by type (work, gym, study, personal, gig) and can repeat daily or weekly, with an end date and skipped days. Each day shows dots for gym, run and study, and opens a day view. Gigs, exam dates and the goal date appear on their own. |
-| Gym | No fixed split: train when you feel like it and log only the muscles (chest, back, triceps, biceps, legs, shoulders, abs). Shows sessions per muscle this week and over 4 weeks, days since each muscle was trained, abs sessions against 3 a week, and weight, waist and body-fat logging toward a target date. The running log takes treadmill or outdoor runs, km, time, pace and type, with weekly km and best pace. |
-| Exams | Study sessions can be logged for any date, with exam, section, topic, minutes, questions and correct answers. Shows accuracy and an 8-week hours chart. Syllabus coverage for each topic is tagged CET, GMAT or both. Mock scores: CET out of 150, GMAT out of 805. Exam-date countdowns. |
+| Home | One-tap logging for gym, runs and study, with the muscle you have gone longest without training. The header says whether today is an office day, a holiday, leave or the weekend; on the 1st and 3rd Monday the training card says the gym is closed. Also a countdown to the body goal, agenda, habits, the week at a glance, a playlist for the moment and open tasks. |
+| Calendar | Month grid, Sunday to Saturday. Events are coloured by type (work, gym, study, personal, gig, leave, holiday) and can repeat daily or weekly, with an end date and skipped days. Mon–Fri are office days (a purple line on top of the cell) unless they are holidays (green) or leave (pink). **+ Leave** takes a date range and skips weekends; the year's leave days are counted. Each day shows dots for gym, run and study, and opens a day view. Gigs, exam dates, holidays, the goal date and "Gym closed" on the 1st and 3rd Monday appear on their own. |
+| Gym | The gym is shut on the 1st and 3rd Monday of the month: a banner shows on those days and a line gives the next one. No fixed split: train when you feel like it and log only the muscles (chest, back, triceps, biceps, legs, shoulders, abs). Shows sessions per muscle this week and over 4 weeks, days since each muscle was trained, abs sessions against 3 a week, and weight, waist and body-fat logging toward a target date. The running log takes treadmill or outdoor runs, km, time, pace and type, with weekly km and best pace. |
+| Exams | CAT, MBA CET and GMAT, each with a date countdown, hours logged, questions and accuracy. The syllabus lists all 104 topics from the Notion page "CAT and GMAT" in its order, as collapsible headings with a tick box and a note per topic. Picking an exam shows only its topics and its pattern (CAT and GMAT from Notion; CET written separately, as Notion has none). Study sessions can be logged for any date. Mock scores: CAT out of ~204, CET out of 200, GMAT out of 805. |
 | Build | Projects by type (work, side, past, extracurricular) and status, each with its own tasks. Also loose tasks and what was done this week. |
-| Music | Yearly listening stats, playlists grouped by moment, artist playlists and gig tracking. |
+| Music | Yearly listening stats, playlists grouped by moment, artist playlists, gig tracking and a concert ticklist: artists still to see, artists seen with how many times and which shows. |
 
 ## Run it
 
@@ -25,9 +25,9 @@ Any static server works, for example `python -m http.server`. Opening `index.htm
 
 ## Your data
 
-- `js/data.js` holds personal facts: your name and role, the goal date, Notion links, listening stats, playlists and the projects to load on first run. Git ignores it, so it never reaches the repo.
+- `js/data.js` holds personal facts: your name and role, the goal date, Notion links, listening stats, playlists, the concert ticklist (`BUCKET`), office holidays (`HOLIDAYS`) and the projects to load on first run. Projects and the ticklist are loaded once with fixed ids, so ticks made in the app are never overwritten. Git ignores it, so it never reaches the repo.
 - `js/data.example.js` is the public sample. It is used only when `js/data.js` is missing, which is how a fresh clone runs.
-- Everything you log (days, runs, study sessions, body measurements, events, tasks, projects, gigs) is stored in the browser's `localStorage` under keys that start with `preemos:`. **Settings → Export data** saves it all as JSON.
+- Everything you log (days, runs, study sessions, syllabus ticks, body measurements, events and leave, tasks, projects, gigs, the concert ticklist) is stored in the browser's `localStorage` under keys that start with `preemos:`. **Settings → Export data** saves it all as JSON.
 - When the page runs as a Claude artifact with the `db` capability, it also mirrors every record to that store. Data then follows you across devices: the newest write wins for each record.
 
 ## Layout
@@ -55,11 +55,12 @@ This opens the app in headless Edge or Chrome (set `BROWSER` to point at another
 - with your `js/data.js` on a desktop viewport;
 - with the sample data on a 390 px phone viewport.
 
-Each run draws every tab and opens every form. It fails on any script error, a tab that does not draw, a form that does not open, or a page wider than the screen. It also checks that the gym log is muscles only and that calendar weeks start on Sunday.
+Each run draws every tab and opens every form. It fails on any script error, a tab that does not draw, a form that does not open, or a page wider than the screen. It also checks that the gym log is muscles only, calendar weeks start on Sunday, the syllabus follows Notion order and filters by exam, ticks save, the concert ticklist loads, office, leave and weekend days are told apart, and the gym shows closed on the 1st and 3rd Monday only.
 
 `npm run shots` also saves screenshots of every tab to `shots/`.
 
 ## Notes
 
-- Exam patterns shown on the Exams tab are planning notes. Check the official CET and GMAT sites before the exam.
+- Exam patterns shown on the Exams tab are planning notes. Check the official CAT, CET and GMAT sites before the exam.
+- Syllabus ticks are stored per section, heading and topic, so a topic that appears twice (Assumption, Inference) is ticked separately in RC and CR.
 - Apple Music has no API the page can call, so listening stats are typed into `js/data.js` from the yearly Replay.
