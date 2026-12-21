@@ -110,6 +110,10 @@ try {
   const wdOk = wd.before === 'office' && wd.after === 'leave' && wd.sat === 'weekend';
   console.log(`${wdOk ? 'PASS' : 'FAIL'} office days: weekday ${wd.before}, with leave ${wd.after}, Saturday ${wd.sat}`);
   if (!wdOk) fails.push('office days');
+  // gym shut on the 1st and 3rd Monday: Jan 2027 Mondays are 4, 11, 18, 25
+  const gc = await ev(`['2027-01-04','2027-01-11','2027-01-18','2027-01-25','2027-02-01','2027-02-15'].map(d=>eventsOn(d).some(e=>e.title==='Gym closed')?1:0).join('')`);
+  console.log(`${gc === '101011' ? 'PASS' : 'FAIL'} gym closed on 1st and 3rd Mondays: ${gc}`);
+  if (gc !== '101011') fails.push('gym closed');
   if (errs.length) { fails.push('script errors'); console.log('script errors:\n' + errs.join('\n')); }
   console.log(fails.length ? `\n${fails.length} failed: ${fails.join(', ')}` : '\nall passed');
   code = fails.length ? 1 : 0;

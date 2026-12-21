@@ -133,6 +133,8 @@ const EXSEC={cat:['VARC','DILR','QA','Mixed'],cet:['Logical reasoning','Abstract
 const CATS={Work:'#7C7CF5',Gym:'#FB923C',Study:'#E3B341',Personal:'#4ADE80',Gig:'#5CD7E0',Exam:'#F87171',Leave:'#F472B6',Holiday:'#A3E635'};
 // Office: Mon-Fri, except holidays (js/data.js or a Holiday event) and leave (a Leave event).
 const HOL=Object.fromEntries(HOLIDAYS);
+// The gym is shut on the first and third Monday of every month. Returns 'First' / 'Third' or ''.
+const gymClosed=ds=>{if(dObj(ds).getDay()!==1)return '';const n=+ds.slice(8);return n<=7?'First':n>=15&&n<=21?'Third':''};
 function workDay(ds){
   const wd=dObj(ds).getDay(), ev=eventsOn(ds);
   const hol=HOL[ds]||(ev.find(e=>e.cat==='Holiday')||{}).title;
@@ -153,6 +155,7 @@ function eventsOn(ds){
     else if(e.repeat==='weekly'&&e.date<ds&&(!e.until||ds<=e.until)&&dObj(e.date).getDay()===dObj(ds).getDay()&&!(e.skip||[]).includes(ds))out.push({...e,rec:true});
     else if(e.repeat==='daily'&&e.date<ds&&(!e.until||ds<=e.until)&&!(e.skip||[]).includes(ds))out.push({...e,rec:true});
   });
+  if(gymClosed(ds))out.push({id:'gymshut_'+ds,title:'Gym closed',cat:'Gym',auto:true,note:gymClosed(ds)+' Monday'});
   if(HOL[ds])out.push({id:'hol_'+ds,title:HOL[ds],cat:'Holiday',auto:true});
   all('concerts').forEach(c=>{if(c.date===ds)out.push({id:'gig_'+c.id,title:c.artist+(c.venue?' · '+c.venue:''),cat:'Gig',auto:true})});
   const ed=examDates();Object.entries(EXAMS).forEach(([k,x])=>{if(ed[k]===ds)out.push({id:'ex_'+k,title:x.name+' exam',cat:'Exam',auto:true})});

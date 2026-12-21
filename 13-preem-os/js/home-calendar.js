@@ -29,6 +29,7 @@ function vHome(){
   const doneN=habits.filter(x=>x[2]).length;
   const activeProj=all('projects').filter(p=>p.status==='Active');
   const tg=d.gym?`<b>${esc(musclesOf(d).map(m=>MN[m]).join(' + ')||d.split||'Session')}</b> done${d.mins?' · '+d.mins+' min':''}. Nice.`
+    :gymClosed(t)?`<b>Gym closed today</b> (${gymClosed(t).toLowerCase()} Monday). A run or a home abs circuit still counts.`
     :`Not logged yet.${gap?` Longest gap: <b>${MN[gap[0]]}</b> (${gap[1]==null?'never trained':gap[1]+' days'}).`:''}`;
 
   return `
