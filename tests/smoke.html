@@ -164,7 +164,7 @@ async function run() {
       ok.push(/Georgia/.test(fams) && /Consolas/.test(fams) && /Georgia/.test(ff) && !!$(w, 'btn-replace')); out.push(`notch fonts ${fams}, applied ${ff.split(',')[0]}, replace button ${!!$(w, 'btn-replace')}`);
       w = await frame('../11-lyric-lab/'); await sleep(200);
       ok.push($(w, 'btn-rewrite').textContent.trim() === 'Rewrite it'); out.push(`lyric "${$(w, 'btn-rewrite').textContent.trim()}"`);
-      w = await frame('../12-reel-idea-lab/#results'); await sleep(400);
+      w = await frame('../12-reel-lab/#results'); await sleep(400);
       const disc = w.document.getElementById('view').textContent; ok.push(/not a prediction/.test(disc)); out.push('reel honest score note ' + /not a prediction/.test(disc));
       w = await frame('../10-footed/'); await sleep(200);
       const gate = (w.document.querySelector('.gate') || {}).textContent || ''; ok.push(gate === 'Verified billionaires only'); out.push(`footed gate "${gate}"`);
@@ -274,7 +274,7 @@ async function run() {
     async reel() {
       // Reel Lab editor: own photos in, make the reel, play, change the look from words
       localStorage.removeItem('reellab.v2');
-      const w = await frame('../12-reel-idea-lab/#create'); await sleep(400); w.__autoConfirm = true;
+      const w = await frame('../12-reel-lab/#create'); await sleep(400); w.__autoConfirm = true;
       click(w.document.querySelector('[data-t="broll"]')); await sleep(600);
       const files = []; for (const [n, c] of [['a.png', '#ff0000'], ['b.png', '#00aa44'], ['c.png', '#2244ff'], ['d.png', '#ffaa00']]) files.push(await canvasFile(w, n, c));
       const drop = w.document.querySelector('#e-drop'); const dt = new w.DataTransfer(); files.forEach(f => dt.items.add(f));
@@ -292,7 +292,7 @@ async function run() {
     async reelpro() {
       // sample creator, versions for trial reels, carousel from sample photos, calendar
       localStorage.removeItem('reellab.v2');
-      const w = await frame('../12-reel-idea-lab/?demo=1'); await sleep(1200); w.__autoConfirm = true;
+      const w = await frame('../12-reel-lab/?demo=1'); await sleep(1200); w.__autoConfirm = true;
       const posts = w.Store.state.posts.length, hooks = w.Store.state.hooks.length, pct = $(w, 'brain-pct').textContent;
       w.location.hash = 'editor'; await sleep(600);
       click($(w, 'e-sample')); await sleep(3000); click($(w, 'e-make')); await sleep(1500);

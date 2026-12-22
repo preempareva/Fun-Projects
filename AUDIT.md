@@ -9,7 +9,7 @@ Each app was opened in headless Edge at 1280x860 and the code was read. This fil
 | Plain look: flat panels, no icons, weak hierarchy, and no visible focus ring for keyboard users | Refresh `shared/base.css`: type scale, elevation, `:focus-visible` rings, input and select styling, scrollbars, `prefers-reduced-motion` |
 | No way back to the app list from an app | Shared header link to all apps |
 | `window.confirm` / `alert` dialogs look like the browser's own | Add `FP.confirm` (styled dialog) and `FP.toast` with an Undo action |
-| Several apps open on an empty screen, so a visitor sees nothing until they bring their own data | One-click sample data in Media Sorter (demo), Closetly, Project Planner and Reel Idea Lab |
+| Several apps open on an empty screen, so a visitor sees nothing until they bring their own data | One-click sample data in Media Sorter (demo), Closetly, Project Planner and Reel Lab |
 | The landing page is a plain list of text cards | Landing page with icons, accent colours, search and keyboard navigation |
 
 ## Per app
@@ -27,7 +27,7 @@ Each app was opened in headless Edge at 1280x860 and the code was read. This fil
 | Project Planner | Empty first screen; Gantt has no today line or dependency arrows | Sample project, dependency arrows, today line, milestones, and `.ics` and Markdown export |
 | Footed | Swipe cards have no motion; few personas | Swipe physics with fly-off animation, more personas, stats |
 | Lyric Lab | No help with music or rhymes beyond the lyric text | Chord progression per genre and vibe, rhyme finder, tap tempo |
-| Reel Idea Lab | BPM has to be typed in | Tap tempo, BPM detection from an audio file, hook and hashtag packs |
+| Reel Lab | BPM has to be typed in | Tap tempo, BPM detection from an audio file, hook and hashtag packs |
 
 ## Result
 
@@ -36,5 +36,5 @@ Every upgrade above has shipped, one commit per app. Each app also opens with sa
 - Puff Tracker: the "goals" are milestone badges, with money saved counted from the second week on.
 - Freebuy: the daily bonus is the daily claim that was already there (100 coins, plus 25 for each day of the streak, up to 400). No second bonus was added.
 - Lyric Lab: the rhyme finder uses a built-in list of 395 words, so rarer words may not find a rhyme.
-- Reel Idea Lab: the song tempo is found in two passes, a coarse one and then a finer one. On click tracks it gives the exact BPM; on real songs it may land on half or double the tempo, so Tap is still offered.
-- Not in the automated tests: video analysis in Reel Idea Lab, playback of the song in the preview, and the voice of Tripper's spoken turn prompts (only their distance rounding is unit-tested).
+- Reel Lab: the song tempo is found in two passes, a coarse one and then a finer one. On click tracks it gives the exact BPM; on real songs it may land on half or double the tempo, so Tap is still offered.
+- Not in the automated tests: video analysis in Reel Lab, playback of the song in the preview, and the voice of Tripper's spoken turn prompts (only their distance rounding is unit-tested).

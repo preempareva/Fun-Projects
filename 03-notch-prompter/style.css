@@ -37,5 +37,14 @@ body { padding-top: calc(var(--np-h) + 24px); }
 .sections { display: flex; flex-wrap: wrap; gap: .35rem; }
 .sections button { padding: .3em .75em; font-size: .82rem; border-radius: 99px; }
 .sections button.on { border-color: var(--accent); color: var(--accent); }
+/* meeting helper: the answer covers the script inside the notch until clicked or Esc */
+.n-answer { position: absolute; inset: 0; background: rgba(0,0,0,.94); padding: 10px 20px 8px; overflow-y: auto; cursor: pointer; z-index: 3; }
+.n-answer .n-q { font-size: 12px; color: rgba(163,230,53,.85); margin-bottom: .35em; }
+.n-answer .n-a { white-space: pre-wrap; font-size: calc(var(--np-font) * .72); line-height: 1.35; font-weight: 600; }
+.meet { grid-column: 1 / -1; }
+.m-heard { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: .5rem .7rem; min-height: 3.2em; font-size: .9rem; }
+.m-heard .q { color: var(--accent); }
+.m-item { border-top: 1px solid var(--line); padding: .5rem 0; }
+.m-item pre { white-space: pre-wrap; font-family: inherit; margin: .3rem 0; }
 body.pip-mode { padding: 0; background: #000; }
 body.pip-mode .notch { width: 100vw; height: 100vh; border-radius: 0; }

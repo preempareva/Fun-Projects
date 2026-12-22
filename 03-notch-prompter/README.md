@@ -16,6 +16,8 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Script marks (web app): `# Section` headings with a jump list, `[pause]` cues that hold the scroll 1.5 s, `*emphasis*` | BUILT+TESTED (smoke) |
 | 3-2-1 countdown, elapsed time, target length with ahead / behind pace, "Fit speed to target", progress bar | BUILT+TESTED (smoke) |
 | Presentation clicker keys: PageDown / PageUp (or arrows) jump a paragraph, B / `.` pause | BUILT (keys checked in code; try your clicker, they usually send these keys) |
+| **Meeting helper** (web): hears the call, spots questions, shows a short answer in the notch from your notes; type a question or press A; Esc goes back to the script | BUILT+TESTED (walkthrough with a fake Ollama and a fake Claude; real speech needs a real mic) |
+| **Ask AI** (desktop, Ctrl+Alt+A): type the question, a local Ollama model answers in the notch, still hidden from capture | BUILT+TESTED (against a fake Ollama server; the answer drawn in the window) |
 | Desktop app hidden from screen capture | BUILT (startup confirms the Windows setting; not yet checked in a real Zoom/Teams/Meet share, see TESTING.md) |
 | Desktop global hotkeys, with a fallback when a key is taken | BUILT (the fallback was seen working once on one PC) |
 
@@ -31,6 +33,11 @@ Tags are explained in [the root README](../README.md#status-tags).
   - Can make it shorter or more conversational.
   - Uses AI when it is set up. Otherwise it uses offline rules.
 - A words-per-minute meter, the pop-out window, and keyboard shortcuts (Space plays or pauses, the arrow keys change speed).
+
+- **Meeting helper**: write a few lines about yourself and the meeting, press **Start listening**, and when someone asks a question the answer appears in the notch: 2 to 4 short points in your words, from your notes. It answers on its own when "Answer questions automatically" is on; otherwise press **A** (or **Answer what was just said**). You can also type the question. Click the answer or press **Esc** to get the script back.
+  - AI: Ollama on your computer (a small model such as llama3.2 keeps answers quick; how quick depends on the laptop), or your Claude when the page is open inside Claude. With no AI it shows the lines of your notes that match the question.
+  - What it hears: your default microphone, through the browser's speech-to-text (Chrome sends audio to Google, Edge to Microsoft). With headphones it only hears you: play the call on speakers, or set "Stereo Mix" as the microphone to hear the other side.
+  - The web page shows in screen shares. For an answer nobody else sees, use the desktop app's Ctrl+Alt+A.
 
 Serve the repo root (`serve.cmd`), then open `/03-notch-prompter/`.
 
@@ -57,6 +64,7 @@ Hotkeys (Ctrl+Alt + key, global):
 | T | click-through on or off (clicks pass to the app behind) |
 | E | edit the script |
 | V | voice-activated scrolling (needs `pip install sounddevice numpy`) |
+| A | Ask AI: type the question, Ollama answers in the notch (press again or click to go back) |
 | Q | quit |
 
 Drag the window to move it, and use the mouse wheel to nudge the text. Right-click opens the menu with Settings. The settings are saved in `%APPDATA%\NotchPrompter\config.json`.

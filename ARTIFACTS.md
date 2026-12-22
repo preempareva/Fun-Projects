@@ -49,8 +49,11 @@ For each app folder 01-tripper ... 14-pit-wall:
 
 3. Declare capabilities with declare_capabilities (the whole declaration each time):
    - Every app: {sample: {images: true}, downloads: true}
-   - 03-notch-prompter and 12-reel-idea-lab: add microphone: {}. They record voice; without the
-     capability they fall back to adding an audio file.
+   - 12-reel-lab: add microphone: {} for recording a voice-over. Without it, you add a voice
+     file instead.
+   - 03-notch-prompter: add microphone: {} and speech: {}. The voice-scrolling modes and the
+     Meeting helper's listening use them. Without them you type the question, and Ollama or
+     Claude still answers in the notch.
    - 13-preem-os: it already uses claude.use('db') for its data. Read its current declaration
      with read_declaration first, and keep db plus anything else already there.
    - 14-pit-wall uses no AI. Declare just {downloads: true}.

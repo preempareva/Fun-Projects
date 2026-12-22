@@ -1,5 +1,5 @@
 /*
- * In-browser media analysis for Reel Idea Lab. Nothing is uploaded.
+ * In-browser media analysis for Reel Lab. Nothing is uploaded.
  *  - video: grabs frames at 15%, 50% and 85% and keeps the sharpest; motion = frame difference
  *  - sharpness: variance of the Laplacian on a 256px greyscale copy
  *  - exposure, contrast, colourfulness (Hasler-Suesstrunk), dominant hue

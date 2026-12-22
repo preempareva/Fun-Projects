@@ -1,7 +1,7 @@
-// Reel Idea Lab helpers: beat detection on synthetic audio, tap tempo, hook and hashtag packs.
+// Reel Lab helpers: beat detection on synthetic audio, tap tempo, hook and hashtag packs.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const R = require('../../12-reel-idea-lab/packs.js');
+const R = require('../../12-reel-lab/packs.js');
 
 /** a click track: short decaying bursts on every beat, plus light noise, optionally louder in a middle section */
 function clicks(bpm, seconds, { sr = 22050, offset = 0, loudFrom = null, loudTo = null, noise = 0.02 } = {}) {

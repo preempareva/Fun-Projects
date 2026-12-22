@@ -171,7 +171,8 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
           <label for="e-change">What should change?</label><textarea id="e-change" placeholder="e.g. make it softer and more aesthetic, bigger title, pastel colours"></textarea>
           <div class="chips" style="margin:.5rem 0">${['Make it more aesthetic', 'Bigger, bolder title', 'Softer colours', 'Like my inspo'].map(c => `<button class="chip" data-chip="${c}">${c}</button>`).join('')}</div>
           <button class="primary" id="e-apply" style="width:100%">Edit my reel</button>
-          <button id="e-copystyle" style="width:100%;margin-top:.4rem">Copy the text style from my inspo</button>`;
+          <button id="e-copystyle" style="width:100%;margin-top:.4rem">Copy the text style from my inspo</button>
+          <button id="e-copytext" style="width:100%;margin-top:.4rem">Copy the exact text from my inspo</button>`;
         if (tab === 'clips') P.innerHTML = `<h2>Your clips</h2>
           <label class="drop" id="e-drop"><b>+ Add clips</b><br><span class="tiny">up to 20, or drop them here. Videos and photos stay in this browser.</span></label>
           <p class="tiny" id="e-read"></p>
@@ -279,6 +280,21 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
           if (AI.enabled) { msg('Reading your inspo...'); const r = await aiChange(R, 'copy the text style, text size and colour look of the screenshot', [{ mediaType: 'image/jpeg', data: shot.thumb.split(',')[1] }]); touch(); await refresh(true); return msg('Changed: ' + r.did.join(', ') + '.'); }
           const s = shot.scores || {}; R.look = s.color < 30 ? 'mono' : (shot.hue > 0.02 && shot.hue < 0.16) ? 'warm' : (shot.hue > 0.5 && shot.hue < 0.75) ? 'cool' : s.exposure > 70 ? 'soft' : 'film';
           R.textStyle = s.contrast > 60 ? 'caps' : 'lower'; touch(); await refresh(true); msg(`Matched the colours of your screenshot: ${Reel.LOOKS[R.look].name}, ${Reel.TEXT_STYLES[R.textStyle].name}. Turn on AI for a closer match.`);
+        });
+        on('#e-copytext', async () => {
+          if (!R.moments.length) return toast('Make your reel first.');
+          const shot = R.inspoShot && media[R.inspoShot];
+          const putTexts = lines => { lines = lines.map(x => String(x || '').trim()).filter(Boolean); if (!lines.length) return false; R.moments.forEach((m, i) => { m.text = i < lines.length ? lines[i] : ''; }); return true; };
+          if (shot && AI.enabled) {
+            msg('Reading the text in your inspo...');
+            const r = await App.ask(`The image is a screenshot of a reel. Write out the exact on-screen text you can read in it, word for word, split into at most ${R.moments.length} short lines in reading order. Do not invent text. Return JSON {"lines":[string]}`, () => null, { images: [{ mediaType: 'image/jpeg', data: shot.thumb.split(',')[1] }] });
+            const d = r && r.data;
+            if (d && Array.isArray(d.lines) && putTexts(d.lines)) { touch(); await refresh(true); return msg('Copied the text from your inspo onto your moments. Check it on the preview.'); }
+            return msg('Could not read text in that screenshot. Type it in "What should change?", one line per moment, and press this again.');
+          }
+          const typed = (q(root, '#e-change').value || '').split(/\n+/);
+          if (putTexts(typed)) { touch(); await refresh(true); return msg('Put your typed lines on the moments, one per moment.'); }
+          msg(shot ? 'Turn on AI to read the text from your screenshot, or type the inspo text in "What should change?", one line per moment, and press this again.' : 'Add a screenshot of your inspo (AI reads the text), or type the inspo text in "What should change?", one line per moment.');
         });
         const addClips = async files => { const st = q(root, '#e-read'); const room = 20 - R.library.length; const recs = await App.addFiles(files.slice(0, Math.max(0, room)), st); recs.forEach(x => { R.library.push(x.id); lib().push(x.id); }); touch(); await refresh(true); if (files.length > room) toast('Up to 20 clips per reel.'); };
         on('#e-drop', async e => { e.preventDefault(); addClips(await App.pickFiles({ accept: 'image/*,video/*' })); });

@@ -310,6 +310,107 @@ Thanks. Let's open it up for questions.`;
   }
   document.querySelectorAll('[data-ai]').forEach(b => b.onclick = () => assist(b.dataset.ai));
 
+  /* ---------- meeting helper: hear a question, show an answer in the notch ---------- */
+  const MKEY = 'notch-prompter.meet';
+  const meet = Object.assign({ notes: '', auto: true }, (() => { try { return JSON.parse(localStorage.getItem(MKEY)) || {}; } catch { return {}; } })());
+  const saveMeet = () => localStorage.setItem(MKEY, JSON.stringify(meet));
+  let heardLog = [], interim = '', listener = null, answering = false, lastAuto = 0;
+  const history = [];
+  const QSTART = /^(what|why|how|when|where|who|whom|which|whose|can|could|would|should|will|do|does|did|is|are|was|were|have|has|tell me|tell us|explain|walk me through|walk us through|describe|give me|give us|any thoughts)\b/i;
+  const QINSIDE = /\b(can you|could you|would you|do you|did you|have you|are you|what's|what is|how's|how do|how did|why did|why do|tell me|walk me through|what about)\b/i;
+  /** Speech-to-text rarely adds punctuation, so a question is spotted by its words, not only by "?". */
+  function looksLikeQuestion(s) {
+    s = s.trim(); const n = s.split(/\s+/).length;
+    return n >= 4 && (/\?\s*$/.test(s) || QSTART.test(s) || QINSIDE.test(s));
+  }
+  const STOP = new Set('a an the and or but to of in on at for with is are was were be been it this that you your i me my we our they them what why how when where who which can could would should do does did have has will about from as by so if not'.split(' '));
+  // rough word roots so "build" finds "built" and "launching" finds "launch"
+  const IRREG = { built: 'build', made: 'make', ran: 'run', led: 'lead', wrote: 'write', went: 'go', grew: 'grow', taught: 'teach', bought: 'buy', sold: 'sell', thought: 'think', began: 'begin', chose: 'choose' };
+  const root = w => IRREG[w] || w.replace(/(ings?|ed|es|s)$/, '').replace(/(.)\1$/, '$1');
+  const keywords = s => (s.toLowerCase().match(/[\p{L}\p{N}']+/gu) || []).filter(w => w.length > 2 && !STOP.has(w)).map(root);
+  /** Without AI: the lines of your notes that share the most words with the question. */
+  function offlineAnswer(q) {
+    const qk = new Set(keywords(q));
+    const lines = meet.notes.split(/\n+|(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+    const scored = lines.map(l => ({ l, s: keywords(l).filter(w => qk.has(w)).length })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3);
+    return scored.length ? scored.map(x => '- ' + x.l).join('\n') : '';
+  }
+  function showAnswer(q, a) { $('n-q').textContent = q; $('n-a').textContent = a; $('n-answer').classList.remove('hidden'); }
+  const hideAnswer = () => $('n-answer').classList.add('hidden');
+  $('n-answer').addEventListener('click', hideAnswer);
+  async function answer(q) {
+    q = q.trim(); if (!q || answering) return;
+    answering = true; showAnswer(q, AI.enabled ? 'Thinking...' : '');
+    const recent = heardLog.filter(h => Date.now() - h.t < 120000).map(h => h.text).join(' ').slice(-1500);
+    let a = '', who = 'notes';
+    if (AI.enabled) {
+      try {
+        a = (await AI.chat({
+          system: 'You help a person answer live in a meeting. Reply with exactly what they could say: 2 to 4 short bullet points starting with "- ", under 60 words in total, first person, plain spoken words, no preamble. Use their notes when they are relevant. Never invent facts about them, their work or numbers: if the notes do not cover it, give an honest general answer or a good clarifying question.',
+          prompt: `My notes:\n${meet.notes || '(none)'}\n\nWhat was said recently in the meeting:\n${recent || '(nothing captured)'}\n\nThe question to answer now:\n${q}`,
+          maxTokens: 220, temperature: 0.4,
+        })).trim();
+        who = AI.providerLabel;
+      } catch (e) { toast('AI did not answer: ' + String(e.message).slice(0, 80)); }
+    }
+    if (!a) { a = offlineAnswer(q) || (AI.enabled ? 'No answer came back. Try again, or type a shorter question.' : 'Turn on AI for real answers (Ollama on your computer, or open this inside Claude). Without AI only lines from your notes that match the question show here.'); who = 'notes'; }
+    showAnswer(q, a);
+    history.unshift({ q, a, who, at: new Date() }); if (history.length > 20) history.pop();
+    renderHistory(); answering = false;
+  }
+  function renderHistory() {
+    $('m-history').innerHTML = history.map((h, i) => `<div class="m-item"><div class="row"><b>${esc(h.q)}</b><span class="spacer"></span><small class="muted">${h.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${esc(h.who)}</small></div><pre>${esc(h.a)}</pre><div class="row"><button class="small" data-show="${i}">Show in notch</button><button class="small ghost" data-copya="${i}">Copy</button></div></div>`).join('');
+  }
+  $('m-history').onclick = async e => {
+    const s = e.target.closest('[data-show]'), c = e.target.closest('[data-copya]');
+    if (s) { const h = history[+s.dataset.show]; showAnswer(h.q, h.a); }
+    if (c) { try { await navigator.clipboard.writeText(history[+c.dataset.copya].a); toast('Copied'); } catch { toast('Copy was blocked here.'); } }
+  };
+  function renderHeard() {
+    const lines = heardLog.slice(-6).map(h => `<div class="${looksLikeQuestion(h.text) ? 'q' : ''}">${esc(h.text)}</div>`).join('') + (interim ? `<div class="muted">${esc(interim)}</div>` : '');
+    $('m-heard').innerHTML = lines || '<span class="muted small">' + (listener ? 'Listening...' : 'What it hears shows here.') + '</span>';
+  }
+  /** The question to answer on "A": the latest heard line that looks like a question, else the last thing said. */
+  function lastQuestion() {
+    const recent = heardLog.filter(h => Date.now() - h.t < 90000);
+    const q = [...recent].reverse().find(h => looksLikeQuestion(h.text));
+    return (q || recent[recent.length - 1] || { text: interim }).text || '';
+  }
+  /** One finished line of speech: log it, and answer it at once when it is a question and auto is on. */
+  function heard(t) {
+    heardLog.push({ t: Date.now(), text: t }); heardLog = heardLog.filter(h => Date.now() - h.t < 300000);
+    if (meet.auto && looksLikeQuestion(t) && !answering && Date.now() - lastAuto > 4000) { lastAuto = Date.now(); answer(t); }
+    renderHeard();
+  }
+  function startListening() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return toast('Listening needs Chrome or Edge. You can still type the question.', 5000);
+    listener = new SR(); listener.continuous = true; listener.interimResults = true; listener.lang = navigator.language || 'en-US';
+    listener.onresult = e => {
+      interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript.trim(); if (!t) continue;
+        if (e.results[i].isFinal) heard(t); else interim += ' ' + t;
+      }
+      interim = interim.trim(); renderHeard();
+    };
+    listener.onend = () => { if (listener) try { listener.start(); } catch { /* already running */ } };
+    listener.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Microphone or speech service blocked. Type the question instead.', 5000); stopListening(); } };
+    try { listener.start(); } catch { /* ignore */ }
+    $('m-listen').textContent = 'Stop listening'; renderHeard();
+  }
+  function stopListening() { if (listener) { const l = listener; listener = null; l.onend = null; try { l.stop(); } catch { /* ignore */ } } $('m-listen').textContent = 'Start listening'; renderHeard(); }
+  $('m-notes').value = meet.notes; $('m-auto').checked = meet.auto;
+  $('m-notes').addEventListener('input', e => { meet.notes = e.target.value; saveMeet(); });
+  $('m-auto').onchange = e => { meet.auto = e.target.checked; saveMeet(); };
+  $('m-listen').onclick = () => (listener ? stopListening() : startListening());
+  $('m-last').onclick = () => { const q = lastQuestion(); q ? answer(q) : toast('Nothing heard yet. Start listening, or type the question.'); };
+  const ask = () => { const q = $('m-ask').value.trim(); if (!q) return; $('m-ask').value = ''; answer(q); };
+  $('m-go').onclick = ask; $('m-ask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ask(); } });
+  const showAi = () => { $('m-ai').textContent = AI.enabled ? 'AI: ' + AI.providerLabel : 'AI is off: answers come from your notes only'; };
+  showAi(); window.addEventListener('fp-ai-detected', showAi); setInterval(showAi, 3000);
+  window.NotchMeet = { looksLikeQuestion, offlineAnswer, answer, heard }; // for tests
+
   /* ---------- saved scripts ---------- */
   const scripts = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || []; } catch { return []; } };
   function renderSaved(sel) { $('saved').innerHTML = '<option value="">Saved scripts...</option>' + scripts().map((s, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(s.title)}</option>`).join(''); }
@@ -357,6 +458,8 @@ Thanks. Let's open it up for questions.`;
     else if (e.key === 'b' || e.key === 'B' || e.key === '.') { running ? stop() : start(); } // clicker "blank screen" button
     else if (e.key === 'r' || e.key === 'R') reset();
     else if (e.key === 'm' || e.key === 'M') { st.mirror = !st.mirror; saveSt(); apply(); }
+    else if (e.key === 'a' || e.key === 'A') { const q = lastQuestion(); q ? answer(q) : toast('Nothing heard yet. Start listening, or type the question.'); }
+    else if (e.key === 'Escape') hideAnswer();
   }
   document.addEventListener('keydown', keys);
 

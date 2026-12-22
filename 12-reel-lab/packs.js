@@ -1,5 +1,5 @@
 /*
- * Reel Idea Lab helpers with no DOM: beat detection, tap tempo, hook formulas and hashtag packs.
+ * Reel Lab helpers with no DOM: beat detection, tap tempo, hook formulas and hashtag packs.
  * UMD: window.ReelPacks in the browser, module.exports in Node (unit tests).
  */
 (function () {

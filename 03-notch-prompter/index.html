@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NotchPrompter</title>
-<meta name="claude:search" content="A teleprompter that sits at the top of the screen next to the webcam, so you keep eye contact on calls and recordings. Paste or write a script, set the speed or a target time, and it scrolls with sections and cues.">
+<meta name="claude:search" content="A teleprompter that sits at the top of the screen next to the webcam, so you keep eye contact on calls and recordings. Paste or write a script, set the speed or a target time, and it scrolls with sections and cues. A meeting helper listens for questions and shows a short answer in the notch from your notes.">
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,6 +20,7 @@
       <span id="n-state">paused</span><span id="n-time"></span><span id="n-pace"></span><span id="n-wpm"></span><span class="spacer"></span><span id="n-left"></span>
     </div>
     <div class="n-prog"><div id="n-prog"></div></div>
+    <div class="n-answer hidden" id="n-answer" title="Click or press Esc to go back to the script"><div class="n-q" id="n-q"></div><div class="n-a" id="n-a"></div></div>
   </div>
 </div>
 
@@ -83,6 +84,23 @@
       The Windows desktop version in <span class="kbd">desktop/notch_prompter.py</span> can: it uses the Windows
       capture-exclusion flag, stays on top, and has global hotkeys. See the README.
     </div>
+  </section>
+
+  <section class="card stack meet" id="meet-card">
+    <div class="row"><h2 style="margin:0">Meeting helper</h2><span class="spacer"></span><small class="muted" id="m-ai"></small></div>
+    <p class="muted small" style="margin:0">Someone asks you a question: the answer shows up in the notch, in your words, from your notes.
+      It uses AI (Ollama on your computer, or your Claude when opened inside Claude). Press <span class="kbd">A</span> to answer what was just said, <span class="kbd">Esc</span> to go back to the script.</p>
+    <label for="m-notes">About me and this meeting (the AI answers from this)</label>
+    <textarea id="m-notes" rows="5" placeholder="e.g. I'm a data analyst. I built the revenue dashboard and the A/B test monitor. This call: weekly sync with the product team. Numbers to remember: conversion 4.2%, launch on the 14th."></textarea>
+    <div class="row">
+      <button class="primary" id="m-listen">Start listening</button>
+      <button id="m-last" title="Answer the last thing that was said (key: A)">Answer what was just said</button>
+      <label class="row" style="margin:0"><input type="checkbox" id="m-auto" checked> Answer questions automatically</label>
+    </div>
+    <div class="row"><input id="m-ask" placeholder="Or type the question you were asked, then Enter" style="flex:1"><button id="m-go">Answer</button></div>
+    <div class="m-heard" id="m-heard" aria-live="polite"><span class="muted small">What it hears shows here.</span></div>
+    <div id="m-history"></div>
+    <p class="muted small" style="margin:0">It hears your default microphone. With headphones on it only hears you, so play the call on speakers, or pick "Stereo Mix" as the microphone to hear the other side. Speech-to-text uses the browser's service (Chrome: Google, Edge: Microsoft); the answer itself comes from Ollama on your computer or from your Claude.</p>
   </section>
 </main>
 

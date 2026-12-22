@@ -7,6 +7,8 @@ NotchPrompter for Windows: a teleprompter pinned under the top-centre "notch" of
 - Global hotkeys that work while another app (your call) has focus.
 - Click-through mode so it never steals clicks from the app underneath.
 - Optional voice-activated scrolling (pip install sounddevice numpy).
+- Ask AI (Ctrl+Alt+A): type the question you were asked; a local Ollama model answers from
+  your notes and the answer shows in the notch, still hidden from capture.
 
 Run:  python notch_prompter.py [script.txt]
 Only the Python standard library is required.
@@ -17,6 +19,8 @@ import os
 import queue
 import sys
 import threading
+import urllib.error
+import urllib.request
 import tkinter as tk
 from ctypes import wintypes
 from tkinter import filedialog, messagebox
@@ -33,7 +37,8 @@ except Exception:
 CONFIG = os.path.join(os.environ.get("APPDATA", "."), "NotchPrompter", "config.json")
 DEFAULTS = {"speed": 40, "font": 24, "width": 640, "height": 170, "opacity": 0.9,
             "position": "center", "capture_hidden": True, "voice": False, "sensitivity": 0.02,
-            "last_script": ""}
+            "last_script": "", "notes": "", "ollama_url": "http://localhost:11434",
+            "ollama_model": "llama3.2"}
 SAMPLE = ("Hi everyone, thanks for joining.\n\nToday I want to cover three things: where we are, "
           "what changed, and what I need from you.\n\nFirst, where we are. We are on track.\n\n"
           "Press Ctrl+Alt+E to edit this script, Ctrl+Alt+Space to start.")
@@ -42,14 +47,43 @@ WDA_NONE, WDA_MONITOR, WDA_EXCLUDEFROMCAPTURE = 0x0, 0x1, 0x11
 GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW = -20, 0x80000, 0x20, 0x80
 MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, WM_HOTKEY = 0x1, 0x2, 0x4000, 0x0312
 VK = {"SPACE": 0x20, "UP": 0x26, "DOWN": 0x28, "LEFT": 0x25, "RIGHT": 0x27, "R": 0x52, "H": 0x48,
-      "T": 0x54, "E": 0x45, "Q": 0x51, "V": 0x56, "P": 0x50, "OEM_PLUS": 0xBB, "OEM_MINUS": 0xBD}
+      "T": 0x54, "E": 0x45, "Q": 0x51, "V": 0x56, "P": 0x50, "A": 0x41, "OEM_PLUS": 0xBB, "OEM_MINUS": 0xBD}
 ALTERNATES = {"SPACE": "P"}  # used when another app already owns the first choice
 HOTKEYS = {  # Ctrl+Alt + key
     1: ("SPACE", "toggle"), 2: ("UP", "faster"), 3: ("DOWN", "slower"), 4: ("R", "reset"),
     5: ("H", "hide"), 6: ("T", "clickthrough"), 7: ("E", "edit"), 8: ("Q", "quit"),
     9: ("LEFT", "back"), 10: ("RIGHT", "forward"), 11: ("OEM_PLUS", "bigger"), 12: ("OEM_MINUS", "smaller"),
-    13: ("V", "voice"),
+    13: ("V", "voice"), 14: ("A", "ask"),
 }
+ANSWER_SYSTEM = ("You help a person answer live in a meeting. Reply with exactly what they could say: "
+                 "2 to 4 short bullet points starting with '- ', under 60 words in total, first person, "
+                 "plain spoken words, no preamble. Use their notes when relevant. Never invent facts about "
+                 "them, their work or numbers: if the notes do not cover it, give an honest general answer "
+                 "or a good clarifying question.")
+
+
+def ask_ollama(cfg, question, timeout=60):
+    """One answer from the local Ollama server (standard library only). Returns (text, error)."""
+    body = json.dumps({
+        "model": cfg.get("ollama_model") or "llama3.2", "stream": False,
+        "options": {"temperature": 0.4, "num_predict": 220},
+        "messages": [{"role": "system", "content": ANSWER_SYSTEM},
+                     {"role": "user", "content": f"My notes:\n{cfg.get('notes') or '(none)'}\n\nThe question to answer now:\n{question}"}],
+    }).encode("utf-8")
+    url = (cfg.get("ollama_url") or "http://localhost:11434").rstrip("/") + "/api/chat"
+    try:
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        return (data.get("message") or {}).get("content", "").strip(), None
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return "", f"Model {cfg.get('ollama_model')} is not pulled. Run: ollama pull {cfg.get('ollama_model')}"
+        return "", f"Ollama error {e.code}"
+    except (urllib.error.URLError, OSError):
+        return "", "Ollama is not running. Start it with: ollama serve"
+    except ValueError:
+        return "", "Ollama sent something unexpected"
 
 GetWindowLong = user32.GetWindowLongW
 SetWindowLong = user32.SetWindowLongW
@@ -151,6 +185,7 @@ class Prompter:
         self.voice = VoiceGate()
         self.speaking_until = 0.0
         self.events = queue.Queue()
+        self.answer = None  # (question, text) while an AI answer covers the script
 
         self.canvas = tk.Canvas(self.root, bg="black", highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
@@ -165,6 +200,7 @@ class Prompter:
         self.canvas.bind("<B1-Motion>", self.drag_move)
         self.canvas.bind("<MouseWheel>", lambda e: self.nudge(-e.delta / 4))
         self.canvas.bind("<Double-Button-1>", lambda e: self.edit())
+        self.canvas.bind("<ButtonRelease-1>", lambda e: self.close_answer() if self.answer else None)
         self.canvas.bind("<Button-3>", self.menu)
         self.root.bind("<space>", lambda e: self.toggle())
 
@@ -230,6 +266,13 @@ class Prompter:
     def render(self):
         self.canvas.delete("all")
         w = int(self.cfg["width"])
+        if self.answer:
+            q, a = self.answer
+            self.canvas.create_text(w // 2, 8, text=q, fill="#a3e635", width=w - 44, anchor="n", font=("Segoe UI", 9))
+            self.text_id = None
+            self.canvas.create_text(w // 2, 30, text=a, fill="white", width=w - 44, anchor="n",
+                                    font=("Segoe UI Semibold", max(11, int(self.cfg["font"] * 0.7))), justify="left")
+            return
         self.text_id = self.canvas.create_text(
             w // 2, 0, text=self.script, fill="white", width=w - 44, anchor="n",
             font=("Segoe UI Semibold", int(self.cfg["font"])), justify="center")
@@ -238,7 +281,7 @@ class Prompter:
         self.draw()
 
     def draw(self):
-        if self.text_id:
+        if self.text_id and not self.answer:
             h = int(self.cfg["height"])
             self.canvas.coords(self.text_id, int(self.cfg["width"]) // 2, h * 0.3 - self.offset)
 
@@ -262,7 +305,7 @@ class Prompter:
                 if now > self.speaking_until:
                     move = 0
             self.offset += move
-            if self.offset > self.text_height():
+            if self.text_id and self.offset > self.text_height():
                 self.running = False
             self.draw()
         if not hasattr(self, "_flash_until") or now > self._flash_until:
@@ -279,7 +322,12 @@ class Prompter:
 
     # ---------- actions ----------
     def handle(self, action):
+        if isinstance(action, tuple) and action[0] == "answer":
+            self.answer = (action[1], action[2])
+            self.render()
+            return
         acts = {
+            "ask": self.ask,
             "toggle": self.toggle, "faster": lambda: self.speed(+5), "slower": lambda: self.speed(-5),
             "reset": self.reset, "hide": self.toggle_hide, "clickthrough": lambda: self.set_click_through(not self.click_through),
             "edit": self.edit, "quit": self.quit, "back": lambda: self.nudge(-80), "forward": lambda: self.nudge(80),
@@ -342,12 +390,73 @@ class Prompter:
         m.add_command(label="Edit script   Ctrl+Alt+E", command=self.edit)
         m.add_command(label="Open .txt file...", command=self.open_file)
         m.add_separator()
+        m.add_command(label="Ask AI   Ctrl+Alt+A", command=self.ask)
+        m.add_command(label="My notes for answers...", command=self.edit_notes)
+        m.add_separator()
         m.add_command(label="Settings...", command=self.settings)
         m.add_command(label="Voice mode on/off   Ctrl+Alt+V", command=self.toggle_voice)
         m.add_command(label="Click-through on/off   Ctrl+Alt+T", command=lambda: self.set_click_through(not self.click_through))
         m.add_separator()
         m.add_command(label="Quit   Ctrl+Alt+Q", command=self.quit)
         m.tk_popup(e.x_root, e.y_root)
+
+    # ---------- ask AI ----------
+    def ask(self):
+        """Ctrl+Alt+A: while an answer shows, go back to the script; otherwise open the question box."""
+        if self.answer:
+            return self.close_answer()
+        win = tk.Toplevel(self.root)
+        win.title("Ask AI")
+        win.attributes("-topmost", True)
+        tk.Label(win, text="The question you were asked (Enter to answer, Esc to cancel)").pack(anchor="w", padx=8, pady=(8, 2))
+        entry = tk.Entry(win, width=70, font=("Segoe UI", 11))
+        entry.pack(fill="x", padx=8, pady=(0, 8))
+
+        def go(_e=None):
+            q = entry.get().strip()
+            win.destroy()
+            if not q:
+                return
+            self.answer = (q, "Thinking...")
+            self.render()
+
+            def work():
+                text, err = ask_ollama(self.cfg, q)
+                self.events.put(("answer", q, text or err))
+            threading.Thread(target=work, daemon=True).start()
+
+        entry.bind("<Return>", go)
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.after(50, entry.focus_force)
+        win.after(100, lambda: user32.SetWindowDisplayAffinity(user32.GetAncestor(win.winfo_id(), 2), WDA_EXCLUDEFROMCAPTURE) if self.cfg["capture_hidden"] else None)
+
+    def close_answer(self):
+        self.answer = None
+        self.render()
+
+    def edit_notes(self):
+        win = tk.Toplevel(self.root)
+        win.title("My notes for answers")
+        win.attributes("-topmost", True)
+        tk.Label(win, text="Who you are, your work, this meeting, numbers to remember. The AI answers from this.").pack(anchor="w", padx=8, pady=(8, 2))
+        txt = tk.Text(win, wrap="word", font=("Segoe UI", 11), width=70, height=14)
+        txt.pack(fill="both", expand=True, padx=8)
+        txt.insert("1.0", self.cfg.get("notes", ""))
+        model = tk.StringVar(value=self.cfg.get("ollama_model", "llama3.2"))
+        row = tk.Frame(win)
+        row.pack(fill="x", padx=8, pady=8)
+        tk.Label(row, text="Ollama model").pack(side="left")
+        tk.Entry(row, textvariable=model, width=20).pack(side="left", padx=6)
+
+        def apply():
+            self.cfg["notes"] = txt.get("1.0", "end-1c")
+            self.cfg["ollama_model"] = model.get().strip() or "llama3.2"
+            save_config(self.cfg)
+            win.destroy()
+            self.flash("Notes saved")
+
+        tk.Button(row, text="Save", command=apply).pack(side="right")
+        win.after(100, lambda: user32.SetWindowDisplayAffinity(user32.GetAncestor(win.winfo_id(), 2), WDA_EXCLUDEFROMCAPTURE) if self.cfg["capture_hidden"] else None)
 
     def open_file(self):
         path = filedialog.askopenfilename(filetypes=[("Text", "*.txt *.md"), ("All files", "*.*")])

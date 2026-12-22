@@ -41,4 +41,4 @@ Same order as every app (see the root README): inside Claude it uses your Claude
 - If the frame blocks storage, the app still works but forgets on reload: use Brain > Download backup.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/12-reel-idea-lab/`. Add `?demo=1` to load the sample creator.
+Serve the repo root (`serve.cmd`), then open `/12-reel-lab/`. Add `?demo=1` to load the sample creator.

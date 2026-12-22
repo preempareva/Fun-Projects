@@ -15,7 +15,7 @@ Fourteen small apps that run in your browser. There is no build step, no account
 | 09 | [Project Planner](09-project-planner/) | Plans a schedule with a critical path, a Gantt chart and capacity |
 | 10 | [Footed](10-footed/) | Joke "who pays the bill" app |
 | 11 | [Lyric Lab](11-lyric-lab/) | Song lyrics with structure, in English, Hinglish or Hindi |
-| 12 | [Reel Lab](12-reel-idea-lab/) | A content studio for reels and carousels: strategy, scripts, hooks, an editor that saves MP4s, versions for trial reels, a carousel builder and a calendar |
+| 12 | [Reel Lab](12-reel-lab/) | A content studio for reels and carousels: strategy, scripts, hooks, an editor that saves MP4s, versions for trial reels, a carousel builder and a calendar |
 | 13 | [Preem OS](13-preem-os/) | Personal dashboard: calendar with office days, gym and runs, CAT / CET / GMAT syllabus, projects, music |
 | 14 | [Ferrari Pit Wall](14-pit-wall/) | F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results |
 

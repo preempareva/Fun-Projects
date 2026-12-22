@@ -30,7 +30,7 @@ node tests/run-smoke.mjs puff,chat   only some apps
 - **Closetly**:
   - items, outfits, the avatar and the shopping check;
   - the ML cutout on a busy background, which downloads about 40 MB the first time.
-- **Reel Idea Lab**: the beat plan.
+- **Reel Lab**: the beat plan.
 - **Media Sorter**: real moves, the duplicate, folders created, and undo removing them. It uses the browser's private file system.
 - **Bloom**: the flower and the gift link.
 - **Tripper**: a live route from the public OSRM server.
