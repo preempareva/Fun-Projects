@@ -77,6 +77,9 @@ Limits that are expected inside Claude (don't "fix" them by adding servers or ke
   demo route so the ride and the pod still work. Real routes need the downloaded copy.
 - Closetly: live weather and the smart background-removal model are blocked. You type the
   temperature yourself, and the fast cut-out is used instead.
+- Media Sorter: the frame cannot open a folder for writing, so it makes a sorted copy as a zip
+  (the originals are not touched). "Look closer with AI" sends small previews to the viewer's
+  Claude, 6 photos per call.
 - Bloom: gift links (#g=...) do not pass through artifact URLs, and Preview plays in the page.
 - Printing is blocked. Print buttons explain this and point to Copy or Save.
 - Anything saved in the browser may be forgotten on reload inside Claude. Each app has a backup

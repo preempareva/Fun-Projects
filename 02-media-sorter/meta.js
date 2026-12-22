@@ -89,12 +89,15 @@
     let bmp;
     try { bmp = await createImageBitmap(file); } catch { return null; }
     const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    c.width = 9; c.height = 8; g.drawImage(bmp, 0, 0, 9, 8);
+    // average down in steps, so sensor noise does not flip the hash bits of near-identical shots
+    const mid = document.createElement('canvas'), mg = mid.getContext('2d'); mid.width = 72; mid.height = 64;
+    mg.imageSmoothingQuality = 'high'; mg.drawImage(bmp, 0, 0, 72, 64);
+    c.width = 9; c.height = 8; g.imageSmoothingQuality = 'high'; g.drawImage(mid, 0, 0, 9, 8);
     const d = g.getImageData(0, 0, 9, 8).data; let bits = '';
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       const i = (y * 9 + x) * 4, j = i + 4;
       const a = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, b = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11;
-      bits += a > b ? '1' : '0';
+      bits += a > b + 1.5 ? '1' : '0'; // a small margin: flat sky or walls give steady 0s instead of noise
     }
     const hash = BigInt('0b' + bits).toString(16).padStart(16, '0');
     // sharpness: Laplacian variance at 256px
@@ -108,8 +111,39 @@
     const thumbC = document.createElement('canvas'); const ts = 160 / Math.max(bmp.width, bmp.height);
     thumbC.width = Math.round(bmp.width * ts); thumbC.height = Math.round(bmp.height * ts); thumbC.getContext('2d').drawImage(bmp, 0, 0, thumbC.width, thumbC.height);
     const out = { dhash: hash, sharp: s2 / n - (s / n) ** 2, width: bmp.width, height: bmp.height, thumb: thumbC.toDataURL('image/jpeg', 0.7) };
+    // what is in it: pixel measures from a copy drawn without smoothing, so flat screen areas stay flat
+    if (root.MediaVision) {
+      const fc = document.createElement('canvas'), fg = fc.getContext('2d', { willReadFrequently: true });
+      fc.width = c.width; fc.height = c.height; fg.imageSmoothingEnabled = false; fg.drawImage(bmp, 0, 0, fc.width, fc.height);
+      out.f = root.MediaVision.features(fg.getImageData(0, 0, fc.width, fc.height).data, fc.width, fc.height);
+    }
+    // faces, where the browser has a face detector (Chrome on Mac / Android, some Windows builds)
+    out.faces = null;
+    if (faceDetector) { try { out.faces = (await faceDetector.detect(bmp)).length; } catch { faceDetector = null; } }
     bmp.close && bmp.close();
     return out;
+  }
+  let faceDetector = null;
+  try { if ('FaceDetector' in root) faceDetector = new root.FaceDetector({ fastMode: true, maxDetectedFaces: 12 }); } catch { faceDetector = null; }
+
+  /** A downscaled JPEG of an image for AI vision ({ mediaType, data } base64). */
+  async function aiImage(file, max = 512) {
+    const bmp = await createImageBitmap(file); const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    return { mediaType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.75).split(',')[1] };
+  }
+
+  /** EXIF anywhere in the first 256 KB: HEIC, PNG (eXIf), WebP and odd JPEGs keep an "Exif\0\0" block too. */
+  async function anyExif(file) {
+    const dv = await readSlice(file, 0, Math.min(file.size, 256 * 1024));
+    for (let i = 0; i < dv.byteLength - 12; i++) {
+      if (dv.getUint32(i) === 0x45786966 && dv.getUint16(i + 4) === 0) { // "Exif\0\0"
+        const t = i + 6, bo = dv.getUint16(t);
+        if ((bo === 0x4949 || bo === 0x4D4D) && dv.getUint16(t + 2, bo === 0x4949) === 42) { try { return parseTiff(dv, t); } catch { return null; } }
+      }
+    }
+    return null;
   }
   function hamming(a, b) { let x = BigInt('0x' + a) ^ BigInt('0x' + b), n = 0; while (x) { n += Number(x & 1n); x >>= 1n; } return n; }
 
@@ -127,5 +161,5 @@
     return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('');
   }
 
-  root.MediaMeta = { jpegExif, mp4Date, nameDate, visual, hamming, fingerprint, parseExifDate };
+  root.MediaMeta = { jpegExif, anyExif, aiImage, mp4Date, nameDate, visual, hamming, fingerprint, parseExifDate };
 })(window);

@@ -5,7 +5,7 @@ Fourteen small apps that run in your browser. There is no build step, no account
 | # | App | What it does |
 |---|---|---|
 | 01 | [Tripper](01-tripper/) | Ride navigator with a handlebar pod mirror. Bluetooth reverse-engineering scripts are in `ble/` |
-| 02 | [Media Sorter](02-media-sorter/) | Sorts photo and video folders by date, finds duplicates, and can undo |
+| 02 | [Media Sorter](02-media-sorter/) | Looks at every photo (people, documents, screenshots, nature, blurry...), groups events, finds duplicates and sorts folders, with undo or a zip copy |
 | 03 | [NotchPrompter](03-notch-prompter/) | Teleprompter next to your webcam. The Windows desktop version is hidden from screen capture |
 | 04 | [Closetly](04-closetly/) | Wardrobe: background removal, outfits for the weather, shopping check |
 | 05 | [Bloom](05-bloom/) | 3D flower grown from a name, with gift links |
@@ -31,7 +31,7 @@ Every app README has a status table. The tags mean:
 serve.cmd                      (Windows)
 python -m http.server 8080     (anywhere)
 ```
-Then open http://localhost:8080. Some apps also work when you open `index.html` directly, but Bloom, the service workers (offline install) and Media Sorter need http. Media Sorter also needs Chrome or Edge.
+Then open http://localhost:8080. Some apps also work when you open `index.html` directly, but Bloom, the service workers (offline install) and Media Sorter need http. Media Sorter moves files in place only in Chrome or Edge; other browsers get a sorted zip copy.
 
 ## AI (optional)
 Every app works without AI. Until you pick a provider, each app looks for one by itself: Claude when the app is open inside Claude, else a running Ollama, else it stays offline. The gear button in each app sets the provider:

@@ -1,6 +1,6 @@
 # Media Sorter
 
-Point it at a messy photo and video folder. It plans a clean structure by date, finds duplicates, and moves the files only after you approve the plan. Everything happens on your computer and nothing is uploaded.
+Point it at a messy photo and video folder. It looks at every picture, works out what is in it, groups photos into events, finds duplicates, and sorts everything into folders after you approve the plan. Nothing is uploaded unless you turn on "Look closer with AI".
 
 ## Status
 Tags are explained in [the root README](../README.md#status-tags).
@@ -9,22 +9,33 @@ Tags are explained in [the root README](../README.md#status-tags).
 |---|---|
 | Plan by date from file names, exact duplicates to `_duplicates/`, apply, undo | BUILT+TESTED (smoke, on the browser's private file system) |
 | "Folders created" stat; undo removes the empty folders it made | BUILT+TESTED (smoke) |
-| JPEG EXIF date and MP4/MOV creation time | BUILT (not covered by a test yet; try a real camera folder, see TESTING.md) |
-| Near-duplicates by perceptual hash (dHash) | BUILT |
-| AI categories (local Ollama vision model) | BUILT (needs Ollama) |
+| What's in each photo, on the device (vision.js): people, nature, documents and receipts, screenshots, memes and graphics, night shots, blank shots, plus blurry and dark flags | BUILT+TESTED (unit tests on synthetic pixels; checked on 15 real app screenshots and 16 Windows wallpapers, see below) |
+| Look closer with AI: category, tags, caption, people count and quality per photo. Claude inside Claude (6 photos per call), Ollama vision locally (one per call) | BUILT+TESTED (against a stand-in Claude and a stand-in Ollama; not yet against a real model) |
+| Events: photos close together in time (break of 3 h to a day) grouped and named, e.g. `2024-07-03 to 07-05 3-day beach` | BUILT+TESTED (unit + demo) |
+| Fix a category by hand (click a photo in "What's in them"); the plan follows | BUILT+TESTED (walkthrough) |
+| `_review/Blurry`, `_review/Blank`, `_review/Dark` option; rename to `2024-05-12 1830 beach sunset.jpg` option | BUILT+TESTED (walkthrough) |
+| Search by what is in the photo (beach, dog, receipt), file name or folder | BUILT+TESTED (walkthrough) |
+| Sorted copy as a zip (any browser, and inside Claude), plan as CSV | BUILT+TESTED (zip extracted and checked) |
+| JPEG EXIF date, EXIF inside HEIC / PNG / WebP, MP4/MOV creation time; dates before 1995 or in the future ignored | BUILT (EXIF not covered by a test yet; try a real camera folder) |
+| Near-duplicates by perceptual hash (dHash, noise-steady), only between pictures of the same shape | BUILT+TESTED (demo bursts) |
 | Watch mode (top folder, every 30 s) | BUILT |
-| Demo folder: 14 generated photos (with exact copies and burst shots) written to the browser's private storage, then sorted for real | BUILT+TESTED (smoke) |
-| Drag and drop a folder onto the page (Chrome / Edge) | BUILT (needs a real drag; headless tests cannot drag from the desktop) |
-| Thumbnails, filter by name / type / duplicates, timeline of files per month, space held by duplicates | BUILT+TESTED (smoke) |
+| Demo folder: 22 drawn files (copies, bursts, people, documents, a meme, night, blank and blurry shots, a day out) | BUILT+TESTED (smoke + walkthrough) |
+| Drag and drop a folder or photos | BUILT (needs a real drag; headless tests cannot drag from the desktop) |
+| Faces | Uses the browser's FaceDetector where it exists (Chrome on Mac and Android); elsewhere skin tones in the middle of the picture |
 
-## Features
-- **Date detection** in this order: JPEG EXIF date, then the MP4/MOV creation time, then the date in the file name (`IMG_20230514_...`, `Screenshot_2024-01-02-...`, WhatsApp names), then the file's modified time.
-- **Layouts**: `Year/Month`, `Year/Month/Category`, `Category/Year` or `Year/Category`.
-- **Duplicates**:
-  - Exact copies are matched by SHA-256 fingerprint.
-  - Near-duplicates are matched by perceptual hash. In each group, the sharpest and largest copy is kept and the rest go to `_duplicates/`.
-- **Preview before moving**: the full plan, and each duplicate group side by side. Files already in place are skipped, and name clashes get a suffix.
-- **Safe apply**: files are only moved, never deleted, and each move is logged to `_media_sorter_log.json`. The summary shows the number of **folders created** and files moved. **Undo** puts the last run back and removes the folders it created if they are now empty.
+## How it tells pictures apart (no AI)
+- **Screenshots**: a screen is made of a few exact colours (backgrounds, cards, bars), at a screen size or shape. Camera photos have sensor noise, so even a clear sky is thousands of slightly different colours. Named screenshots always count.
+- **Documents and receipts**: rows that switch between dark ink and light paper many times, on a mostly white, low-colour picture.
+- **Memes and graphics**: few exact colours with text, at a shape that is not a screen.
+- **People**: a detected face, or skin tones filling the middle of the picture with real detail around them.
+- **Nature and outdoors**: lots of green, or sky at the top.
+- **Night**, **Blank or dark**, **Blurry**: brightness, how flat the picture is, and sharpness.
+
+It is a good first sort, not perfect. Abstract art with warm colours can read as people. Turn on "Look closer with AI" for pets, food, places, events and captions, or fix a photo by hand.
+
+Checked on real images: 14 of 15 real app screenshots read as screenshots (one at an unusual 1280x900 size read as a graphic). No smooth wallpaper render read as a screenshot, and both real lake photos read as nature.
 
 ## Run
-Needs Chrome or Edge, because it uses the File System Access API. Serve the repo root (`serve.cmd`), open `/02-media-sorter/`, and choose a folder. Try it on a copy of a folder first.
+- **Chrome or Edge on a computer**: serve the repo root (`serve.cmd`), open `/02-media-sorter/`, and choose a folder. Files are moved inside it, with undo. Try it on a copy of a folder first.
+- **Any other browser, or inside Claude as an artifact**: choose a folder or photos. You get a sorted copy as a zip and your originals are not touched.
+- **AI locally**: `ollama pull llama3.2-vision` (or pick a smaller vision model such as `moondream` in the AI settings), start Ollama with `OLLAMA_ORIGINS=*`, then tick "Look closer with AI".
