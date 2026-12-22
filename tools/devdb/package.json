@@ -1,0 +1,1 @@
+{"name":"opspilot-devdb","private":true,"type":"module","dependencies":{"embedded-postgres":"^17.12.0-beta.19"}}
