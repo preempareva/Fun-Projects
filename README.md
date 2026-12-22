@@ -1,6 +1,6 @@
 # Fun Projects
 
-Thirteen small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
+Fourteen small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
 
 | # | App | What it does |
 |---|---|---|
@@ -17,6 +17,7 @@ Thirteen small apps that run in your browser. There is no build step, no account
 | 11 | [Lyric Lab](11-lyric-lab/) | Song lyrics with structure, in English, Hinglish or Hindi |
 | 12 | [Reel Idea Lab](12-reel-idea-lab/) | Reel plans timed to the beat, from your own media |
 | 13 | [Preem OS](13-preem-os/) | Personal dashboard: calendar with office days, gym and runs, CAT / CET / GMAT syllabus, projects, music |
+| 14 | [Ferrari Pit Wall](14-pit-wall/) | F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results |
 
 ## Status tags
 Every app README has a status table. The tags mean:

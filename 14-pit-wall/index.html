@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferrari pit wall</title>
+<meta name="claude:search" content="A fan-made Formula 1 race engineering simulator styled like dark pit wall software with Ferrari red accents. Tune the car's wings, ride height, suspension, brake bias and tyre pressures, watch the airflow in a virtual wind tunnel, run a simulated lap with speed telemetry, compare pit stop strategies, and read a season review built from real race results. Also known as an F1 setup sim, race strategy calculator or pit wall dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><span class="dot"></span><b>Ferrari pit wall</b><span class="sub" id="seasonTag">2026 season</span></div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#garage">Garage</a><a href="#telemetry">Telemetry</a><a href="#strategy">Strategy</a><a href="#season">Season</a>
+    </nav>
+  </div>
+  <div class="sess">
+    <div class="wrap sess-in">
+      <label class="pick">Circuit <select id="track"></select></label>
+      <svg id="mini" aria-hidden="true"></svg>
+      <span class="mono" id="sessInfo"></span>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="v-garage" class="view band">
+  <div class="wrap">
+    <div class="head">
+      <div><h1>Set up the SF-26 for <span id="trackName">the next race</span></h1><p class="meta" id="meta"></p></div>
+    </div>
+    <div class="garage">
+      <div class="tunnel">
+        <div class="tbar">
+          <div class="seg-sw" id="viz" role="group" aria-label="Wind tunnel view"><button data-m="flow" aria-pressed="true">Airflow</button><button data-m="cp">Surface pressure</button></div>
+          <span class="mono rake" id="rake"></span>
+        </div>
+        <div class="c3" id="c3wrap" hidden>
+          <canvas id="c3" aria-label="Wind tunnel: 3D model of the car with airflow. Drag to turn it."></canvas>
+          <div class="c3leg mono" id="c3leg"></div>
+          <div class="c3views seg-sw" id="c3views" role="group" aria-label="Camera"><button data-v="34" aria-pressed="true">3/4</button><button data-v="side">Side</button><button data-v="front">Front</button><button data-v="rear">Rear</button><button data-v="top">Top</button></div>
+          <div class="c3hint">Drag to turn · scroll to zoom</div>
+        </div>
+        <svg id="car" viewBox="0 0 800 280" role="img" aria-label="Wind tunnel: side view of the car with airflow"></svg>
+        <div class="tunnel-ctl">
+          <label for="ws">Tunnel speed <b id="wsv">250 km/h</b></label>
+          <input id="ws" type="range" min="100" max="340" step="10" value="250">
+        </div>
+        <div class="aero" id="aero"></div>
+        <div class="two tight">
+          <div><h2>Tyre surface temperature</h2><div id="temps" class="temps"></div><p class="note">Inner, middle and outer of each tyre after a push lap. Window 90–110 °C. Model estimate.</p></div>
+          <div><h2>Setup check</h2><ul class="checks" id="checks"></ul></div>
+        </div>
+      </div>
+      <div class="setup">
+        <div class="lap">
+          <div><span class="k">Predicted lap</span><b id="lapT">–</b></div>
+          <div><span class="k">vs standard setup</span><b id="lapD">–</b></div>
+        </div>
+        <p class="note" id="lapNote"></p>
+        <div id="sliders"></div>
+        <div class="row">
+          <button id="undo" class="btn ghost">Undo</button>
+          <button id="reset" class="btn ghost">Standard setup</button>
+          <button id="best" class="btn">Find a good setup</button>
+        </div>
+        <h2>Balance through the speed range</h2>
+        <svg id="bal" class="balchart" role="img" aria-label="Understeer or oversteer from slow to fast corners, your setup against the standard one"></svg>
+        <p class="note">Above the line the car understeers, below it oversteers. Slow corners lean on mechanical grip, fast ones on aero balance. Model estimate.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="v-telemetry" class="view band" hidden>
+  <div class="wrap">
+    <div class="head">
+      <h1>One lap of <span class="tn">the track</span>, your setup against the standard one</h1>
+    </div>
+    <div class="tmrow">
+      <div class="mapbox">
+        <svg id="map" role="img" aria-label="Track map with both cars"></svg>
+        <div class="mapctl">
+          <button id="play" class="btn sm">Play lap</button>
+          <div class="seg-sw" role="group" aria-label="Replay speed"><button data-x="1">1×</button><button data-x="4" aria-pressed="true">4×</button><button data-x="10">10×</button></div>
+          <span class="clock mono" id="clock">0:00.000</span>
+        </div>
+      </div>
+      <div class="tcol"><div class="scroll tower" id="tower"></div><div class="kpis" id="tkpi"></div></div>
+    </div>
+    <div class="legend-row"><span class="sw you"></span> Your setup <span class="sw std"></span> Standard setup · move across the traces to read values</div>
+    <div class="tele">
+      <svg id="speed" class="chart" role="img" aria-label="Telemetry channels against distance: speed, time delta, throttle, brake, gear and lateral g"></svg>
+      <div class="readout" id="readout"></div>
+    </div>
+    <p class="note">Lap simulated with a point-mass car model on the real outline of this circuit; corner speeds come from the model, so shapes and gaps are indicative, not Ferrari data.</p>
+  </div>
+</section>
+
+<section id="v-strategy" class="view band" hidden>
+  <div class="wrap">
+    <div class="head">
+      <h1>Race strategy at <span class="tn">the track</span></h1>
+      <p class="lede" id="stratLede"></p>
+    </div>
+    <div class="kpis skpi" id="stkpi"></div>
+    <div id="plans"></div>
+    <div class="row"><button id="addPlan" class="btn ghost">Add a plan</button><button id="opt" class="btn">Find the fastest strategy</button><label class="pick scpick">Safety car <select id="sc" aria-label="Safety car deployment lap"></select></label></div>
+    <p class="note" id="optOut"></p>
+    <h2>Gap to the fastest plan, lap by lap</h2>
+    <svg id="gap" class="chart" role="img" aria-label="Race gap between strategies by lap"></svg>
+    <div class="two">
+      <div><h2>Lap times</h2><svg id="ltrace" class="chart sc2" role="img" aria-label="Lap time for each plan, lap by lap"></svg><p class="note">Dots on top mark pit laps; pit and safety-car laps run off the scale.</p></div>
+      <div><h2>Tyre wear here</h2><svg id="deg" class="chart sc2" role="img" aria-label="Lap time lost by tyre age for each compound"></svg><p class="note">Time against a new medium as each compound ages. Past the cliff the tyre loses grip fast.</p></div>
+    </div>
+    <h2>One-stop pit window</h2>
+    <svg id="win" class="chart sc3" role="img" aria-label="Race time against the lap of the pit stop"></svg>
+    <div class="tyres" id="tyreInfo"></div>
+  </div>
+</section>
+
+<section id="v-season" class="view band" hidden>
+  <div class="wrap">
+    <div class="head season-head">
+      <h1 id="sTitle">Season review</h1>
+      <label class="pick" id="seasonPick" hidden>Season <select id="seasonSel"></select></label>
+    </div>
+    <div class="kpis big" id="skpi"></div>
+    <div class="two">
+      <div>
+        <h2>Constructors' championship</h2>
+        <div id="cons" class="bars"></div>
+      </div>
+      <div>
+        <h2>What the season says</h2>
+        <ul id="insights" class="ins"></ul>
+      </div>
+    </div>
+    <h2>Points every weekend <span class="legend-row inline"><span class="sw lec"></span> Leclerc <span class="sw ham"></span> Hamilton</span></h2>
+    <div id="weekends" class="cols"></div>
+    <h2>Leclerc vs Hamilton</h2>
+    <div id="h2h" class="h2h"></div>
+    <h2>Race by race</h2>
+    <div class="scroll"><table id="races" class="stack"></table></div>
+    <p class="note" id="srcNote"></p>
+  </div>
+</section>
+</main>
+
+<footer class="band foot"><div class="wrap">Fan-made, not affiliated with Scuderia Ferrari or Formula 1. Setup, telemetry and strategy are a simplified physics model; the season review uses real results. Circuit outlines: bacinger/f1-circuits (MIT licence), not official.</div></footer>
+
+<script src="car3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1196 @@
+{
+ "fetched": "2026-12-22",
+ "source": "Jolpica F1 API (Ergast-compatible), api.jolpi.ca",
+ "season": "2026",
+ "roundsCompleted": 23,
+ "constructors": [
+  {
+   "pos": 1,
+   "name": "Mercedes",
+   "points": 736,
+   "wins": 13
+  },
+  {
+   "pos": 2,
+   "name": "Ferrari",
+   "points": 545,
+   "wins": 2
+  },
+  {
+   "pos": 3,
+   "name": "Red Bull",
+   "points": 485,
+   "wins": 5
+  },
+  {
+   "pos": 4,
+   "name": "McLaren",
+   "points": 484,
+   "wins": 3
+  },
+  {
+   "pos": 5,
+   "name": "RB F1 Team",
+   "points": 116,
+   "wins": 0
+  },
+  {
+   "pos": 6,
+   "name": "Alpine F1 Team",
+   "points": 89,
+   "wins": 0
+  },
+  {
+   "pos": 7,
+   "name": "Haas F1 Team",
+   "points": 32,
+   "wins": 0
+  },
+  {
+   "pos": 8,
+   "name": "Audi",
+   "points": 29,
+   "wins": 0
+  },
+  {
+   "pos": 9,
+   "name": "Williams",
+   "points": 16,
+   "wins": 0
+  },
+  {
+   "pos": 10,
+   "name": "Aston Martin",
+   "points": 7,
+   "wins": 0
+  },
+  {
+   "pos": 11,
+   "name": "Cadillac F1 Team",
+   "points": 0,
+   "wins": 0
+  }
+ ],
+ "drivers": [
+  {
+   "pos": 1,
+   "code": "ANT",
+   "name": "Andrea Kimi Antonelli",
+   "team": "Mercedes",
+   "points": 442,
+   "wins": 10
+  },
+  {
+   "pos": 2,
+   "code": "VER",
+   "name": "Max Verstappen",
+   "team": "Red Bull",
+   "points": 341,
+   "wins": 5
+  },
+  {
+   "pos": 3,
+   "code": "RUS",
+   "name": "George Russell",
+   "team": "Mercedes",
+   "points": 294,
+   "wins": 3
+  },
+  {
+   "pos": 4,
+   "code": "NOR",
+   "name": "Lando Norris",
+   "team": "McLaren",
+   "points": 284,
+   "wins": 3
+  },
+  {
+   "pos": 5,
+   "code": "HAM",
+   "name": "Lewis Hamilton",
+   "team": "Ferrari",
+   "points": 283,
+   "wins": 1
+  },
+  {
+   "pos": 6,
+   "code": "LEC",
+   "name": "Charles Leclerc",
+   "team": "Ferrari",
+   "points": 262,
+   "wins": 1
+  },
+  {
+   "pos": 7,
+   "code": "PIA",
+   "name": "Oscar Piastri",
+   "team": "McLaren",
+   "points": 200,
+   "wins": 0
+  },
+  {
+   "pos": 8,
+   "code": "HAD",
+   "name": "Isack Hadjar",
+   "team": "Red Bull",
+   "points": 130,
+   "wins": 0
+  },
+  {
+   "pos": 9,
+   "code": "LAW",
+   "name": "Liam Lawson",
+   "team": "Red Bull",
+   "points": 91,
+   "wins": 0
+  },
+  {
+   "pos": 10,
+   "code": "GAS",
+   "name": "Pierre Gasly",
+   "team": "Alpine F1 Team",
+   "points": 54,
+   "wins": 0
+  },
+  {
+   "pos": 11,
+   "code": "LIN",
+   "name": "Arvid Lindblad",
+   "team": "RB F1 Team",
+   "points": 38,
+   "wins": 0
+  },
+  {
+   "pos": 12,
+   "code": "COL",
+   "name": "Franco Colapinto",
+   "team": "Alpine F1 Team",
+   "points": 35,
+   "wins": 0
+  },
+  {
+   "pos": 13,
+   "code": "BEA",
+   "name": "Oliver Bearman",
+   "team": "Haas F1 Team",
+   "points": 24,
+   "wins": 0
+  },
+  {
+   "pos": 14,
+   "code": "BOR",
+   "name": "Gabriel Bortoleto",
+   "team": "Audi",
+   "points": 15,
+   "wins": 0
+  },
+  {
+   "pos": 15,
+   "code": "HUL",
+   "name": "Nico Hülkenberg",
+   "team": "Audi",
+   "points": 14,
+   "wins": 0
+  },
+  {
+   "pos": 16,
+   "code": "SAI",
+   "name": "Carlos Sainz",
+   "team": "Williams",
+   "points": 11,
+   "wins": 0
+  },
+  {
+   "pos": 17,
+   "code": "OCO",
+   "name": "Esteban Ocon",
+   "team": "Haas F1 Team",
+   "points": 7,
+   "wins": 0
+  },
+  {
+   "pos": 18,
+   "code": "ALO",
+   "name": "Fernando Alonso",
+   "team": "Aston Martin",
+   "points": 7,
+   "wins": 0
+  },
+  {
+   "pos": 19,
+   "code": "ALB",
+   "name": "Alexander Albon",
+   "team": "Williams",
+   "points": 5,
+   "wins": 0
+  },
+  {
+   "pos": 20,
+   "code": "TSU",
+   "name": "Yuki Tsunoda",
+   "team": "RB F1 Team",
+   "points": 1,
+   "wins": 0
+  },
+  {
+   "pos": 21,
+   "code": "HIR",
+   "name": "Ryo Hirakawa",
+   "team": "Haas F1 Team",
+   "points": 1,
+   "wins": 0
+  },
+  {
+   "pos": 22,
+   "code": "STR",
+   "name": "Lance Stroll",
+   "team": "Aston Martin",
+   "points": 0,
+   "wins": 0
+  },
+  {
+   "pos": 23,
+   "code": "BOT",
+   "name": "Valtteri Bottas",
+   "team": "Cadillac F1 Team",
+   "points": 0,
+   "wins": 0
+  },
+  {
+   "pos": 24,
+   "code": "PER",
+   "name": "Sergio Pérez",
+   "team": "Cadillac F1 Team",
+   "points": 0,
+   "wins": 0
+  },
+  {
+   "pos": 25,
+   "code": "CAM",
+   "name": "Rafael Camara",
+   "team": "Haas F1 Team",
+   "points": 0,
+   "wins": 0
+  }
+ ],
+ "races": [
+  {
+   "round": 1,
+   "name": "Australian Grand Prix",
+   "circuit": "Albert Park Grand Prix Circuit",
+   "locality": "Melbourne",
+   "country": "Australia",
+   "date": "2026-03-08",
+   "winner": "George Russell",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 4,
+     "qual": "1:19.327",
+     "pos": 3,
+     "positionText": "3",
+     "points": 15,
+     "status": "Finished",
+     "laps": 58,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:22.579"
+    },
+    {
+     "code": "HAM",
+     "grid": 7,
+     "qual": "1:19.478",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 58,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:22.423"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 2,
+   "name": "Chinese Grand Prix",
+   "circuit": "Shanghai International Circuit",
+   "locality": "Shanghai",
+   "country": "China",
+   "date": "2026-03-15",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 3,
+     "qual": "1:32.415",
+     "pos": 3,
+     "positionText": "3",
+     "points": 15,
+     "status": "Finished",
+     "laps": 56,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:36.092"
+    },
+    {
+     "code": "LEC",
+     "grid": 4,
+     "qual": "1:32.428",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 56,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:36.011"
+    }
+   ],
+   "sprint": [
+    {
+     "code": "LEC",
+     "pos": 2,
+     "points": 7
+    },
+    {
+     "code": "HAM",
+     "pos": 3,
+     "points": 6
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "name": "Japanese Grand Prix",
+   "circuit": "Suzuka Circuit",
+   "locality": "Suzuka",
+   "country": "Japan",
+   "date": "2026-03-29",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 4,
+     "qual": "1:29.405",
+     "pos": 3,
+     "positionText": "3",
+     "points": 15,
+     "status": "Finished",
+     "laps": 53,
+     "fastestLapRank": 3,
+     "fastestLapTime": "1:32.634"
+    },
+    {
+     "code": "HAM",
+     "grid": 6,
+     "qual": "1:29.567",
+     "pos": 6,
+     "positionText": "6",
+     "points": 8,
+     "status": "Finished",
+     "laps": 53,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:32.777"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 4,
+   "name": "Miami Grand Prix",
+   "circuit": "Miami International Autodrome",
+   "locality": "Miami",
+   "country": "USA",
+   "date": "2026-05-03",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 6,
+     "qual": "1:28.319",
+     "pos": 6,
+     "positionText": "6",
+     "points": 8,
+     "status": "Finished",
+     "laps": 57,
+     "fastestLapRank": 6,
+     "fastestLapTime": "1:32.676"
+    },
+    {
+     "code": "LEC",
+     "grid": 3,
+     "qual": "1:28.143",
+     "pos": 8,
+     "positionText": "8",
+     "points": 4,
+     "status": "Finished",
+     "laps": 57,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:32.515"
+    }
+   ],
+   "sprint": [
+    {
+     "code": "LEC",
+     "pos": 3,
+     "points": 6
+    },
+    {
+     "code": "HAM",
+     "pos": 7,
+     "points": 2
+    }
+   ]
+  },
+  {
+   "round": 5,
+   "name": "Canadian Grand Prix",
+   "circuit": "Circuit Gilles Villeneuve",
+   "locality": "Montreal",
+   "country": "Canada",
+   "date": "2026-05-24",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 5,
+     "qual": "1:12.868",
+     "pos": 2,
+     "positionText": "2",
+     "points": 18,
+     "status": "Finished",
+     "laps": 68,
+     "fastestLapRank": 3,
+     "fastestLapTime": "1:14.573"
+    },
+    {
+     "code": "LEC",
+     "grid": 8,
+     "qual": "1:12.976",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 68,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:15.297"
+    }
+   ],
+   "sprint": [
+    {
+     "code": "LEC",
+     "pos": 5,
+     "points": 4
+    },
+    {
+     "code": "HAM",
+     "pos": 6,
+     "points": 3
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "name": "Monaco Grand Prix",
+   "circuit": "Circuit de Monaco",
+   "locality": "Monte Carlo",
+   "country": "Monaco",
+   "date": "2026-06-07",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 3,
+     "qual": "1:12.279",
+     "pos": 2,
+     "positionText": "2",
+     "points": 18,
+     "status": "Finished",
+     "laps": 78,
+     "fastestLapRank": 2,
+     "fastestLapTime": "1:14.643"
+    },
+    {
+     "code": "LEC",
+     "grid": 4,
+     "qual": "1:12.351",
+     "pos": 17,
+     "positionText": "R",
+     "points": 0,
+     "status": "Retired",
+     "laps": 64,
+     "fastestLapRank": 9,
+     "fastestLapTime": "1:15.964"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 7,
+   "name": "Barcelona Grand Prix",
+   "circuit": "Circuit de Barcelona-Catalunya",
+   "locality": "Barcelona",
+   "country": "Spain",
+   "date": "2026-06-14",
+   "winner": "Lewis Hamilton",
+   "winnerTeam": "Ferrari",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 2,
+     "qual": "1:14.743",
+     "pos": 1,
+     "positionText": "1",
+     "points": 25,
+     "status": "Finished",
+     "laps": 66,
+     "fastestLapRank": 1,
+     "fastestLapTime": "1:20.122"
+    },
+    {
+     "code": "LEC",
+     "grid": 10,
+     "qual": "1:15.281",
+     "pos": 15,
+     "positionText": "15",
+     "points": 0,
+     "status": "Retired",
+     "laps": 62,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:20.379"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 8,
+   "name": "Austrian Grand Prix",
+   "circuit": "Red Bull Ring",
+   "locality": "Spielberg",
+   "country": "Austria",
+   "date": "2026-06-28",
+   "winner": "George Russell",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 3,
+     "qual": "1:06.408",
+     "pos": 5,
+     "positionText": "5",
+     "points": 10,
+     "status": "Finished",
+     "laps": 71,
+     "fastestLapRank": 7,
+     "fastestLapTime": "1:10.946"
+    },
+    {
+     "code": "LEC",
+     "grid": 2,
+     "qual": "1:06.349",
+     "pos": 8,
+     "positionText": "8",
+     "points": 4,
+     "status": "Finished",
+     "laps": 71,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:10.606"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 9,
+   "name": "British Grand Prix",
+   "circuit": "Silverstone Circuit",
+   "locality": "Silverstone",
+   "country": "UK",
+   "date": "2026-07-05",
+   "winner": "Charles Leclerc",
+   "winnerTeam": "Ferrari",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 2,
+     "qual": "1:28.286",
+     "pos": 1,
+     "positionText": "1",
+     "points": 25,
+     "status": "Finished",
+     "laps": 52,
+     "fastestLapRank": 8,
+     "fastestLapTime": "1:32.871"
+    },
+    {
+     "code": "HAM",
+     "grid": 3,
+     "qual": "1:28.458",
+     "pos": 3,
+     "positionText": "3",
+     "points": 15,
+     "status": "Finished",
+     "laps": 52,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:32.309"
+    }
+   ],
+   "sprint": [
+    {
+     "code": "HAM",
+     "pos": 2,
+     "points": 7
+    },
+    {
+     "code": "LEC",
+     "pos": 5,
+     "points": 4
+    }
+   ]
+  },
+  {
+   "round": 10,
+   "name": "Belgian Grand Prix",
+   "circuit": "Circuit de Spa-Francorchamps",
+   "locality": "Spa",
+   "country": "Belgium",
+   "date": "2026-07-19",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 4,
+     "qual": "1:44.893",
+     "pos": 2,
+     "positionText": "2",
+     "points": 18,
+     "status": "Finished",
+     "laps": 44,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:49.333"
+    },
+    {
+     "code": "HAM",
+     "grid": 5,
+     "qual": "1:44.895",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 44,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:49.454"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 11,
+   "name": "Hungarian Grand Prix",
+   "circuit": "Hungaroring",
+   "locality": "Budapest",
+   "country": "Hungary",
+   "date": "2026-07-26",
+   "winner": "Lando Norris",
+   "winnerTeam": "McLaren",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 2,
+     "qual": "1:17.445",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 70,
+     "fastestLapRank": 1,
+     "fastestLapTime": "1:22.000"
+    },
+    {
+     "code": "HAM",
+     "grid": 5,
+     "qual": "1:17.219",
+     "pos": 5,
+     "positionText": "5",
+     "points": 10,
+     "status": "Finished",
+     "laps": 70,
+     "fastestLapRank": 2,
+     "fastestLapTime": "1:22.300"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 12,
+   "name": "Dutch Grand Prix",
+   "circuit": "Circuit Park Zandvoort",
+   "locality": "Zandvoort",
+   "country": "Netherlands",
+   "date": "2026-08-23",
+   "winner": "Lando Norris",
+   "winnerTeam": "McLaren",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 5,
+     "qual": "1:11.494",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 72,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:14.566"
+    },
+    {
+     "code": "LEC",
+     "grid": 6,
+     "qual": "1:11.558",
+     "pos": 5,
+     "positionText": "5",
+     "points": 10,
+     "status": "Finished",
+     "laps": 72,
+     "fastestLapRank": 1,
+     "fastestLapTime": "1:14.230"
+    }
+   ],
+   "sprint": [
+    {
+     "code": "LEC",
+     "pos": 2,
+     "points": 7
+    },
+    {
+     "code": "HAM",
+     "pos": 7,
+     "points": 2
+    }
+   ]
+  },
+  {
+   "round": 13,
+   "name": "Italian Grand Prix",
+   "circuit": "Autodromo Nazionale di Monza",
+   "locality": "Monza",
+   "country": "Italy",
+   "date": "2026-09-06",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 4,
+     "qual": "1:22.011",
+     "pos": 6,
+     "positionText": "6",
+     "points": 8,
+     "status": "Finished",
+     "laps": 53,
+     "fastestLapRank": 9,
+     "fastestLapTime": "1:25.300"
+    },
+    {
+     "code": "LEC",
+     "grid": 3,
+     "qual": "1:22.004",
+     "pos": 22,
+     "positionText": "R",
+     "points": 0,
+     "status": "Retired",
+     "laps": 1,
+     "fastestLapRank": null,
+     "fastestLapTime": null
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 14,
+   "name": "Spanish Grand Prix",
+   "circuit": "Madring",
+   "locality": "Madrid",
+   "country": "Spain",
+   "date": "2026-09-13",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 5,
+     "qual": "1:32.019",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 57,
+     "fastestLapRank": 3,
+     "fastestLapTime": "1:36.063"
+    },
+    {
+     "code": "HAM",
+     "grid": 4,
+     "qual": "1:32.013",
+     "pos": 22,
+     "positionText": "R",
+     "points": 0,
+     "status": "Retired",
+     "laps": 6,
+     "fastestLapRank": 19,
+     "fastestLapTime": "1:39.839"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 15,
+   "name": "Azerbaijan Grand Prix",
+   "circuit": "Baku City Circuit",
+   "locality": "Baku",
+   "country": "Azerbaijan",
+   "date": "2026-09-26",
+   "winner": "George Russell",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 2,
+     "qual": "1:43.363",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 51,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:45.784"
+    },
+    {
+     "code": "HAM",
+     "grid": 6,
+     "qual": "1:43.858",
+     "pos": 6,
+     "positionText": "6",
+     "points": 8,
+     "status": "Finished",
+     "laps": 51,
+     "fastestLapRank": 6,
+     "fastestLapTime": "1:46.170"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 16,
+   "name": "Bahrain Grand Prix in Malaysia",
+   "circuit": "Sepang International Circuit",
+   "locality": "Kuala Lumpur",
+   "country": "Malaysia",
+   "date": "2026-10-04",
+   "winner": "Max Verstappen",
+   "winnerTeam": "Red Bull",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 2,
+     "qual": "1:35.428",
+     "pos": 3,
+     "positionText": "3",
+     "points": 15,
+     "status": "Finished",
+     "laps": 55,
+     "fastestLapRank": 3,
+     "fastestLapTime": "1:38.610"
+    },
+    {
+     "code": "LEC",
+     "grid": 4,
+     "qual": "1:35.666",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 55,
+     "fastestLapRank": 4,
+     "fastestLapTime": "1:39.336"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 17,
+   "name": "Singapore Grand Prix",
+   "circuit": "Marina Bay Street Circuit",
+   "locality": "Marina Bay",
+   "country": "Singapore",
+   "date": "2026-10-11",
+   "winner": "Max Verstappen",
+   "winnerTeam": "Red Bull",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 2,
+     "qual": "1:31.427",
+     "pos": 2,
+     "positionText": "2",
+     "points": 18,
+     "status": "Finished",
+     "laps": 62,
+     "fastestLapRank": 1,
+     "fastestLapTime": "1:35.202"
+    },
+    {
+     "code": "HAM",
+     "grid": 3,
+     "qual": "1:31.496",
+     "pos": 6,
+     "positionText": "6",
+     "points": 8,
+     "status": "Finished",
+     "laps": 62,
+     "fastestLapRank": 8,
+     "fastestLapTime": "1:36.922"
+    }
+   ],
+   "sprint": [
+    {
+     "code": "HAM",
+     "pos": 2,
+     "points": 7
+    },
+    {
+     "code": "LEC",
+     "pos": 3,
+     "points": 6
+    }
+   ]
+  },
+  {
+   "round": 18,
+   "name": "United States Grand Prix",
+   "circuit": "Circuit of the Americas",
+   "locality": "Austin",
+   "country": "USA",
+   "date": "2026-10-25",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 4,
+     "qual": "1:34.267",
+     "pos": 2,
+     "positionText": "2",
+     "points": 18,
+     "status": "Finished",
+     "laps": 56,
+     "fastestLapRank": 1,
+     "fastestLapTime": "1:37.976"
+    },
+    {
+     "code": "HAM",
+     "grid": 5,
+     "qual": "1:34.311",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 56,
+     "fastestLapRank": 3,
+     "fastestLapTime": "1:38.457"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 19,
+   "name": "Mexico City Grand Prix",
+   "circuit": "Autódromo Hermanos Rodríguez",
+   "locality": "Mexico City",
+   "country": "Mexico",
+   "date": "2026-11-01",
+   "winner": "Max Verstappen",
+   "winnerTeam": "Red Bull",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 1,
+     "qual": "1:16.514",
+     "pos": 2,
+     "positionText": "2",
+     "points": 18,
+     "status": "Finished",
+     "laps": 71,
+     "fastestLapRank": 1,
+     "fastestLapTime": "1:19.268"
+    },
+    {
+     "code": "LEC",
+     "grid": 3,
+     "qual": "1:16.633",
+     "pos": 4,
+     "positionText": "4",
+     "points": 12,
+     "status": "Finished",
+     "laps": 71,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:19.851"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 20,
+   "name": "Brazilian Grand Prix",
+   "circuit": "Autódromo José Carlos Pace",
+   "locality": "São Paulo",
+   "country": "Brazil",
+   "date": "2026-11-08",
+   "winner": "Lando Norris",
+   "winnerTeam": "McLaren",
+   "ferrari": [
+    {
+     "code": "LEC",
+     "grid": 14,
+     "qual": "1:28.289",
+     "pos": 8,
+     "positionText": "8",
+     "points": 4,
+     "status": "Finished",
+     "laps": 71,
+     "fastestLapRank": 13,
+     "fastestLapTime": "1:14.170"
+    },
+    {
+     "code": "HAM",
+     "grid": 20,
+     "qual": "1:30.001",
+     "pos": 9,
+     "positionText": "9",
+     "points": 2,
+     "status": "Lapped",
+     "laps": 70,
+     "fastestLapRank": 8,
+     "fastestLapTime": "1:13.724"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 21,
+   "name": "Las Vegas Grand Prix",
+   "circuit": "Las Vegas Strip Street Circuit",
+   "locality": "Las Vegas",
+   "country": "USA",
+   "date": "2026-11-22",
+   "winner": "Max Verstappen",
+   "winnerTeam": "Red Bull",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 11,
+     "qual": "1:35.253",
+     "pos": 7,
+     "positionText": "7",
+     "points": 6,
+     "status": "Finished",
+     "laps": 50,
+     "fastestLapRank": 10,
+     "fastestLapTime": "1:36.452"
+    },
+    {
+     "code": "LEC",
+     "grid": 10,
+     "qual": "1:35.197",
+     "pos": 10,
+     "positionText": "10",
+     "points": 1,
+     "status": "Finished",
+     "laps": 50,
+     "fastestLapRank": 11,
+     "fastestLapTime": "1:36.601"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 22,
+   "name": "Qatar Grand Prix",
+   "circuit": "Lusail International Circuit",
+   "locality": "Lusail",
+   "country": "Qatar",
+   "date": "2026-11-29",
+   "winner": "Andrea Kimi Antonelli",
+   "winnerTeam": "Mercedes",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 9,
+     "qual": "1:23.108",
+     "pos": 6,
+     "positionText": "6",
+     "points": 8,
+     "status": "Finished",
+     "laps": 57,
+     "fastestLapRank": 8,
+     "fastestLapTime": "1:26.693"
+    },
+    {
+     "code": "LEC",
+     "grid": 7,
+     "qual": "1:22.955",
+     "pos": 7,
+     "positionText": "7",
+     "points": 6,
+     "status": "Finished",
+     "laps": 57,
+     "fastestLapRank": 6,
+     "fastestLapTime": "1:26.471"
+    }
+   ],
+   "sprint": []
+  },
+  {
+   "round": 23,
+   "name": "Abu Dhabi Grand Prix",
+   "circuit": "Yas Marina Circuit",
+   "locality": "Abu Dhabi",
+   "country": "UAE",
+   "date": "2026-12-06",
+   "winner": "Max Verstappen",
+   "winnerTeam": "Red Bull",
+   "ferrari": [
+    {
+     "code": "HAM",
+     "grid": 6,
+     "qual": "1:24.225",
+     "pos": 6,
+     "positionText": "6",
+     "points": 8,
+     "status": "Finished",
+     "laps": 58,
+     "fastestLapRank": 2,
+     "fastestLapTime": "1:27.508"
+    },
+    {
+     "code": "LEC",
+     "grid": 8,
+     "qual": "1:24.390",
+     "pos": 7,
+     "positionText": "7",
+     "points": 6,
+     "status": "Finished",
+     "laps": 58,
+     "fastestLapRank": 5,
+     "fastestLapTime": "1:27.970"
+    }
+   ],
+   "sprint": []
+  }
+ ],
+ "calendar": []
+}
