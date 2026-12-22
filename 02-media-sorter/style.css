@@ -63,3 +63,5 @@ table.moves .cat { color: var(--text); font-weight: 600; }
 .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 #recat img { border-radius: 8px; object-fit: cover; }
 #recat .row { align-items: flex-start; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); text-align: left; cursor: pointer; font: inherit; }
+button.link:hover { text-decoration: underline; }

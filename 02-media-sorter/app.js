@@ -38,12 +38,19 @@
   const done = () => { $('progress').classList.add('hidden'); $('p-stop').hidden = true; };
   $('p-stop').onclick = () => { stopAI = true; };
 
-  /* ---------- scan ---------- */
+  /* ---------- scan: the chosen folder and every folder inside it, at every level ---------- */
+  // Only the sorter's own output folders and hidden or system folders are left out.
+  const skipDir = name => name === '_duplicates' || name === '_review' || name.startsWith('.') || /^(\$recycle\.bin|system volume information|node_modules|@eadir|thumbs)$/i.test(name);
+  let scanInfo = { folders: 0, unreadable: [] };
   async function walk(dir, path, recurse, out) {
-    for await (const [name, h] of dir.entries()) {
-      if (h.kind === 'directory') { if (recurse && !name.startsWith('_') && !name.startsWith('.')) await walk(h, path.concat(name), recurse, out); }
-      else if (PHOTO.test(name) || VIDEO.test(name)) out.push({ name, path, parent: dir, handle: h });
-    }
+    scanInfo.folders++;
+    if (scanInfo.folders % 25 === 0) progress(`Listing files: ${scanInfo.folders} folders, ${out.length} photos and videos so far...`, 0, 0);
+    try {
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === 'directory') { if (recurse && !skipDir(name)) await walk(h, path.concat(name), recurse, out); }
+        else if (PHOTO.test(name) || VIDEO.test(name)) out.push({ name, path, parent: dir, handle: h });
+      }
+    } catch (e) { scanInfo.unreadable.push(path.join('/') || '.'); }
     return out;
   }
   const okDate = d => d instanceof Date && !isNaN(d) && d.getFullYear() >= 1995 && d <= new Date(Date.now() + 864e5);
@@ -147,7 +154,10 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     if (busy) return; busy = true;
     try {
       progress('Listing files...', 0, 0);
+      scanInfo = { folders: 0, unreadable: [] };
       const entries = mode === 'folder' ? await walk(rootDir, [], $('recurse').checked, []) : sourceEntries.filter(e => $('recurse').checked || !e.path.length);
+      if (mode !== 'folder') { const all = new Set(['']); entries.forEach(e => e.path.forEach((_, n) => all.add(e.path.slice(0, n + 1).join('/')))); scanInfo.folders = all.size; }
+      if (scanInfo.unreadable.length) toast(`Could not open ${scanInfo.unreadable.length} folder${scanInfo.unreadable.length === 1 ? '' : 's'}: ${scanInfo.unreadable.slice(0, 3).join(', ')}`, 6000);
       items = [];
       for (let i = 0; i < entries.length; i++) {
         progress('Looking at each photo: dates, contents, duplicates...', i + 1, entries.length);
@@ -220,14 +230,14 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     const cats = {}; items.forEach(i => { cats[i.cat] = (cats[i.cat] || 0) + 1; });
     const topCats = CAT_ORDER.filter(c => cats[c]).sort((a, b) => cats[b] - cats[a]).slice(0, 5);
     const review = items.filter(i => reviewWhy(i)).length, bigEv = evs.filter(e => e.big).length;
-    $('stats').innerHTML = [['Total files', items.length], ['Photos', photos], ['Videos', videos], ['Folders to create', plan.folders.length], ['Exact duplicates', exact], ['Similar shots', similar], ['Files to move', plan.moves.length], ['Space in duplicates', mb(dupBytes)], ['Events', bigEv], ['Blurry, blank or dark', review]]
+    $('stats').innerHTML = [['Total files', items.length], ['Folders looked in', scanInfo.folders], ['Photos', photos], ['Videos', videos], ['Folders to create', plan.folders.length], ['Exact duplicates', exact], ['Similar shots', similar], ['Files to move', plan.moves.length], ['Space in duplicates', mb(dupBytes)], ['Events', bigEv], ['Blurry, blank or dark', review]]
       .concat(lastRun ? [['Folders created (last run)', lastRun.folders], ['Files moved (last run)', lastRun.moved]] : [])
       .map(([l, v]) => `<div class="card stat"><div class="muted">${l}</div><b>${v}</b></div>`).join('') +
       `<div class="card stat wide"><div class="muted">What's in them</div><small>${topCats.map(c => `${esc(c)}: ${cats[c]}`).join('<br>') || 'nothing yet'}</small></div>` +
       `<div class="card stat"><div class="muted">Dates from</div><small>${Object.entries(srcs).map(([k, v]) => `${k}: ${v}`).join('<br>')}</small></div>`;
     const sel = $('cat').value;
     $('cat').innerHTML = '<option value="">Everything</option>' + CAT_ORDER.filter(c => cats[c]).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
-    renderMoves(); renderTimeline(); renderCats(); renderEvents();
+    renderMoves(); renderTimeline(); renderCats(); renderEvents(); renderFound();
     $('dup-count').textContent = groups.length || '';
     $('ev-count').textContent = bigEv || '';
     $('groups').innerHTML = groups.length ? groups.map((g, gi) => `<div class="group"><b>${g.kind === 'exact' ? 'Exact copies' : 'Similar shots'}</b> <span class="muted">${g.items.length} files</span><div class="items">` +
@@ -237,7 +247,7 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     $('btn-apply').disabled = !plan.moves.length;
     $('btn-zip').disabled = !items.length;
   }
-  const hay = m => [m.it.name, m.dir.join('/'), m.it.cat, m.it.ai ? m.it.ai.caption : '', m.it.ai ? m.it.ai.tags.join(' ') : '', m.it.colour || '', (m.it.why || []).join(' ')].join(' ').toLowerCase();
+  const hay = m => [m.it.name, ['.', ...m.it.path].join('/') + '/', m.dir.join('/'), m.it.cat, m.it.ai ? m.it.ai.caption : '', m.it.ai ? m.it.ai.tags.join(' ') : '', m.it.colour || '', (m.it.why || []).join(' ')].join(' ').toLowerCase();
   function renderMoves() {
     const q = $('q').value.trim().toLowerCase(), kind = $('kind').value, cat = $('cat').value;
     const words = q.split(/\s+/).filter(Boolean);
@@ -267,6 +277,15 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     $('events').innerHTML = (big.map(e => `<div class="group"><b>${esc(e.name)}</b> <span class="muted">${e.items.length} files${e.days > 1 ? ' over ' + e.days + ' days' : ', ' + e.start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' to ' + e.end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span><div class="ctgrid">${e.items.slice(0, 12).map(thumb).join('')}</div></div>`).join('') || '<div class="empty">No events yet: an event needs 5 or more files taken close together.</div>') +
       (small ? `<p class="muted small">${small} short moment${small === 1 ? '' : 's'} with fewer than 5 files stay in their month folder.</p>` : '');
   }
+  function renderFound() {
+    const by = {}; items.forEach(i => { const k = i.path.join('/'); const r = by[k] = by[k] || { p: 0, v: 0, size: 0, cats: {} }; r[i.kind === 'video' ? 'v' : 'p']++; r.size += i.size; r.cats[i.cat] = (r.cats[i.cat] || 0) + 1; });
+    const keys = Object.keys(by).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    $('found-count').textContent = keys.length > 1 ? keys.length : '';
+    $('found').innerHTML = '<tr><th>Folder</th><th>Photos</th><th>Videos</th><th>Size</th><th>Mostly</th></tr>' + keys.map(k => { const r = by[k], top = Object.entries(r.cats).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([c, n]) => esc(c) + ' ' + n).join(', ');
+      return `<tr><td><button class="link" data-folder="${esc(k)}">${esc(k ? './' + k : '. (the folder you chose)')}</button></td><td>${r.p}</td><td>${r.v}</td><td>${mb(r.size)}</td><td class="src">${top}</td></tr>`; }).join('') +
+      (scanInfo.unreadable.length ? `<tr><td colspan="5" class="muted">Could not open: ${scanInfo.unreadable.map(esc).join(', ')}</td></tr>` : '');
+  }
+  $('found').onclick = e => { const b = e.target.closest('[data-folder]'); if (!b) return; $('q').value = b.dataset.folder ? './' + b.dataset.folder + '/' : ''; document.querySelector('#tabs [data-tab="moves"]').click(); renderMoves(); };
   function renderTimeline() {
     const by = {}; items.forEach(i => { const k = i.date.getFullYear() + '-' + String(i.date.getMonth() + 1).padStart(2, '0'); (by[k] = by[k] || { p: 0, v: 0 })[i.kind === 'video' ? 'v' : 'p']++; });
     const keys = Object.keys(by).sort();
@@ -402,9 +421,18 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
         } catch (e) { fail++; console.warn(e); }
       }
       run.created = [...created];
+      if ($('tidy').checked && !quiet) {
+        const from = [...new Set(movesList.map(m => m.it.path.join('/')).filter(Boolean))]; const gone = new Set();
+        for (const dir of from) { const parts = dir.split('/'); for (let n = parts.length; n > 0; n--) gone.add(parts.slice(0, n).join('/')); }
+        run.emptied = [];
+        for (const path of [...gone].sort((a, b) => b.split('/').length - a.split('/').length)) {
+          if (created.has(path)) continue; const parts = path.split('/');
+          try { let d = rootDir; for (const q of parts.slice(0, -1)) d = await d.getDirectoryHandle(q); await d.removeEntry(parts[parts.length - 1]); run.emptied.push(path); } catch { /* not empty: keep it */ }
+        }
+      }
       if (run.moves.length) { const log = await readLog(); log.runs.push(run); await writeLog(log); }
     } finally { busy = false; lastRun = { moved: ok, failed: fail, folders: created.size }; created = null; done(); }
-    if (!quiet) toast(`Moved ${ok} file${ok === 1 ? '' : 's'} and created ${lastRun.folders} folder${lastRun.folders === 1 ? '' : 's'}${fail ? `, ${fail} failed (left in place)` : ''}. Undo is available.`, 5000);
+    if (!quiet) toast(`Moved ${ok} file${ok === 1 ? '' : 's'} and created ${lastRun.folders} folder${lastRun.folders === 1 ? '' : 's'}${run.emptied && run.emptied.length ? `, removed ${run.emptied.length} empty folder${run.emptied.length === 1 ? '' : 's'}` : ''}${fail ? `, ${fail} failed (left in place)` : ''}. Undo is available.`, 5000);
     return ok;
   }
   $('btn-apply').onclick = async () => {
@@ -428,6 +456,7 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
           await moveFile(fh, d, toParts[toParts.length - 1], await dirAt(fromParts.slice(0, -1)), fromParts[fromParts.length - 1]); ok++;
         } catch (e) { console.warn('undo', mv, e); }
       }
+      for (const path of run.emptied || []) { try { await dirAt(path.split('/')); } catch { /* best effort */ } }
       let removed = 0;
       for (const path of (run.created || []).slice().sort((a, b) => b.split('/').length - a.split('/').length)) {
         const parts = path.split('/');
@@ -447,7 +476,8 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     if (!e.target.checked) { $('watch-status').textContent = ''; return; }
     const tick = async () => {
       if (busy || !rootDir) return;
-      const entries = await walk(rootDir, [], false, []);
+      const keep = scanInfo; scanInfo = { folders: 0, unreadable: [] };
+      const entries = await walk(rootDir, [], false, []); scanInfo = keep;
       if (!entries.length) { $('watch-status').textContent = 'Watching: nothing new at ' + new Date().toLocaleTimeString(); return; }
       const fresh = []; for (const en of entries) { try { fresh.push(await analyse(en)); } catch { /* skip */ } }
       fresh.forEach(i => { i.cat = catOf(i); });
@@ -482,8 +512,8 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     const list = [...files]; let label = list.length + ' photos';
     const entries = list.map(f => {
       const rel = (f.webkitRelativePath || f.name).split('/'); if (rel.length > 1) label = 'Folder: ' + rel[0];
-      return { name: f.name, path: rel.slice(1, -1).filter(p => !p.startsWith('_') && !p.startsWith('.')), file: f };
-    });
+      return { name: f.name, path: rel.slice(1, -1), file: f };
+    }).filter(e => !e.path.some(skipDir));
     return { entries, label };
   };
   $('btn-pick').onclick = async () => {
@@ -501,7 +531,7 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
   const readAll = r => new Promise((res, rej) => { const out = []; const next = () => r.readEntries(b => { if (!b.length) return res(out); out.push(...b); next(); }, rej); next(); });
   async function entryFiles(entry, path, out) {
     if (entry.isFile) { const f = await new Promise((res, rej) => entry.file(res, rej)); out.push({ name: f.name, path, file: f }); }
-    else if (entry.isDirectory && !entry.name.startsWith('_') && !entry.name.startsWith('.')) for (const c of await readAll(entry.createReader())) await entryFiles(c, path.concat(c.isDirectory ? [c.name] : []), out);
+    else if (entry.isDirectory && !skipDir(entry.name)) for (const c of await readAll(entry.createReader())) await entryFiles(c, path.concat(c.isDirectory ? [c.name] : []), out);
     return out;
   }
   drop.addEventListener('drop', async e => {

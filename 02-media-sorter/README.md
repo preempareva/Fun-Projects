@@ -18,6 +18,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Sorted copy as a zip (any browser, and inside Claude), plan as CSV | BUILT+TESTED (zip extracted and checked) |
 | JPEG EXIF date, EXIF inside HEIC / PNG / WebP, MP4/MOV creation time; dates before 1995 or in the future ignored | BUILT (EXIF not covered by a test yet; try a real camera folder) |
 | Near-duplicates by perceptual hash (dHash, noise-steady), only between pictures of the same shape | BUILT+TESTED (demo bursts) |
+| Every folder inside the chosen one, at every level. Only its own `_duplicates` / `_review`, hidden (`.name`) and system folders are skipped; folders that cannot be opened are named, not fatal | BUILT+TESTED (4 levels deep, in both move and zip-copy mode) |
+| "Found in" tab: each folder with its photos, videos, size and main contents; click one to see its files. "Folders looked in" count | BUILT+TESTED (walkthrough) |
+| Remove folders left empty after sorting (on by default; undo brings them back; a folder with other files in it stays) | BUILT+TESTED (walkthrough + smoke) |
 | Watch mode (top folder, every 30 s) | BUILT |
 | Demo folder: 22 drawn files (copies, bursts, people, documents, a meme, night, blank and blurry shots, a day out) | BUILT+TESTED (smoke + walkthrough) |
 | Drag and drop a folder or photos | BUILT (needs a real drag; headless tests cannot drag from the desktop) |
