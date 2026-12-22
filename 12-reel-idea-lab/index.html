@@ -3,68 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reel Idea Lab</title>
+<title>Reel Lab</title>
+<meta name="claude:search" content="Reel Lab is a creator studio for Instagram Reels and carousels. Plan ideas, rank inspiration, write scripts, sort footage, edit and export reels, make versions for trial reels, build carousels, and plan posts on a calendar, with an optional AI helper. A wine-red sidebar sits beside light working pages.">
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="app-header">
-  <h1>Reel Idea Lab</h1><span class="pill" id="ai-label"></span><span class="spacer"></span>
-  <button id="btn-print" class="ghost" disabled>Shot list PDF</button>
-  <button id="btn-json" class="ghost" disabled>Export JSON</button>
+<header class="app-header mobile-bar">
+  <button id="menu-btn" class="ghost icon" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+  <h1 id="bar-title">Reel Lab</h1><span class="spacer"></span>
 </header>
+<div class="shell">
+  <nav id="side" class="side" aria-label="Sections">
+    <div class="brand"><b>Reel Lab</b><small>your content team</small></div>
+    <button class="new-idea" id="side-new">+ New idea</button>
+    <div id="nav"></div>
+    <div class="side-foot"><a href="#brain" class="brain-link" id="brain-link"><span>Brain</span><b id="brain-pct">0%</b></a></div>
+  </nav>
+  <div class="scrim" id="scrim"></div>
+  <main id="view" class="view" tabindex="-1"></main>
+</div>
 
-<main class="wrap">
-  <section class="card no-print">
-    <label class="drop" id="drop"><input type="file" id="files" multiple accept="image/*,video/*" class="hidden">
-      <b>Drop up to 12 photos and clips</b><br><span class="muted">Analysed in your browser: sharpness, exposure, colour, faces, motion. Nothing is uploaded unless you ask the AI.</span></label>
-    <div class="row" style="justify-content:center;margin-top:.6rem"><button id="btn-sample">No photos handy? Try 6 sample shots</button></div>
-    <div class="media-grid" id="media"></div>
-  </section>
-
-  <section class="card no-print">
-    <div class="row opts">
-      <div><label>Template</label><select id="tpl"></select></div>
-      <div><label>Topic (for on-screen text)</label><input id="topic" placeholder="Goa trip, my morning routine..."></div>
-      <div><label>Length</label><select id="len"><option value="7">7 s</option><option value="15" selected>15 s</option><option value="30">30 s</option></select></div>
-      <div><label>Audio BPM</label><div class="row bpm-row"><input id="bpm" type="number" min="60" max="180" value="120" style="width:80px">
-        <button id="btn-tap" title="Tap along to the beat (4 or more taps)">Tap</button>
-        <label class="btn" title="Detect the tempo from a song file. It stays on your device.">From a song<input type="file" id="audio-file" accept="audio/*" class="hidden"></label></div></div>
-      <div><label>Cut pace</label><select id="pace"><option value="fast">Fast (1 beat)</option><option value="med" selected>Medium (2 beats)</option><option value="slow">Slow (4 beats)</option></select></div>
-    </div>
-    <div class="muted small" id="audio-info"></div>
-    <div class="row" style="margin-top:.8rem"><button class="primary" id="btn-plan" disabled>Plan my reel</button><button id="btn-ai" disabled>Punch it up with AI</button><span class="muted" id="status"></span></div>
-  </section>
-
-  <section id="out" class="hidden">
-    <div class="grid result">
-      <div class="card player-card no-print">
-        <canvas id="preview" width="360" height="640"></canvas>
-        <div class="row" style="justify-content:center;margin-top:.6rem">
-          <button id="btn-play" class="primary">Play</button>
-          <label class="row" style="margin:0"><input type="checkbox" id="click" checked> beat click</label>
-        </div>
-      </div>
-      <div class="stack">
-        <div class="card"><div class="row"><h2 style="margin:0">Hook ideas</h2><span class="spacer"></span><button id="btn-more-hooks" class="ghost no-print">More hooks</button></div>
-          <p class="muted small no-print">Click a hook to put it on the first shot.</p><div id="hooks" class="hook-pack"></div></div>
-        <div class="card"><h2>Shot list</h2><p class="muted" id="plan-meta"></p><div class="table-wrap"><table class="shots" id="shots"></table></div></div>
-        <div class="grid two">
-          <div class="card"><h2>Audio</h2><p id="audio"></p></div>
-          <div class="card"><div class="row"><h2 style="margin:0">Caption pack</h2><span class="spacer"></span><button id="btn-copy-cap" class="no-print">Copy</button></div><p id="caption" style="white-space:pre-wrap"></p>
-            <div class="row no-print"><small class="muted">Hashtags for</small><select id="niche" style="width:auto"></select></div>
-            <div id="tags" class="tag-chips"></div><small class="muted no-print">A mix of big, mid-size and niche tags. Click to leave one out.</small></div>
-        </div>
-        <p class="disclaimer">Nobody can promise virality, and this plan does not either. It gives you a clean hook, cuts on the beat and a loop, which helps people watch to the end. What happens after that is up to the audience.</p>
-        <div class="card"><div class="row"><h2 style="margin:0">CapCut steps</h2><span class="spacer"></span><button id="btn-copy-steps" class="no-print">Copy</button></div><ol id="steps" class="list"></ol></div>
-      </div>
-    </div>
-  </section>
-</main>
+<dialog id="dlg-idea">
+  <form method="dialog" id="idea-form">
+    <h2>New idea</h2>
+    <label for="idea-title">What is it about?</label>
+    <input id="idea-title" required placeholder="the 3 prompts I use every morning">
+    <div class="row seg" id="idea-kind"><button type="button" data-k="reel" class="on">Reel</button><button type="button" data-k="carousel">Slides</button><button type="button" data-k="unsure">Not sure</button></div>
+    <label for="idea-date">Day (optional)</label><input id="idea-date" type="date">
+    <div class="row end"><button type="button" class="ghost" id="idea-cancel">Cancel</button><button class="primary" id="idea-save">Add idea</button></div>
+  </form>
+</dialog>
 
 <script src="../shared/ai.js"></script>
 <script src="analyze.js"></script>
 <script src="packs.js"></script>
+<script src="store.js"></script>
+<script src="reel.js"></script>
 <script src="app.js"></script>
+<script src="views-plan.js"></script>
+<script src="views-make.js"></script>
+<script src="views-run.js"></script>
+<script>App.start();</script>
 </body>
 </html>

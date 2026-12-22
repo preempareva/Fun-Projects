@@ -213,10 +213,10 @@ Return JSON: {"line": string}`;
   }
   $('tool-tabs').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); };
   renderChords();
-  $('btn-copy').onclick = async () => { await navigator.clipboard.writeText(asText()); toast('Lyrics copied'); };
-  $('btn-copy-suno').onclick = async () => { await navigator.clipboard.writeText(song.suno); toast('Music prompt copied'); };
+  $('btn-copy').onclick = async () => { try { await navigator.clipboard.writeText(asText()); toast('Lyrics copied'); } catch { toast('Copy was blocked here. Select the text and copy it yourself.'); } };
+  $('btn-copy-suno').onclick = async () => { try { await navigator.clipboard.writeText(song.suno); toast('Music prompt copied'); } catch { toast('Copy was blocked here. Select the text and copy it yourself.'); } };
   $('btn-txt').onclick = () => download((song.title || 'song').replace(/[^\w\- ]+/g, '') + '.txt', asText(), 'text/plain');
-  $('btn-print').onclick = () => window.print();
+  $('btn-print').onclick = () => FP.print();
 
   /* ---------- history ---------- */
   const hist = () => { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch { return []; } };

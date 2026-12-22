@@ -179,7 +179,7 @@ async function importJSON(f){
 }
 async function exportJSON(){
   const json=JSON.stringify(S.data,null,2), name='preemos-'+today()+'.json';
-  try{const dl=await claude.use('downloads');if(dl&&dl.save){await dl.save(new Blob([json],{type:'application/json'}),name);toast('Exported');return}}catch(e){}
+  try{const dl=await claude.use('downloads');if(dl&&dl.save){await dl.save({filename:name,data:new Blob([json],{type:'application/json'})});toast('Exported');return}}catch(e){}
   try{await navigator.clipboard.writeText(json);toast('Copied to clipboard')}catch(e){toast('Export unavailable here')}
 }
 

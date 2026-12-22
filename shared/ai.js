@@ -18,6 +18,15 @@
  *
  * If Ollama refuses the browser origin, start it with OLLAMA_ORIGINS=* (see root README).
  */
+// A page opened inside Claude runs in a sandboxed frame where localStorage can be missing or
+// throw. Every app reads it at start-up, so swap in an in-memory stand-in: the app still works,
+// it just forgets on reload (each app's backup button still saves a file).
+(function () {
+  try { const k = '__fp_probe'; window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k); return; } catch (e) { /* fall through */ }
+  const m = new Map();
+  const shim = { getItem: k => (m.has(String(k)) ? m.get(String(k)) : null), setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } };
+  try { Object.defineProperty(window, 'localStorage', { configurable: true, value: shim }); window.__fpMemoryStorage = true; } catch (e) { /* nothing else to do */ }
+})();
 (function () {
   const KEY = 'funprojects.ai';
   const DEFAULTS = {
@@ -300,10 +309,26 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountHome); else mountHome();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function download(name, data, type = 'application/octet-stream') {
+  // Inside Claude a page may not start downloads itself: it hands the file to the artifact
+  // runtime's `downloads` capability, which asks the viewer. Elsewhere a plain link click.
+  let claudeDownloads = null;
+  if (window.claude && typeof window.claude.use === 'function') {
+    Promise.resolve().then(() => window.claude.use('downloads')).then(d => { claudeDownloads = d || null; }).catch(() => {});
+  }
+  async function download(name, data, type = 'application/octet-stream') {
     const blob = data instanceof Blob ? data : new Blob([data], { type });
+    if (claudeDownloads) {
+      try { await claudeDownloads.save({ filename: name, data: blob }); return true; }
+      catch (e) {
+        const code = e && e.code;
+        toast(code === 'declined' ? 'Not saved.' : code === 'rejected_extension' ? 'This file type cannot be saved here.' : 'Could not save the file here (' + (code || 'error') + ').', 4000);
+        return false;
+      }
+    }
+    if (window.claude) toast('Saving files is not switched on for this page in Claude. Open it on your computer to save files.', 5000);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    return true;
   }
   /** Downscale an image (File/Blob/HTMLImageElement/canvas) to base64 JPEG for AI vision. */
   async function imageToBase64(src, max = 768, quality = 0.82) {
@@ -317,5 +342,10 @@
   }
 
   window.AI = AI;
-  window.FP = { toast, confirm: confirmDialog, esc, download, imageToBase64 };
+  // Inside Claude the frame refuses window.print; say so instead of a button that does nothing.
+  function print() {
+    if (window.claude) { toast('Printing is blocked inside Claude. Open this app on your computer to print, or use Copy / Save.', 5000); return false; }
+    window.print(); return true;
+  }
+  window.FP = { toast, confirm: confirmDialog, esc, download, print, imageToBase64, inClaude: !!window.claude, memoryStorage: !!window.__fpMemoryStorage };
 })();

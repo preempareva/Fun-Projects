@@ -332,9 +332,9 @@
     else m[f] = e.target.value;
     commit();
   });
-  $('people-table').addEventListener('click', e => {
+  $('people-table').addEventListener('click', async e => {
     const id = e.target.dataset.delm; if (!id) return;
-    if (!confirm('Remove ' + member(id).name + '? Their tasks become unassigned.')) return;
+    if (!await FP.confirm('Remove ' + member(id).name + '? Their tasks become unassigned.', { ok: 'Remove', danger: true })) return;
     P.members = P.members.filter(m => m.id !== id); P.tasks.forEach(t => { if (t.ownerId === id) t.ownerId = ''; }); commit();
   });
   $('btn-add-member').onclick = () => { P.members.push({ id: GEN.uid('p'), name: 'New person', team: teams()[0] || 'Team', daysPerWeek: 5, leave: [] }); commit(); };
@@ -389,8 +389,8 @@
       <h2>Risks</h2><ul>${rs.length ? rs.map(r => `<li>${esc(r.text)}</li>`).join('') : '<li>None detected.</li>'}</ul>
       <h2>Next two weeks</h2><table><tr><th>Task</th><th>Owner</th><th>Dates</th></tr>${next.map(t => `<tr><td>${esc(t.title)}</td><td>${esc((member(t.ownerId) || {}).name || '-')}</td><td>${fmt(R.tasks[t.id].start)} - ${fmt(R.tasks[t.id].end)}</td></tr>`).join('') || '<tr><td colspan="3">Nothing scheduled.</td></tr>'}</table>`;
   }
-  $('btn-print').onclick = () => window.print();
-  $('btn-copy-report').onclick = async () => { await navigator.clipboard.writeText(reportText()); toast('Report copied'); };
+  $('btn-print').onclick = () => FP.print();
+  $('btn-copy-report').onclick = async () => { try { await navigator.clipboard.writeText(reportText()); toast('Report copied'); } catch { toast('Copy was blocked here. Select the text and copy it yourself.'); } };
 
   /* ---------- tabs ---------- */
   $('tabs').onclick = e => {

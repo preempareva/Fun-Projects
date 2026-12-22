@@ -15,7 +15,7 @@ Fourteen small apps that run in your browser. There is no build step, no account
 | 09 | [Project Planner](09-project-planner/) | Plans a schedule with a critical path, a Gantt chart and capacity |
 | 10 | [Footed](10-footed/) | Joke "who pays the bill" app |
 | 11 | [Lyric Lab](11-lyric-lab/) | Song lyrics with structure, in English, Hinglish or Hindi |
-| 12 | [Reel Idea Lab](12-reel-idea-lab/) | Reel plans timed to the beat, from your own media |
+| 12 | [Reel Lab](12-reel-idea-lab/) | A content studio for reels and carousels: strategy, scripts, hooks, an editor that saves MP4s, versions for trial reels, a carousel builder and a calendar |
 | 13 | [Preem OS](13-preem-os/) | Personal dashboard: calendar with office days, gym and runs, CAT / CET / GMAT syllabus, projects, music |
 | 14 | [Ferrari Pit Wall](14-pit-wall/) | F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results |
 
@@ -47,6 +47,9 @@ npm run smoke                         every app end to end in headless Edge or C
 node tests/run-smoke.mjs puff,chat    a subset
 ```
 No `npm install` is needed. Set `BROWSER=path\to\chrome.exe` if the browser is not found. Things only real hardware or real data can prove, such as the Bluetooth pod, NotchPrompter in a live Zoom share, or a real WhatsApp export, are checklists in [TESTING.md](TESTING.md).
+
+## As Claude artifacts
+Every app also runs inside Claude as an artifact: AI from the viewer's Claude, files saved through Claude's download prompt, and fallbacks for what the Claude frame blocks (maps, weather, printing, storage). [ARTIFACTS.md](ARTIFACTS.md) has the one prompt that publishes them all, the capabilities each app needs, and the known limits.
 
 ## Host it
 Turn on GitHub Pages (Settings > Pages > Deploy from branch `main`, folder `/`). The apps are then served over https, so GPS, offline install and Bloom gift links work for anyone.

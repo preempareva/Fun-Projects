@@ -13,7 +13,17 @@
 
   /* ---------- IndexedDB ---------- */
   let db;
-  const open = () => new Promise((res, rej) => { const r = indexedDB.open('closetly', 1); r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  // Inside Claude (or a private window) IndexedDB can be missing or throw: keep items in memory
+  // instead, behind the same tiny store API, so the closet still works until the page closes.
+  const memoryDb = () => {
+    const m = new Map(), req = v => ({ result: v });
+    const store = { getAll: () => req([...m.values()]), put: it => { m.set(it.id, it); return req(it.id); }, delete: id => { m.delete(id); return req(undefined); } };
+    return { memory: true, transaction: () => { const t = { objectStore: () => store }; setTimeout(() => t.oncomplete && t.oncomplete(), 0); return t; } };
+  };
+  const open = () => new Promise(res => {
+    try { const r = indexedDB.open('closetly', 1); r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => res(memoryDb()); }
+    catch (e) { res(memoryDb()); }
+  });
   const tx = (mode, fn) => new Promise((res, rej) => { const t = db.transaction('items', mode); const s = t.objectStore('items'); const out = fn(s); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); });
   const allItems = () => tx('readonly', s => s.getAll());
   const putItem = it => tx('readwrite', s => s.put(it));
@@ -403,6 +413,6 @@
   (async () => {
     db = await open(); await reload(); drawAvatar($('shop-avatar'), {}); loadWeather();
     if (new URLSearchParams(location.search).has('demo') && !items.length) await loadSample();
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   })();
 })();

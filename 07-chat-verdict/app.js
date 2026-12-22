@@ -234,7 +234,7 @@ Do not diagnose anyone. Do not claim certainty about feelings. Say if the sample
     g.fillText(`${M.total.toLocaleString()} messages over ${M.spanDays} days. No message text included.`, 80, 1280);
     c.toBlob(b => download('chat-verdict.png', b), 'image/png');
   };
-  $('btn-print').onclick = () => window.print();
+  $('btn-print').onclick = () => FP.print();
 
   /* ---------- made-up sample chat (exercises the real parser) ---------- */
   function sampleChat() {

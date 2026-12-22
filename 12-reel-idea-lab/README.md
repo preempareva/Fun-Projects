@@ -1,37 +1,44 @@
-# Reel Idea Lab
+# Reel Lab
 
-Drop in your photos and clips, choose a template, and get a shot-by-shot reel plan timed to the beat. It also gives you an in-browser preview, editing steps for CapCut, and captions.
+A content studio for Instagram Reels and carousels that runs in the browser. A wine-red sidebar holds your "team": a strategist, a scriptwriter, a hook bank, an editor, a footage sorter, a carousel builder, trial reels, versions, a schedule, results, brand deals, a calendar, your projects and a social manager. Everything you make stays in this browser.
 
-Nobody can promise virality, and this doesn't either. It gives you a clean hook, cuts on the beat and a loop, which help people watch to the end.
+Nobody can promise virality, and this app doesn't either. It helps you plan more, test more versions and repeat what your own numbers say works.
 
 ## Status
 Tags are explained in [the root README](../README.md#status-tags).
 
-| Feature | Status |
-|---|---|
-| Photo analysis, template plan on the beat grid, shot list, preview player | BUILT+TESTED (smoke, with images) |
-| Video analysis (frames, motion, in-points) | BUILT (not in the automated test) |
-| Face detection | BUILT (only where the browser has `FaceDetector`; otherwise it falls back to skin tones) |
-| AI punch-up | BUILT (needs Ollama or Claude) |
-| CapCut steps, caption pack, print, JSON | BUILT |
-| Tap tempo; BPM, beat phase and loudest section from a song file (decoded in the browser) | BUILT+TESTED (unit: click tracks at 84, 100, 120, 128 and 140 BPM; smoke: a generated 100 BPM WAV gives exactly 100) |
-| Hook pack (5 styles × 3 lines, click to put on shot 1), hashtag pack by niche with toggles | BUILT+TESTED (unit + smoke) |
-| 6 sample shots drawn on canvas, `?demo=1` | BUILT+TESTED (smoke) |
-| Preview plays the song from its loudest part | BUILT (not in the automated test) |
+| Area | What it does | Status |
+|---|---|---|
+| Home | Greeting, upcoming ideas, a quick idea box (Reel / Slides / Not sure), the pipeline, a weekly review | BUILT+TESTED (walkthrough) |
+| Brain | Your niche, audience, voice, offer, comment word, proof and pillars. Every AI prompt reads it. Sample creator, backup download and restore | BUILT+TESTED |
+| Strategist | Add inspo posts with their numbers, rank outliers against each account's median, "why these work" | BUILT+TESTED |
+| Scriptwriter | Paste a winner, pick a mode, get 3 scripts in your voice; save, put on the calendar, open in the editor or carousel; copy the prompt | BUILT+TESTED |
+| Hook bank | Add or generate hooks, score out of 100, filter by style, use on today's reel | BUILT+TESTED |
+| Editor | Inspo and "what should change?", clips, moments (clip, from, to, speed, move, time, text), 8 looks, 7 text styles, photo cards, stickers, timestamps, generated beats or your own music with beat snap, voice-over, cut the pauses, b-roll, drag text on the preview | BUILT+TESTED (walkthrough) |
+| Save video | Records the preview with sound into an MP4 (or WebM where MP4 recording is missing) | BUILT+TESTED (a 14 s MP4 saved in the walkthrough) |
+| Versions | Make 3 to 20 versions with different hooks, looks and openers; preview, edit, select, save as videos (zip), schedule as trial reels | BUILT+TESTED |
+| Trial reels | Daily queue, max 20 a day, approval per reel, "move to my feed" rule | BUILT+TESTED |
+| Footage sorter | Bins (talking head, b-roll, remakes, screenshots, photos, to check), drag or tap to move, auto-sort, copy into folders where the browser allows | BUILT (drag and folder copy not in the automated test) |
+| Carousel builder | 8 looks, 4:5 / 3:4 / 1:1, drag text and photo, copy a look from screenshots, write the text, use a script, zip of PNGs, caption, plan | BUILT+TESTED |
+| Schedule | By hand, or a planner export (.ics with reminders, .csv); approval per post, re-approval when it changes | BUILT+TESTED |
+| Calendar | Month grid, filters, drag or tap to move, statuses, ideas panel, month numbers | BUILT+TESTED |
+| Results | Score out of 100 with reasons, pick the winner or top 3, your stats by hand or CSV, "analyse my stats" | BUILT+TESTED |
+| Social manager | Queue, draft a comment reply, approve before copying, DM writer | BUILT+TESTED |
+| Brand deals | Find brands, track status and notes, rough rate guide, pitch with approval | BUILT+TESTED |
 
-## Features
-- **Media analysis** (done locally):
-  - Sharpness, exposure, contrast and colourfulness.
-  - Faces and skin tones, and motion in videos.
-  - A "hook score" that picks the strongest opener.
-- **Six templates**: day in the life, before and after, travel montage, transformation / glow-up, recipe / how-to and product showcase.
-- **Plan on the beat**:
-  - Every cut lands on the beat grid at your BPM.
-  - The hook shot lasts about 1 second.
-  - The last shot is chosen to loop back into the first.
-  - Each shot has an in-point for video, a camera move and on-screen text.
-- **Preview player**: 9:16 canvas playback with Ken Burns moves, the text overlays and a beat click.
-- **Export**: step-by-step CapCut instructions, a caption pack with hashtags, a print view, and JSON.
+## Honest limits
+- It does not read Instagram. Instagram does not let a web page fetch posts or stats, so you paste links and type numbers (or import a CSV).
+- It never posts, DMs or comments for you. It prepares everything; you approve and post. "Instagram direct" posting would need Instagram's business API and a server, so it is listed as not here.
+- Metricool and similar planners are covered by the .ics and .csv exports, not by a live connection.
+- Without AI, the built-in writers use templates. Turn on AI for better words.
+
+## AI
+Same order as every app (see the root README): inside Claude it uses your Claude account; on your computer it uses Ollama when it is running; otherwise the built-in writers.
+
+## Inside Claude
+- Saving files (video, zip, PNG, backup, .ics) goes through Claude's download prompt; the page must declare the `downloads` capability.
+- Recording a voice-over needs the `microphone` capability. Without it, add a voice file instead.
+- If the frame blocks storage, the app still works but forgets on reload: use Brain > Download backup.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/12-reel-idea-lab/`.
+Serve the repo root (`serve.cmd`), then open `/12-reel-idea-lab/`. Add `?demo=1` to load the sample creator.

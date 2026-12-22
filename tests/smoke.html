@@ -164,8 +164,8 @@ async function run() {
       ok.push(/Georgia/.test(fams) && /Consolas/.test(fams) && /Georgia/.test(ff) && !!$(w, 'btn-replace')); out.push(`notch fonts ${fams}, applied ${ff.split(',')[0]}, replace button ${!!$(w, 'btn-replace')}`);
       w = await frame('../11-lyric-lab/'); await sleep(200);
       ok.push($(w, 'btn-rewrite').textContent.trim() === 'Rewrite it'); out.push(`lyric "${$(w, 'btn-rewrite').textContent.trim()}"`);
-      w = await frame('../12-reel-idea-lab/'); await sleep(200);
-      const disc = (w.document.querySelector('.disclaimer') || {}).textContent || ''; ok.push(/Nobody can promise virality/.test(disc)); out.push('reel disclaimer ' + /virality/.test(disc));
+      w = await frame('../12-reel-idea-lab/#results'); await sleep(400);
+      const disc = w.document.getElementById('view').textContent; ok.push(/not a prediction/.test(disc)); out.push('reel honest score note ' + /not a prediction/.test(disc));
       w = await frame('../10-footed/'); await sleep(200);
       const gate = (w.document.querySelector('.gate') || {}).textContent || ''; ok.push(gate === 'Verified billionaires only'); out.push(`footed gate "${gate}"`);
       w = await frame('../06-puff-tracker/'); await sleep(300);
@@ -272,35 +272,44 @@ async function run() {
       log('closetsample', n === 13 && dirty >= 1 && dirty2 === 0 && days === 3 && packed >= 4 && /Outerwear/.test(list) && cal === 35 && calImgs > 0, `sample items ${n}; laundry after wear ${dirty}, after clean ${dirty2}; trip days ${days}, packed ${packed} (${$(w, 't-count').textContent}), outerwear ${/Outerwear/.test(list)}; calendar days ${cal}, worn thumbs ${calImgs}`); errs(w, 'closetsample');
     },
     async reel() {
-      const w = await frame('../12-reel-idea-lab/'); await sleep(300);
+      // Reel Lab editor: own photos in, make the reel, play, change the look from words
+      localStorage.removeItem('reellab.v2');
+      const w = await frame('../12-reel-idea-lab/#create'); await sleep(400); w.__autoConfirm = true;
+      click(w.document.querySelector('[data-t="broll"]')); await sleep(600);
       const files = []; for (const [n, c] of [['a.png', '#ff0000'], ['b.png', '#00aa44'], ['c.png', '#2244ff'], ['d.png', '#ffaa00']]) files.push(await canvasFile(w, n, c));
-      setFiles(w, $(w, 'files'), files); await sleep(1500);
-      const m = w.document.querySelectorAll('#media .m').length;
-      $(w, 'topic').value = 'Goa trip'; click($(w, 'btn-plan')); await sleep(300);
-      const shots = w.document.querySelectorAll('#shots tr').length - 1;
-      click($(w, 'btn-play')); await sleep(800); click($(w, 'btn-play'));
-      log('reel', m === 4 && shots > 4, `media ${m}, shots ${shots}, meta: ${$(w, 'plan-meta').textContent}; hook: ${w.document.querySelector('#shots input').value}`); errs(w, 'reel');
+      const drop = w.document.querySelector('#e-drop'); const dt = new w.DataTransfer(); files.forEach(f => dt.items.add(f));
+      drop.dispatchEvent(new w.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await sleep(2500);
+      const P = () => w.Store.state.projects.find(p => p.id === w.App.current.projectId).data;
+      const lib = P().library.length;
+      $(w, 'e-topic').value = 'Goa trip'; $(w, 'e-topic').dispatchEvent(new w.Event('change', { bubbles: true }));
+      click($(w, 'e-make')); await sleep(1500);
+      const moments = P().moments.length;
+      click($(w, 'e-play')); await sleep(800); const t = parseFloat($(w, 'e-time').textContent); click($(w, 'e-play'));
+      click(w.document.querySelector('[data-tab="inspo"]')); await sleep(200);
+      $(w, 'e-change').value = 'warmer, bigger title'; click($(w, 'e-apply')); await sleep(600);
+      log('reel', lib === 4 && moments >= 4 && t > 0.3 && P().look === 'warm' && P().textSize > 1, `library ${lib}, moments ${moments}, played to ${t}s, look ${P().look}, text size ${P().textSize}`); errs(w, 'reel');
     },
     async reelpro() {
-      // sample shots, tap tempo, BPM from a generated 100 BPM click track, hook pack, hashtags
-      const w = await frame('../12-reel-idea-lab/?demo=1'); await sleep(2500);
-      const m = w.document.querySelectorAll('#media .m').length, shots0 = w.document.querySelectorAll('#shots tr').length - 1;
-      for (let i = 0; i < 5; i++) { click($(w, 'btn-tap')); await sleep(400); }
-      const tapped = +$(w, 'bpm').value;
-      // a WAV click track at 100 BPM, 12 s
-      const sr = 22050, n = sr * 12, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
-      const str = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
-      str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-      dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); str(36, 'data'); dv.setUint32(40, n * 2, true);
-      for (let t = 0.1; t < 12; t += 0.6) { const s0 = Math.floor(t * sr); for (let k = 0; k < 600; k++) dv.setInt16(44 + (s0 + k) * 2, Math.round(20000 * Math.sin(k * 0.6) * Math.exp(-k / 130)), true); }
-      setFiles(w, $(w, 'audio-file'), [new File([buf], 'click100.wav', { type: 'audio/wav' })]); await sleep(1500);
-      const detected = +$(w, 'bpm').value, info = $(w, 'audio-info').textContent;
-      const groups = w.document.querySelectorAll('#hooks .hook-group').length;
-      click(w.document.querySelectorAll('#hooks .hook')[4]); const hookSet = w.document.querySelector('#shots input').value === w.document.querySelectorAll('#hooks .hook')[4].dataset.hook;
-      const tags = w.document.querySelectorAll('#tags .tg').length; click(w.document.querySelector('#tags .tg')); const cap = $(w, 'caption').textContent;
-      const offOk = !cap.includes('#' + w.document.querySelector('#tags .tg.off').dataset.tag + ' ');
-      log('reelpro', m === 6 && shots0 > 4 && tapped >= 130 && tapped <= 170 && detected === 100 && /100 BPM/.test(info) && groups === 5 && hookSet && tags >= 8 && offOk && /goa/i.test(cap),
-        `sample media ${m}, shots ${shots0}, tapped ${tapped}, detected ${detected} ("${info.slice(0, 60)}"), hook groups ${groups}, hook set ${hookSet}, tags ${tags}, removed tag dropped ${offOk}`);
+      // sample creator, versions for trial reels, carousel from sample photos, calendar
+      localStorage.removeItem('reellab.v2');
+      const w = await frame('../12-reel-idea-lab/?demo=1'); await sleep(1200); w.__autoConfirm = true;
+      const posts = w.Store.state.posts.length, hooks = w.Store.state.hooks.length, pct = $(w, 'brain-pct').textContent;
+      w.location.hash = 'editor'; await sleep(600);
+      click($(w, 'e-sample')); await sleep(3000); click($(w, 'e-make')); await sleep(1500);
+      w.location.hash = 'versions'; await sleep(1500);
+      const pid = w.App.current.projectId; let vers = (w.Store.state.versions[pid] || []).length;
+      if (!vers) { click($(w, 'v-make')); await sleep(2000); vers = (w.Store.state.versions[pid] || []).length; }
+      click(w.document.querySelector('#v-strip [data-tick="0"]')); click(w.document.querySelector('#v-strip [data-tick="1"]')); await sleep(200);
+      const trial0 = w.Store.state.posts.filter(p => p.trial).length; click($(w, 'v-sched')); await sleep(800);
+      const trialAdded = w.Store.state.posts.filter(p => p.trial).length - trial0;
+      w.location.hash = 'create'; await sleep(400); click(w.document.querySelector('[data-t="carousel"]')); await sleep(800);
+      click($(w, 'c-sample')); await sleep(3000);
+      $(w, 'c-topic').value = 'first year lessons'; click($(w, 'c-write')); await sleep(800);
+      const car = w.Store.state.projects.find(p => p.id === w.App.current.carouselId).data, slides = car.slides.length, txt = car.slides.filter(s => s.text).length;
+      w.location.hash = 'calendar'; await sleep(600);
+      const chips = w.document.querySelectorAll('#view .pchip').length;
+      log('reelpro', posts > 8 && hooks >= 5 && pct === '100%' && vers >= 3 && trialAdded === 2 && slides >= 5 && txt >= 5 && chips > 3,
+        `sample posts ${posts}, hooks ${hooks}, brain ${pct}; versions ${vers}, trial posts added ${trialAdded}; carousel slides ${slides} with text ${txt}; calendar chips ${chips}`);
       errs(w, 'reelpro');
     },
     async sorter() {

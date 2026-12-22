@@ -125,8 +125,17 @@ function giftPayload() {
   return { f: list.map(p => p.form ? [p.name, p.grow, p.fuzz, p.spin, p.form] : [p.name, p.grow, p.fuzz, p.spin]), to: $('g-to').value.trim(), msg: $('g-msg').value.trim(), from: $('g-from').value.trim() };
 }
 const giftUrl = () => location.href.split('#')[0] + '#g=' + b64u(JSON.stringify(giftPayload()));
-$('btn-gift').onclick = async () => { const url = giftUrl(); try { await navigator.clipboard.writeText(url); toast('Gift link copied. Paste it anywhere.'); } catch { prompt('Copy this link', url); } };
-$('btn-preview').onclick = () => { open(giftUrl(), '_blank'); };
+$('btn-gift').onclick = async () => { const url = giftUrl(); try { await navigator.clipboard.writeText(url); toast('Gift link copied. Paste it anywhere.'); } catch { showLink(url); } };
+// copy was refused (and native prompt() is blocked inside Claude): show the link to copy by hand
+function showLink(url) {
+  const d = document.createElement('dialog'); d.className = 'fp-confirm';
+  d.innerHTML = '<p>Copy this link</p><input readonly style="width:100%"><div class="row"><button type="button" class="primary">Done</button></div>';
+  const i = d.querySelector('input'); i.value = url;
+  d.querySelector('button').onclick = () => d.close(); d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d); d.showModal(); i.focus(); i.select();
+}
+// inside Claude new windows are blocked, so the preview plays right here
+$('btn-preview').onclick = () => { if (window.claude) openGift(giftPayload()); else open(giftUrl(), '_blank'); };
 
 function openGift(g) {
   document.body.classList.add('gift-mode');
@@ -183,4 +192,4 @@ const m = location.hash.match(/#g=([\w-]+)/);
 if (m) { try { openGift(JSON.parse(unb64u(m[1]))); } catch { toast('That gift link looks broken.'); refresh(true); } }
 else refresh(true);
 loop();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

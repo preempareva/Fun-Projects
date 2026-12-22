@@ -72,12 +72,29 @@
   }
   let shownAttr = attr();
   let planning = false, planTimer = 0;
+  // Inside Claude (or with no internet) map tiles, place search and routing servers are all out of
+  // reach. Then a made-up demo route around the map centre stands in, so the ride and pod still run.
+  const isNetErr = e => e instanceof TypeError || /fetch|network|load failed/i.test(String(e && e.message));
+  function demoRoute(from) {
+    const [lat0, lon0] = from, mLat = 1 / 111320, mLon = 1 / (111320 * Math.cos(lat0 * Math.PI / 180));
+    const legs = [[600, 0, 'depart', '', 'Demo Road'], [0, 500, 'turn', 'left', 'Sample Street'], [400, 0, 'turn', 'right', 'Practice Lane']];
+    const line = [[lat0, lon0]], steps = []; let lat = lat0, lon = lon0;
+    legs.forEach(([east, north, type, mod, name]) => {
+      steps.push({ type, mod, name, loc: [lat, lon], dist: east + north });
+      const n = Math.max(1, Math.round((east + north) / 20));
+      for (let i = 1; i <= n; i++) line.push([lat + north * mLat * i / n, lon + east * mLon * i / n]);
+      lat += north * mLat; lon += east * mLon;
+    });
+    steps.push({ type: 'arrive', mod: '', name: '', loc: [lat, lon], dist: 0 });
+    return { line, duration: 1500 / 6, distance: 1500, steps, demo: true };
+  }
+  let demoNoted = false;
   async function plan() {
     if (planning) return; // one search at a time: keeps us inside Nominatim's 1 request per second
     planning = true; $('btn-route').disabled = true;
+    let from;
     try {
       $('r-summary').textContent = 'Routing...';
-      let from;
       const fq = $('from').value.trim();
       if (!fq || fq === 'My location') from = gpsFix || [map.getCenter().lat, map.getCenter().lng];
       else from = (await geocode(fq)).slice(0, 2);
@@ -85,12 +102,21 @@
       const to = await geocode(tq);
       await routeBetween(from, to.slice(0, 2), to[2]);
       remember(tq);
-    } catch (e) { $('r-summary').textContent = e.message; }
+    } catch (e) {
+      if (isNetErr(e)) await routeBetween(from || [map.getCenter().lat, map.getCenter().lng], null, 'Demo route');
+      else $('r-summary').textContent = e.message;
+    }
     finally { planning = false; $('btn-route').disabled = false; }
   }
   const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(plan, 350); };
   async function routeBetween(from, to, label) {
-    const r = await R.route(cfg, from, to, { lang: navigator.language });
+    let r;
+    try { if (!to) throw new TypeError('offline'); r = await R.route(cfg, from, to, { lang: navigator.language }); }
+    catch (e) {
+      if (!isNetErr(e)) throw e;
+      r = demoRoute(from); label = 'Demo route';
+      if (!demoNoted) { demoNoted = true; toast(window.claude ? 'Maps and routing servers are blocked inside Claude. This is a demo route so you can try the ride and the pod. Open Tripper on your computer for real routes.' : 'No connection to the routing server. Showing a demo route.', 8000); }
+    }
     const line = r.line;
     const cum = G.cumulative(line);
     const steps = r.steps.map(s => Object.assign({}, s, { at: G.project(line, cum, s.loc).d }));
@@ -103,7 +129,7 @@
     destMarker = L.circleMarker(line[line.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ff9f1c', fillOpacity: 1 }).addTo(map);
     map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
     me.setLatLng(line[0]); podMe.setLatLng(line[0]); podmap.setView(line[0], 16);
-    $('r-summary').textContent = `${G.fmtDist(route.total)} · ${fmtMin(r.duration)}`;
+    $('r-summary').textContent = `${r.demo ? 'Demo route · ' : ''}${G.fmtDist(route.total)} · ${fmtMin(r.duration)}`;
     $('r-arrive').textContent = 'arrive ' + clock(Date.now() + r.duration * 1000);
     $('steps').innerHTML = steps.map((s, i) => `<li data-i="${i}">${esc(describe(s))} <span>(${G.fmtDist(s.dist)})</span></li>`).join('');
     $('btn-ride').disabled = false;
