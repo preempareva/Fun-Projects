@@ -27,16 +27,22 @@ function vHome(){
   const nextUp=(eventsOn(t).filter(e=>e.time&&tm(e)>=mins)[0])||null;
   const ed=examDates(), nextExam=Object.entries(EXAMS).map(([k,x])=>[x.name,ed[k]]).filter(x=>x[1]&&x[1]>=t).sort((a,b)=>a[1].localeCompare(b[1]))[0];
   const [pl,why]=nowPlaylist(), P=PLAYLISTS.find(p=>p[0]===pl)||[pl,'','','#123,#456'];
-  const habits=[['gym','Gym',!!d.gym,'var(--orange)'],['run','Run',didRun(t),'var(--green)'],['study','Study',didStudy(t),'var(--gold)'],['read','Read',!!d.read,'var(--violet)'],['noscroll','No scroll',!!d.noscroll,'var(--cyan)']];
+  const habits=[['gym','Gym',!!d.gym,'var(--orange)'],['run','Run',didRun(t),'var(--green)'],['study','Study',didStudy(t),'var(--gold)']];
   const doneN=habits.filter(x=>x[2]).length;
+  // month and year rings: share of habit checks done (gym, run, study) over the days so far
+  const runD=new Set(all('runs').map(r=>r.date)), stD=new Set(all('study').map(r=>r.date));
+  // counting starts at the first day anything was logged, so days before tracking are not misses
+  const firstLog=[...runD,...stD,...all('days').filter(x=>x.gym).map(x=>x.id)].filter(x=>/^\d{4}-\d\d-\d\d$/.test(x||'')).sort()[0]||t;
+  const loopPct=from=>{let n=0,k=0;if(from<firstLog)from=firstLog;for(let x=from;x<=t;x=addDays(x,1)){const dd=day(x);k+=3;n+=(dd.gym?1:0)+(runD.has(x)||dd.run?1:0)+(stD.has(x)||dd.study?1:0)}return k?n/k:0};
+  const loops=[[loopPct(t.slice(0,8)+'01'),dObj(t).toLocaleDateString('en-US',{month:'long'}),'var(--green)'],[loopPct(t.slice(0,5)+'01-01'),t.slice(0,4),'var(--violet)']];
   const activeProj=all('projects').filter(p=>p.status==='Active');
   const wd=workDay(t), shut=gymClosed(t);
   const tg=d.gym?`<b>${esc(musclesOf(d).map(m=>MN[m]).join(' + ')||d.split||'Session')}</b> done today.`
     :shut?`<b>Gym closed</b> · ${shut.toLowerCase()} Monday. A run or home abs still counts.`
     :`Not trained yet.${gap?` Longest gap: <b>${MN[gap[0]]}</b>, ${gap[1]==null?'never trained':gap[1]+' days'}.`:''}`;
-  // the day ring: five arcs, one per habit, each one a button
+  // the day ring: one arc per habit, each one a button
   const C=100,R=80,pt=a=>[C+R*Math.cos(a*Math.PI/180),C+R*Math.sin(a*Math.PI/180)].map(v=>v.toFixed(1)).join(' ');
-  const arcs=habits.map(([k,l,on,col],i)=>{const a0=-90+i*72+5,a1=a0+62;
+  const arcs=habits.map(([k,l,on,col],i)=>{const st=360/habits.length,a0=-90+i*st+5,a1=a0+st-10;
     return `<path d="M ${pt(a0)} A ${R} ${R} 0 0 1 ${pt(a1)}" class="arc ${on?'on':''}" style="--c:${col}" onclick="habitTap('${k}')"><title>${l}</title></path>`}).join('');
   const goalPct=Math.max(2,Math.min(100,Math.round((1-goalLeft/daysBetween('2026-12-01',ME.goalDate))*100)));
   const stats=[[Math.max(0,Math.ceil(goalLeft/7)),'weeks to goal',''],[last&&last.kg?last.kg:'–','kg',first&&last&&first!==last&&first.kg&&last.kg?((last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)+' since '+short(first.date)):'weight'],
@@ -50,13 +56,14 @@ function vHome(){
       <button class="btn sm gh" onclick="openSettings()" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
     <div class="hero-main">
-      <div class="dayring">
+      <div class="ringcol"><div class="dayring">
         <svg viewBox="0 0 200 200" role="img" aria-label="${doneN} of ${habits.length} done today">
           <circle cx="100" cy="100" r="96" class="halo"/>${arcs}
           <circle cx="100" cy="100" r="58" class="core"/>
         </svg>
         <div class="ring-mid"><div class="ring-n">${doneN}<span>/${habits.length}</span></div><div class="hint">${doneN===habits.length?'Full loop':'today'}</div></div>
       </div>
+      <div class="loops">${loops.map(([p,l,c])=>`<div class="loop" title="${esc(l)}: ${Math.round(p*100)}% of gym, run and study checks done"><div class="loop-r">${ring(p,60,c)}<b>${Math.round(p*100)}%</b></div><div class="hint">${esc(l)}</div></div>`).join('')}</div></div>
       <div class="hero-side">
         <div class="chips">${habits.map(([k,l,on,col])=>`<button class="hb ${on?'on':''}" style="--c:${col}" onclick="habitTap('${k}')" aria-pressed="${on}"><i></i>${l}</button>`).join('')}</div>
         <div class="train"><div class="lbl m">Training</div><div class="sub" style="font-size:15px;margin-top:4px">${tg}</div></div>

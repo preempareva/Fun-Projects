@@ -31,5 +31,5 @@ $raw = claude -p $prompt --model sonnet --setting-sources local --allowedTools "
 try { $j = $raw | ConvertFrom-Json; $res = $j.result; $den = ($j.permission_denials | ConvertTo-Json -Compress -Depth 4) } catch { $res = ($raw | Out-String); $den = '' }
 Write-Log ("claude: " + ($res -replace '\s+', ' ').Trim() + $(if ($den -and $den -ne '[]') { " | denied: $den" } else { '' }))
 
-# Keep the GitHub copy (Fun-Projects/14-pit-wall) in step with the new data
+# Commit and push the new data to Fun-Projects
 & (Join-Path $PSScriptRoot 'sync-fun-projects.ps1') | Out-Null

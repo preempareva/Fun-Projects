@@ -145,6 +145,11 @@ a{color:var(--violet2)}
 .ring-n{font-size:52px;font-weight:700;line-height:1;letter-spacing:-.03em}
 .ring-n span{font-size:22px;color:var(--mute);font-weight:500}
 .hero-side{display:grid;gap:14px}
+.ringcol{display:grid;justify-items:center;gap:12px}
+.loops{display:flex;gap:26px}
+.loop{display:grid;justify-items:center;gap:4px}
+.loop-r{position:relative;width:60px;height:60px}
+.loop-r b{position:absolute;inset:0;display:grid;place-content:center;font-size:13px;font-weight:600}
 .hb{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 13px;border-radius:999px;border:1px solid var(--line2);background:rgba(6,20,42,.45);color:var(--ink);font-size:14px;cursor:pointer;transition:.15s}
 .hb i{width:9px;height:9px;border-radius:9px;border:1.5px solid var(--c)}
 .hb.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
