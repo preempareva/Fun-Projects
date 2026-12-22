@@ -76,8 +76,22 @@ def test_duplicate_po_blocks_confirm_until_resolved(sample):
         sample.run(lambda c: O.transition(c, b.id, "Confirmed"))
     exc = sample.run(lambda c: X.open_for(c, "order", b.id))
     assert [e.code for e in exc] == ["DUPLICATE_PO"] and exc[0].data["other"] == a.number
-    sample.run(lambda c: X.resolve(c, exc[0].id, "Customer confirmed it is a second order"), role="operator")
+    with pytest.raises(AppError) as err:
+        sample.run(lambda c: X.resolve(c, exc[0].id, "Looks fine to me"), role="operator")
+    assert err.value.code == "FORBIDDEN"
+    sample.run(lambda c: X.resolve(c, exc[0].id, "Customer confirmed it is a second order"), role="manager")
     assert sample.run(lambda c: O.transition(c, b.id, "Confirmed"))["result"] == "confirmed"
+
+
+def test_editing_lines_rechecks_duplicates(sample):
+    P, C = ids(sample)
+    sample.run(lambda c: O.create(c, C["Deccan"], [{"product_id": P["HN-M10"], "qty": "500"}]))
+    b, w = sample.run(lambda c: O.create(c, C["Deccan"], [{"product_id": P["HN-M10"], "qty": "400"}]))
+    assert w == []
+    sample.run(lambda c: O.update_lines(c, b.id, [{"product_id": P["HN-M10"], "qty": "500"}]))
+    assert [e.code for e in sample.run(lambda c: X.open_for(c, "order", b.id))] == ["DUPLICATE_PO"]
+    sample.run(lambda c: O.update_lines(c, b.id, [{"product_id": P["HN-M10"], "qty": "450"}]))
+    assert sample.run(lambda c: X.open_for(c, "order", b.id)) == []
 
 
 def test_price_mismatch_and_unknown_line(sample):

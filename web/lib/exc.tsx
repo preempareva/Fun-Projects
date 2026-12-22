@@ -4,6 +4,9 @@ import { useState } from "react";
 import { api, Exc, when } from "./api";
 import { useAction, useMe } from "./shell";
 
+// must match BLOCKS_CONFIRM in api/opspilot/modules/exceptions.py
+const BLOCKING = new Set(["DUPLICATE_PO", "INJECTION_SUSPECT", "UNKNOWN_SKU", "PRICE_MISMATCH"]);
+
 function refLink(e: Exc) {
   if (!e.ref_id) return null;
   if (e.ref_type === "order") return <Link href={`/orders/${e.ref_id}`}>Open order</Link>;
@@ -38,6 +41,8 @@ export function ExcCard({ e, onDone }: { e: Exc; onDone: () => void }) {
             </>
           ) : e.code === "APPROVAL_NEEDED" ? (
             <span className="small muted">Approve or cancel it on the order.</span>
+          ) : BLOCKING.has(e.code) && !can("exception.override") ? (
+            <span className="small muted">This stops the order being confirmed. A manager or the owner must clear it.</span>
           ) : can("exception.resolve") ? (
             <>
               <input className="grow" style={{ maxWidth: 360 }} placeholder="What did you do?" value={note} onChange={(x) => setNote(x.target.value)} aria-label="Resolution note" />

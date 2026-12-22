@@ -120,13 +120,26 @@ def _set_cookie(resp: Response, u_id: int, cid: int, tv: int) -> None:
 _attempts: dict[str, deque] = defaultdict(deque)
 
 
-def _throttle(key: str, limit: int = 10, window: float = 900) -> None:
+def _throttle(key: str, limit: int = 10, window: float = 900, record: bool = True) -> None:
     q, now = _attempts[key], time.monotonic()
     while q and now - q[0] > window:
         q.popleft()
     if len(q) >= limit:
         raise AppError("TOO_MANY", "Too many attempts. Wait 15 minutes and try again.", 429)
-    q.append(now)
+    if record:
+        q.append(now)
+    elif not q:
+        _attempts.pop(key, None)
+
+
+def _client_ip(request: Request) -> str:
+    peer = request.client.host if request.client else ""
+    # the web server proxies /api from this machine; only then is its forwarded address trusted
+    if peer in {"127.0.0.1", "::1"}:
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if fwd:
+            return fwd
+    return peer
 
 
 def _me(ctx: Ctx) -> dict:
@@ -159,7 +172,7 @@ def health(db: DB):
 
 @app.post("/api/auth/signup")
 def signup(body: SignupIn, request: Request, response: Response, db: DB):
-    _throttle(f"signup:{request.client.host if request.client else ''}", limit=5, window=3600)
+    _throttle(f"signup:{_client_ip(request)}", limit=5, window=3600)
     u = A.signup(db, body.company, body.city, body.name, body.email, body.password)
     _set_cookie(response, u.id, u.company_id, u.token_version)
     return {"ok": True}
@@ -167,8 +180,17 @@ def signup(body: SignupIn, request: Request, response: Response, db: DB):
 
 @app.post("/api/auth/login")
 def login(body: LoginIn, request: Request, response: Response, db: DB):
-    _throttle(f"login:{body.email.strip().lower()}")
-    row = A.login(db, body.email, body.password)
+    # only failures count; keyed by email and address so a stranger cannot lock someone else out
+    ip = _client_ip(request)
+    keys = [(f"login:{body.email.strip().lower()}:{ip}", 10), (f"login-ip:{ip}", 100)]
+    for k, n in keys:
+        _throttle(k, limit=n, record=False)
+    try:
+        row = A.login(db, body.email, body.password)
+    except AppError:
+        for k, n in keys:
+            _throttle(k, limit=n + 1)
+        raise
     _set_cookie(response, row["id"], row["company_id"], row["token_version"])
     return {"ok": True}
 

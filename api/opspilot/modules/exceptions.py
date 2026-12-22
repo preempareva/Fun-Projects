@@ -53,6 +53,8 @@ def resolve(ctx: Ctx, exc_id: int, note: str, system: bool = False) -> Exception
         return e
     if not system:
         ctx.require("exception.resolve")
+        if e.code in BLOCKS_CONFIRM:
+            ctx.require("exception.override")
     e.status, e.resolved_at = "resolved", datetime.now(timezone.utc)
     e.resolved_by, e.resolution_note = ("System" if system else ctx.user_name), note
     ctx.audit("exception.resolve", "exception", e.id, f"{e.code}: {note}", auto=system)

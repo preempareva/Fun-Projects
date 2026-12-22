@@ -11,30 +11,58 @@ from sqlalchemy import text
 
 from .context import system_ctx
 from .db import bind_tenant, new_session
-from .models import Job
+from .models import Document, Job
 from .modules import documents
+from .modules import exceptions as X
 
 log = logging.getLogger("opspilot.worker")
 MAX_ATTEMPTS = 3
 
 
-def _run(kind: str, payload: dict, company_id: int) -> None:
+def _in_tenant(company_id: int, job_id: int, fn, commit: bool = True):
     db = new_session()
     try:
         bind_tenant(db, company_id)
-        ctx = system_ctx(db, company_id, request_id=f"job")
-        if kind == "extract":
-            documents.extract(ctx, int(payload["document_id"]), date.today())
-        else:
-            raise ValueError(f"unknown job kind {kind}")
-        job = db.get(Job, payload["_job_id"])
-        job.status = "done"
-        db.commit()
+        out = fn(system_ctx(db, company_id, request_id=f"job-{job_id}"), db)
+        if commit:
+            db.commit()
+        return out
     except Exception:
         db.rollback()
         raise
     finally:
         db.close()
+
+
+def _done(db, job_id: int) -> None:
+    db.get(Job, job_id).status = "done"
+
+
+def _run(kind: str, payload: dict, company_id: int) -> None:
+    job_id = payload["_job_id"]
+    if kind == "extract":
+        doc_id = int(payload["document_id"])
+        # the model call happens with no transaction open; only the result is written
+        req = _in_tenant(company_id, job_id, lambda ctx, db: documents.ai_request(ctx, doc_id), commit=False)
+        ai = documents.ask_ai(req)
+        _in_tenant(company_id, job_id, lambda ctx, db: (documents.extract(ctx, doc_id, date.today(), ai=ai), _done(db, job_id)))
+    else:
+        raise ValueError(f"unknown job kind {kind}")
+
+
+def _give_up(kind: str, payload: dict, company_id: int, job_id: int) -> None:
+    """After the last attempt, tell a person instead of leaving the document waiting forever."""
+    if kind != "extract":
+        return
+    doc_id = int(payload["document_id"])
+
+    def mark(ctx, db):
+        d = db.get(Document, doc_id)
+        if d and d.status in ("queued", "failed"):
+            d.status = "failed"
+            X.raise_exc(ctx, "EXTRACTION_FAILED", f"EXTRACT:{d.id}", "document", d.id,
+                        f"{d.name}: reading it failed {MAX_ATTEMPTS} times. Enter the order by hand or paste the text.")
+    _in_tenant(company_id, job_id, mark)
 
 
 def run_once() -> bool:
@@ -56,13 +84,19 @@ def run_once() -> bool:
             bind_tenant(db, row["company_id"])
             job = db.get(Job, row["id"])
             job.last_error = f"{e.__class__.__name__}: {e}"[:2000]
-            if row["attempts"] >= MAX_ATTEMPTS:
+            give_up = row["attempts"] >= MAX_ATTEMPTS
+            if give_up:
                 job.status = "failed"
             else:
                 job.status, job.run_after = "queued", datetime.now(timezone.utc) + timedelta(seconds=10 * 2 ** row["attempts"])
             db.commit()
         finally:
             db.close()
+        if give_up:
+            try:
+                _give_up(row["kind"], row["payload"], row["company_id"], row["id"])
+            except Exception:
+                log.exception("could not mark job %s as given up", row["id"])
     return True
 
 

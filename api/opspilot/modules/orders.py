@@ -186,6 +186,14 @@ def update_lines(ctx: Ctx, order_id: int, lines: list[dict], expected_version: i
     o.version += 1
     ctx.db.flush()
     ctx.audit("order.edit", "order", o.number, f"was {before}")
+    # edited lines can turn an order into a copy of another one, or stop it being one
+    dups = find_duplicates(ctx, o.customer_id, o.po_number, clean, exclude=o.id)
+    for d in dups:
+        X.raise_exc(ctx, "DUPLICATE_PO", f"DUP:{o.id}", "order", o.id,
+                    f"{d['reason']} as {d['order'].number} ({money(total(d['order']))}, created {d['order'].created_at.date()}).",
+                    {"other_id": d["order"].id, "other": d["order"].number, "strength": d["strength"]})
+    if not dups:
+        X.resolve_key(ctx, f"DUP:{o.id}", "Lines changed; no longer matches another order")
     _check_lines(ctx, o, clean)
     return o
 

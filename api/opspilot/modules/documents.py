@@ -62,17 +62,49 @@ def upload(ctx: Ctx, name: str, kind: str = "text", text: str = "", data: bytes 
     return d
 
 
-def extract(ctx: Ctx, doc_id: int, today: date) -> Document:
-    """Runs in the worker. Never raises for a bad document: it records why and asks a person."""
+def _doc_text(d: Document) -> str:
+    if d.content_type == PDF and d.storage_key:
+        try:
+            return pdf_text(storage.get(d.storage_key))
+        except Exception:
+            return ""
+    return d.text or ""
+
+
+def ai_request(ctx: Ctx, doc_id: int) -> tuple[str, str] | None:
+    """Read-only. The (system, prompt) pair for the AI reader, or None when there is nothing to ask.
+    The worker sends it with no database transaction open, since a model call can take a while."""
+    if not AI.reader():
+        return None
+    d = ctx.db.get(Document, doc_id)
+    if not d or d.status not in ("queued", "failed"):
+        return None
+    text = _doc_text(d)
+    if not text.strip():
+        return None
+    customers, products = _masters(ctx)
+    return M.SYSTEM, M.prompt(text, customers, products)
+
+
+def ask_ai(req: tuple[str, str] | None) -> tuple[dict | None, str]:
+    """(answer, note). Never raises: a missing or failing reader leaves the rules result in charge."""
+    reader = AI.reader()
+    if not req or not reader:
+        return None, ""
+    try:
+        return reader.read(*req), ""
+    except AI.AIUnavailable as e:
+        return None, f"AI not used: {e}"
+
+
+def extract(ctx: Ctx, doc_id: int, today: date, ai: tuple[dict | None, str] | None = None) -> Document:
+    """Runs in the worker. Never raises for a bad document: it records why and asks a person.
+    `ai` is the reader's answer fetched beforehand; without it the reader is asked here."""
     d = get(ctx, doc_id)
     if d.status not in ("queued", "failed"):
         return d
-    text = d.text
+    text = _doc_text(d)
     if d.content_type == PDF and d.storage_key:
-        try:
-            text = pdf_text(storage.get(d.storage_key))
-        except Exception:
-            text = ""
         d.text = text[:200_000]
     if not text.strip():
         d.status = "failed"
@@ -83,12 +115,9 @@ def extract(ctx: Ctx, doc_id: int, today: date) -> Document:
     customers, products = _masters(ctx)
     auto = float(ctx.company.auto_confidence)
     ex = R.extract(text, customers, products, today, auto)
-    reader, note = AI.reader(), ""
-    if reader:
-        try:
-            ex = M.merge(ex, reader.read(M.SYSTEM, M.prompt(text, customers, products)), customers, products, auto)
-        except AI.AIUnavailable as e:
-            note = f"AI not used: {e}"
+    answer, note = ai if ai is not None else ask_ai((M.SYSTEM, M.prompt(text, customers, products)))
+    if answer is not None:
+        ex = M.merge(ex, answer, customers, products, auto)
     ex["ai_note"] = note
     d.extraction, d.status = ex, "needs_review"
     X.resolve_key(ctx, f"EXTRACT:{d.id}", "Read")

@@ -61,6 +61,18 @@ def test_login_throttle(client):
     assert r.status_code == 429
 
 
+def test_login_throttle_counts_failures_per_email_only(client):
+    signup(client)
+    client.post("/api/auth/logout", headers=H)
+    good = {"email": "owner@shakti.example", "password": "long-enough-pw"}
+    for _ in range(12):  # successful logins never count towards the limit
+        assert client.post("/api/auth/login", json=good, headers=H).status_code == 200
+    for _ in range(10):
+        client.post("/api/auth/login", json={"email": "someone@else.example", "password": "guess-guess"}, headers=H)
+    # a stranger hammering another address does not lock this user out
+    assert client.post("/api/auth/login", json=good, headers=H).status_code == 200
+
+
 def test_other_company_ids_return_404(client):
     signup(client)
     cust = client.post("/api/customers", json={"name": "Deccan"}, headers=H).json()

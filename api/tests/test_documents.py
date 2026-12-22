@@ -173,12 +173,12 @@ def test_empty_pdf_fails_with_exception_and_can_retry(sample):
 def test_failing_job_is_retried_then_failed(sample, monkeypatch):
     calls = []
 
-    def boom(ctx, doc_id, today):
+    def boom(ctx, doc_id, today, ai=None):
         calls.append(doc_id)
         raise RuntimeError("disk on fire")
 
     monkeypatch.setattr(D, "extract", boom)
-    sample.run(lambda c: D.upload(c, "x", text="hello order"))
+    d = sample.run(lambda c: D.upload(c, "x", text="hello order"))
     from sqlalchemy import text as sql
 
     for _ in range(3):
@@ -186,6 +186,19 @@ def test_failing_job_is_retried_then_failed(sample, monkeypatch):
         sample.run(lambda c: c.db.execute(sql("update jobs set run_after = now() - interval '1 second'")))
     job = sample.run(lambda c: c.db.scalars(select(Job)).one())
     assert len(calls) == 3 and job.status == "failed" and "disk on fire" in job.last_error
+    # the document does not sit in "queued" forever: a person is asked to step in
+    assert sample.run(lambda c: D.get(c, d.id).status) == "failed"
+    assert [e.code for e in sample.run(lambda c: X.open_for(c, "document", d.id))] == ["EXTRACTION_FAILED"]
+
+
+def test_operator_cannot_clear_injection_flag_but_manager_can(sample):
+    d = sample.run(lambda c: D.upload(c, *DOCS[2][:2], text=DOCS[2][2]))
+    worker.drain()
+    inj = next(e for e in sample.run(lambda c: X.open_for(c, "document", d.id)) if e.code == "INJECTION_SUSPECT")
+    with pytest.raises(AppError) as e:
+        sample.run(lambda c: X.resolve(c, inj.id, "ignore"), role="operator")
+    assert e.value.code == "FORBIDDEN"
+    assert sample.run(lambda c: X.resolve(c, inj.id, "Called the customer, the note is theirs"), role="manager").status == "resolved"
 
 
 def test_reject_resolves_document_exceptions(sample):

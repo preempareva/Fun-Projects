@@ -22,6 +22,8 @@ PERMS: dict[str, set[str]] = {
     "stock.import": {"owner", "manager"},
     "masters.edit": {"owner", "manager"},
     "exception.resolve": {"owner", "manager", "operator"},
+    # clearing a check that stops an order being confirmed (duplicate, injection, price, unknown item)
+    "exception.override": {"owner", "manager"},
     "document.upload": {"owner", "manager", "operator"},
     "users.manage": {"owner"},
     "settings": {"owner"},
