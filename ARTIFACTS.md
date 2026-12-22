@@ -27,7 +27,7 @@ First, read before changing anything:
   - It provides FP.confirm, FP.print and FP.toast in place of native dialogs.
 - Each app folder NN-name/ and its README.
 
-For each app folder 01-tripper ... 14-pit-wall:
+For each app folder 01-tripper ... 15-opspilot:
 
 1. Find its existing artifact. Call list_artifacts and match on title or content. If there are
    several copies, keep the newest and republish onto its slug.
@@ -57,6 +57,8 @@ For each app folder 01-tripper ... 14-pit-wall:
    - 13-preem-os: it already uses claude.use('db') for its data. Read its current declaration
      with read_declaration first, and keep db plus anything else already there.
    - 14-pit-wall uses no AI. Declare just {downloads: true}.
+   - 15-opspilot: {sample: {images: true}, downloads: true}. It keeps its data in localStorage;
+     inside Claude that may be memory only, so tell the viewer to use Data > Save a backup.
    For a new artifact: publish first, then declare. For an existing one that gains a
    capability: declare first, then publish.
 

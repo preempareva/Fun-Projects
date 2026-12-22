@@ -399,6 +399,31 @@ async function run() {
       const ok = car && tracks >= 20 && /\d:\d\d\.\d{3}/.test(lap1) && lap1 !== lap2 && checks >= 3 && traces > 2 && tower > 1 && map > 0 && clock !== '0:00.000' && kpis === 5 && plans >= 2 && band === 1 && charts && /^Fastest found/.test(opt) && /Points/.test(season) && rows > 10;
       log('pitwall', ok, `3D ${three}, car ${car}, tracks ${tracks}, lap ${lap1} -> ${lap2}, checks ${checks}; telemetry traces ${traces}, tower ${tower}, map ${map}, replay clock ${clock}; strategy kpis ${kpis}, plans ${plans}, SC band ${band}, charts ${charts}, opt "${opt.slice(0, 60)}"; season "${season.slice(0, 40)}", race rows ${rows}`); errs(w, 'pitwall');
     },
+    async opspilot() {
+      const w = await frame('../15-opspilot/'); await sleep(900);
+      const d = w.document, q = sel => d.querySelector(sel), text = sel => (q(sel) || {}).textContent || '';
+      const kpis = d.querySelectorAll('#v-today .kpi').length, excToday = d.querySelectorAll('#t-exc .exc').length;
+      click(q('#nav [data-v=inbox]')); await sleep(200);
+      click(q('#sample-docs [data-sample="1"]')); await sleep(400);
+      const dupWarn = text('#rv-warn');
+      q('#rv').requestSubmit(); await sleep(400);
+      const st = w.__ops.state, dup = st.orders.at(-1);
+      d.getElementById('dlg-order').close();
+      click(q('#sample-docs [data-sample="2"]')); await sleep(400);
+      const flagged = !!q('.flag-bad');
+      click(q('#nav [data-v=exceptions]')); await sleep(200);
+      click([...d.querySelectorAll('#exc-list button')].find(b => /Approve and confirm/.test(b.textContent))); await sleep(300);
+      const konkan = st.orders.find(o => o.poNumber === 'KAE-2026-212').status;
+      const pw = st.skus.find(k => k.code === 'PW-M10');
+      click([...d.querySelectorAll('#exc-list button')].find(b => /Use the counted/.test(b.textContent))); await sleep(300);
+      const pwHand = st.ledger.filter(l => l.sku === pw.id).reduce((a, l) => a + l.qty, 0);
+      const sac = st.orders.find(o => o.poNumber === 'SAC-7781' && o.status === 'Allocated');
+      ['Picking', 'Packed', 'Dispatched'].forEach(t => w.OpsCore.transition(st, sac.id, t));
+      click(q('#nav [data-v=ask]')); await sleep(150); click(q('[data-q="What is stuck?"]')); await sleep(200);
+      const ans = text('#answers .answer');
+      const ok = kpis === 6 && excToday === 5 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /open exceptions/.test(ans);
+      log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"`); errs(w, 'opspilot');
+    },
   };
   const only = new URLSearchParams(location.search).get('only');
   for (const [k, fn] of Object.entries(tests)) { if (only && !only.split(',').includes(k)) continue; try { await fn(); } catch (e) { log(k, false, 'harness exception: ' + e.message); } }
