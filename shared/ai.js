@@ -2,6 +2,9 @@
  * Shared AI helper for Fun Projects (classic script, no build step).
  *
  * Providers:
+ *   - "claude-app": the viewer's own Claude, when the page is open inside Claude as an
+ *     artifact that declares capabilities {sample: {images: true}}. Found automatically and
+ *     preferred when the visitor has not picked a provider. No key needed.
  *   - "ollama": local model at http://localhost:11434 (free, private). Used by default
  *     only when it answers; with no saved choice and no Ollama, apps run offline.
  *   - "claude": Anthropic Messages API, called straight from the browser with
@@ -26,19 +29,32 @@
     claudeModel: 'claude-sonnet-5-5',
   };
 
-  // Until the visitor picks a provider, Ollama is used only if it answers on this machine;
-  // otherwise the apps run offline, with no "AI failed" messages for people without Ollama.
+  // Until the visitor picks a provider, the apps look for AI they can use with no setup:
+  // Claude itself when the page is open inside Claude (an artifact that declares `sample`),
+  // else a local Ollama. If neither answers, the apps run offline with no "AI failed" messages.
   let detected = 'off';
+  let claudeSample = null; // the artifact runtime's sample function, when the page runs inside Claude
   function saved() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
   function load() {
     const s = saved();
-    return Object.assign({}, DEFAULTS, { provider: detected }, s);
+    const c = Object.assign({}, DEFAULTS, { provider: detected }, s);
+    // "Claude (this account)" only works inside Claude: elsewhere fall back to what was found here
+    if (c.provider === 'claude-app' && !claudeSample) c.provider = detected;
+    return c;
   }
   function save(cfg) { localStorage.setItem(KEY, JSON.stringify(cfg)); }
-  if (!saved().provider) {
+  const announce = () => document.dispatchEvent(new Event('fp-ai-detected'));
+  if (window.claude && typeof window.claude.use === 'function') {
+    Promise.resolve().then(() => window.claude.use('sample')).then(fn => {
+      if (typeof fn !== 'function') return;
+      claudeSample = fn; detected = 'claude-app'; announce();
+    }).catch(() => {});
+  }
+  // inside Claude the page cannot reach localhost, so only probe Ollama elsewhere
+  if (!saved().provider && !window.claude) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 1500);
     fetch(DEFAULTS.ollamaUrl + '/api/tags', { signal: ctl.signal })
-      .then(r => { if (r.ok) { detected = 'ollama'; document.dispatchEvent(new Event('fp-ai-detected')); } })
+      .then(r => { if (r.ok && detected !== 'claude-app') { detected = 'ollama'; announce(); } })
       .catch(() => {}).finally(() => clearTimeout(t));
   }
 
@@ -87,6 +103,33 @@
     return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
   }
 
+  const CLAUDE_APP_ERRORS = {
+    not_granted: 'Claude was not allowed for this page. Allow it when Claude asks, or pick another provider in AI settings.',
+    sampling_disabled: 'Claude is not available for this account.',
+    rate_limited: 'Claude is busy or the usage limit is reached. Try again later.',
+    session_expired: 'Sign in to Claude again.',
+    images_unavailable: 'This page cannot send photos to Claude.',
+    refused: 'Claude declined this request.',
+  };
+  async function chatClaudeApp(cfg, { system, prompt, images }) {
+    const input = (system ? system.trim() + '\n\n' : '') + prompt;
+    const opts = {};
+    if (images && images.length) {
+      opts.images = images.map(i => {
+        const bin = atob(i.data); const bytes = new Uint8Array(bin.length);
+        for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+        return new Blob([bytes], { type: i.mediaType || 'image/jpeg' });
+      });
+    }
+    try {
+      const r = await claudeSample(input, opts);
+      return r.text;
+    } catch (e) {
+      const code = e && e.code;
+      throw new Error(CLAUDE_APP_ERRORS[code] || (e && e.message) || 'Claude did not answer');
+    }
+  }
+
   function extractJson(text) {
     const cleaned = text.replace(/```(?:json)?/gi, '').trim();
     try { return JSON.parse(cleaned); } catch { /* fall through */ }
@@ -104,14 +147,17 @@
     get enabled() { return load().provider !== 'off'; },
     get providerLabel() {
       const c = load();
-      return c.provider === 'off' ? 'AI off (offline mode)' : c.provider === 'claude' ? 'Claude (' + c.claudeModel + ')' : 'Ollama (' + c.ollamaModel + ', local)';
+      return c.provider === 'off' ? 'AI off (offline mode)' : c.provider === 'claude-app' ? 'Claude (your Claude account)' : c.provider === 'claude' ? 'Claude (' + c.claudeModel + ')' : 'Ollama (' + c.ollamaModel + ', local)';
     },
+    /** True when the page runs inside Claude and can ask Claude with no key. */
+    get claudeAvailable() { return !!claudeSample; },
     save,
 
     async chat({ system = '', prompt, images = [], json = false, maxTokens = 1500, temperature = 0.8 }) {
       const cfg = load();
       if (cfg.provider === 'off') throw new Error('AI is off');
       const args = { system, prompt, images, json, maxTokens, temperature };
+      if (cfg.provider === 'claude-app') return chatClaudeApp(cfg, args);
       return cfg.provider === 'claude' ? chatClaude(cfg, args) : chatOllama(cfg, args);
     },
 
@@ -126,6 +172,10 @@
     async test() {
       const cfg = load();
       if (cfg.provider === 'off') return 'AI is off. Apps use their offline logic.';
+      if (cfg.provider === 'claude-app') {
+        const out = await AI.chat({ prompt: 'Reply with the single word: ready' });
+        return 'Claude (your account) replied: ' + out.trim();
+      }
       if (cfg.provider === 'ollama') {
         const res = await withTimeout(fetch(cfg.ollamaUrl.replace(/\/$/, '') + '/api/tags'), 5000, 'Ollama');
         const data = await res.json();
@@ -152,8 +202,8 @@
       const header = document.querySelector('.app-header');
       if (header && matchMedia('(max-width: 600px)').matches) { fab.classList.add('in-header'); header.appendChild(fab); }
       else document.body.appendChild(fab);
-      const refreshFab = () => { fab.textContent = '⚙ ' + (load().provider === 'off' ? 'AI off' : load().provider === 'claude' ? 'Claude' : 'Ollama'); };
-      refreshFab(); document.addEventListener('fp-ai-detected', refreshFab);
+      const refreshFab = () => { const p = load().provider; fab.textContent = '⚙ ' + (p === 'off' ? 'AI off' : p === 'claude' || p === 'claude-app' ? 'Claude' : 'Ollama'); };
+      refreshFab();
 
       const dlg = document.createElement('dialog');
       dlg.id = 'ai-settings-dialog';
@@ -162,6 +212,7 @@
         <p class="muted">Every feature works without AI. AI makes the writing better. Keys stay in this browser only.</p>
         <label>Provider</label>
         <select data-k="provider">
+          <option value="claude-app">Claude (your Claude account, no key)</option>
           <option value="ollama">Ollama (local, free, private)</option>
           <option value="claude">Claude API (your key)</option>
           <option value="off">Off (offline logic only)</option>
@@ -181,6 +232,12 @@
         <div class="row"><button type="button" data-act="test">Test connection</button><span class="spacer"></span>
         <button type="button" data-act="close" class="ghost">Cancel</button><button type="button" data-act="save" class="primary">Save</button></div></form>`;
       document.body.appendChild(dlg);
+      // "your Claude account" exists only when the page is open inside Claude
+      const appOpt = dlg.querySelector('option[value=claude-app]');
+      const syncAppOpt = () => { appOpt.hidden = appOpt.disabled = !claudeSample; };
+      syncAppOpt();
+      // a provider found after load changes the app's own "Written by ..." labels too
+      document.addEventListener('fp-ai-detected', () => { syncAppOpt(); refreshFab(); if (onChange) onChange(); });
       const fields = [...dlg.querySelectorAll('[data-k]')];
       const out = dlg.querySelector('[data-out]');
       const sync = () => {

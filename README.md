@@ -34,7 +34,8 @@ python -m http.server 8080     (anywhere)
 Then open http://localhost:8080. Some apps also work when you open `index.html` directly, but Bloom, the service workers (offline install) and Media Sorter need http. Media Sorter also needs Chrome or Edge.
 
 ## AI (optional)
-Every app works without AI. The gear button in each app sets the provider:
+Every app works without AI. Until you pick a provider, each app looks for one by itself: Claude when the app is open inside Claude, else a running Ollama, else it stays offline. The gear button in each app sets the provider:
+- **Claude (your Claude account)**: works when the app is published as a Claude artifact whose capabilities include `{sample: {images: true}}`. No key needed; Claude asks you once to allow it, and calls use your own Claude usage.
 - **Ollama** (local, free, private): install it from ollama.com, then run `ollama pull llama3.2` and, for photo features, `ollama pull llama3.2-vision`. Set the environment variable `OLLAMA_ORIGINS=*` before starting Ollama so the browser is allowed to call it.
 - **Claude API**: paste your own API key. It is stored only in that browser's localStorage. Never commit it or put it in a shared file. Use a separate key with a low spend limit, and revoke it if the device is shared.
 - **Off**: the built-in offline logic is used.
