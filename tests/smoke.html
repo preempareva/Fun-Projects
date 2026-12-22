@@ -370,6 +370,26 @@ async function run() {
       const kpis = w.document.querySelectorAll('#log-totals .kpi').length, recent = w.document.querySelectorAll('#places option').length;
       log('tripper', steps > 1 && +speed >= 0 && /km|m/.test(dist) && ring > 0 && /arrive/.test(arrive) && kpis === 4 && recent >= 1, `route: ${summary} ${arrive}; steps ${steps}; pod speed ${speed}, next ${dist} ${$(w, 'p-street').textContent}; ${eta}; trip ${trip} km; ring ${ring}%; log totals ${kpis}; recent places ${recent}`); errs(w, 'tripper');
     },
+    async pitwall() {
+      const w = await frame('../14-pit-wall/#garage'); await sleep(1800);
+      const d = w.document, q = s => d.querySelector(s), go = async (v, ms = 700) => { w.location.hash = '#' + v; await sleep(ms); };
+      const three = !!(w.Car3D && w.Car3D.ok), car = three ? !q('#c3wrap').hidden : q('#car').children.length > 0;
+      const lap1 = q('#lapT').textContent, tracks = q('#track').options.length;
+      const fw = q('#s-fw'); fw.value = +fw.max; fw.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(300);
+      const lap2 = q('#lapT').textContent, checks = d.querySelectorAll('#checks li').length;
+      await go('telemetry');
+      const traces = d.querySelectorAll('#speed path, #speed polyline').length, tower = d.querySelectorAll('#tower tr').length, map = d.querySelectorAll('#map line, #map path, #map polyline, #map circle').length;
+      click(q('#play')); await sleep(600); const clock = q('#clock').textContent; click(q('#play'));
+      await go('strategy');
+      const kpis = d.querySelectorAll('#stkpi div').length, plans = d.querySelectorAll('#plans .plan').length;
+      const sc = q('#sc'); sc.value = '20'; sc.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(300);
+      const band = d.querySelectorAll('#gap .scband').length, charts = ['#ltrace', '#deg', '#win'].every(s => q(s).children.length > 5);
+      click(q('#opt')); await sleep(2500); const opt = q('#optOut').textContent;
+      await go('season');
+      const season = q('#skpi').textContent, rows = d.querySelectorAll('#races tr').length;
+      const ok = car && tracks >= 20 && /\d:\d\d\.\d{3}/.test(lap1) && lap1 !== lap2 && checks >= 3 && traces > 2 && tower > 1 && map > 0 && clock !== '0:00.000' && kpis === 5 && plans >= 2 && band === 1 && charts && /^Fastest found/.test(opt) && /Points/.test(season) && rows > 10;
+      log('pitwall', ok, `3D ${three}, car ${car}, tracks ${tracks}, lap ${lap1} -> ${lap2}, checks ${checks}; telemetry traces ${traces}, tower ${tower}, map ${map}, replay clock ${clock}; strategy kpis ${kpis}, plans ${plans}, SC band ${band}, charts ${charts}, opt "${opt.slice(0, 60)}"; season "${season.slice(0, 40)}", race rows ${rows}`); errs(w, 'pitwall');
+    },
   };
   const only = new URLSearchParams(location.search).get('only');
   for (const [k, fn] of Object.entries(tests)) { if (only && !only.split(',').includes(k)) continue; try { await fn(); } catch (e) { log(k, false, 'harness exception: ' + e.message); } }

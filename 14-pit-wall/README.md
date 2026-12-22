@@ -9,11 +9,11 @@ Tags are explained in [the root README](../README.md#status-tags).
 
 | Feature | Status |
 |---|---|
-| Garage: setup sliders, predicted lap, aero numbers, tyre temperatures, setup check, balance chart | BUILT |
-| 3D wind tunnel (raw WebGL, no libraries): orbit camera, streamlines, surface pressure view; flat SVG car as the fallback | BUILT (checked in headless Edge, not in the automated test) |
-| Telemetry: lap simulated on the real circuit outline, track map replay, timing tower, speed, throttle, brake, gear and g traces | BUILT |
-| Strategy: plans with stops, safety car what-if, lap-time trace, tyre wear curves, one-stop pit window, fastest-strategy search | BUILT (safety car and warm-up numbers are model choices, not F1 data) |
-| Season review from real 2026 results | BUILT |
+| Garage: setup sliders, predicted lap, aero numbers, tyre temperatures, setup check, balance chart | BUILT+TESTED (smoke: a wing change moves the lap time; setup check lights) |
+| 3D wind tunnel (raw WebGL, no libraries): orbit camera, streamlines, surface pressure view; flat SVG car as the fallback | BUILT+TESTED (smoke: WebGL starts and the 3D view replaces the SVG) |
+| Telemetry: lap simulated on the real circuit outline, track map replay, timing tower, speed, throttle, brake, gear and g traces | BUILT+TESTED (smoke: traces, map and a running replay clock) |
+| Strategy: plans with stops, safety car what-if, lap-time trace, tyre wear curves, one-stop pit window, fastest-strategy search | BUILT+TESTED (smoke: 5 KPIs, safety car band, all charts, search result). Safety car and warm-up numbers are model choices, not F1 data |
+| Season review from real 2026 results | BUILT+TESTED (smoke: KPIs and the race table) |
 | Weekly data refresh (`tools/refresh.ps1`) | BUILT (Windows Task Scheduler on one PC) |
 
 ## Data

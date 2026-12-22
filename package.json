@@ -1,7 +1,7 @@
 {
   "name": "fun-projects",
   "private": true,
-  "description": "Twelve small browser apps. No build step and no dependencies.",
+  "description": "Fourteen small browser apps. No build step and no dependencies.",
   "scripts": {
     "test": "node --test \"tests/unit/*.test.js\"",
     "smoke": "node tests/run-smoke.mjs"
