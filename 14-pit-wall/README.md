@@ -20,7 +20,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 The page cannot reach the internet, so data ships as files in `data/`:
 - `tools/build-season.mjs <year>` fetches results and the calendar from the Jolpica F1 API (Ergast-compatible) into `data/season-<year>.json` and lists the year in `data/seasons.json`.
 - `tools/build-circuits.mjs` turns the bacinger/f1-circuits GeoJSON (MIT licence) into `data/circuits.json`, scaled to each circuit's official length.
-- `tools/refresh.ps1` runs both and, only when the season changed, updates the hosted copy. The page opens the newest season on its own, so 2027 appears once its calendar or first results exist.
+- `tools/refresh.ps1` runs both and, only when the season changed, commits and pushes this folder (`tools/sync-fun-projects.ps1`). It logs "REVIEW NEEDED" if Ferrari's drivers are no longer LEC and HAM. The page opens the newest season on its own, so 2027 appears once its calendar or first results exist.
 
 ## Files
 - `index.html`, `style.css`, `app.js`: the page, lap model, strategy model and charts.
@@ -28,4 +28,4 @@ The page cannot reach the internet, so data ships as files in `data/`:
 - `data/`: season and circuit files.
 - `tools/`: the build and refresh scripts.
 
-This folder is a copy of the working source; the weekly refresh runs from the working folder, not from here.
+This folder is the working source. Run it with `serve.cmd` from the repo root and open http://localhost:8080/14-pit-wall/.
