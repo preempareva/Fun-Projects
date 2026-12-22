@@ -16,13 +16,15 @@
 .kpi b { display: block; font-size: 1.7rem; }
 .kpi .bar { height: 6px; background: var(--panel-2); border-radius: 9px; overflow: hidden; margin-top: .4rem; }
 .kpi .bar div { height: 100%; background: var(--accent); }
-.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.two { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
 .risks { margin: .5rem 0 0; padding-left: 1.1rem; }
 .risks li { margin: .35rem 0; }
 .risks .sev-high { color: var(--bad); } .risks .sev-med { color: var(--warn); }
 .ms { display: flex; gap: .6rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid var(--line); }
 .ms:last-child { border: 0; }
-.ms .d { color: var(--muted); width: 6.5rem; }
+.ms .d { color: var(--muted); width: 6.5rem; flex: none; }
+.ms > * { min-width: 0; }
+@media (max-width: 600px) { .ms .d { width: 3.8rem; } }
 .cap-row { display: grid; grid-template-columns: 120px 1fr 90px; gap: .6rem; align-items: center; margin: .45rem 0; }
 .cap-row .bar { height: 10px; background: var(--panel-2); border-radius: 9px; overflow: hidden; }
 .cap-row .bar div { height: 100%; }

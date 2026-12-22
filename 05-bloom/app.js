@@ -40,7 +40,17 @@ for (let i = 0; i < POLLEN; i++) { pollenPos[i * 3] = (Math.random() - 0.5) * 12
 const pollenGeo = new THREE.BufferGeometry(); pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
 const pollen = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: '#ffd9e8', size: 0.035, transparent: true, opacity: 0.55, depthWrite: false }));
 scene.add(pollen);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+// On a portrait phone the panel covers the lower half: draw the flower higher and a little smaller.
+const portrait = () => innerWidth < 760 && innerHeight > innerWidth;
+function fit() {
+  const W = innerWidth, H = innerHeight;
+  camera.aspect = W / H;
+  if (portrait()) camera.setViewOffset(W, H, 0, H * 0.22, W, H); else camera.clearViewOffset();
+  camera.updateProjectionMatrix(); renderer.setSize(W, H);
+}
+if (portrait()) camera.position.set(0, 2.6, 8.2);
+fit();
+addEventListener('resize', fit);
 
 let root = new THREE.Group(); scene.add(root);
 let flowers = []; // {group, setBloom}

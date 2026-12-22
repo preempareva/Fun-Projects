@@ -28,7 +28,7 @@
 .big-btn.foot { background: var(--accent); color: var(--accent-ink); border: 0; }
 .ledger3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 1rem; }
 .stat b { font-size: 1.4rem; }
-.split { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }
+.split { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); align-items: start; }
 .judge { display: flex; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .judge:last-child { border: 0; }
 .judge .face { font-size: 2rem; }

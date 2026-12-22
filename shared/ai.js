@@ -2,7 +2,8 @@
  * Shared AI helper for Fun Projects (classic script, no build step).
  *
  * Providers:
- *   - "ollama": local model at http://localhost:11434 (default; free, private).
+ *   - "ollama": local model at http://localhost:11434 (free, private). Used by default
+ *     only when it answers; with no saved choice and no Ollama, apps run offline.
  *   - "claude": Anthropic Messages API, called straight from the browser with
  *     the user's own key (stored only in this browser's localStorage).
  *   - "off":    no AI; every app falls back to its built-in offline logic.
@@ -25,11 +26,21 @@
     claudeModel: 'claude-sonnet-5-5',
   };
 
+  // Until the visitor picks a provider, Ollama is used only if it answers on this machine;
+  // otherwise the apps run offline, with no "AI failed" messages for people without Ollama.
+  let detected = 'off';
+  function saved() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
   function load() {
-    try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); }
-    catch { return Object.assign({}, DEFAULTS); }
+    const s = saved();
+    return Object.assign({}, DEFAULTS, { provider: detected }, s);
   }
   function save(cfg) { localStorage.setItem(KEY, JSON.stringify(cfg)); }
+  if (!saved().provider) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 1500);
+    fetch(DEFAULTS.ollamaUrl + '/api/tags', { signal: ctl.signal })
+      .then(r => { if (r.ok) { detected = 'ollama'; document.dispatchEvent(new Event('fp-ai-detected')); } })
+      .catch(() => {}).finally(() => clearTimeout(t));
+  }
 
   async function withTimeout(promise, ms, label) {
     let t;
@@ -131,14 +142,18 @@
       if (document.getElementById('ai-settings-dialog')) return;
       const style = document.createElement('style');
       style.textContent = '.ai-fab{position:fixed;right:1rem;bottom:1rem;z-index:60;border-radius:99px;padding:.5em .9em;font-size:.85rem;box-shadow:0 4px 18px rgba(0,0,0,.35)}' +
-        '#ai-settings-dialog .row>*{flex:1}#ai-settings-dialog section{margin-top:.6rem}';
+        '#ai-settings-dialog .row>*{flex:1}#ai-settings-dialog section{margin-top:.6rem}' +
+        '.ai-fab.in-header{position:static;box-shadow:none;padding:.4em .75em;font-size:.8rem}';
       document.head.appendChild(style);
       const fab = document.createElement('button');
       fab.className = 'ai-fab no-print';
       fab.title = 'AI settings';
-      document.body.appendChild(fab);
+      // on phones a floating button sits on top of content and actions: put it in the app header instead
+      const header = document.querySelector('.app-header');
+      if (header && matchMedia('(max-width: 600px)').matches) { fab.classList.add('in-header'); header.appendChild(fab); }
+      else document.body.appendChild(fab);
       const refreshFab = () => { fab.textContent = '⚙ ' + (load().provider === 'off' ? 'AI off' : load().provider === 'claude' ? 'Claude' : 'Ollama'); };
-      refreshFab();
+      refreshFab(); document.addEventListener('fp-ai-detected', refreshFab);
 
       const dlg = document.createElement('dialog');
       dlg.id = 'ai-settings-dialog';
@@ -189,8 +204,10 @@
   /** toast('Saved') or toast('Deleted', { action: 'Undo', onAction: fn, ms: 5000 }) */
   function toast(msg, opts) {
     const o = typeof opts === 'number' ? { ms: opts } : (opts || {});
-    let wrap = document.querySelector('.toast-wrap');
-    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite'); document.body.appendChild(wrap); }
+    // an open modal dialog sits in the top layer, above anything in <body>: show the toast inside it
+    const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+    let wrap = [...host.children].find(c => c.classList && c.classList.contains('toast-wrap'));
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite'); host.appendChild(wrap); }
     const el = document.createElement('div'); el.className = 'toast';
     const span = document.createElement('span'); span.textContent = msg; el.appendChild(span);
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };

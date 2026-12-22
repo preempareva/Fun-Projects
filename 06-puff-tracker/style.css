@@ -11,6 +11,7 @@
 .puff { display: block; margin: 1.4rem auto 1rem; width: min(260px, 70vw); aspect-ratio: 1; border-radius: 50%; font-size: 1.8rem; font-weight: 800;
   background: radial-gradient(circle at 35% 30%, #6ff3e6, var(--accent) 60%, #2a9d92); color: var(--accent-ink); border: 0;
   box-shadow: 0 10px 40px rgba(79,209,197,.25); touch-action: manipulation; user-select: none; }
+.puff:hover { background: radial-gradient(circle at 35% 30%, #6ff3e6, var(--accent) 60%, #2a9d92); filter: brightness(1.06); }
 .puff:active { transform: scale(.94); }
 .puff.pop { animation: pop .25s; }
 @keyframes pop { 50% { transform: scale(1.06); } }

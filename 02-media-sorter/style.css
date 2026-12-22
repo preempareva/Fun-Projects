@@ -16,6 +16,9 @@ main > section + section, main > div + section { margin-top: 1rem; }
 table.moves { width: 100%; border-collapse: collapse; font-size: .85rem; }
 table.moves td, table.moves th { padding: .35rem .4rem; border-bottom: 1px solid var(--line); text-align: left; }
 table.moves .to { color: var(--accent); }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+table.moves td { overflow-wrap: anywhere; }
+@media (max-width: 600px) { table.moves { font-size: .78rem; } table.moves td, table.moves th { padding: .3rem .25rem; } }
 table.moves .src { color: var(--muted); font-size: .75rem; }
 .group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem; margin-bottom: .7rem; }
 .group .items { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .5rem; }

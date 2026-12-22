@@ -435,7 +435,8 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
     const p = { id: GEN.uid('proj'), name, brief, type, size, start: $('n-start').value || today, deadline: $('n-deadline').value || '', holidays: [], members, phases: plan.phases, tasks: plan.tasks, created: Date.now() };
     DB.projects.push(p); DB.current = p.id; $('dlg-new').close(); $('n-name').value = ''; $('n-brief').value = '';
     commit();
-    toast(`Plan ready: ${p.tasks.length} tasks, finishes ${fmtY(R.endDate)}.`, 4000);
+    const nWork = p.tasks.filter(t => !(t.milestone || t.duration === 0)).length, nMs = p.tasks.length - nWork;
+    toast(`Plan ready: ${nWork} tasks and ${nMs} milestones, finishes ${fmtY(R.endDate)}.`, 4000);
   };
 
   /* ---------- project switching, import / export ---------- */

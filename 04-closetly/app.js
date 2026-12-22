@@ -82,10 +82,19 @@
     $('cutout').innerHTML = ''; $('cutout').appendChild(cut.canvas); showColors(cut.colors);
   }
   $('i-cutmode').onchange = () => { localStorage.setItem(CUTKEY, $('i-cutmode').value); recut(); };
-  $('i-photo').onchange = async e => { const f = e.target.files[0]; if (!f) return; srcPhoto = await createImageBitmap(f); await recut(); if (!$('i-name').value) $('i-name').value = (V.colorName(cut.colors[0] || '#888888') + ' ' + $('i-cat').value.replace(/s$/, '').toLowerCase()).replace(/^\w/, c => c.toUpperCase()); };
+  let cutting = false;
+  $('i-photo').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    srcPhoto = await createImageBitmap(f); cutting = true;
+    // show the photo straight away, dimmed, while the background is removed
+    const pv = document.createElement('canvas'), s = Math.min(1, 600 / Math.max(srcPhoto.width, srcPhoto.height));
+    pv.width = Math.round(srcPhoto.width * s); pv.height = Math.round(srcPhoto.height * s); pv.getContext('2d').drawImage(srcPhoto, 0, 0, pv.width, pv.height);
+    pv.style.opacity = '.45'; $('cutout').innerHTML = ''; $('cutout').appendChild(pv);
+    try { await recut(); } finally { cutting = false; } if (!$('i-name').value) $('i-name').value = (V.colorName(cut.colors[0] || '#888888') + ' ' + $('i-cat').value.replace(/s$/, '').toLowerCase()).replace(/^\w/, c => c.toUpperCase()); };
   let tt; $('i-tol').oninput = () => { $('v-tol').textContent = $('i-tol').value; clearTimeout(tt); tt = setTimeout(recut, 150); };
   $('v-tol').textContent = $('i-tol').value;
   $('btn-save-item').onclick = async () => {
+    if (cutting) return toast('Still removing the background. A few seconds more.');
     if (!cut) return toast('Add a photo first.');
     const it = Object.assign(editing || { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), wears: [], added: Date.now() }, {
       name: $('i-name').value.trim() || 'Item', category: $('i-cat').value, warmth: +$('i-warm').value, season: $('i-season').value, occasion: $('i-occ').value,

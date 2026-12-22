@@ -16,7 +16,10 @@ main > section + section { margin-top: 1rem; }
 .result { grid-template-columns: 380px 1fr; align-items: start; }
 @media (max-width: 900px) { .result { grid-template-columns: 1fr; } }
 .player-card { position: sticky; top: 5rem; text-align: center; }
+/* single column on phones: the preview scrolls with the page and stays short enough to see the shot list */
+@media (max-width: 900px) { .player-card { position: static; } }
 #preview { width: 100%; max-width: 360px; aspect-ratio: 9/16; border-radius: 14px; background: #000; }
+@media (max-width: 900px) { #preview { max-width: min(360px, 34vh); } }
 .two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .list { margin: 0; padding-left: 1.2rem; } .list li { margin: .35rem 0; }
 table.shots { width: 100%; border-collapse: collapse; font-size: .88rem; }
