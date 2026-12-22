@@ -30,3 +30,6 @@ node tools/build-circuits.mjs | Out-Null
 $raw = claude -p $prompt --model sonnet --setting-sources local --allowedTools "Read,Glob,Artifact" --output-format json 2>$null
 try { $j = $raw | ConvertFrom-Json; $res = $j.result; $den = ($j.permission_denials | ConvertTo-Json -Compress -Depth 4) } catch { $res = ($raw | Out-String); $den = '' }
 Write-Log ("claude: " + ($res -replace '\s+', ' ').Trim() + $(if ($den -and $den -ne '[]') { " | denied: $den" } else { '' }))
+
+# Keep the GitHub copy (Fun-Projects/14-pit-wall) in step with the new data
+& (Join-Path $PSScriptRoot 'sync-fun-projects.ps1') | Out-Null
