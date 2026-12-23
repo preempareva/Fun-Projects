@@ -18,7 +18,7 @@ Fifteen small apps that run in your browser. There is no build step, no account 
 | 12 | [Reel Lab](12-reel-lab/) | A content studio for reels and carousels: strategy, scripts, hooks, an editor that saves MP4s, versions for trial reels, a carousel builder and a calendar |
 | 13 | [Preem OS](13-preem-os/) | Personal dashboard: calendar with office days, gym and runs, CAT / CET / GMAT syllabus, projects, music |
 | 14 | [Ferrari Pit Wall](14-pit-wall/) | F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results |
-| 15 | [OpsPilot](15-opspilot/) | Operations workspace for a small manufacturer: reads purchase orders with field-level confidence and human review, an order board, a stock ledger with reservations, purchasing, quick capture of calls and payment claims, one exception queue and an audit trail |
+| 15 | [OpsPilot](15-opspilot/) | Operations workspace for a small manufacturer: reads purchase orders with field-level confidence and human review, an order board, a stock ledger with reservations, purchasing, quick capture of calls and payment claims, one exception queue and an audit trail. The folder is the browser prototype; `app/` is the real FastAPI, Postgres and Next.js application |
 
 ## Status tags
 Every app README has a status table. The tags mean:

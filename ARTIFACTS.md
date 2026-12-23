@@ -59,6 +59,8 @@ For each app folder 01-tripper ... 15-opspilot:
    - 14-pit-wall uses no AI. Declare just {downloads: true}.
    - 15-opspilot: {sample: {images: true}, downloads: true}. It keeps its data in localStorage;
      inside Claude that may be memory only, so tell the viewer to use Data > Save a backup.
+     Publish only the prototype files in 15-opspilot/. Leave out 15-opspilot/app/: that is the
+     server application, which does not run as an artifact.
    For a new artifact: publish first, then declare. For an existing one that gains a
    capability: declare first, then publish.
 

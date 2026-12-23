@@ -4,6 +4,8 @@ An operations workspace for a small Indian manufacturer or distributor. Purchase
 
 This is the clickable prototype stage (M1) of the product spec *OpsPilot – Final Master Product Architecture & Implementation Specification* (v0.1). It runs entirely in the browser. There is no server, no login and no real integrations. It opens on a made-up company, "Shakti Fasteners (sample)", with a week of history, so every screen has something in it.
 
+The real application (FastAPI and Postgres with row-level security per company, a Next.js web app, a job worker that reads documents, 45 tests) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design decisions. Its history came in with it.
+
 ## Try this
 1. **Today** shows open orders, the exceptions that need you, the order pipeline and recent activity.
 2. **Inbox, then Samples:**
