@@ -33,7 +33,7 @@ async function run() {
   // apps load sample data on first run; the older tests start from an empty app, so mark the samples as already
   // loaded. The "seeds" test at the end clears these flags and checks the first-run samples.
   const SEED_FLAGS = ['tripper.sampleSeeded', 'notch-prompter.scripts.sampleSeeded', 'closetly.sampleSeeded', 'puff-tracker.v2.sampleSeeded', 'freebuy.v2.sampleSeeded',
-    'project-planner.v2.sampleSeeded', 'footed.v2.sampleSeeded', 'lyric-lab.history.sampleSeeded', 'reellab.sampleSeeded'];
+    'project-planner.v2.sampleSeeded', 'project-planner.v2.mineSeeded', 'footed.v2.sampleSeeded', 'lyric-lab.history.sampleSeeded', 'reellab.sampleSeeded', 'reellab.mineSeeded'];
   SEED_FLAGS.forEach(k => localStorage.setItem(k, '1'));
   const tests = {
     async puff() {
@@ -553,14 +553,15 @@ async function run() {
       const fb = J('freebuy.v2'), chain = $(w, 'ledger-ok').textContent;
       ok.push(fb.ledger.length === 9 && fb.owned.length === 3 && /verified/.test(chain) && !$(w, 'sample-note').classList.contains('hidden')); out.push(`freebuy ledger ${fb.ledger.length}, owned ${fb.owned.length}, "${chain}"`); errs(w, 'seeds');
       w = await frame('../09-project-planner/'); await sleep(500);
-      const projs = (J('project-planner.v2') || { projects: [] }).projects.length; ok.push(projs === 2 && /sample/.test($(w, 'p-name').textContent)); out.push(`planner projects ${projs}, open "${$(w, 'p-name').textContent}"`); errs(w, 'seeds');
+      const projs = (J('project-planner.v2') || { projects: [] }).projects.length; ok.push(projs === 1 && /My projects/.test($(w, 'p-name').textContent) && (J('project-planner.v2').projects[0].tasks || []).length >= 25); out.push(`planner projects ${projs}, open "${$(w, 'p-name').textContent}"`); errs(w, 'seeds');
       w = await frame('../10-footed/'); await sleep(300);
       const board = (J('footed.v2') || { board: [] }).board.length; ok.push(board === 3); out.push(`footed pitches ${board}`); errs(w, 'seeds');
       w = await frame('../11-lyric-lab/'); await sleep(300);
       click($(w, 'btn-history')); await sleep(100);
       const songs = w.document.querySelectorAll('#history-list .hist-item').length; ok.push(songs === 3); out.push(`lyric songs ${songs}`); errs(w, 'seeds');
       w = await frame('../12-reel-lab/'); await sleep(1200);
-      const posts = w.Store.state.posts.length; ok.push(posts > 8 && w.Store.state.sample === true); out.push(`reel posts ${posts}`); errs(w, 'seeds');
+      const rs = w.Store.state, posts = rs.posts.length, posted = rs.posts.filter(p => p.status === 'posted').length;
+      ok.push(posts >= 16 && posted === 12 && rs.mine === true && rs.brain.handle === '@preempareva' && rs.stats.length === 0); out.push(`reel posts ${posts} (posted ${posted}), profile ${rs.brain.handle}`); errs(w, 'seeds');
       ok.push(SEED_FLAGS.every(k => localStorage.getItem(k) === '1')); out.push('flags set ' + SEED_FLAGS.every(k => localStorage.getItem(k) === '1'));
       log('seeds', ok.every(Boolean), out.join('; '));
       localStorage.clear(); Object.entries(keep).forEach(([k, v]) => localStorage.setItem(k, v));

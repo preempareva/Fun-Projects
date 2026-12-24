@@ -82,6 +82,9 @@
   };
 
   /* ================= Brain ================= */
+  // Snapshot of the public @preempareva page (no login): followers, bio, highlights and grid post dates only.
+  const MINE_ASOF = '24 Dec 2026';
+  const MINE_POSTS = ['2026-12-24', '2026-05-11', '2026-02-02', '2025-12-06', '2025-11-27', '2025-11-09', '2025-10-26', '2025-09-18', '2025-05-15', '2025-01-07', '2025-01-04', '2024-07-10'];
   V.brain = {
     title: 'Your profile',
     render(root) {
@@ -106,6 +109,7 @@
             <div class="row end"><button class="primary">Save profile</button></div>
           </form>
           <div class="stack">
+            <div class="card"><h2>My Instagram</h2>${S().mine ? `<p class="tiny"><b>Loaded from @preempareva</b>, public profile as of ${esc(MINE_ASOF)}. Instagram does not show likes or views without a login, so add those per post in Results.</p>` : ''}<p class="tiny">Loads my real profile (Preem, @preempareva: followers, bio, highlights, the dates of my last 12 grid posts) plus a few post ideas. It replaces what you have.</p><button id="b-mine">Load my Instagram profile</button></div>
             <div class="card"><h2>Try it with a sample creator</h2>${S().sample ? '<p class="tiny"><b>Sample data is loaded</b> (the made-up creator Maya). "Clear everything" under Backup removes it.</p>' : ''}<p class="tiny">Loads a made-up creator with ideas, inspo, hooks, a month of plans and some stats, so every page has something in it. It replaces what you have.</p><button id="b-sample">Load the sample creator</button></div>
             <div class="card"><h2>Backup</h2><p class="tiny">Your work lives in this browser. Download a backup to move it or keep it safe. Clips and photos stay in this browser and are not in the file.</p>
               <div class="row"><button id="b-down">Download backup</button><button id="b-up">Restore a backup</button><button class="danger" id="b-clear">Clear everything</button></div></div>
@@ -119,6 +123,7 @@
           proof: val('b-proof').split('\n').map(s => s.trim()).filter(Boolean), pillars: val('b-pillars').split(',').map(s => s.trim()).filter(Boolean) });
         Store.save(); toast('Profile saved.'); App.route();
       };
+      q(root, '#b-mine').onclick = async () => { if (S().posts.length && !(await confirm('Replace your current work with my Instagram profile?', { ok: 'Load my profile', danger: true }))) return; V.brain.loadMine(); };
       q(root, '#b-sample').onclick = async () => { if (S().posts.length && !(await confirm('Replace your current work with the sample creator?', { ok: 'Load sample', danger: true }))) return; V.brain.loadSample(); };
       q(root, '#b-down').onclick = () => App.saveFile('reel-lab-backup.json', JSON.stringify(S(), null, 1), 'application/json');
       q(root, '#b-up').onclick = async () => {
@@ -150,9 +155,32 @@
           .map(([title, views, likes, comments, saves, shares, kind], i) => ({ id: Store.uid(), title, date: d(-30 + i * 4), views, likes, comments, saves, shares, kind })),
       };
       st.posts.forEach(p => { if (p.approved) p.approvedSig = App.sig(p); });
-      st.sample = true;
+      st.sample = true; st.mine = false;
       Store.replace(Object.assign({}, S(), st, { projects: S().projects, versions: S().versions }));
       toast('Sample creator loaded. Look around: every page has something now. "Clear everything" in Your profile removes it.', 6000); App.route();
+    },
+    /** Preem's real public Instagram profile (snapshot MINE_ASOF). Only what the public page shows: no likes or
+     * views, no captions, so posted grid items carry their date only and Results starts empty. */
+    loadMine() {
+      const now = new Date(), d = n => { const x = new Date(now); x.setDate(x.getDate() + n); return App.iso(x); };
+      const mk = (title, date, status, kind, trial) => ({ id: Store.uid(), title, kind: kind || (/carousel/i.test(title) ? 'carousel' : 'reel'), trial: !!trial, status, date, time: '20:00', caption: '', projectId: '', versionId: '', approved: false, approvedSig: '', note: '', created: Date.now() });
+      const fmt = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      const st = {
+        brain: { name: 'Preem', handle: '@preempareva', followers: '1143', niche: 'concerts, nightlife and chai in Mumbai', audience: 'friends and Mumbai people into gigs and nights out', voice: 'doing it for the plot: funny, honest, a bit chaotic', offer: '', cta: '', proof: ['1,143 followers, 309 following (' + MINE_ASOF + ')', 'bio: Doing it for the plot ✨ Concerts, Nightlife, Kalesh and Tea · Mumbai 📍', 'highlights: Dosti, Concerts, Narc, Thumke, Vroom, Travis, YJHD, $xSM', 'also on Threads @preempareva'], pillars: ['concerts', 'nightlife', 'dosti (friends)', 'chai and kalesh', 'travel and drives'], avoid: '' },
+        inspo: [],
+        hooks: ['POV: you said one drink', 'Rating every concert I went to this year', 'Mumbai nights, a thread', 'Chai first, plans later', 'The plot always wins'].map(t => ({ id: Store.uid(), text: t, style: guessStyle(t), source: 'mine', used: 0, created: Date.now() })),
+        posts: [
+          ...MINE_POSTS.map(x => mk('Carousel posted ' + fmt(x), x, 'posted', 'carousel')),
+          mk('Reel: 2026 in concerts, 1 second each', d(2), 'idea', 'reel'),
+          mk('Carousel: best Mumbai nights of the year', d(4), 'idea', 'carousel'),
+          mk('Trial reel: POV you said one drink', d(6), 'idea', 'reel', true),
+          mk('Reel: ranking my chai spots', null, 'idea', 'reel'),
+        ].map(p => Object.assign(p, { date: p.date || '' })),
+        stats: [],
+      };
+      st.sample = false; st.mine = true;
+      Store.replace(Object.assign({}, S(), st, { projects: S().projects, versions: S().versions }));
+      toast('My Instagram profile loaded: ' + MINE_POSTS.length + ' grid posts and 4 ideas. Add likes and views per post in Results.', 6000); App.route();
     },
   };
 

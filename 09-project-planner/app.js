@@ -40,6 +40,8 @@
     return total ? done / total : 0;
   }
   function status() {
+    // a personal timeline has no deadline to miss; say what is running instead
+    if (P.mine) { const n = P.tasks.filter(t => t.status === 'doing').length; return { cls: 'ok', text: n ? `${n} in progress` : 'All done' }; }
     const late = P.deadline && R.endDate > P.deadline;
     const overdueCrit = P.tasks.some(t => isOverdue(t) && R.tasks[t.id].critical);
     if (late) return { cls: 'late', text: 'Late: finishes ' + fmt(R.endDate) + ', deadline ' + fmt(P.deadline) };
@@ -49,6 +51,15 @@
 
   function risks() {
     const out = [];
+    if (P.mine) {
+      // personal timeline: team risks (overload, key person, scope creep) do not apply; show what matters to one person
+      const doing = P.tasks.filter(t => t.status === 'doing'), est = P.tasks.filter(t => /^~ /.test(t.title));
+      const thisYear = P.tasks.filter(t => t.status === 'done' && R.tasks[t.id] && R.tasks[t.id].end.slice(0, 4) === today.slice(0, 4));
+      if (doing.length) out.push({ sev: 'low', text: `In progress: ${doing.map(t => t.title.replace(/^~ /, '')).join(', ')}.` });
+      out.push({ sev: 'low', text: `${thisYear.length} finished in ${today.slice(0, 4)}, ${P.tasks.filter(t => t.status === 'done').length} in all.` });
+      if (est.length) out.push({ sev: 'med', text: `${est.length} have estimated dates (marked ~). Fix them in the Plan tab: set the start date and the length.` });
+      return out;
+    }
     if (P.deadline && R.endDate > P.deadline) {
       const days = SCH.workdaysBetween(P.deadline, R.endDate, P.holidays);
       out.push({ sev: 'high', text: `Plan ends ${fmt(R.endDate)}, ${days} working days after the ${fmt(P.deadline)} deadline. Cut scope on the critical path or add people to it.` });
@@ -224,26 +235,45 @@
     commit();
   };
 
+  let ganttFor = null;
   function renderGantt() {
-    const z = +$('g-zoom').value; // px per calendar day
+    if (ganttFor !== P.id) { ganttFor = P.id; $('g-fit').checked = !!P.mine; } // a multi-year personal timeline opens fitted
     const rows = orderedTasks();
     const start = P.start, endD = [R.endDate, P.deadline || R.endDate, ...Object.values(P.baseline ? P.baseline.tasks : {}).map(b => b.end)].sort().pop();
     const days = Math.round((SCH.toUTC(endD) - SCH.toUTC(start)) / 864e5) + 10;
-    const LW = 260, RH = 26, TOP = 40, W = LW + days * z, H = TOP + rows.length * RH + 10;
+    const LW = 260, RH = 26, TOP = 40;
+    // "Fit" squeezes the whole span into the visible width (years of work on one screen); otherwise px per day from the slider
+    const fitW = ($('gantt').clientWidth || 1100) - LW - 16;
+    const z = $('g-fit').checked ? Math.max(0.2, fitW / days) : +$('g-zoom').value;
+    const W = LW + days * z, H = TOP + rows.length * RH + 10;
     const xOf = d => LW + (SCH.toUTC(d) - SCH.toUTC(start)) / 864e5 * z;
     let svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">`;
-    // weeks grid
-    for (let i = 0; i < days; i++) {
-      const d = SCH.addDays(start, i), dow = new Date(SCH.toUTC(d)).getUTCDay();
-      if (dow === 0 || dow === 6 || (P.holidays || []).includes(d)) svg += `<rect x="${xOf(d)}" y="${TOP - 4}" width="${z}" height="${H - TOP}" fill="#ffffff06"/>`;
-      if (dow === 1) svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="#ffffff12"/><text x="${xOf(d) + 3}" y="${TOP - 10}">${fmt(d)}</text>`;
+    if (z >= 4) {
+      // weeks grid, weekends shaded
+      for (let i = 0; i < days; i++) {
+        const d = SCH.addDays(start, i), dow = new Date(SCH.toUTC(d)).getUTCDay();
+        if (dow === 0 || dow === 6 || (P.holidays || []).includes(d)) svg += `<rect x="${xOf(d)}" y="${TOP - 4}" width="${z}" height="${H - TOP}" fill="#ffffff06"/>`;
+        if (dow === 1) svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="#ffffff12"/><text x="${xOf(d) + 3}" y="${TOP - 10}">${fmt(d)}</text>`;
+      }
+    } else {
+      // months grid; label every month, quarter or year, whichever fits
+      const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const every = z * 30 > 46 ? 1 : z * 91 > 46 ? 3 : 12;
+      let d = start.slice(0, 8) + '01'; if (d < start) { const [y, m] = d.split('-').map(Number); d = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; }
+      while (d <= endD) {
+        const [y, m] = d.split('-').map(Number);
+        const strong = m === 1;
+        svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="${strong ? '#ffffff26' : '#ffffff0d'}"/>`;
+        if ((m - 1) % every === 0) svg += `<text x="${xOf(d) + 3}" y="${TOP - 10}">${every === 12 ? y : MON[m - 1] + (m === 1 || every > 1 ? ' ' + String(y).slice(2) : '')}</text>`;
+        d = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      }
     }
     if (today >= start && today <= endD) svg += `<line x1="${xOf(today)}" x2="${xOf(today)}" y1="${TOP - 20}" y2="${H}" stroke="var(--accent)" stroke-width="2"/><text x="${xOf(today) + 4}" y="${TOP - 24}" fill="var(--accent)">today</text>`;
     if (P.deadline) svg += `<line x1="${xOf(P.deadline) + z}" x2="${xOf(P.deadline) + z}" y1="${TOP - 20}" y2="${H}" stroke="var(--bad)" stroke-dasharray="5 4" stroke-width="2"/><text x="${xOf(P.deadline) + z + 4}" y="${TOP - 24}" fill="var(--bad)">deadline</text>`;
     const pos = {};
     rows.forEach((t, i) => {
       const s = R.tasks[t.id], y = TOP + i * RH;
-      const x1 = xOf(s.start), x2 = xOf(s.end) + z;
+      const x1 = xOf(s.start), x2 = Math.max(x1 + 5, xOf(s.end) + z); // at small zooms keep short bars visible
       pos[t.id] = { x1, x2, y: y + RH / 2 };
       svg += `<text class="lbl" x="8" y="${y + 17}">${esc(t.title.length > 34 ? t.title.slice(0, 33) + '...' : t.title)}</text>`;
       if ($('g-baseline').checked && P.baseline && P.baseline.tasks[t.id]) {
@@ -271,6 +301,8 @@
     $('gantt').innerHTML = svg;
   }
   ['g-zoom', 'g-baseline', 'g-arrows'].forEach(id => { $(id).oninput = renderGantt; });
+  $('g-fit').onchange = renderGantt;
+  $('g-zoom').addEventListener('input', () => { $('g-fit').checked = false; renderGantt(); });
 
   let dragId = null;
   function renderBoard() {
@@ -510,11 +542,32 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
   }
   function openSample() { const p = sampleProject(); DB.projects.push(p); DB.current = p.id; commit(); toast('Sample project loaded. Delete it any time.'); }
   $('btn-sample').onclick = openSample;
-  // first run: both samples load by themselves; the flag stops them coming back after you delete them
-  const SEEDED = KEY + '.sampleSeeded', firstRun = !localStorage.getItem(SEEDED);
-  localStorage.setItem(SEEDED, '1');
-  if (firstRun && !DB.projects.length) { DB.projects.push(sampleEvent()); const p = sampleProject(); DB.projects.push(p); DB.current = p.id; commit(); }
-  else if (new URLSearchParams(location.search).has('demo') && !DB.projects.length) openSample();
+
+  /* ---------- my projects: every personal project as a dated bar on one timeline (data in mine.js) ---------- */
+  function myProjects() {
+    const src = window.MY_PROJECTS; if (!src) return null;
+    const members = GEN.parseMembers('Preem, Me, 5');
+    const all = src.phases.flatMap(ph => ph.items);
+    const start = all.reduce((m, x) => (x.start < m ? x.start : m), all[0].start);
+    const phases = [], tasks = [];
+    // length in working days between two dates, inclusive (the scheduler counts Mon-Fri)
+    const workdays = (a, b) => { let n = 0; for (let d = a; d <= b; d = SCH.addDays(d, 1)) { const w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w && w !== 6) n++; } return Math.max(1, n); };
+    src.phases.forEach(ph => {
+      const p = { id: GEN.uid('ph'), name: ph.name }; phases.push(p);
+      ph.items.forEach(x => tasks.push({ id: GEN.uid('t'), title: (x.est ? '~ ' : '') + x.title, phaseId: p.id, team: 'Me', ownerId: members[0].id,
+        startAfter: x.start, duration: workdays(x.start, x.end), deps: [], status: x.status }));
+    });
+    const last = all.reduce((m, x) => (x.end > m ? x.end : m), all[0].end);
+    return { id: GEN.uid('proj'), name: src.name, brief: src.brief, type: 'general', size: 'L', start, deadline: last, holidays: [], members, phases, tasks, created: Date.now(), mine: true };
+  }
+  // first run: "My projects" opens by itself (personal use); the team samples are one click away ("Load sample").
+  // Separate flag, so a browser that already has the old samples still gets My projects once.
+  const SEEDED = KEY + '.sampleSeeded', MINE = KEY + '.mineSeeded';
+  const firstRun = !localStorage.getItem(SEEDED), mineFirst = !localStorage.getItem(MINE);
+  localStorage.setItem(SEEDED, '1'); localStorage.setItem(MINE, '1');
+  if (mineFirst && !DB.projects.some(p => p.mine)) { const p = myProjects(); if (p) { DB.projects.unshift(p); DB.current = p.id; commit(); } }
+  else if (firstRun && !DB.projects.length) { DB.projects.push(sampleEvent()); const p = sampleProject(); DB.projects.push(p); DB.current = p.id; commit(); }
+  if (new URLSearchParams(location.search).has('demo') && !DB.projects.some(p => p.sample)) openSample();
   $('btn-export').onclick = () => download(P.name.replace(/[^\w\- ]+/g, '') + '.plan.json', JSON.stringify(P, null, 2), 'application/json');
   $('btn-csv').onclick = () => {
     const no = taskNo();

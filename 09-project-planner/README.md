@@ -16,7 +16,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Calendar export (.ics): milestones and deadline, or every task, as all-day events | BUILT+TESTED (unit and smoke; not yet opened in Google Calendar or Outlook by a test) |
 | Markdown summary: status, milestones table, task checklist per phase, risks; download or copy | BUILT+TESTED (unit and smoke) |
 | Delete with undo | BUILT |
-| Sample data on first run: the checkout sample plus a smaller "Community meetup (sample)" event plan load by themselves; delete them like any project and they do not come back | BUILT+TESTED (smoke: seeds) |
+| My projects on first run: a personal timeline of every project from Notion, GitHub and the portfolio (college and research, analytics portfolio, learning, personal tools, Fun Projects apps and products), from `mine.js`. Dates marked `~` are estimates to fix in the Plan tab. Delete it like any project and it does not come back | BUILT+TESTED (smoke: seeds) |
+| Gantt "Fit all": the whole timeline on one screen with a month, quarter or year grid; on by default for My projects, the zoom slider turns it off | BUILT (screenshot checked) |
+| Team samples: the checkout sample and "Community meetup (sample)" no longer load on a fresh first run; `?demo=1` opens the checkout sample | BUILT+TESTED (smoke: plannersample) |
 
 ## Features
 - **Generate a plan**: from templates (software, marketing, event, general) sized S to XL, or with AI. Tasks go to the least-loaded person on the matching team.

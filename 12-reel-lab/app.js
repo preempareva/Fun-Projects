@@ -193,12 +193,14 @@
         note: 'Want to look around first? Your profile has "Load the sample creator".' });
       route();
       if (!Store.persistent) toast('This browser is not keeping your work between visits. Use Your profile > Download backup.', 6000);
-      // first run on an empty browser (or ?demo=1): the sample creator loads by itself. The flag stops it coming
-      // back after "Clear everything" in Your profile.
+      // First run on an empty browser: Preem's own Instagram profile loads by itself (and replaces the old Maya
+      // sample if that is all there is). ?demo=1 still loads the made-up sample creator. The flag stops either
+      // coming back after "Clear everything" in Your profile.
       let first = false;
-      try { first = !localStorage.getItem('reellab.sampleSeeded'); if (first) localStorage.setItem('reellab.sampleSeeded', '1'); } catch (e) { /* storage blocked */ }
+      try { first = !localStorage.getItem('reellab.mineSeeded'); if (first) { localStorage.setItem('reellab.mineSeeded', '1'); localStorage.setItem('reellab.sampleSeeded', '1'); } } catch (e) { /* storage blocked */ }
       const empty = !Store.state.posts.length && !Store.state.brain.name && !Store.state.projects.length;
-      if (new URLSearchParams(location.search).has('demo') || (first && empty)) setTimeout(() => views.brain.loadSample && views.brain.loadSample(), 50);
+      if (new URLSearchParams(location.search).has('demo')) setTimeout(() => views.brain.loadSample && views.brain.loadSample(), 50);
+      else if (first && (empty || Store.state.sample === true)) setTimeout(() => views.brain.loadMine && views.brain.loadMine(), 50);
     },
   };
 })();

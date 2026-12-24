@@ -25,7 +25,8 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Results | Score out of 100 with reasons, pick the winner or top 3, your stats by hand or CSV, "analyse my stats" | BUILT+TESTED |
 | Social manager | Queue, draft a comment reply, approve before copying, DM writer | BUILT+TESTED |
 | Brand deals | Find brands, track status and notes, rough rate guide, pitch with approval | BUILT+TESTED |
-| Sample data | On first run in an empty browser the sample creator (Maya: ideas, hooks, inspo, a month of plans, stats) loads by itself; Your profile says it is sample data and "Clear everything" removes it for good | BUILT+TESTED (smoke: seeds) |
+| My Instagram | On first run (or when only the old Maya sample is there) my real public profile loads: @preempareva, 1,143 followers and 309 following, bio, highlights as pillars, the dates of my last 12 grid posts (all carousels) on the calendar, plus 4 post ideas and 5 hooks. Snapshot of 24 Dec 2026; likes, views and captions need a login, so Results starts empty. "Load my Instagram profile" in Your profile reloads it | BUILT+TESTED (smoke: seeds) |
+| Sample data | The made-up sample creator (Maya: ideas, hooks, inspo, a month of plans, stats) loads from Your profile or `?demo=1`; "Clear everything" removes it for good | BUILT+TESTED (smoke: reelpro) |
 
 ## Honest limits
 - It does not read Instagram. Instagram does not let a web page fetch posts or stats, so you paste links and type numbers (or import a CSV).
