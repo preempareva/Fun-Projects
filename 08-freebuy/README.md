@@ -34,4 +34,4 @@ Saves from the first version, which used a faster non-cryptographic hash, are re
 - **My stuff**: everything you own and its total value right now.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/08-freebuy/`, or open `index.html` directly.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 08-freebuy` from the repo root on any system); it opens `/08-freebuy/` in your browser, or open `index.html` directly.

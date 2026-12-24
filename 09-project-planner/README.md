@@ -42,4 +42,4 @@ Tags are explained in [the root README](../README.md#status-tags).
 - **Report**: a printable summary, or plain text to copy.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/09-project-planner/`, or open `index.html` directly. `schedule.js` also works in Node (`require('./schedule.js')`).
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 09-project-planner` from the repo root on any system); it opens `/09-project-planner/` in your browser, or open `index.html` directly. `schedule.js` also works in Node (`require('./schedule.js')`).

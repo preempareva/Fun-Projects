@@ -41,4 +41,4 @@ The smart library is AGPL-3.0. It is loaded from a CDN, and this repo is public 
 - **Insights**: clothes you never wear, your most-worn colours, and cost per wear. Full backup and restore with images.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/04-closetly/`. On a phone, choose **Add to Home Screen**.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 04-closetly` from the repo root on any system); it opens `/04-closetly/` in your browser. On a phone, choose **Add to Home Screen**.

@@ -39,6 +39,6 @@ It is a good first sort, not perfect. Abstract art with warm colours can read as
 Checked on real images: 14 of 15 real app screenshots read as screenshots (one at an unusual 1280x900 size read as a graphic). No smooth wallpaper render read as a screenshot, and both real lake photos read as nature.
 
 ## Run
-- **Chrome or Edge on a computer**: serve the repo root (`serve.cmd`), open `/02-media-sorter/`, and choose a folder. Files are moved inside it, with undo. Try it on a copy of a folder first.
+- **Chrome or Edge on a computer**: double-click `run.cmd` in this folder, and choose a folder. Files are moved inside it, with undo. Try it on a copy of a folder first.
 - **Any other browser, or inside Claude as an artifact**: choose a folder or photos. You get a sorted copy as a zip and your originals are not touched.
 - **AI locally**: `ollama pull llama3.2-vision` (or pick a smaller vision model such as `moondream` in the AI settings), start Ollama with `OLLAMA_ORIGINS=*`, then tick "Look closer with AI".

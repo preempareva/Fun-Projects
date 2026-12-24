@@ -15,6 +15,10 @@ A phone-first personal dashboard. It covers the day (calendar and habits), train
 
 ## Run it
 
+In this repo: double-click `run.cmd` in this folder (or `node shared/run.mjs 13-preem-os` from the repo root). It serves the repo, opens the dashboard, and stops with Ctrl+C.
+
+On its own:
+
 ```sh
 git clone <this repo> preem-os && cd preem-os
 cp js/data.example.js js/data.js   # then put your own name, goal date, links and playlists in it

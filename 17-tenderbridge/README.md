@@ -4,6 +4,8 @@ A tender, bid and contract workspace for a small Indian business that sells to g
 
 This folder is the clickable prototype. It runs entirely in the browser: no server, no login, nothing sent anywhere. It opens on a made-up company, "Vindhya Pumps & Controls (sample)", with four months of history, so every screen has something in it.
 
+**Run it:** double-click `run.cmd` in this folder. Pick 1 for this browser prototype, or 2 for the full TenderBridge app: it starts the database, API and web together, loads the sample data the first time, opens the browser, and Ctrl+C stops all of it.
+
 The real application (FastAPI and Postgres with row-level security per company, a Next.js web app, a job worker that reads tenders) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design.
 
 TenderBridge does not guarantee a win, is not legal or tax advice, and never submits, signs or sends anything. You submit on the portal and stay responsible for every declaration.

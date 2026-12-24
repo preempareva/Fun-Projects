@@ -25,4 +25,4 @@ Tags are explained in [the root README](../README.md#status-tags).
 - **Export**: copy, download `.txt`, print a lyric sheet, or copy a ready-made style prompt for music tools such as Suno.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/11-lyric-lab/`, or open `index.html` directly.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 11-lyric-lab` from the repo root on any system); it opens `/11-lyric-lab/` in your browser, or open `index.html` directly.

@@ -31,10 +31,11 @@ Every app README has a status table. The tags mean:
 
 ## Run
 ```
-serve.cmd                      (Windows)
-python -m http.server 8080     (anywhere)
+run.cmd                        home page with every app (Windows: double-click)
+<folder>\run.cmd               one app, e.g. 05-bloom\run.cmd
+node shared/run.mjs [folder]   the same on macOS or Linux (Node 20+)
 ```
-Then open http://localhost:8080. Some apps also work when you open `index.html` directly, but Bloom, the service workers (offline install) and Media Sorter need http. Media Sorter moves files in place only in Chrome or Edge; other browsers get a sorted zip copy.
+Each one serves the repo on http://localhost:8080 (or the next free port), opens your browser, and stops with Ctrl+C. OpsPilot, MarketLens and TenderBridge ask whether you want the quick browser demo or the full app (database, API and web; needs uv and Node, first run installs them). Some apps also work when you open `index.html` directly, but Bloom, the service workers (offline install) and Media Sorter need http. Media Sorter moves files in place only in Chrome or Edge; other browsers get a sorted zip copy.
 
 ## AI (optional)
 Every app works without AI. Until you pick a provider, each app looks for one by itself: Claude when the app is open inside Claude, else a running Ollama, else it stays offline. The gear button in each app sets the provider:

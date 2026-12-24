@@ -30,4 +30,4 @@ Tags are explained in [the root README](../README.md#status-tags).
 - **Installable PWA** that works offline. Long-press the app icon and choose "Log a puff" to log one with a single tap (`?action=puff`).
 
 ## Run
-Serve the repo root over http so the service worker can install (`serve.cmd`), then open `/06-puff-tracker/`. On a phone, choose **Add to Home Screen**.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 06-puff-tracker` from the repo root). It serves over http so the service worker can install, and opens `/06-puff-tracker/`. On a phone, choose **Add to Home Screen**.

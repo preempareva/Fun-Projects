@@ -29,4 +29,4 @@ Pitch a bill of your own: the amount, what it was for, your best line, and an op
 Every person in the app is fictional.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/10-footed/`, or open `index.html` directly.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 10-footed` from the repo root on any system); it opens `/10-footed/` in your browser, or open `index.html` directly.

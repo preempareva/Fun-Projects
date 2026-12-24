@@ -28,4 +28,4 @@ The page cannot reach the internet, so data ships as files in `data/`:
 - `data/`: season and circuit files.
 - `tools/`: the build and refresh scripts.
 
-This folder is the working source. Run it with `serve.cmd` from the repo root and open http://localhost:8080/14-pit-wall/.
+This folder is the working source. Double-click `run.cmd` in this folder (or `node shared/run.mjs 14-pit-wall` from the repo root); it opens http://localhost:8080/14-pit-wall/.

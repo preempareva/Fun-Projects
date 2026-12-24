@@ -39,7 +39,7 @@ Tags are explained in [the root README](../README.md#status-tags).
   - What it hears: your default microphone, through the browser's speech-to-text (Chrome sends audio to Google, Edge to Microsoft). With headphones it only hears you: play the call on speakers, or set "Stereo Mix" as the microphone to hear the other side.
   - The web page shows in screen shares. For an answer nobody else sees, use the desktop app's Ctrl+Alt+A.
 
-Serve the repo root (`serve.cmd`), then open `/03-notch-prompter/`.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 03-notch-prompter` from the repo root on any system); it opens `/03-notch-prompter/` in your browser.
 
 ## Desktop app (Windows)
 `desktop/notch_prompter.py` uses only the Python standard library. It calls `SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`, so screen capture skips the window. The status line tells you which mode you got:

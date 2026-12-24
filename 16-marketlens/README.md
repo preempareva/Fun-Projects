@@ -6,6 +6,8 @@ A place to research Indian shares, keep track of why you bought them, and practi
 
 This folder is the clickable prototype. It runs entirely in the browser, with no server and no login. It opens on a made-up portfolio with seven holdings, a watchlist, two investment theses and two strategies, so every screen has something in it.
 
+**Run it:** double-click `run.cmd` in this folder. Pick 1 for this browser prototype, or 2 for the full MarketLens app: it starts the database, API and web together, loads the sample data the first time, opens the browser, and Ctrl+C stops all of it.
+
 The real application (FastAPI and Postgres with row-level security per user, a Next.js web app, a job worker, delayed prices from Yahoo Finance, 50 tests) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design decisions.
 
 ## Try this

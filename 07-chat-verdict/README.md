@@ -30,4 +30,4 @@ Tags are explained in [the root README](../README.md#status-tags).
 - The findings and next steps quote the actual numbers, for example "you started 71% of conversations".
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/07-chat-verdict/`. Choose **Try a made-up sample chat** to see it without your own chat.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 07-chat-verdict` from the repo root on any system); it opens `/07-chat-verdict/` in your browser. Choose **Try a made-up sample chat** to see it without your own chat.

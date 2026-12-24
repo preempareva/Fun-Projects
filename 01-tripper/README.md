@@ -33,7 +33,7 @@ The **Routing** button picks the engine. The phone screen always shows which one
 Place search uses Nominatim within its [usage policy](https://operations.osmfoundation.org/policies/nominatim/): one search at a time, at least 1.1 s apart, cached in this browser, and no search-as-you-type. Map data is © OpenStreetMap contributors; the attribution is on the map. No Google Maps data is used.
 
 ## Run
-Serve the repo root (`serve.cmd`), then open `/01-tripper/`. GPS needs https or localhost, so it works on GitHub Pages.
+Double-click `run.cmd` in this folder (or `node shared/run.mjs 01-tripper` from the repo root on any system); it opens `/01-tripper/` in your browser. GPS needs https or localhost, so it works on GitHub Pages.
 
 ## Bluetooth tools (`ble/`)
 These Python scripts help you work out how a phone app talks to a Bluetooth handlebar pod you own. Use them only with your own hardware, for personal interoperability.

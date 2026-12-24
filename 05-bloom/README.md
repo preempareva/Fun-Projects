@@ -24,4 +24,4 @@ Tags are explained in [the root README](../README.md#status-tags).
 - **Export** a PNG, or a 6-second WebM video of the flower blooming.
 
 ## Run
-Uses ES modules and three.js from a CDN, so it must be served over http. Serve the repo root (`serve.cmd`), then open `/05-bloom/`. Gift links only work for other people once the app is hosted, for example on GitHub Pages.
+Uses ES modules and three.js from a CDN, so it must be served over http. Double-click `run.cmd` in this folder (or `node shared/run.mjs 05-bloom` from the repo root); it serves the repo and opens `/05-bloom/`. Gift links only work for other people once the app is hosted, for example on GitHub Pages.

@@ -111,5 +111,5 @@ Never put API keys in a page, and never add a server.
    ```powershell
    $env:OLLAMA_ORIGINS="*"; ollama serve
    ```
-3. Serve the repo root with `serve.cmd` (Python or Node), which opens `http://localhost:8080/`. Use the server, not a double-clicked index.html: Bloom loads modules and several apps store data, which needs a real http:// address.
+3. Double-click `run.cmd` in the repo root (needs Node 20+), which serves the repo and opens `http://localhost:8080/`. Use the server, not a double-clicked index.html: Bloom loads modules and several apps store data, which needs a real http:// address.
 4. Each app finds Ollama by itself; the AI button shows "Ollama". To switch model, open that button.
