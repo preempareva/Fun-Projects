@@ -341,7 +341,10 @@ async function run() {
     },
     async sorterdemo() {
       const w = await frame('../02-media-sorter/'); await sleep(300);
-      click($(w, 'btn-demo')); await sleep(5000);
+      click($(w, 'btn-demo'));
+      // drawing and scanning 22 demo photos takes 5-10 s depending on the machine: wait for the plan, not a fixed time
+      for (let t = 0; t < 60 && w.document.querySelectorAll('#moves tr').length < 2; t++) await sleep(500);
+      await sleep(1000);
       const moves = w.document.querySelectorAll('#moves tr').length - 1, groups = w.document.querySelectorAll('#groups .group').length;
       const exact = w.document.querySelectorAll('#groups .group').length && [...w.document.querySelectorAll('#groups .group b')].map(b => b.textContent).join(',');
       const bars = w.document.querySelectorAll('#timeline rect').length, thumbs = w.document.querySelectorAll('#moves img').length;

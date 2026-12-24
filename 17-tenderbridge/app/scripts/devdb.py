@@ -50,11 +50,20 @@ def start() -> None:
     subprocess.Popen([exe("pg_ctl"), "-D", str(DATA), "-l", str(LOG), "-o", f"-p {PORT} -c listen_addresses=127.0.0.1", "start"],
                      creationflags=flags, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
     for _ in range(60):
-        if up():
+        # the port opens before Postgres accepts logins ("the database system is starting up"), so wait for a real connection
+        if up() and ready():
             print(f"running on 127.0.0.1:{PORT}")
             return
         time.sleep(0.5)
     sys.exit("Postgres did not start; see " + str(LOG))
+
+
+def ready() -> bool:
+    try:
+        owner_conn().close()
+        return True
+    except psycopg.OperationalError:
+        return False
 
 
 def stop() -> None:
