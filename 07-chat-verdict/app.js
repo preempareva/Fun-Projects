@@ -5,6 +5,11 @@
   const P = window.ChatParse, MX = window.ChatMetrics;
   let msgs = [], M = null, X = null, meName = null;
   AI.mountSettings(() => { $('ai-who').textContent = AI.providerLabel; });
+  FP.help({ key: 'chat-verdict', title: 'How Chat Verdict works', steps: [
+    'Export a chat from WhatsApp (open the chat > More > Export chat > Without media) or iMessage, and drop the file here.',
+    'Pick which person is you.',
+    'You get a score out of 100, what stands out (who starts, who replies fast, who asks questions) and honest next steps.'],
+    note: 'The chat is read on this device and never uploaded. Scores come from real counts, not guesses.' });
 
   function show(step) {
     ['step-upload', 'step-who', 'step-result'].forEach(id => $(id).classList.toggle('hidden', id !== step));

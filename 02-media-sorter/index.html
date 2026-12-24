@@ -19,6 +19,9 @@
     This browser cannot move files inside a folder on your disk. Media Sorter still reads your photos and gives you a <b>sorted copy as a zip</b>. To move files in place, open it in <b>Chrome</b> or <b>Edge</b> on a computer.
   </div>
 
+  <ol class="steps" aria-label="Steps">
+    <li class="on"><b>1</b> Pick a folder</li><li id="step2"><b>2</b> Check the plan</li><li id="step3"><b>3</b> Sort</li>
+  </ol>
   <section class="card stack" id="setup">
     <div class="drop" id="drop">
       <div class="drop-ico" aria-hidden="true">
@@ -29,6 +32,8 @@
       <input type="file" id="in-folder" webkitdirectory multiple hidden>
       <input type="file" id="in-files" accept="image/*,video/*,.heic,.heif" multiple hidden>
     </div>
+    <details class="options" id="options">
+    <summary>Options <span class="muted">sorted by year and month, duplicates set aside, every folder inside included</span></summary>
     <div class="grid opts">
       <div><label for="layout">Folder layout</label>
         <select id="layout">
@@ -41,7 +46,7 @@
         </select></div>
       <div><label for="dups">Duplicates</label>
         <select id="dups"><option value="both" selected>Exact + near-duplicates (keep the best)</option><option value="exact">Exact copies only</option><option value="off">Ignore duplicates</option></select></div>
-      <div><label for="thr">Near-duplicate strictness <b id="v-thr"></b></label><input type="range" id="thr" min="2" max="14" value="6"></div>
+      <div><label for="thr">How alike counts as "similar": <b id="v-thr"></b></label><input type="range" id="thr" min="2" max="14" value="6"></div>
       <div><label for="gap">New event after a break of</label>
         <select id="gap"><option value="3">3 hours</option><option value="6" selected>6 hours</option><option value="12">12 hours</option><option value="24">a day</option></select></div>
     </div>
@@ -52,7 +57,8 @@
       <label><input type="checkbox" id="rename"> Rename files to date + what's in them</label>
       <label><input type="checkbox" id="tidy" checked> Remove folders left empty after sorting (undo brings them back)</label>
     </div>
-    <p class="muted small">Every photo is looked at on this device: people, nature, documents and receipts, screenshots, memes, night shots, blurry and blank shots. <b>Look closer with AI</b> adds pets, food, places, events and a short caption for each photo, using Claude when this page runs inside Claude, or Ollama on your computer. Files are only <b>moved</b>, never deleted. Duplicates go to <span class="kbd">_duplicates</span>. Every run is logged in <span class="kbd">_media_sorter_log.json</span> so it can be undone.</p>
+    <p class="muted small"><b>Look closer with AI</b> also spots pets, food and places and writes a short caption for each photo.</p>
+    </details>
   </section>
 
   <section id="progress" class="card hidden"><div class="row"><b id="p-label">Scanning...</b><span class="spacer"></span><span class="muted" id="p-count"></span><button class="ghost small" id="p-stop" hidden>Stop AI</button></div><div class="bar"><div id="p-bar"></div></div></section>
@@ -63,8 +69,10 @@
       <button class="primary big" id="btn-apply">Sort now</button>
       <button id="btn-zip">Download sorted copy (.zip)</button>
       <button id="btn-undo">Undo last run</button>
-      <button class="ghost" id="btn-csv">Save plan (.csv)</button>
-      <label class="row" style="margin:0" id="watch-wrap"><input type="checkbox" id="watch"> Watch this folder: sort new files every 30 s while this tab is open</label>
+      <details class="more"><summary class="btn ghost">More</summary><div class="more-menu">
+        <button class="ghost" id="btn-csv">Save the plan as a spreadsheet (.csv)</button>
+        <label class="row" style="margin:0" id="watch-wrap"><input type="checkbox" id="watch"> Keep sorting new files while this tab is open</label>
+      </div></details>
       <span class="spacer"></span><span class="muted" id="watch-status"></span>
     </div>
     <div class="tabs" id="tabs"><button data-tab="moves" class="active">Planned moves</button><button data-tab="cats">What's in them</button><button data-tab="events">Events <span class="count" id="ev-count"></span></button><button data-tab="dups">Duplicates and similar shots <span class="count" id="dup-count"></span></button><button data-tab="found">Found in <span class="count" id="found-count"></span></button><button data-tab="timeline">Timeline</button><button data-tab="folders">New folders</button></div>

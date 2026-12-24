@@ -1,6 +1,6 @@
 # Reel Lab
 
-A content studio for Instagram Reels and carousels that runs in the browser. A wine-red sidebar holds your "team": a strategist, a scriptwriter, a hook bank, an editor, a footage sorter, a carousel builder, trial reels, versions, a schedule, results, brand deals, a calendar, your projects and a social manager. Everything you make stays in this browser.
+A content studio for Instagram Reels and carousels that runs in the browser. A wine-red sidebar shows Home, Create, Calendar and Results, with the rest in three folded groups: Plan (what to post, scripts, hooks), Make (video editor, sort my clips, carousel, trial reels, my projects) and Publish (versions, schedule, comments and DMs, brand deals). The table below uses the internal page names. Everything you make stays in this browser.
 
 Nobody can promise virality, and this app doesn't either. It helps you plan more, test more versions and repeat what your own numbers say works.
 
@@ -10,7 +10,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Area | What it does | Status |
 |---|---|---|
 | Home | Greeting, upcoming ideas, a quick idea box (Reel / Slides / Not sure), the pipeline, a weekly review | BUILT+TESTED (walkthrough) |
-| Brain | Your niche, audience, voice, offer, comment word, proof and pillars. Every AI prompt reads it. Sample creator, backup download and restore | BUILT+TESTED |
+| Your profile (Brain) | Your niche, audience, voice, offer, comment word, proof and pillars. Every AI prompt reads it. Sample creator, backup download and restore | BUILT+TESTED |
 | Strategist | Add inspo posts with their numbers, rank outliers against each account's median, "why these work" | BUILT+TESTED |
 | Scriptwriter | Paste a winner, pick a mode, get 3 scripts in your voice; save, put on the calendar, open in the editor or carousel; copy the prompt | BUILT+TESTED |
 | Hook bank | Add or generate hooks, score out of 100, filter by style, use on today's reel | BUILT+TESTED |
@@ -38,7 +38,7 @@ Same order as every app (see the root README): inside Claude it uses your Claude
 ## Inside Claude
 - Saving files (video, zip, PNG, backup, .ics) goes through Claude's download prompt; the page must declare the `downloads` capability.
 - Recording a voice-over needs the `microphone` capability. Without it, add a voice file instead.
-- If the frame blocks storage, the app still works but forgets on reload: use Brain > Download backup.
+- If the frame blocks storage, the app still works but forgets on reload: use Your profile > Download backup.
 
 ## Run
 Serve the repo root (`serve.cmd`), then open `/12-reel-lab/`. Add `?demo=1` to load the sample creator.

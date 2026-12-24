@@ -13,9 +13,14 @@
   const canMove = 'showDirectoryPicker' in window && !FP.inClaude;
 
   AI.mountSettings(refreshAiName);
+  FP.help({ key: 'media-sorter', title: 'How Media Sorter works', steps: [
+    'Pick a folder (or press "Try a demo folder"). Every photo is looked at on this device.',
+    'Check the plan: where each file will go, which shots are duplicates. Click a photo to fix its category.',
+    'Press "Sort now". Files are only moved, never deleted, and "Undo last run" puts everything back.'],
+    note: 'Options (folder layout, duplicates, events) have good defaults. Open them only if you want something different.' });
   document.addEventListener('fp-ai-detected', refreshAiName);
   function refreshAiName() {
-    $('ai-name').textContent = AI.enabled ? AI.providerLabel : 'no AI found yet (AI button, bottom right)';
+    $('ai-name').textContent = AI.enabled ? AI.providerLabel : 'off (turn AI on with the AI button)';
     $('privacy').textContent = $('ai').checked && AI.enabled ? (AI.config.provider === 'ollama' ? 'AI runs on this computer' : 'Small previews go to ' + (AI.config.provider === 'claude-app' ? 'your Claude' : 'Claude') + ' for "Look closer"') : 'Nothing leaves your device';
   }
   refreshAiName();
@@ -25,7 +30,7 @@
     if (FP.inClaude) $('unsupported').innerHTML = 'Inside Claude, Media Sorter reads your photos here and gives you a <b>sorted copy as a zip</b>; the originals are not touched. To move files in place, open it on your computer in Chrome or Edge.';
     $('drop-note').textContent = 'Pick a folder or some photos. You get a sorted copy as a zip download; your originals stay as they are. The demo builds sample photos in this browser.';
   }
-  $('thr').oninput = () => { $('v-thr').textContent = $('thr').value + ' bits'; if (items.length) buildPlan(); };
+  $('thr').oninput = () => { const v = +$('thr').value; $('v-thr').textContent = v <= 4 ? 'nearly identical only' : v <= 8 ? 'normal' : 'loose'; if (items.length) buildPlan(); };
   $('thr').oninput();
   ['layout', 'dups', 'gap', 'review', 'rename'].forEach(id => $(id).onchange = () => { if (items.length) buildPlan(); });
 
@@ -222,6 +227,7 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
   const mb = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
   function renderPlan() {
     $('plan').classList.remove('hidden');
+    $('step2').classList.add('on'); $('step3').classList.toggle('on', !!lastRun);
     const photos = items.filter(i => i.kind === 'photo').length, videos = items.length - photos;
     const exact = groups.filter(g => g.kind === 'exact').reduce((a, g) => a + g.items.length - 1, 0);
     const similar = groups.filter(g => g.kind === 'similar').reduce((a, g) => a + g.items.length - 1, 0);
@@ -230,11 +236,16 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     const cats = {}; items.forEach(i => { cats[i.cat] = (cats[i.cat] || 0) + 1; });
     const topCats = CAT_ORDER.filter(c => cats[c]).sort((a, b) => cats[b] - cats[a]).slice(0, 5);
     const review = items.filter(i => reviewWhy(i)).length, bigEv = evs.filter(e => e.big).length;
-    $('stats').innerHTML = [['Total files', items.length], ['Folders looked in', scanInfo.folders], ['Photos', photos], ['Videos', videos], ['Folders to create', plan.folders.length], ['Exact duplicates', exact], ['Similar shots', similar], ['Files to move', plan.moves.length], ['Space in duplicates', mb(dupBytes)], ['Events', bigEv], ['Blurry, blank or dark', review]]
+    // one plain sentence first, then only the four numbers that matter before pressing Sort
+    const n = (v, one, many) => v + ' ' + (v === 1 ? one : many);
+    const summary = `Found ${n(photos, 'photo', 'photos')}${videos ? ' and ' + n(videos, 'video', 'videos') : ''} in ${n(scanInfo.folders, 'folder', 'folders')}` +
+      `${bigEv ? ', from ' + n(bigEv, 'event', 'events') : ''}. Mostly ${topCats.slice(0, 3).map(c => esc(c).toLowerCase()).join(', ') || 'unsorted files'}.` +
+      ` Nothing is deleted: duplicates go to a <span class="kbd">_duplicates</span> folder and you can undo the whole run.`;
+    $('stats').innerHTML = `<p class="summary">${summary}</p>` +
+      [['Files to move', plan.moves.length], ['New folders', plan.folders.length], ['Duplicates', exact + similar ? `${exact + similar} <small class="muted">(${mb(dupBytes)})</small>` : 0], ['Blurry, blank or dark', review]]
       .concat(lastRun ? [['Folders created (last run)', lastRun.folders], ['Files moved (last run)', lastRun.moved]] : [])
-      .map(([l, v]) => `<div class="card stat"><div class="muted">${l}</div><b>${v}</b></div>`).join('') +
-      `<div class="card stat wide"><div class="muted">What's in them</div><small>${topCats.map(c => `${esc(c)}: ${cats[c]}`).join('<br>') || 'nothing yet'}</small></div>` +
-      `<div class="card stat"><div class="muted">Dates from</div><small>${Object.entries(srcs).map(([k, v]) => `${k}: ${v}`).join('<br>')}</small></div>`;
+      .map(([l, v]) => `<div class="card stat"><div class="muted">${l}</div><b>${v}</b></div>`).join('');
+    $('stats').title = 'Dates taken from: ' + Object.entries(srcs).map(([k, v]) => `${k} ${v}`).join(', ');
     const sel = $('cat').value;
     $('cat').innerHTML = '<option value="">Everything</option>' + CAT_ORDER.filter(c => cats[c]).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
     renderMoves(); renderTimeline(); renderCats(); renderEvents(); renderFound();

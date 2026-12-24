@@ -163,6 +163,32 @@
   $('x-sev').onchange = render; $('x-resolved').onchange = render;
 
   /* ---------- today ---------- */
+  // "20:19" for today, "Dec 22, 09:30" before
+  function shortStamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso), t = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+    return C.localDay(d) === C.today() ? t : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + t;
+  }
+  // one activity line in plain words: who did what, to which record
+  const ACT = {
+    'exception.raise': 'flagged', 'exception.resolve': 'cleared', 'order.create': 'created order', 'order.status': 'moved order',
+    'order.approve': 'approved order', 'order.edit': 'changed order', 'stock.import': 'imported a stock sheet', 'stock.block': 'blocked stock of',
+    'purchase.request': 'asked to buy', 'purchase.receive': 'received part of', 'purchase.redate': 'changed the date of', 'capture.call': 'logged a call from',
+    'capture.complaint': 'logged a complaint from', 'capture.payment': 'logged a payment from', 'capture.note': 'logged a note about', 'payment.claim': 'recorded a payment claim',
+    'doc.upload': 'uploaded', 'doc.extract': 'read', 'doc.review': 'checked', 'doc.reject': 'rejected', 'settings.change': 'changed the rule', 'workspace.create': 'started the company',
+    'customer.create': 'added customer', 'sku.create': 'added product',
+  };
+  function activityText(a) {
+    const who = a.user === 'OpsPilot check' ? 'OpsPilot' : a.user;
+    let detail = a.detail || '';
+    if (a.action.startsWith('exception.')) {
+      const code = detail.split(/[ :]/)[0], ex = C.EXC[code];
+      if (ex) detail = '"' + ex.title + '"' + detail.slice(code.length);
+    }
+    const verb = ACT[a.action] || a.action.replace(/[._]/g, ' ').replace(/^stock /, 'stock: ').replace(/^payment /, 'payment ');
+    const rec = a.action.startsWith('exception.') || a.action === 'stock.import' || a.action === 'workspace.create' ? '' : ' <span class="muted">' + E(a.id) + '</span>';
+    return '<b>' + E(who) + '</b> ' + E(verb) + rec + ' ' + E(detail);
+  }
   function renderToday() {
     const open = s.orders.filter(o => !['Closed', 'Cancelled', 'Delivered'].includes(o.status));
     const ex = C.openExceptions(s), unpaid = s.payments.filter(p => ['Payment claimed', 'Receipt recorded'].includes(p.status));
@@ -179,8 +205,10 @@
       kpi(money(unpaid.reduce((a, p) => a + p.amount, 0)), 'Claimed, not bank matched', unpaid.length + ' payments', 'capture') +
       '</div>' +
       '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Needs you now</h3><span class="spacer"></span><button class="link" data-go="exceptions">All exceptions</button></div><div id="t-exc"></div></div>' +
-      '<div class="card"><h3>Order pipeline</h3><div class="pipe">' + C.BOARD.map(st => { const n = open.filter(o => o.status === st).length; return '<button class="pipe-step ' + statusClass(st) + (n ? '' : ' zero') + '" data-go="orders"><b>' + n + '</b><span>' + E(st) + '</span></button>'; }).join('') + '</div>' +
-      '<h3 style="margin-top:1rem">Recent activity</h3><ul class="feed">' + s.audit.slice(-10).reverse().map(a => '<li><span class="muted">' + E(stamp(a.ts)) + '</span> <b>' + E(a.user) + '</b> ' + E(a.action.replace(/[._]/g, ' ')) + ' <span class="muted">' + E(a.id) + '</span> ' + E(a.detail) + '</li>').join('') + '</ul></div></div>';
+      // only the stages that hold orders: a row of zeros says nothing
+      '<div class="card"><h3>Open orders by stage</h3><div class="pipe">' + (C.BOARD.map(st => { const n = open.filter(o => o.status === st).length; return n ? '<button class="pipe-step ' + statusClass(st) + '" data-go="orders"><b>' + n + '</b><span>' + E(st) + '</span></button>' : ''; }).join('') || '<span class="muted">No open orders.</span>') + '</div>' +
+      '<h3 style="margin-top:1rem">Recent activity</h3><ul class="feed">' + s.audit.slice(-10).reverse().map(a => '<li><span class="muted">' + E(shortStamp(a.ts)) + '</span> ' + activityText(a) + '</li>').join('') + '</ul>' +
+      '<button class="link" data-go="audit">Full history</button></div></div>';
     const box = $('t-exc');
     if (!ex.length) box.innerHTML = '<div class="empty">Nothing waiting.</div>'; else ex.slice(0, 5).forEach(e => box.appendChild(excRow(e, true)));
   }
@@ -617,6 +645,11 @@
   };
 
   AI.mountSettings(() => render());
+  FP.help({ key: 'opspilot', title: 'How OpsPilot works', steps: [
+    'Today shows what needs you now. Each problem has the button that fixes it, such as "Try reserving again" or "Approve and confirm".',
+    'New purchase orders go into Inbox: OpsPilot reads them, you check the fields it is unsure about, and they become orders.',
+    'Orders, Stock and Capture (calls, complaints, payment claims) keep everything else. Every change is kept in Audit trail.'],
+    note: 'This is a sample company. "Acting as" (top right) lets you try the app as an operator, a manager or the owner. Data > "Start my own company" gives you an empty one.' });
   C.scan(s); save();
   window.__ops = { get state() { return s; } };
   const h = location.hash.slice(1);

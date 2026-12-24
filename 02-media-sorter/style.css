@@ -65,3 +65,20 @@ table.moves .cat { color: var(--text); font-weight: 600; }
 #recat .row { align-items: flex-start; }
 button.link { background: none; border: 0; padding: 0; color: var(--accent); text-align: left; cursor: pointer; font: inherit; }
 button.link:hover { text-decoration: underline; }
+
+/* 1-2-3 steps, plain summary, folded options and the More menu */
+.steps { list-style: none; display: flex; gap: .5rem; padding: 0; margin: 0 0 1rem; flex-wrap: wrap; }
+.steps li { display: flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .9rem; padding: .3rem .8rem .3rem .35rem; border: 1px solid var(--line); border-radius: 99px; }
+.steps li b { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 99px; background: var(--panel-2); font-size: .8rem; }
+.steps li.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.steps li.on b { background: var(--accent); color: var(--accent-ink); }
+.stats .summary { grid-column: 1 / -1; margin: 0 0 .2rem; font-size: 1.02rem; }
+.options { border-top: 1px solid var(--line); padding-top: .7rem; }
+.options > summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
+.options > summary .muted { font-weight: 400; font-size: .85rem; margin-left: .4rem; }
+.options[open] > summary { margin-bottom: .8rem; }
+.more { position: relative; }
+.more > summary { list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more-menu { position: absolute; z-index: 20; top: calc(100% + .3rem); left: 0; min-width: 280px; display: grid; gap: .4rem; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-2); }
+.more-menu button { justify-content: flex-start; }

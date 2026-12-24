@@ -1,5 +1,6 @@
 :root { --bg: #0b0d10; --panel: #13161b; --panel-2: #1a1e25; --line: #272c35; --accent: #a3e635; --accent-ink: #142000; --np-w: 560px; --np-h: 170px; --np-font: 26px; --np-op: .92; }
-body { padding-top: calc(var(--np-h) + 24px); }
+body { padding-top: calc(var(--np-h) + 24px); padding-bottom: 4rem; /* room for the floating home and ? buttons */ }
+body.pip-mode .fp-help, body.pip-mode .fp-help-btn { display: none; }
 .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 .small { font-size: .82rem; }

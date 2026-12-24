@@ -5,6 +5,12 @@ import { buildFlower, species, FORMS } from './flower.js';
 
 const $ = id => document.getElementById(id);
 const { toast, download, esc } = window.FP;
+// someone opening a gift link should see the gift, not instructions
+if (!/[#&]g=/.test(location.hash)) window.FP.help({ key: 'bloom', title: 'How Bloom works', steps: [
+  'Type a name. A 3D flower grows from it; the same name always grows the same flower.',
+  'Press "Add to bouquet". Change the name and add more, up to 13.',
+  'Under "Send it as a gift", write who it is for and press "Copy gift link". Send the link: it opens and blooms for them.'],
+  note: 'Drag the flower to turn it, scroll to zoom.' });
 const SAVED_KEY = 'bloom.saved';
 
 /* ---------- scene ---------- */
@@ -60,7 +66,8 @@ let bloomT = 1, bloomTarget = 1, autoSpin = 0;
 const params = () => { const p = { name: $('name').value.trim() || 'Bloom', grow: +$('grow').value, fuzz: +$('fuzz').value, spin: +$('spin').value }; if ($('form').value) p.form = $('form').value; return p; };
 function showSpecies() {
   const sp = species(params());
-  $('form-info').textContent = `${sp.form[0].toUpperCase() + sp.form.slice(1)}${$('form').value ? '' : ' (from the name)'} · #${sp.baseColor.getHexString()} to #${sp.tipColor.getHexString()}`;
+  $('form-info').textContent = `${sp.form[0].toUpperCase() + sp.form.slice(1)}${$('form').value ? '' : ', picked from the name'}`;
+  $('form-info').title = `Colours #${sp.baseColor.getHexString()} to #${sp.tipColor.getHexString()}`;
   $('form-info').style.setProperty('--c1', '#' + sp.baseColor.getHexString()); $('form-info').style.setProperty('--c2', '#' + sp.tipColor.getHexString());
 }
 let bouquet = [];

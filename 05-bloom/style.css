@@ -6,6 +6,12 @@ html, body { height: 100%; overflow: hidden; }
   border: 1px solid var(--line); border-radius: 18px; padding: 1.1rem; z-index: 5; }
 .panel h1 { font-size: 1.5rem; margin-bottom: .2rem; }
 .panel h3 { margin: 1.2rem 0 .5rem; font-size: .95rem; }
+.panel h3.step { display: flex; align-items: center; gap: .45rem; }
+.panel h3.step b { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: .78rem; }
+.panel details.fold { margin-top: .7rem; }
+/* the panel sits at the left, so the "?" button and the help card go to the right edge */
+.fp-help-btn.floating { left: auto; right: 4rem; bottom: 3.4rem; }
+body.gift-mode .fp-help, body.gift-mode .fp-help-btn { display: none; }
 .small { font-size: .82rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chip { display: inline-flex; gap: .3rem; align-items: center; padding: .25em .55em; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); font-size: .8rem; cursor: pointer; }

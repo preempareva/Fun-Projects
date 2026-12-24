@@ -39,6 +39,12 @@ input[type=number]{font-family:"JetBrains Mono",monospace}
 .tunnel-ctl b{color:var(--ink)}
 .aero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:10px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}
 @media(max-width:520px){.aero{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* numbers and their units stay on one line; on phones they shrink a little instead of wrapping */
+.aero b{white-space:nowrap}
+@media(max-width:600px){.aero{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.aero div b{font-size:17px}}
+.goal{margin:6px 0 0;color:var(--mute);font-size:15px;max-width:70ch}
+.brand .home{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;color:var(--mute);margin-right:2px}
+.brand .home:hover{color:var(--ink);background:rgba(255,255,255,.06)}
 .aero div{border:0;border-radius:0;padding:8px 12px}
 .k{display:block;color:var(--mute);font-size:13px}
 .aero b,.kpis b{font-size:19px;font-weight:500}

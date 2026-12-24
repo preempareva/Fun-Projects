@@ -95,7 +95,7 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
   /* ================= Editor ================= */
   const KINDS = [['vlog', 'Day in the life (timestamps)'], ['broll', 'Aesthetic b-roll'], ['own', 'Make my own'], ['voice', 'With my voice-over'], ['talking', 'Talking video'], ['auto', 'Let AI decide']];
   V.editor = {
-    title: 'Editor',
+    title: 'Video editor',
     render(root) {
       const p = projectOrLatest('reel');
       const R = p.data; R.library = R.library || [];
@@ -609,7 +609,7 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
     return 'check';
   }
   V.footage = {
-    title: 'Footage sorter',
+    title: 'Sort my clips',
     render(root) {
       let filter = 'all', items = [], picked = null;
       const bin = m => S().sorter[m.id] || autoBin(m);
@@ -710,7 +710,7 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
     return { x: bx - 20, y: y0 - lh, w: bw + 40, h: lines.length * lh + lh };
   }
   V.carousel = {
-    title: 'Carousel builder',
+    title: 'Carousel',
     render(root) {
       const p = projectOrLatest('carousel');
       const C = p.data; C.library = C.library || []; C.refs = C.refs || [];

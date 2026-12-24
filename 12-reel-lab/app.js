@@ -11,35 +11,55 @@
   const NAV = [
     ['home', 'Home', 'M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
     ['create', 'Create', 'M12 5v14M5 12h14'],
-    'Your team',
-    ['strategist', 'Strategist', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
-    ['scripts', 'Scriptwriter', 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3'],
-    ['hooks', 'Hook bank', 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'],
-    ['editor', 'Editor', 'M3 5h18v14H3zM10 9l5 3-5 3z'],
-    ['footage', 'Footage sorter', 'M3 7h6l2 2h10v10H3z'],
-    ['carousel', 'Carousel builder', 'M7 4h10v16H7zM3 7v10M21 7v10'],
-    ['trial', 'Trial reels', 'M21 12a9 9 0 1 1-3-6.7M21 4v5h-5'],
-    'Ship it',
-    ['versions', 'Versions', 'M4 6h16M4 12h16M4 18h10'],
-    ['schedule', 'Schedule', 'M12 7v5l3 3M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
-    ['results', 'Results', 'M4 20h16M7 16V9M12 16V5M17 16v-4'],
-    ['brands', 'Brand deals', 'M4 6h16v12H4zM4 7l8 6 8-6'],
-    'Your stuff',
     ['calendar', 'Calendar', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
-    ['projects', 'My projects', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
-    ['social', 'Social manager', 'M4 5h16v11H8l-4 4z'],
+    ['results', 'Results', 'M4 20h16M7 16V9M12 16V5M17 16v-4'],
+    // the rest sits in three folded groups, so the menu shows 4 links and 3 headings, not 17 links
+    { g: 'Plan', items: [
+      ['strategist', 'What to post', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+      ['scripts', 'Scripts', 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3'],
+      ['hooks', 'Hooks (opening lines)', 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'],
+    ] },
+    { g: 'Make', items: [
+      ['editor', 'Video editor', 'M3 5h18v14H3zM10 9l5 3-5 3z'],
+      ['footage', 'Sort my clips', 'M3 7h6l2 2h10v10H3z'],
+      ['carousel', 'Carousel (slides)', 'M7 4h10v16H7zM3 7v10M21 7v10'],
+      ['trial', 'Trial reels', 'M21 12a9 9 0 1 1-3-6.7M21 4v5h-5'],
+      ['projects', 'My projects', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+    ] },
+    { g: 'Publish', items: [
+      ['versions', 'Versions', 'M4 6h16M4 12h16M4 18h10'],
+      ['schedule', 'Schedule', 'M12 7v5l3 3M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
+      ['social', 'Comments and DMs', 'M4 5h16v11H8l-4 4z'],
+      ['brands', 'Brand deals', 'M4 6h16v12H4zM4 7l8 6 8-6'],
+    ] },
   ];
   const views = {};
   let cleanup = null;
+  const openGroups = new Set();
 
-  function navHtml(cur) {
-    return NAV.map(n => typeof n === 'string' ? `<div class="grp">${n}</div>`
-      : `<a class="nav ${cur === n[0] ? 'on' : ''}" href="#${n[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${n[2]}"/></svg>${n[1]}</a>`).join('');
+  function navLink(n, cur) {
+    return `<a class="nav ${cur === n[0] ? 'on' : ''}" href="#${n[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${n[2]}"/></svg>${n[1]}</a>`;
   }
+  function navHtml(cur) {
+    return NAV.map(n => {
+      if (Array.isArray(n)) return navLink(n, cur);
+      const open = openGroups.has(n.g);
+      return `<button type="button" class="grp grp-btn" data-grp="${n.g}" aria-expanded="${open}">${n.g}<span aria-hidden="true">${open ? '−' : '+'}</span></button>` +
+        (open ? n.items.map(i => navLink(i, cur)).join('') : '');
+    }).join('');
+  }
+  $('nav').addEventListener('click', e => {
+    const b = e.target.closest('[data-grp]'); if (!b) return;
+    const g = b.dataset.grp; if (openGroups.has(g)) openGroups.delete(g); else openGroups.add(g);
+    const cur = (location.hash || '#home').slice(1).split(/[^a-z-]/)[0] || 'home';
+    $('nav').innerHTML = navHtml(views[cur] ? cur : 'home');
+  });
   function route() {
     const name = (location.hash || '#home').slice(1).split(/[^a-z-]/)[0] || 'home';
     const v = views[name] || views.home;
     if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
+    // opening a page opens its group in the menu, so you can see where you are
+    NAV.forEach(n => { if (n.g && n.items.some(i => i[0] === name)) openGroups.add(n.g); });
     $('nav').innerHTML = navHtml(views[name] ? name : 'home');
     $('brain-link').classList.toggle('on', name === 'brain');
     $('bar-title').textContent = v.title || 'Reel Lab';
@@ -166,8 +186,13 @@
       window.addEventListener('hashchange', route);
       Store.on(updateBrainPct);
       AI.mountSettings(() => route());
+      FP.help({ key: 'reel-lab', title: 'How Reel Lab works', steps: [
+        'Fill in Your profile (bottom left): your niche, voice and what you sell. Every script and caption is written from it.',
+        'Type an idea on Home, or press "+ New idea". Plan has ideas, scripts and opening lines; Make has the video editor and carousel builder.',
+        'Drag finished posts onto Calendar, and log how they did in Results so the next ideas get better.'],
+        note: 'Want to look around first? Your profile has "Load the sample creator".' });
       route();
-      if (!Store.persistent) toast('This browser is not keeping your work between visits. Use Brain > Download backup.', 6000);
+      if (!Store.persistent) toast('This browser is not keeping your work between visits. Use Your profile > Download backup.', 6000);
       if (new URLSearchParams(location.search).has('demo')) setTimeout(() => views.brain.loadSample && views.brain.loadSample(), 50);
     },
   };

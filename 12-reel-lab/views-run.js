@@ -249,7 +249,7 @@
     return `Thank you for watching. Which part was most useful for you?`;
   }
   V.social = {
-    title: 'Social manager',
+    title: 'Comments and DMs',
     render(root) {
       const today = App.iso(new Date());
       const queue = S().posts.filter(p => p.date >= today && p.status !== 'posted' && p.status !== 'idea').sort((a, b) => (a.date + a.time) < (b.date + b.time) ? -1 : 1);
@@ -289,11 +289,11 @@
       const followers = App.num(b.followers), st = S().stats, avgViews = st.length ? st.reduce((a, x) => a + x.views, 0) / st.length : 0;
       const eng = st.length ? st.reduce((a, x) => a + (x.likes + x.comments) / Math.max(1, x.views), 0) / st.length : 0;
       const base = Math.max(followers * 0.01, avgViews * 0.012), mult = eng > 0.06 ? 1.3 : eng > 0.03 ? 1.1 : 1;
-      const rate = k => base ? `$${Math.round(base * k * mult * 0.8 / 10) * 10}-${Math.round(base * k * mult * 1.3 / 10) * 10}` : 'add followers in Brain';
+      const rate = k => base ? `$${Math.round(base * k * mult * 0.8 / 10) * 10}-${Math.round(base * k * mult * 1.3 / 10) * 10}` : 'add followers in Your profile';
       const draw = (out = {}) => {
         root.innerHTML = `${App.head('Brand deals', 'find brands, pitch them, track every deal', 'Find brands or draft a pitch. Nothing is ever sent without your approval of the exact text.')}
           <div class="cols">
-            <div class="card"><h2>Find brands</h2><p class="tiny">Ideas that fit your niche (${esc(b.niche || 'set it in Brain')}). ${AI.enabled ? 'Your AI suggests real brands; check each one yourself.' : 'Without AI you get categories to look for.'}</p>
+            <div class="card"><h2>Find brands</h2><p class="tiny">Ideas that fit your niche (${esc(b.niche || 'set it in Your profile')}). ${AI.enabled ? 'Your AI suggests real brands; check each one yourself.' : 'Without AI you get categories to look for.'}</p>
               <button class="primary" id="bd-find">Find brands</button><div id="bd-found" style="margin-top:.6rem">${(out.found || []).map((x, i) => `<div class="list-item"><b>${esc(x.name)}</b><small>${esc(x.category || '')} · ${esc(x.why || '')}</small><button style="margin-top:.3rem" data-addb="${i}">Add to my list</button></div>`).join('')}</div>
               <form id="bd-form" class="row" style="margin-top:.8rem"><input id="bd-name" placeholder="Add a brand yourself" style="flex:1"><button>Add</button></form>
               <h3 style="margin-top:1rem">Rough rate guide</h3><p class="tiny">From your followers${st.length ? ' and average views' : ''}${eng ? ` and ${(eng * 100).toFixed(1)}% engagement` : ''}. A starting point for your own number, not a market price.</p>

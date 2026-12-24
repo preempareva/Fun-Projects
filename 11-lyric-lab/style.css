@@ -13,8 +13,11 @@
 .line .txt:focus { background: #2c2338; }
 .line .syl { font-size: .72rem; min-width: 2.2em; text-align: center; border-radius: 6px; padding: .05em .3em; color: var(--muted); border: 1px solid var(--line); }
 .line .syl.off { color: var(--warn); border-color: var(--warn); }
-.line button { padding: .15em .45em; font-size: .85rem; background: transparent; border-color: transparent; opacity: .35; }
-.line:hover button, .line button.on { opacity: 1; }
+.line button { padding: .15em .45em; font-size: .85rem; background: transparent; border-color: transparent; opacity: .6; }
+.line:hover button, .line:focus-within button, .line button.on { opacity: 1; }
+/* words next to the icons appear on the line you point at, so the list stays calm */
+.line .act-txt { display: none; margin-left: .3em; font-size: .78rem; }
+@media (hover: hover) { .line:hover .act-txt, .line:focus-within .act-txt { display: inline; } }
 .line button.on { color: var(--accent); }
 .line.locked .txt { box-shadow: inset 3px 0 0 var(--accent); }
 .rh { border-radius: 4px; padding: 0 .1em; }

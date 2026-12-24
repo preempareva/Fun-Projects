@@ -3,6 +3,10 @@
 (async function () {
   const $ = id => document.getElementById(id);
   const { toast, esc } = window.FP;
+  window.FP.help({ key: 'freebuy', title: 'How Freebuy works', steps: [
+    'You start with 500 play coins (top right). Nothing here costs real money.',
+    'Buy things in the Shop. Prices move with demand: popular items get dearer, the red or green number shows the last change.',
+    'Run low? Earn coins with the mini game. My stuff shows what you own; Ledger lists every coin in and out.'] });
   const E = window.FreebuyEngine;
   const KEY = 'freebuy.v2';
   const CAT = window.CATALOG;

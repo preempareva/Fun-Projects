@@ -3,6 +3,11 @@
 (function () {
   const $ = id => document.getElementById(id);
   const { toast, esc, download } = window.FP;
+  window.FP.help({ key: 'tripper', title: 'How Tripper works', steps: [
+    'Type where you want to go in "Where to?" (or long-press the map) and press Route.',
+    'Press "Start ride". With "Practice ride" ticked it pretends to ride the route, so you can try it at your desk.',
+    'The round screen on the right is the handlebar pod: it shows the next turn and your speed while you ride.'],
+    note: 'Untick "Practice ride" on a phone outdoors to use real GPS. Ride logs keeps every ride.' });
   const G = window.Geo, R = window.Routing;
   const LOGS = 'tripper.logs', CFG = 'tripper.routing';
   const OSM = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';

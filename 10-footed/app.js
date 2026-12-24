@@ -4,6 +4,11 @@
   const { toast, esc, download } = window.FP;
   const KEY = 'footed.v2';
   AI.mountSettings();
+  FP.help({ key: 'footed', title: 'How Footed works', steps: [
+    'You play a made-up billionaire. People send receipts asking you to pay ("foot") their bill.',
+    'Swipe right or press "Foot it" to pay, swipe left or "Pass" to skip. The pitch score says how convincing each ask is.',
+    'Press "Switch role" to write your own ask and see if the billionaires bite.'],
+    note: 'Satire: play money and fictional people only.' });
 
   /* ---------- fictional personas ---------- */
   const FIRST = ['Chadwick', 'Ophelia', 'Thaddeus', 'Valentina', 'Rex', 'Imogen', 'Bartholomew', 'Seraphina', 'Kip', 'Lucinda', 'Montgomery', 'Zara',
@@ -174,7 +179,7 @@
       <div class="where">${esc(r.where)}</div><div class="total">${money(r.total)}</div>
       <div class="pitch">${esc(r.pitch)}</div>${r.photo ? `<img src="${r.photo}" alt="receipt">` : ''}
       ${tags.length ? `<div class="tags">${tags.map(t => `<span class="${top && t.key === top.taste ? 'hit' : ''}">${esc(t.key)}</span>`).join('')}</div>` : ''}
-      <div class="who">from ${esc(r.name)} &middot; pitch score ${score(r)}${likes ? ' &middot; <b class="like">your type of pitch</b>' : ''}</div></div>`;
+      <div class="who">from ${esc(r.name)} &middot; <span title="How convincing the ask is, out of 100. Specific, funny and cheap asks score higher.">pitch score ${score(r)}/100</span>${likes ? ' &middot; <b class="like">your type of pitch</b>' : ''}</div></div>`;
     }).join('');
     attachDrag($('deck').lastElementChild);
   }

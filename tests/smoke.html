@@ -44,7 +44,7 @@ async function run() {
       click(w.document.querySelector('#tags [data-tag="stress"]')); click($(w, 'resist'));
       const trig = $(w, 'triggers').textContent, money = !$(w, 'money').hidden, spent = $(w, 'm-today').textContent;
       const badges = w.document.querySelectorAll('#badges .badge').length, done = w.document.querySelectorAll('#badges .badge.done').length;
-      log('puff-extras', shown && /stress/.test(trig) && $(w, 'res-today').textContent === '1' && money && spent === '1.80' && badges === 12 && done >= 1 && /since last/.test($(w, 'since-live').textContent),
+      log('puff-extras', shown && /stress/.test(trig) && $(w, 'res-today').textContent === '1' && money && spent.replace(/^[^\d]+/, '') === '1.80' && badges === 12 && done >= 1 && /since last/.test($(w, 'since-live').textContent),
         `tagbar ${shown}, triggers "${trig.slice(0, 30)}", resisted ${$(w, 'res-today').textContent}, spent ${spent}, badges ${done}/${badges}, live "${$(w, 'since-live').textContent}"`);
       errs(w, 'puff');
     },

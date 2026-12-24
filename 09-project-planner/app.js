@@ -12,6 +12,11 @@
   let P = null, R = null; // current project, current schedule
   let tab = 'overview';
   AI.mountSettings();
+  FP.help({ key: 'project-planner', title: 'How Project Planner works', steps: [
+    'Press "New project" and describe it in one line, or add tasks with how long each takes and who does it.',
+    'Overview shows how it is going: progress, what is late, and the tasks with no spare time (a delay there moves the end date).',
+    'Gantt and Board show the plan; "What if it slips?" shows the new end date if a task takes longer.'],
+    note: 'A sample project is loaded. Export saves the plan as a spreadsheet, a calendar file or a summary.' });
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { projects: [], current: null }; } catch { return { projects: [], current: null }; } }
   function persist() { localStorage.setItem(KEY, JSON.stringify(DB)); }
@@ -136,8 +141,8 @@
       ['Complete', Math.round(pr * 100) + '%', `<div class="bar"><div style="width:${pr * 100}%"></div></div>`],
       ['Tasks done', `${done}/${all}`, ''],
       ['Overdue', over, over ? '<small style="color:var(--bad)">needs attention</small>' : '<small class="muted">none</small>'],
-      ['Critical tasks', R.critical.filter(id => P.tasks.find(t => t.id === id && t.duration > 0)).length, '<small class="muted">zero slack</small>'],
-      ['Buffer to deadline', buffer == null ? '-' : buffer + 'd', '<small class="muted">working days</small>'],
+      ['Tasks with no spare time', R.critical.filter(id => P.tasks.find(t => t.id === id && t.duration > 0)).length, '<small class="muted">a delay here moves the end date</small>'],
+      ['Spare days before deadline', buffer == null ? '-' : buffer + 'd', '<small class="muted">working days</small>'],
     ].map(([l, v, x]) => `<div class="card kpi"><div class="muted">${l}</div><b>${v}</b>${x}</div>`).join('');
 
     const ms = orderedTasks().filter(t => t.milestone || t.duration === 0);

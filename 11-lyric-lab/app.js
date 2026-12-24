@@ -11,8 +11,14 @@
   $('genre').innerHTML = Object.keys(L.GENRES).map(g => `<option>${g}</option>`).join('');
   $('vibe').innerHTML = Object.keys(L.VIBES).map(v => `<option>${v}</option>`).join('');
   $('syl').oninput = e => { $('syl-v').textContent = e.target.value; if (song) render(); };
-  const setLabel = () => { $('ai-label').textContent = AI.providerLabel; };
+  // the AI button already says when AI is off: the header pill only names the AI that writes
+  const setLabel = () => { $('ai-label').textContent = 'Writing with ' + AI.providerLabel; $('ai-label').classList.toggle('hidden', !AI.enabled); };
   AI.mountSettings(setLabel); setLabel();
+  FP.help({ key: 'lyric-lab', title: 'How Lyric Lab works', steps: [
+    'On the left, pick a genre, vibe and language, and write the moment the song is about.',
+    'Press "Write my song". Add names, places or inside jokes and they go into the chorus.',
+    'Click any line to edit it. "Keep" holds a line when you press "Rewrite it"; "Rewrite" redoes one line; "Rhymes" finds words that rhyme.'],
+    note: 'The small number before each line counts syllables. It turns amber when the line is longer or shorter than you asked for.' });
 
   function opts() {
     return { genre: $('genre').value, vibe: $('vibe').value, lang: $('lang').value, scheme: $('scheme').value,
@@ -73,7 +79,7 @@ Return JSON: {"line": string}`;
         catch (e) { toast('AI failed (' + e.message.slice(0, 80) + '). Used the offline writer.', 5000); song = L.generate(o, prev); }
       } else song = L.generate(o, prev);
       if (!song.suno) song.suno = L.sunoPrompt(o);
-      $('status').textContent = song.source === 'ai' ? 'Written by ' + AI.providerLabel + '.' : 'Offline draft. Turn on AI (gear, bottom right) for much better lyrics.';
+      $('status').textContent = song.source === 'ai' ? 'Written by ' + AI.providerLabel + '.' : 'Offline draft. Turn AI on (AI button) for much better lyrics.';
       render();
     } finally { $('btn-write').disabled = false; $('btn-rewrite').disabled = !song; }
   }
@@ -116,9 +122,9 @@ Return JSON: {"line": string}`;
         return `<div class="line${locked ? ' locked' : ''}" data-s="${si}" data-l="${li}">
           <span class="syl${off ? ' off' : ''}" title="syllables">${syl}</span>
           <span class="txt" contenteditable="true" spellcheck="false">${html}</span>
-          <button data-act="lock" class="${locked ? 'on' : ''}" title="${locked ? 'Unlock' : 'Lock (keep on rewrite)'}">${locked ? '&#128274;' : '&#128275;'}</button>
-          <button data-act="redo" title="Rewrite this line">&#8635;</button>
-          <button data-act="rhyme" title="Find rhymes for the last word">Aa</button></div>`;
+          <button data-act="lock" class="${locked ? 'on' : ''}" title="${locked ? 'Unlock this line' : 'Keep this line when rewriting'}" aria-label="${locked ? 'Unlock this line' : 'Keep this line when rewriting'}">${locked ? '&#128274;' : '&#128275;'}<span class="act-txt">${locked ? 'Kept' : 'Keep'}</span></button>
+          <button data-act="redo" title="Rewrite this line" aria-label="Rewrite this line">&#8635;<span class="act-txt">Rewrite</span></button>
+          <button data-act="rhyme" title="Find rhymes for the last word" aria-label="Find rhymes for the last word">Aa<span class="act-txt">Rhymes</span></button></div>`;
       }).join('') + '</div>';
     }).join('');
   }
@@ -254,6 +260,6 @@ Return JSON: {"line": string}`;
     $('story').value = 'we missed the last train and walked home in the rain, singing badly'; $('details').value = 'Ria, FC Road, chai at 2am';
     $('ch-show').checked = true;
     song = L.generate(opts(), null); song.suno = song.suno || L.sunoPrompt(opts()); $('btn-rewrite').disabled = false;
-    $('status').textContent = 'Offline sample draft. Write my song uses ' + AI.providerLabel + ' when AI is on.'; render();
+    $('status').textContent = AI.enabled ? 'Sample song. Press "Write my song" to write yours with ' + AI.providerLabel + '.' : 'Sample song. "Write my song" works offline; turn AI on (AI button) for much better lyrics.'; render();
   }
 })();

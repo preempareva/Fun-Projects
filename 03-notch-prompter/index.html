@@ -55,7 +55,11 @@
     </div>
     <div class="grid ctrls">
       <div><label>Speed <b id="v-speed"></b></label><input type="range" id="speed" min="5" max="200" value="45"></div>
-      <div><label>Font size <b id="v-font"></b></label><input type="range" id="font" min="14" max="64" value="26"></div>
+      <div><label>Text size <b id="v-font"></b></label><input type="range" id="font" min="14" max="64" value="26"></div>
+    </div>
+    <div><label>Jump to section</label><div class="sections" id="sections"></div></div>
+    <details class="fold"><summary>Look <span class="muted">size of the box, font, position, mirror</span></summary>
+    <div class="grid ctrls">
       <div><label>Width <b id="v-width"></b></label><input type="range" id="width" min="280" max="1100" value="560"></div>
       <div><label>Height <b id="v-height"></b></label><input type="range" id="height" min="80" max="520" value="170"></div>
       <div><label>Opacity <b id="v-opacity"></b></label><input type="range" id="opacity" min="30" max="100" value="92"></div>
@@ -67,23 +71,23 @@
       <label class="row" style="margin:0"><input type="checkbox" id="hl" checked> Highlight current line</label>
       <label class="row" style="margin:0"><input type="checkbox" id="countdown" checked> 3-2-1 countdown</label>
     </div>
-    <div class="row target"><label for="target" style="margin:0">Target length</label><input id="target" type="number" min="0" max="120" step="0.5" placeholder="min"><span class="muted small">min</span>
-      <button id="btn-fit" title="Set the speed so the script ends at the target time">Fit speed to target</button></div>
-    <div><label>Jump to section</label><div class="sections" id="sections"></div></div>
-    <label>Voice control</label>
+    </details>
+    <details class="fold"><summary>Timing and voice <span class="muted">finish on time, scroll as you speak</span></summary>
+    <div class="row target"><label for="target" style="margin:0">Finish in</label><input id="target" type="number" min="0" max="120" step="0.5" placeholder="min"><span class="muted small">minutes</span>
+      <button id="btn-fit" title="Set the speed so the script ends at the target time">Set the speed for me</button></div>
+    <label>Scroll by voice</label>
     <select id="voice">
       <option value="off">Off: constant speed</option>
       <option value="vad">Voice-activated: scrolls only while you speak</option>
       <option value="follow">Speech-following: tracks the words you say (Chrome / Edge)</option>
     </select>
     <div id="vad-box" class="hidden"><label>Mic sensitivity <b id="v-sens"></b></label><input type="range" id="sens" min="1" max="60" value="18"><div class="meter"><div id="meter"></div></div></div>
+    </details>
+    <details class="fold"><summary>Keyboard shortcuts and script marks</summary>
     <p class="muted small">Shortcuts: <span class="kbd">Space</span> start/pause, <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> speed, <span class="kbd">PgDn</span>/<span class="kbd">PgUp</span> or <span class="kbd">&rarr;</span>/<span class="kbd">&larr;</span> next/previous paragraph (works with presentation clickers), <span class="kbd">R</span> reset, <span class="kbd">M</span> mirror, scroll wheel over the notch to nudge.<br>
       Script marks: <span class="kbd"># Section</span> heading, <span class="kbd">[pause]</span> hold 1.5 s, <span class="kbd">*word*</span> emphasis.</p>
-    <div class="card tip">
-      <b>Hidden from screen sharing?</b> A browser page cannot hide itself from Zoom / Meet capture.
-      The Windows desktop version in <span class="kbd">desktop/notch_prompter.py</span> can: it uses the Windows
-      capture-exclusion flag, stays on top, and has global hotkeys. See the README.
-    </div>
+    <p class="muted small"><b>Can others see it when I share my screen?</b> Yes, if you share this browser window. Share a different window, or use the Windows desktop version, which stays hidden from screen sharing.</p>
+    </details>
   </section>
 
   <section class="card stack meet" id="meet-card">

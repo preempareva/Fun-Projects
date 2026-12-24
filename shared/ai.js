@@ -211,7 +211,11 @@
       const header = document.querySelector('.app-header');
       if (header && matchMedia('(max-width: 600px)').matches) { fab.classList.add('in-header'); header.appendChild(fab); }
       else document.body.appendChild(fab);
-      const refreshFab = () => { const p = load().provider; fab.textContent = '⚙ ' + (p === 'off' ? 'AI off' : p === 'claude' || p === 'claude-app' ? 'Claude' : 'Ollama'); };
+      const refreshFab = () => {
+        const p = load().provider, off = p === 'off';
+        fab.textContent = off ? (fab.classList.contains('in-header') ? 'AI: off' : 'AI: off (turn on)') : 'AI: ' + (p === 'claude' || p === 'claude-app' ? 'Claude' : 'Ollama');
+        fab.title = off ? 'The app works without AI. Turn AI on for better writing and photo reading.' : 'AI settings';
+      };
       refreshFab();
 
       const dlg = document.createElement('dialog');
@@ -274,6 +278,8 @@
     const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
     let wrap = [...host.children].find(c => c.classList && c.classList.contains('toast-wrap'));
     if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite'); host.appendChild(wrap); }
+    // one message at a time: a new one replaces older plain messages (ones with an Undo button stay)
+    [...wrap.children].forEach(c => { if (!c.querySelector('button')) c.remove(); });
     const el = document.createElement('div'); el.className = 'toast';
     const span = document.createElement('span'); span.textContent = msg; el.appendChild(span);
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
@@ -308,6 +314,33 @@
     if (h) h.prepend(a); else document.body.appendChild(a);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountHome); else mountHome();
+
+  /** First-visit "How it works" card, plus a "?" button that reopens it.
+   *  help({ key: 'media-sorter', title: 'How Media Sorter works', steps: ['...', '...', '...'], note: 'optional' })
+   *  The card does not block the page; "Got it" hides it for good on this device. */
+  function help({ key, title, steps, note }) {
+    if (document.getElementById('fp-help')) return;
+    const seenKey = 'fp-help-seen-' + key;
+    const card = document.createElement('div');
+    card.id = 'fp-help'; card.className = 'fp-help no-print hidden'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
+    card.innerHTML = '<div class="fp-help-head"><strong></strong><button type="button" class="ghost fp-help-x" aria-label="Close">×</button></div><ol></ol>' +
+      (note ? '<p class="muted"></p>' : '') + '<div class="row"><span class="spacer"></span><button type="button" class="primary fp-help-ok">Got it</button></div>';
+    card.querySelector('strong').textContent = title;
+    const ol = card.querySelector('ol');
+    steps.forEach(s => { const li = document.createElement('li'); li.textContent = s; ol.appendChild(li); });
+    if (note) card.querySelector('p').textContent = note;
+    const hide = () => { card.classList.add('hidden'); try { localStorage.setItem(seenKey, '1'); } catch { /* storage blocked */ } };
+    card.querySelector('.fp-help-ok').onclick = hide;
+    card.querySelector('.fp-help-x').onclick = hide;
+    document.body.appendChild(card);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'fp-help-btn no-print'; btn.textContent = '?'; btn.title = 'How this app works'; btn.setAttribute('aria-label', 'How this app works');
+    btn.onclick = () => card.classList.toggle('hidden');
+    const header = document.querySelector('.app-header');
+    if (header) header.appendChild(btn); else { btn.classList.add('floating'); document.body.appendChild(btn); }
+    let seen = false; try { seen = localStorage.getItem(seenKey) === '1'; } catch { /* storage blocked */ }
+    if (!seen) card.classList.remove('hidden');
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   // Inside Claude a page may not start downloads itself: it hands the file to the artifact
   // runtime's `downloads` capability, which asks the viewer. Elsewhere a plain link click.
@@ -347,5 +380,5 @@
     if (window.claude) { toast('Printing is blocked inside Claude. Open this app on your computer to print, or use Copy / Save.', 5000); return false; }
     window.print(); return true;
   }
-  window.FP = { toast, confirm: confirmDialog, esc, download, print, imageToBase64, inClaude: !!window.claude, memoryStorage: !!window.__fpMemoryStorage };
+  window.FP = { toast, help, confirm: confirmDialog, esc, download, print, imageToBase64, inClaude: !!window.claude, memoryStorage: !!window.__fpMemoryStorage };
 })();

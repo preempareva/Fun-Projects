@@ -92,8 +92,8 @@ test('GraphHopper response: signs map to turns, first step departs, times in ms'
   assert.deepEqual(r.steps[1].loc, [18.5, 73.81]);
 });
 
-test('engine description is honest about the public demo server', () => {
-  assert.match(R.describeEngine({ engine: 'osrm' }), /demo server.*not for real rides/i);
+test('engine description is honest about the public test server', () => {
+  assert.match(R.describeEngine({ engine: 'osrm' }), /test service.*not meant for real rides/i);
   assert.match(R.describeEngine({ engine: 'osrm', osrmUrl: 'http://localhost:5000' }), /your server/);
   assert.match(R.describeEngine({ engine: 'valhalla', avoidMotorways: true }), /motorcycle.*avoiding motorways.*fair use/);
 });

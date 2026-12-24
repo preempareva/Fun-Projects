@@ -90,6 +90,27 @@ dialog::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
 .toast button { padding: .25em .7em; font-size: .85rem; color: var(--accent); background: transparent; border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .toast.out { opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } }
+/* on phones the bottom edge holds the main buttons: show messages at the top instead */
+@media (max-width: 600px) { .toast-wrap { bottom: auto; top: .75rem; } }
+
+/* folded group of less-used settings: <details class="fold"><summary>Look <span class="muted">hint</span></summary>...</details> */
+details.fold { border-top: 1px solid var(--line); padding-top: .6rem; }
+details.fold > summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
+details.fold > summary .muted { font-weight: 400; font-size: .82rem; margin-left: .35rem; }
+details.fold[open] > summary { margin-bottom: .6rem; }
+details.fold > * + * { margin-top: .6rem; }
+
+/* first-visit "How it works" card (FP.help) and its "?" button */
+.fp-help { position: fixed; right: 1rem; bottom: 4.2rem; z-index: 70; width: min(360px, calc(100vw - 2rem)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; box-shadow: var(--shadow-2); animation: toastIn .2s var(--ease); font-size: .92rem; }
+.fp-help-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; }
+.fp-help-head strong { flex: 1; font-size: 1rem; }
+.fp-help-x { padding: .1em .5em; font-size: 1.1rem; line-height: 1; }
+.fp-help ol { margin: .2rem 0 .6rem; padding-left: 1.25rem; }
+.fp-help li + li { margin-top: .35rem; }
+.fp-help p { font-size: .85rem; margin-bottom: .6rem; }
+.fp-help-btn { width: 2em; height: 2em; padding: 0; border-radius: 99px; font-weight: 700; color: var(--muted); flex: none; }
+.fp-help-btn.floating { position: fixed; left: 3.9rem; bottom: 1rem; z-index: 60; width: 2.4em; height: 2.4em; background: var(--panel-2); box-shadow: var(--shadow-1); }
+@media (max-width: 600px) { .fp-help { bottom: 1rem; right: 1rem; } }
 
 .app-header { display: flex; align-items: center; gap: .8rem; padding: .75rem 1.2rem; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 50; }
 .app-header h1 { font-size: 1.15rem; margin: 0; }
@@ -115,7 +136,7 @@ dialog::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 @media print {
-  .app-header, .no-print, .ai-fab, .home-link { display: none !important; }
+  .app-header, .no-print, .ai-fab, .home-link, .fp-help, .fp-help-btn { display: none !important; }
   html, body { background: #fff; color: #000; }
   .card { border-color: #ccc; background: #fff; box-shadow: none; }
 }

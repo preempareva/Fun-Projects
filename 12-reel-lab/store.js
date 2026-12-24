@@ -37,7 +37,7 @@
     timer = setTimeout(() => {
       try { localStorage.setItem(KEY, JSON.stringify(state)); }
       catch (e) {
-        if (persistent) { persistent = false; window.FP && FP.toast('This browser is not keeping your work (storage is full or blocked). Use Brain > Download backup.', 7000); }
+        if (persistent) { persistent = false; window.FP && FP.toast('This browser is not keeping your work (storage is full or blocked). Use Your profile > Download backup.', 7000); }
       }
     }, 150);
     listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });

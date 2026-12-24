@@ -42,9 +42,9 @@
       const upcoming = S().posts.filter(p => p.date >= today && p.status !== 'posted').sort((a, c) => (a.date + a.time) < (c.date + c.time) ? -1 : 1).slice(0, 4);
       let kind = 'reel';
       root.innerHTML = `
-        <div class="row"><span class="badge">Reel Lab knows ${App.brainPct()}% of you · every script and edit reads this first</span><span class="spacer"></span><span class="tiny">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></div>
+        <div class="row"><a class="badge" href="#brain">Your profile is ${App.brainPct()}% filled in · scripts and captions use it</a><span class="spacer"></span><span class="tiny">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></div>
         <div class="hello"><h1>${greet}${b.name ? ', ' + esc(b.name.split(' ')[0]) : ''}.</h1><em>What's your <b>idea</b> today?</em></div>
-        <div class="idea-cards">${ideas.map(p => `<button class="idea-card" data-open="${p.id}"><span class="k">${p.status === 'idea' ? 'IDEA' : 'SCRIPTED'}${p.trial ? ' · TRIAL REEL' : ''}</span><b>${esc(p.title)}</b><small class="tiny">${App.fmtDay(p.date)}</small></button>`).join('') || '<div class="empty" style="grid-column:1/-1">No ideas yet. Type one below, or load the sample creator in Brain to look around.</div>'}</div>
+        <div class="idea-cards">${ideas.map(p => `<button class="idea-card" data-open="${p.id}"><span class="k">${p.status === 'idea' ? 'IDEA' : 'SCRIPTED'}${p.trial ? ' · TRIAL REEL' : ''}</span><b>${esc(p.title)}</b><small class="tiny">${App.fmtDay(p.date)}</small></button>`).join('') || '<div class="empty" style="grid-column:1/-1">No ideas yet. Type one below, or load the sample creator in Your profile to look around.</div>'}</div>
         <div class="idea-box"><form id="home-idea" class="row"><input id="home-text" placeholder="the 3 prompts I use every morning..." aria-label="Your idea"><button class="primary" aria-label="Add idea">+</button></form>
           <div class="row seg" id="home-kind"><button type="button" class="on" data-k="reel">Reel</button><button type="button" data-k="carousel">Slides</button><button type="button" data-k="unsure">Not sure</button></div></div>
         <p class="tiny" style="text-align:center;margin-top:.6rem">Every post takes the same road: idea, script, footage, edit, trial reels, schedule.</p>
@@ -83,13 +83,13 @@
 
   /* ================= Brain ================= */
   V.brain = {
-    title: 'Brain',
+    title: 'Your profile',
     render(root) {
       const b = S().brain;
-      root.innerHTML = `${App.head('Your brain', 'what every script, edit and reply reads first', 'Fill in your niche, voice and proof. Each field makes the writing sound more like you.')}
+      root.innerHTML = `${App.head('Your profile', 'scripts, captions and replies are written from this', 'Fill in your niche, voice and proof. Each field makes the writing sound more like you.')}
         <div class="cols">
           <form class="card" id="brain-form">
-            <div class="row"><b>Reel Lab knows ${App.brainPct()}% of you</b></div><div class="bar" style="margin:.4rem 0 .8rem"><i style="width:${App.brainPct()}%"></i></div>
+            <div class="row"><b>${App.brainPct()}% filled in</b></div><div class="bar" style="margin:.4rem 0 .8rem"><i style="width:${App.brainPct()}%"></i></div>
             <div class="mini">
               <div><label for="b-name">Your name</label><input id="b-name" value="${esc(b.name)}"></div>
               <div><label for="b-handle">Handle</label><input id="b-handle" value="${esc(b.handle)}" placeholder="@you"></div>
@@ -103,7 +103,7 @@
             <label for="b-proof">Proof points (one per line)</label><textarea id="b-proof" placeholder="12.7K followers&#10;€10K a month from UGC">${esc(b.proof.join('\n'))}</textarea>
             <label for="b-pillars">Content pillars (comma separated)</label><input id="b-pillars" value="${esc(b.pillars.join(', '))}" placeholder="systems, behind the scenes, client stories">
             <label for="b-avoid">Never say</label><input id="b-avoid" value="${esc(b.avoid)}" placeholder="hustle, game-changer">
-            <div class="row end"><button class="primary">Save brain</button></div>
+            <div class="row end"><button class="primary">Save profile</button></div>
           </form>
           <div class="stack">
             <div class="card"><h2>Try it with a sample creator</h2><p class="tiny">Loads a made-up creator with ideas, inspo, hooks, a month of plans and some stats, so every page has something in it. It replaces what you have.</p><button id="b-sample">Load the sample creator</button></div>
@@ -117,7 +117,7 @@
         const val = id => q(root, '#' + id).value.trim();
         Object.assign(b, { name: val('b-name'), handle: val('b-handle'), followers: val('b-followers'), niche: val('b-niche'), audience: val('b-audience'), voice: val('b-voice'), offer: val('b-offer'), cta: val('b-cta').replace(/\s+/g, '').toUpperCase(), avoid: val('b-avoid'),
           proof: val('b-proof').split('\n').map(s => s.trim()).filter(Boolean), pillars: val('b-pillars').split(',').map(s => s.trim()).filter(Boolean) });
-        Store.save(); toast('Brain saved.'); App.route();
+        Store.save(); toast('Profile saved.'); App.route();
       };
       q(root, '#b-sample').onclick = async () => { if (S().posts.length && !(await confirm('Replace your current work with the sample creator?', { ok: 'Load sample', danger: true }))) return; V.brain.loadSample(); };
       q(root, '#b-down').onclick = () => App.saveFile('reel-lab-backup.json', JSON.stringify(S(), null, 1), 'application/json');
@@ -174,13 +174,13 @@
   }
   App.ranked = ranked;
   V.strategist = {
-    title: 'Strategist',
+    title: 'What to post',
     render(root) {
       const b = S().brain;
       const draw = () => {
         const r = ranked();
         root.innerHTML = `${App.head('Strategist', "finds what's working in your posts and inspo", r.length ? "Rewrite only the skeleton of the top outlier in your voice: press <b>Write from this</b>." : 'Add 3 or more posts (yours and inspo) with their views, then press Rank my outliers.')}
-          <div class="chips" style="margin-bottom:1rem">${b.proof.map(p => `<span class="chip">${esc(p)}</span>`).join('')}${b.followers ? `<span class="chip">${esc(App.short(App.num(b.followers)))} followers</span>` : ''}<a class="chip" href="#brain">${b.proof.length ? 'edit in Brain' : 'add your proof in Brain'}</a></div>
+          <div class="chips" style="margin-bottom:1rem">${b.proof.map(p => `<span class="chip">${esc(p)}</span>`).join('')}${b.followers ? `<span class="chip">${esc(App.short(App.num(b.followers)))} followers</span>` : ''}<a class="chip" href="#brain">${b.proof.length ? 'edit in Your profile' : 'add your proof in Your profile'}</a></div>
           <div class="cols">
             <div class="card">
               <h2>Inspo first</h2><p class="tiny">Paste a post or reel link, then the numbers you see under it. Instagram does not let a web page read posts, so the numbers come from you.</p>
@@ -288,7 +288,7 @@
     return (byMode[mode] || byMode.system).map(s => Object.assign({ id: Store.uid(), skeleton: skel, cta, mode, from: winner, created: Date.now() }, s));
   }
   V.scripts = {
-    title: 'Scriptwriter',
+    title: 'Scripts',
     render(root) {
       const idea = App.current.ideaId && S().posts.find(p => p.id === App.current.ideaId);
       let results = [];
@@ -362,7 +362,7 @@
 
   /* ================= Hook bank ================= */
   V.hooks = {
-    title: 'Hook bank',
+    title: 'Hooks',
     render(root) {
       let filter = '', sort = 'score';
       const draw = () => {

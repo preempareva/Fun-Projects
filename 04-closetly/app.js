@@ -4,6 +4,11 @@
   const { toast, esc, download } = window.FP;
   const V = window.Vision;
   AI.mountSettings();
+  FP.help({ key: 'closetly', title: 'How Closetly works', steps: [
+    'Press "+ Add item" and take or pick a photo of a piece of clothing. The background is removed for you.',
+    'Today picks an outfit for the weather. Set your city on the right, then press "I wore this" so it does not repeat clothes too soon.',
+    'Outfit builder, Trip packing and Shopping check (does a new buy go with what you own?) are in the tabs at the top.'],
+    note: 'Sample clothes are loaded so you can look around. Delete them from the Closet tab.' });
   const CATS = ['Tops', 'Bottoms', 'Dresses', 'Outerwear', 'Shoes', 'Accessories'];
   const SLOT = { Tops: 'top', Bottoms: 'bottom', Dresses: 'dress', Outerwear: 'outer', Shoes: 'shoes', Accessories: 'acc' };
   // where each slot sits on the 300x520 avatar, and its stacking order
@@ -220,7 +225,7 @@
     if (shoes.length) pick.shoes = shoes[0];
     if (temp < 17 || (weather && weather.rain > 60)) { const o = top('Outerwear'); if (o.length) { pick.outer = o[0]; reasons.push(temp < 17 ? `It is about ${Math.round(temp)}°C, so add a layer.` : 'Rain is likely: take a layer.'); } }
     if (weather && weather.rain > 50) reasons.push(`${weather.rain}% chance of rain: carry an umbrella and skip suede.`);
-    reasons.push(`Picked for warmth level ${target} (about ${Math.round(temp)}°C)${occ ? ' and ' + occ : ''}, favouring things you have not worn in the last 3 days.`);
+    reasons.push(`Picked for about ${Math.round(temp)}°C (${target <= 1.5 ? 'very light clothes' : target <= 2.5 ? 'light clothes' : target <= 3.5 ? 'a light layer' : target <= 4.5 ? 'warm layers' : 'very warm layers'})${occ ? ' and ' + occ : ''}, favouring things you have not worn in the last 3 days.`);
     todayPick = pick;
     const slots = Object.entries(pick).filter(([, v]) => v);
     $('suggest').innerHTML = slots.length ? slots.map(([s, it]) => `<div class="slot fade-in"><img src="${img(it)}" alt=""><b>${esc(it.name)}</b><small>${it.wears.length ? 'last worn ' + daysSince(it.wears[it.wears.length - 1]) + 'd ago' : 'never worn'}</small></div>`).join('') : `<div class="empty" style="width:100%"><span class="big">&#128087;</span>Add a few tops, bottoms and shoes to get daily picks.${items.length ? '' : '<br>' + sampleBtn}</div>`;

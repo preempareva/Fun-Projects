@@ -11,7 +11,7 @@
 </head>
 <body>
 <header class="app-header">
-  <h1>Tripper preview</h1><span class="muted">phone app on the left, the bike's navigation pod mirrors it on the right</span>
+  <h1>Tripper</h1><span class="muted">ride navigation: plan on the phone, follow on the handlebar screen</span>
 </header>
 
 <main class="stage">
@@ -24,11 +24,11 @@
           <div class="field"><span class="dot to"></span><input id="to" placeholder="Where to?" list="places" autocomplete="off"><button id="btn-swap" class="icon ghost" title="Swap start and destination" aria-label="Swap">&#8645;</button></div>
           <datalist id="places"></datalist>
         </div>
-        <div class="row tools small"><button id="btn-route" class="primary">Route</button><button id="btn-routing" type="button" class="ghost" title="Routing engine and vehicle">&#9881; Routing</button>
+        <div class="row tools small"><button id="btn-route" class="primary">Route</button><button id="btn-routing" type="button" class="ghost" title="Car or motorcycle, and which route service to use">&#9881; Route options</button>
           <span class="spacer"></span>
-          <label class="toggle" title="Spoken turn prompts"><input type="checkbox" id="voice" checked> Voice</label>
-          <label class="toggle"><input type="checkbox" id="sim" checked> Simulate</label>
-          <select id="simspeed" aria-label="Simulated speed"><option value="30">30</option><option value="50" selected>50</option><option value="70">70</option></select></div>
+          <label class="toggle" title="Speak each turn out loud"><input type="checkbox" id="voice" checked> Voice</label>
+          <label class="toggle" title="Pretend to ride the route, so you can try it at your desk"><input type="checkbox" id="sim" checked> Practice ride at</label>
+          <select id="simspeed" aria-label="Practice ride speed"><option value="30">30 km/h</option><option value="50" selected>50 km/h</option><option value="70">70 km/h</option></select></div>
       </div>
       <div class="map-wrap"><div id="map" class="map"></div>
         <div class="map-btns"><button id="btn-night" class="icon" title="Night map" aria-label="Night map">&#9790;</button><button id="btn-fit" class="icon" title="Show whole route" aria-label="Show whole route">&#10530;</button></div>
@@ -67,12 +67,9 @@
     <div class="row pod-controls">
       <button data-screen-btn="cruise" class="primary">Cruise</button>
       <button data-screen-btn="nav">Navigation</button>
-      <label class="row" style="margin:0"><input type="checkbox" id="auto-screen" checked> auto-switch on ride</label>
+      <label class="row" style="margin:0"><input type="checkbox" id="auto-screen" checked> Switch by itself when riding</label>
     </div>
-    <div class="card pod-note small">
-      <b>Talking to the real pod.</b> The pod listens over Bluetooth LE. The <span class="kbd">ble/</span> folder has the tools to capture and decode
-      the official app's traffic, list the pod's services, log its notifications and replay packets, so this preview can drive real hardware. See the README.
-    </div>
+    <p class="muted small pod-note-plain">This round screen shows what the navigation pod on your handlebar would show. It switches to Navigation when a ride starts.</p>
   </section>
 </main>
 

@@ -20,6 +20,9 @@ body { overflow-x: clip; }
 .brand { padding: 0 .5rem .6rem; }
 .new-idea { background: #fff; color: var(--wine); border: 0; font-weight: 700; border-radius: 99px; margin: .2rem .2rem .6rem; }
 .side .grp { font-size: .7rem; letter-spacing: .02em; color: #c99aaa; margin: .8rem .6rem .25rem; }
+.side .grp-btn { display: flex; width: calc(100% - .4rem); justify-content: space-between; margin: .5rem .2rem .15rem; padding: .35rem .45rem; background: none; border: 0; border-radius: 8px; color: #e9c4d0; font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; box-shadow: none; }
+.side .grp-btn:hover { background: rgba(255,255,255,.08); }
+.side .grp-btn span { font-size: 1rem; line-height: 1; opacity: .8; }
 .side a.nav { display: flex; align-items: center; gap: .55rem; padding: .42rem .65rem; border-radius: 10px; color: #f3dfe6; text-decoration: none; font-size: .9rem; }
 .side a.nav:hover { background: rgba(255,255,255,.08); }
 .side a.nav.on { background: #fff; color: var(--wine); font-weight: 600; }

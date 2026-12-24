@@ -4,6 +4,11 @@
   const DAY = 86400000;
   const $ = id => document.getElementById(id);
   const { toast, download, esc } = window.FP;
+  window.FP.help({ key: 'puff-tracker', title: 'How Puff Tracker works', steps: [
+    'Tell it how many puffs your vape has and, if you like, a daily budget.',
+    'Tap the big circle (or press Space) every time you take a puff. "Resisted a craving" counts the ones you skipped.',
+    'The numbers below show your pace, money spent and streaks. Settings has the taper plan that lowers your budget step by step.'],
+    note: 'Everything stays on this device and works offline.' });
   const ST = window.PuffStats;
 
   /* ---------- state ---------- */
@@ -162,7 +167,10 @@
     renderChart(); renderHeat(); renderHistory(); renderMoney(); renderTrend(); renderTriggers(); renderBadges(); tickSince();
   }
 
-  const fmtMoney = v => v == null ? '-' : v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(v >= 10 ? 1 : 2);
+  // a currency sign from the browser's region, so "22.5" reads as money; no sign when the region is unknown
+  const CUR = (() => { const r = ((Intl.DateTimeFormat().resolvedOptions().locale || navigator.language || '').split('-')[1] || '').toUpperCase();
+    return { IN: '₹', US: '$', CA: '$', AU: '$', NZ: '$', SG: '$', GB: '£', JP: '¥', CN: '¥', DE: '€', FR: '€', ES: '€', IT: '€', NL: '€', IE: '€', PT: '€', BE: '€', AT: '€', FI: '€' }[r] || ''; })();
+  const fmtMoney = v => v == null ? '-' : CUR + (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(v >= 10 ? 1 : 2));
   function renderMoney() {
     const m = ST.money(S);
     $('money').hidden = !m; if (!m) return;

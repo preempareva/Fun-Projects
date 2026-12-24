@@ -45,8 +45,8 @@ function vHome(){
   const arcs=habits.map(([k,l,on,col],i)=>{const st=360/habits.length,a0=-90+i*st+5,a1=a0+st-10;
     return `<path d="M ${pt(a0)} A ${R} ${R} 0 0 1 ${pt(a1)}" class="arc ${on?'on':''}" style="--c:${col}" onclick="habitTap('${k}')"><title>${l}</title></path>`}).join('');
   const goalPct=Math.max(2,Math.min(100,Math.round((1-goalLeft/daysBetween('2026-12-01',ME.goalDate))*100)));
-  const stats=[[Math.max(0,Math.ceil(goalLeft/7)),'weeks to goal',''],[last&&last.kg?last.kg:'–','kg',first&&last&&first!==last&&first.kg&&last.kg?((last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)+' since '+short(first.date)):'weight'],
-    [last&&last.waist?last.waist:'–','cm waist',''],[absWk+'/3','abs this week',absWk>=3?'on track':''],[kmWk.toFixed(1),'km run',''],[fmtMin(studyWk),'studied','']];
+  const stats=[[Math.max(0,Math.ceil(goalLeft/7)),'weeks to goal',''],[last&&last.kg?last.kg:'Log','kg',first&&last&&first!==last&&first.kg&&last.kg?((last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)+' since '+short(first.date)):(last&&last.kg?'weight':'not logged yet')],
+    [last&&last.waist?last.waist:'Log','cm waist',last&&last.waist?'':'not logged yet'],[absWk+'/3','abs this week',absWk>=3?'on track':''],[kmWk.toFixed(1),'km run',''],[fmtMin(studyWk),'studied','']];
 
   return `
   <section class="hero">

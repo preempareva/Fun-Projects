@@ -31,11 +31,11 @@
     if (c.engine === 'valhalla') {
       const pub = c.valhallaUrl.replace(/\/$/, '') === PUBLIC.valhalla;
       return `Valhalla ${c.vehicle === 'motorcycle' ? 'motorcycle' : 'car'} profile${c.avoidMotorways ? ', avoiding motorways where possible' : ''}` +
-        (pub ? ' (FOSSGIS public server: fair use only, no guarantees)' : ' (your server)');
+        (pub ? ' (free public service, fair use only, can be slow)' : ' (your server)');
     }
-    if (c.engine === 'graphhopper') return `GraphHopper ${c.ghProfile} profile` + (/graphhopper\.com/.test(c.ghUrl) ? ' (GraphHopper API, needs your key)' : ' (your server)');
+    if (c.engine === 'graphhopper') return `GraphHopper ${c.ghProfile} routes` + (/graphhopper\.com/.test(c.ghUrl) ? ' (needs your GraphHopper key)' : ' (your server)');
     const pub = c.osrmUrl.replace(/\/$/, '') === PUBLIC.osrm;
-    return pub ? 'OSRM demo server: car profile only, fair use only, may be slow or down. Fine for testing, not for real rides.' : 'OSRM (your server)';
+    return pub ? 'Car routes from a free test service, not meant for real rides. For motorcycle routes, pick Valhalla in Route options.' : 'OSRM routes (your server)';
   }
 
   /** Decodes a Google-style encoded polyline. Valhalla uses precision 6, GraphHopper and OSRM 5. */

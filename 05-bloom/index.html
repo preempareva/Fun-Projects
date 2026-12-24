@@ -19,36 +19,39 @@
 
 <aside class="panel" id="panel">
   <h1>Bloom</h1>
-  <p class="muted small">A name is a seed. The same name and settings always grow the same flower.</p>
+  <p class="muted small">Type a name and a flower grows from it. Add a few to a bouquet, then send it as a gift link.</p>
+  <h3 class="step"><b>1</b> Grow a flower</h3>
   <label>Name</label>
   <div class="row name-row"><input id="name" value="Ria" maxlength="40"><button id="btn-dice" class="icon" title="Random name" aria-label="Random name">&#127922;</button></div>
-  <label>Form</label><select id="form"></select>
+  <label>Flower type</label><select id="form"></select>
   <div class="form-info" id="form-info"></div>
-  <label>Grow <b id="v-grow"></b></label><input type="range" id="grow" min="1" max="10" step="0.5" value="5">
-  <label>Fuzz <b id="v-fuzz"></b></label><input type="range" id="fuzz" min="0" max="10" step="0.5" value="2">
-  <label>Spin <b id="v-spin"></b></label><input type="range" id="spin" min="0" max="10" step="0.5" value="3">
+  <details class="fold"><summary>Shape it <span class="muted">size, wildness, twist</span></summary>
+  <label>Size <b id="v-grow"></b></label><input type="range" id="grow" min="1" max="10" step="0.5" value="5">
+  <label>Wildness <b id="v-fuzz"></b></label><input type="range" id="fuzz" min="0" max="10" step="0.5" value="2">
+  <label>Petal twist <b id="v-spin"></b></label><input type="range" id="spin" min="0" max="10" step="0.5" value="3">
+  </details>
   <div class="row" style="margin-top:.8rem">
-    <button id="btn-regrow">Regrow</button>
-    <button id="btn-save">Save</button>
     <button id="btn-add" class="primary">Add to bouquet</button>
+    <button id="btn-regrow" title="Grow it again from the start">Regrow</button>
+    <button id="btn-save" title="Keep this flower in Saved flowers">Save</button>
   </div>
 
-  <h3>Bouquet <small class="muted" id="bq-count"></small></h3>
+  <h3 class="step"><b>2</b> Your bouquet <small class="muted" id="bq-count"></small></h3>
   <div id="bouquet" class="chips"></div>
-  <div class="row"><label class="row" style="margin:0"><input type="checkbox" id="show-bq"> Show bouquet</label></div>
+  <div class="row"><label class="row" style="margin:0"><input type="checkbox" id="show-bq"> Show the whole bouquet</label></div>
 
   <h3>Saved flowers</h3>
   <div id="saved" class="chips"></div>
 
-  <h3>Make it a gift</h3>
+  <h3 class="step"><b>3</b> Send it as a gift</h3>
   <label>Who is this bouquet for?</label><input id="g-to" placeholder="Maa">
   <label>Message</label><textarea id="g-msg" rows="2" placeholder="Happy birthday. These never wilt."></textarea>
   <label>From</label><input id="g-from" placeholder="Preem">
   <div class="row" style="margin-top:.6rem"><button class="primary" id="btn-gift">Copy gift link</button><button id="btn-preview">Preview</button></div>
-  <small class="muted">The whole bouquet lives in the link. No server, no account.</small>
+  <small class="muted">The person opens the link and the bouquet blooms. No sign-up needed.</small>
 
-  <h3>Export</h3>
-  <div class="row"><button id="btn-png">PNG</button><button id="btn-video">6s video</button></div>
+  <h3>Save as a file</h3>
+  <div class="row"><button id="btn-png">Picture</button><button id="btn-video">6-second video</button></div>
 </aside>
 
 <div class="hint muted">Drag to rotate. Scroll to zoom.</div>

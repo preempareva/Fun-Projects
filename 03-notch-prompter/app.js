@@ -6,6 +6,11 @@
   const { toast, esc } = window.FP;
   const KEY = 'notch-prompter.v2', SKEY = 'notch-prompter.scripts';
   AI.mountSettings();
+  FP.help({ key: 'notch-prompter', title: 'How NotchPrompter works', steps: [
+    'Paste or write your script on the left. A line starting with # becomes a section you can jump to.',
+    'Press Start (or Space). The text scrolls in the box at the top of the screen, right under your webcam, so you keep eye contact.',
+    'Too fast or slow? Drag Speed, or press the up and down arrow keys while it runs.'],
+    note: 'Meeting helper (below) listens for questions on a call and shows a short answer from your notes. It needs AI.' });
 
   const DEFAULT_SCRIPT = `# Intro
 Hi everyone, thanks for joining.
