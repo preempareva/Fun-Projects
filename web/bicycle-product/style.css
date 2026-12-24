@@ -22,6 +22,7 @@
   
   .desktop .ion-bicycle-outline {
     position: absolute;
+    z-index: 2;
     width: 56px;
     height: 56px;
     top: 40px;
@@ -72,7 +73,7 @@
     position: absolute;
     top: 53px;
     left: 33px;
-    font-family: "Inter-Black", Helvetica;
+    font-family: "Inter", Helvetica;
     font-weight: 900;
     color: #ffffff;
     font-size: 38.3px;
@@ -84,7 +85,7 @@
     position: absolute;
     top: 243px;
     left: 94px;
-    font-family: "Inter-BlackItalic", Helvetica;
+    font-family: "Inter", Helvetica;
     font-weight: 900;
     font-style: italic;
     color: #ffffff;
@@ -106,7 +107,7 @@
     width: 314px;
     top: 50px;
     left: 745px;
-    font-family: "jsMath-cmbx10-Regular", Helvetica;
+    font-family: "Georgia", serif, Helvetica;
     font-weight: 400;
     color: #000000;
     font-size: 32px;
@@ -116,7 +117,7 @@
   }
   
   .desktop .text-wrapper {
-    font-family: "jsMath-cmbx10-Regular", Helvetica;
+    font-family: "Georgia", serif, Helvetica;
     font-weight: 400;
     color: #000000;
     font-size: 32px;
@@ -124,7 +125,7 @@
   }
   
   .desktop .span {
-    font-family: "Inconsolata-Black", Helvetica;
+    font-family: "Inconsolata", Helvetica;
     font-weight: 900;
     font-size: 40px;
     letter-spacing: 6px;
@@ -135,7 +136,7 @@
     width: 267px;
     top: 51px;
     left: 408px;
-    font-family: "jsMath-cmbx10-Regular", Helvetica;
+    font-family: "Georgia", serif, Helvetica;
     font-weight: 400;
     color: #000000;
     font-size: 32px;
@@ -149,7 +150,7 @@
     width: 332px;
     top: 49px;
     left: 1029px;
-    font-family: "jsMath-cmbx10-Regular", Helvetica;
+    font-family: "Georgia", serif, Helvetica;
     font-weight: 400;
     color: #000000;
     font-size: 32px;
@@ -164,7 +165,7 @@
     height: 144px;
     top: 532px;
     left: 94px;
-    font-family: "Junge-Regular", Helvetica;
+    font-family: "Junge", Helvetica;
     font-weight: 400;
     color: #ffffff;
     font-size: 20px;
@@ -176,7 +177,7 @@
   }
   
   .desktop .text-wrapper-3 {
-    font-family: "Inconsolata-Medium", Helvetica;
+    font-family: "Inconsolata", Helvetica;
     font-weight: 500;
     font-size: 40px;
     letter-spacing: 6px;
@@ -187,7 +188,7 @@
     height: 38px;
     top: 718px;
     left: 97px;
-    font-family: "Jura-Regular", Helvetica;
+    font-family: "Jura", Helvetica;
     font-weight: 400;
     color: #ffffff;
     font-size: 32px;
@@ -201,7 +202,7 @@
     height: 28px;
     top: 159px;
     left: 1195px;
-    font-family: "Jura-Regular", Helvetica;
+    font-family: "Jura", Helvetica;
     font-weight: 400;
     color: #000000;
     font-size: 24px;
@@ -215,7 +216,7 @@
     height: 28px;
     top: 469px;
     left: 1195px;
-    font-family: "Jura-Regular", Helvetica;
+    font-family: "Jura", Helvetica;
     font-weight: 400;
     color: #000000;
     font-size: 24px;
@@ -229,7 +230,7 @@
     height: 28px;
     top: 314px;
     left: 1184px;
-    font-family: "Jura-Regular", Helvetica;
+    font-family: "Jura", Helvetica;
     font-weight: 400;
     color: #000000;
     font-size: 24px;
@@ -243,7 +244,7 @@
     height: 51px;
     top: 211px;
     left: 1202px;
-    font-family: "Khula-SemiBold", Helvetica;
+    font-family: "Khula", Helvetica;
     font-weight: 600;
     color: #0833ccef;
     font-size: 32px;
@@ -256,7 +257,7 @@
     height: 51px;
     top: 506px;
     left: 1209px;
-    font-family: "Khula-SemiBold", Helvetica;
+    font-family: "Khula", Helvetica;
     font-weight: 600;
     color: #0833ccf5;
     font-size: 32px;
@@ -269,7 +270,7 @@
     height: 51px;
     top: 356px;
     left: 1202px;
-    font-family: "Khula-SemiBold", Helvetica;
+    font-family: "Khula", Helvetica;
     font-weight: 600;
     color: #0833ccf2;
     font-size: 32px;

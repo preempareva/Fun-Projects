@@ -11,7 +11,7 @@ body {
     width: 100%;
     z-index: -1;
     background-image:
-      url(https://shots.codepen.io/leen624/pen/mdLjbbz-512.jpg?version=1664907060);
+      linear-gradient(135deg, #1b1b32 0%, #3b3b4f 60%, #0a0a23 100%);
     background-size: cover;
     background-repeat: no-repeat;
     background-position: center;

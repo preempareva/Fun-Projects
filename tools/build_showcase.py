@@ -3,6 +3,8 @@
 Run from anywhere:  uv run --with pillow python Fun-Projects/tools/build_showcase.py
 Sources (siblings of this repo):  ../Repos/Analyst, ../Repos/Cloud-Based-Bus-Pass-System, ../Repos/Experiments,
 ../Work/BI projects/Call center.  The output is committed, so Vercel needs no build step.
+The web copies get fixes after copying (missing images, styles and dead links: see WEB_FILES and WEB_EDITS).
+To re-apply only those fixes to the committed web/ without the sibling repos:  python tools/build_showcase.py --patch-only
 """
 import html
 import re
@@ -254,7 +256,7 @@ WEB = [  # (slug, source folder, entry file)
     ("bicycle-product", EXPERIMENTS / "figmaproduct", "index.html"),
     ("calculator", EXPERIMENTS / "Calculator", "index.html"),
     ("signin-form", EXPERIMENTS / "SigninSignup Form", "index.html"),
-    ("old-portfolio", EXPERIMENTS / "portfolio", "index.html"),
+    # Experiments/portfolio is left out: its index.html, styles.css and script.js are empty files.
 ]
 FCC = EXPERIMENTS / "Front end freeCodeCampwebDesign"
 SKIP = shutil.ignore_patterns(".git", "*.scss", "scss", "*.php", "*.sql", "Dockerfile", "docker-compose*", "*.md", "*.txt", "demo-files", "demo.html",
@@ -288,6 +290,80 @@ BUSPASS_NOTE = """<div id="bp-note" style="position:fixed;left:12px;right:12px;b
 """
 
 
+def badge(text: str, bg: str, fg: str = "#fff") -> str:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">'
+            f'<rect width="160" height="160" rx="28" fill="{bg}"/><text x="80" y="95" text-anchor="middle" '
+            f'font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="{40 if len(text) <= 4 else 30}" font-weight="800" fill="{fg}">{text}</text></svg>')
+
+
+# Files the original builds point at but never had (or loaded from links that have since died). Each fix is
+# applied after the copy, so re-running the build keeps them.
+WEB_FILES = {
+    "infinite-scroll/images/html.svg": badge("HTML", "#e34f26"),
+    "infinite-scroll/images/css.svg": badge("CSS", "#1572b6"),
+    "infinite-scroll/images/angular.svg": badge("NG", "#dd0031"),
+    "infinite-scroll/images/figma.svg": badge("Figma", "#1e1e1e"),
+    "airpods-landing/headphones.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"><path d="M10 40v-8a22 22 0 0 1 44 0v8"/><rect x="8" y="38" width="12" height="18" rx="5" fill="#111"/><rect x="44" y="38" width="12" height="18" rx="5" fill="#111"/></svg>',
+    "e-learning/logo.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#f59e0b"/><path d="M12 28l20-10 20 10-20 10z" fill="#1f2937"/><path d="M20 32v9c0 3 5 6 12 6s12-3 12-6v-9l-12 6z" fill="#1f2937"/><path d="M50 29v12" stroke="#1f2937" stroke-width="3"/></svg>',
+    "bicycle-product/img/ion-bicycle-outline.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64" fill="none" stroke="#fff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"><circle cx="388" cy="320" r="76"/><circle cx="124" cy="320" r="76"/><path d="M256 360v-88l-64-56 96-64 48 72h52M124 320l68-104h96l100 104M320 112a24 24 0 1 0 0-1"/></svg>',
+    "bicycle-product/img/radix-icons-dropdown-menu.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 15" width="32" height="32" fill="#fff"><rect x="1.5" y="3" width="12" height="1.2" rx=".6"/><rect x="1.5" y="6.9" width="12" height="1.2" rx=".6"/><rect x="1.5" y="10.8" width="12" height="1.2" rx=".6"/></svg>',
+    "bicycle-product/globals.css": ('@import url("https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,900;1,900&family=Inconsolata:wght@500;900'
+                                    '&family=Junge&family=Jura&family=Khula:wght@600&display=swap");\n'
+                                    '* { box-sizing: border-box; -webkit-font-smoothing: antialiased; }\n'
+                                    'html, body { margin: 0; height: 100%; }\nbutton:focus-visible { outline: 2px solid #4a90e2; }\n'
+                                    'a { text-decoration: none; }\n'),
+    "signin-form/img/log.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300"><rect x="70" y="40" width="260" height="190" rx="18" fill="#fff" opacity=".95"/><rect x="95" y="70" width="210" height="26" rx="13" fill="#4481eb" opacity=".25"/><rect x="95" y="110" width="210" height="26" rx="13" fill="#4481eb" opacity=".25"/><rect x="140" y="160" width="120" height="34" rx="17" fill="#4481eb"/><circle cx="110" cy="83" r="6" fill="#4481eb"/><circle cx="110" cy="123" r="6" fill="#4481eb"/><path d="M60 260h280" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/></svg>',
+}
+WEB_EDITS = {  # file -> [(old, new)]; old must be present
+    "infinite-scroll/index.html": [("./images/html.png", "./images/html.svg"), ("./images/css.png", "./images/css.svg"),
+                                   ("./images/angular.png", "./images/angular.svg"), ("./images/figma.png", "./images/figma.svg")],
+    "airpods-landing/index.html": [("<title></title>", "<title>AirPods landing page</title>"),
+                                   (re.compile(r'src="https://media\.licdn\.com/[^"]*"'), 'src="headphones.svg"')],
+    "e-learning/index.html": [(re.compile(r'src="https://encrypted-tbn0\.gstatic\.com/[^"]*"'), 'src="logo.svg"'),
+                              ('href="+91 123456789"', 'href="tel:+91123456789"')],
+    "bicycle-product/index.html": [("<head>", "<head>\n    <title>Bicycle product page</title>")],
+    "bicycle-product/style.css": [(re.compile(r'"(Inter|Inconsolata|Junge|Jura|Khula)-[A-Za-z]+"'), r'"\1"'),
+                                  (re.compile(r'"jsMath-cmbx10-Regular"'), '"Georgia", serif'),
+                                  # the blue panel comes later in the page and hid the logo's bicycle
+                                  ("  .desktop .ion-bicycle-outline {\n    position: absolute;",
+                                   "  .desktop .ion-bicycle-outline {\n    position: absolute;\n    z-index: 2;")],
+    "signin-form/index.html": [(re.compile(r'<script\s+src="https://kit\.fontawesome\.com/[^"]*"\s+crossorigin="anonymous"\s*></script>'),
+                                '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />'),
+                               ('href="styles.css"', 'href="styles1.css"')],
+    "synergy/index.html": [('<script src="script.js"></script>', ""), (re.compile(r'\s*<img src="">'), "")],
+    # freeCodeCamp folders are named by their slug once copied
+    "freecodecamp/cert-survey-form/index.html": [("<head>", "<head>\n    <title>Survey form</title>")],
+    "freecodecamp/cert-survey-form/styles.css": [(re.compile(r'url\(https://shots\.codepen\.io/[^)]*\)'),
+                                                  "linear-gradient(135deg, #1b1b32 0%, #3b3b4f 60%, #0a0a23 100%)")],
+    "freecodecamp/porduct-landing-page-freecodecamp/index.html": [("<head>", "<head>\n    <title>Product landing page</title>")],
+    "freecodecamp/portfolio/index.html": [("<head>", "<head>\n    <title>Portfolio</title>"),
+                                          ('href="prempareva12@gmail.com"', 'href="mailto:prempareva12@gmail.com"'),
+                                          ('href="+91    8788798100"', 'href="tel:+918788798100"')],
+}
+
+
+def patch_web(out: Path) -> None:
+    for rel, text in WEB_FILES.items():
+        f = out / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8", newline="\n")
+    for rel, edits in WEB_EDITS.items():
+        f = out / rel
+        t = f.read_text(encoding="utf-8")
+        for old, new in edits:
+            if new and new in t and (isinstance(old, re.Pattern) or old in new):
+                continue  # already applied (keeps --patch-only safe to run twice)
+            if isinstance(old, re.Pattern):
+                t2 = old.sub(new, t)
+            else:
+                t2 = t.replace(old, new)
+            if t2 == t and not (new == "" or "\\" in new or new in t):  # silent when it was applied before
+                print(f"  patch did nothing in {rel}: {old if isinstance(old, str) else old.pattern}", file=sys.stderr)
+            t = t2
+        f.write_text(t, encoding="utf-8", newline="\n")
+    print("web: patched", len(WEB_FILES), "files and", len(WEB_EDITS), "pages")
+
+
 def build_web() -> None:
     out = fresh(ROOT / "web")
     for slug, src, _entry in WEB:
@@ -314,9 +390,13 @@ def build_web() -> None:
         t = re.sub(r"</body>", BUSPASS_NOTE + "</body>", t, count=1, flags=re.I) if re.search(r"</body>", t, re.I) else t + BUSPASS_NOTE
         f.write_text(t, encoding="utf-8")
     print("web: bus-pass")
+    patch_web(out)
     shrink_photos(out)
 
 
 if __name__ == "__main__":
-    build_bi()
-    build_web()
+    if "--patch-only" in sys.argv:  # re-apply the web fixes to the committed copies, no sibling repos needed
+        patch_web(ROOT / "web")
+    else:
+        build_bi()
+        build_web()
