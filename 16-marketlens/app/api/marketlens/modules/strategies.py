@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 
 from ..context import Ctx
+from ..core import analysis as A
 from ..core import backtest as B
 from ..core import rules as R
 from ..core.costs import DEFAULT_COSTS
@@ -47,6 +48,7 @@ def view(ctx: Ctx, st: Strategy, full: bool = True) -> dict:
            "next": LIFECYCLE.get(st.status, []), "updated_at": st.updated_at.isoformat() if st.updated_at else None}
     if v.results:
         out["headline"] = {k: v.results["metrics"].get(k) for k in ("total_return", "cagr", "max_drawdown", "trades")}
+        out["verdict"] = A.backtest_verdict(v.results["metrics"], (v.results.get("hold") or {}).get("metrics"), st.symbol)
     if full:
         out["results"] = v.results
         out["versions"] = [{"version": x.version, "rules": x.rules, "plain": rule_text(x.rules), "created_at": x.created_at.isoformat(),

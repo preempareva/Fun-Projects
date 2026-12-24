@@ -33,10 +33,10 @@
 <div class="shell">
   <nav class="side" id="nav" aria-label="Sections">
     <span class="nav-group">Invest</span>
-    <button data-v="today">Today <b data-count="today"></b></button>
-    <button data-v="watchlist">Watchlist &amp; alerts</button>
-    <button data-v="research">Research</button>
-    <button data-v="portfolio">Portfolio <b data-count="portfolio"></b></button>
+    <button data-v="today" data-primary>Today <b data-count="today"></b></button>
+    <button data-v="watchlist" data-primary><span class="lbl-full">Watchlist &amp; alerts</span><span class="lbl-short">Watchlist</span></button>
+    <button data-v="research" data-primary>Research</button>
+    <button data-v="portfolio" data-primary>Portfolio <b data-count="portfolio"></b></button>
     <button data-v="screener">Screener</button>
     <span class="nav-group">Practise</span>
     <button data-v="plan">Plan a trade</button>
@@ -46,6 +46,7 @@
     <span class="nav-group">More</span>
     <button data-v="ask">Ask</button>
     <button data-v="settings">Settings &amp; data</button>
+    <button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="nav"><span id="nav-more-label">More</span> <b id="nav-more-count"></b></button>
   </nav>
 
   <main class="main">

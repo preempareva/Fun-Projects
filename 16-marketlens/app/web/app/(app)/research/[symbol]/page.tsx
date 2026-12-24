@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { api, day, inr, num, Quote, Signal, Thesis } from "@/lib/api";
+import { api, day, inr, num, Quote, Read, Signal, Thesis } from "@/lib/api";
 import { RefreshPrices } from "@/lib/refresh";
 import { useAction, useLoad, useMe } from "@/lib/shell";
-import { Change, DataLine, Empty, Help, LineChart, SignalCard, Term } from "@/lib/ui";
+import { Change, DataLine, Empty, Help, LineChart, PlainRead, SignalCard, Term } from "@/lib/ui";
 
 type Research = Quote & {
+  read?: Read[];
   chart: { d: string; c: number; sma50: number | null; sma200: number | null }[];
   fundamentals: { unit: string; source: string; quarters: { period: string; period_end: string; revenue: number; net_profit: number; op_margin_pct: number; eps: number }[]; debt_to_equity: number; roe_pct: number } | null;
   facts: { period: string; source: string; revenue_growth_yoy: number | null; profit_growth_yoy: number | null; op_margin_pct: number; pe: number | null; ttm_eps: number | null; roe_pct: number; debt_to_equity: number } | null;
@@ -62,6 +63,7 @@ export default function ResearchPage() {
         <p className="small muted">52-week range: {inr(r.low_52w)} to {inr(r.high_52w)}</p>
         <DataLine data={r.data} />
       </section>
+      <PlainRead lines={r.read ?? []} asOf={r.day} data={r.data} />
       <div className="grid two" style={{ marginTop: "1rem" }}>
         <section className="card">
           <h2>Key numbers {f ? <span className="muted small">({f.period}, {f.source})</span> : null}</h2>

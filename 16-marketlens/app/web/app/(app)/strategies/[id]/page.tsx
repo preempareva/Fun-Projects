@@ -2,16 +2,16 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, day, inr, Metrics, num, pct, StrategyView } from "@/lib/api";
+import { api, day, inr, Metrics, num, pct, StrategyView, tone } from "@/lib/api";
 import { useAction, useLoad } from "@/lib/shell";
-import { DataLine, Empty, LineChart, Term } from "@/lib/ui";
+import { DataLine, Empty, Gain, LineChart, Term } from "@/lib/ui";
 
 const STAGES = ["Draft", "Tested", "Paper", "Paused"];
 
 function MetricGrid({ m }: { m: Metrics }) {
   return (
     <div className="metrics">
-      <div className="metric"><small>Total return</small><b className={m.total_return >= 0 ? "up" : "down"}>{pct(m.total_return)}</b></div>
+      <div className="metric"><small>Total return</small><b className={tone(m.total_return * 100, 1)}>{pct(m.total_return)}</b></div>
       <div className="metric"><small><Term tip="Yearly growth rate that turns the start value into the end value.">CAGR</Term> (per year)</small><b>{pct(m.cagr)}</b></div>
       <div className="metric"><small><Term tip="Largest fall from a previous high, in %.">Worst fall</Term></small><b className="down">{pct(m.max_drawdown)}</b></div>
       <div className="metric"><small><Term tip="Return per unit of day-to-day swings, yearly. Above 1 is good; daily, no risk-free rate.">Sharpe</Term></small><b>{num(m.sharpe, 2)}</b></div>
@@ -78,12 +78,13 @@ export default function StrategyPage() {
         <>
           <section className="card">
             <h2>Backtest {day(r.from)} to {day(r.to)} · {inr(r.capital, 0)} start</h2>
+            {s.verdict ? <p className="verdict">{s.verdict}</p> : null}
             <MetricGrid m={r.metrics} />
             <LineChart dates={r.equity.map((p) => p.d)} format={(v) => inr(v, 0)} series={[
               { name: "Strategy", color: "var(--s1)", values: r.equity.map((p) => p.v) },
               { name: "Buy and hold", color: "var(--s2)", values: r.hold.equity.map((p) => p.v) },
             ]} />
-            <p className="small">Buy and hold over the same days: <b className={r.hold.metrics.total_return >= 0 ? "up" : "down"}>{pct(r.hold.metrics.total_return)}</b>, worst fall {pct(r.hold.metrics.max_drawdown)}.</p>
+            <p className="small">Buy and hold over the same days: <b className={tone(r.hold.metrics.total_return * 100, 1)}>{pct(r.hold.metrics.total_return)}</b>, worst fall {pct(r.hold.metrics.max_drawdown)}.</p>
             {r.pending_at_end ? <p className="small warn">A {r.pending_at_end.side} signal fired on the last day ({day(r.pending_at_end.date)}); it could only fill tomorrow, so it is not counted.</p> : null}
             <p className="small muted">{r.timing}</p>
             <DataLine data={r.data} />
@@ -114,9 +115,9 @@ export default function StrategyPage() {
             </section>
           </div>
           <section className="card" style={{ marginTop: "1rem" }}>
-            <details><summary>Trades ({r.trade_count}{r.trade_count > r.trades.length ? `, last ${r.trades.length} shown` : ""})</summary>
+            <details open><summary>Trades ({r.trade_count}{r.trade_count > r.trades.length ? `, last ${r.trades.length} shown` : ""})</summary>
               <div className="table-wrap"><table className="tbl"><thead><tr><th>Signal</th><th>Bought (next open)</th><th className="num">Price ₹</th><th>Sold</th><th className="num">Price ₹</th><th className="num">Shares</th><th className="num">Result</th><th>Why sold</th></tr></thead>
-                <tbody>{r.trades.map((t, i) => <tr key={i}><td>{day(t.signal_date)}</td><td>{day(t.entry_date)}</td><td className="num">{num(t.entry_price, 2)}</td><td>{day(t.exit_date)}</td><td className="num">{num(t.exit_price, 2)}</td><td className="num">{num(t.qty)}</td><td className={"num " + (t.pnl >= 0 ? "up" : "down")}>{inr(t.pnl, 0)}</td><td className="small">{t.reason}</td></tr>)}</tbody></table></div>
+                <tbody>{r.trades.map((t, i) => <tr key={i}><td>{day(t.signal_date)}</td><td>{day(t.entry_date)}</td><td className="num">{num(t.entry_price, 2)}</td><td>{day(t.exit_date)}</td><td className="num">{num(t.exit_price, 2)}</td><td className="num">{num(t.qty)}</td><td className="num"><Gain v={t.pnl} /></td><td className="small">{t.reason}</td></tr>)}</tbody></table></div>
             </details>
           </section>
         </>

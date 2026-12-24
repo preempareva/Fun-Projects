@@ -36,7 +36,8 @@ def create(ctx: Ctx, number: str, value: object, tender_id: int | None = None, t
     if not clean(number) or v <= 0:
         raise invalid("Enter the contract or PO number and its value")
     c = Contract(company_id=ctx.company_id, tender_id=t.id if t else None, number=clean(number, 80), title=clean(title, 200) or (t.title if t else ""),
-                 buyer=clean(buyer, 200) or (t.buyer if t else ""), value=v, base_value=v, starts_on=day(starts_on) or today(), ends_on=day(ends_on), differences=[])
+                 buyer=clean(buyer, 200) or (t.buyer if t else ""), value=v, base_value=v, starts_on=day(starts_on) or today(), ends_on=day(ends_on), differences=[],
+                 po_qty=dec(po_qty, "Order quantity") if po_qty not in (None, "") else None)
     if not c.title:
         raise invalid("Give the contract a title")
     if t:
@@ -136,6 +137,8 @@ def set_acceptance(ctx: Ctx, delivery_id: int, status: str, who: str = "", certi
     if status == "verbal" and not clean(who):
         raise invalid("Who said it was accepted, and when?")
     d.acceptance = status
+    # the MSME payment clock starts at acceptance; never before the goods arrived
+    d.accepted_on = max(today(), d.received_on) if status in ("certified", "verbal") and d.received_on else today() if status in ("certified", "verbal") else None
     d.acceptance_note = clean(note) + (("; " if note else "") + f"said by {clean(who)}" if who else "")
     if status == "certified":
         d.certificate, d.follow_up = clean(certificate, 120), ""

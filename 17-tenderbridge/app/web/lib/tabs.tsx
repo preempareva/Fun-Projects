@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, confClass, dayText, inr, Me, pct, Requirement, Task, TenderDetail, User, VaultDoc, when } from "./api";
+import { api, confClass, dayText, inr, Me, pct, PricingRisks, ReadyCheck, Requirement, Task, TenderDetail, User, VaultDoc, when } from "./api";
 import { Empty, Help, useAction } from "./shell";
 
 type P = { t: TenderDetail; set: (t: TenderDetail) => void; reload: () => void; can: (a: string) => boolean; me: Me; go: (tab: string) => void };
@@ -35,7 +35,10 @@ export function Overview({ t, set, can, go }: P) {
     a.run(async () => set(await api.post<TenderDetail>(`/tenders/${t.id}/outcome`, { ...o, l1_price: o.l1_price || null })));
   };
   const toCheck = t.requirements.filter((r) => r.status === "extracted" && r.mandatory).length;
+  const ld = t.pricing?.risks.ld;
   return (
+    <>
+    {t.ready_check ? <ReadyCard r={t.ready_check} go={go} /> : null}
     <div className="grid two">
       <div className="card">
         {t.stage === "Reviewing" && can("decision.make") ? (
@@ -83,13 +86,57 @@ export function Overview({ t, set, can, go }: P) {
       </div>
       <div className="card">
         <h2>At a glance</h2>
-        <ul className="timeline">
+        <dl className="kv">
           {t.requirements.filter((r) => ["emd", "turnover_min", "experience_min", "delivery_period", "payment_terms", "penalty_ld"].includes(r.key)).map((r) => (
-            <li key={r.id}><b>{r.label}:</b> {r.display} <Cite r={r} />{r.risk ? <div className="warn small">{r.risk}</div> : null}</li>
+            <div key={r.id}>
+              <dt>{r.label}</dt>
+              <dd>{r.display} <Cite r={r} />{r.risk ? <div className="warn small">{r.risk}</div> : null}
+                {r.key === "penalty_ld" && ld && ld.worst != null ? (
+                  <div className={"small" + (ld.margin_left != null && ld.margin_left < 0 ? " late" : "")}>
+                    Worst case {inr(ld.worst)}; that leaves {ld.margin_left != null && ld.margin_left < 0 ? `a loss of ${inr(-ld.margin_left)}` : `${inr(ld.margin_left)} of margin`}.
+                  </div>
+                ) : null}
+              </dd>
+            </div>
           ))}
-        </ul>
+        </dl>
         <p style={{ marginTop: ".8rem" }}><a className="btn" href={`/api/tenders/${t.id}/checklist.csv`}>Download checklist (CSV)</a> <button onClick={() => window.print()}>Print</button></p>
       </div>
+    </div>
+    </>
+  );
+}
+
+/** "Ready to submit?": each item green / amber / red with its next action, the count left and the days left. */
+function ReadyCard({ r, go }: { r: ReadyCheck; go: (tab: string) => void }) {
+  const k = r.tasks;
+  const mark = { ok: "✓", warn: "!", bad: "✕" } as const;
+  return (
+    <div className="card ready">
+      <div className="row spread">
+        <h2>Ready to submit?</h2>
+        <span className={"ready-sum rs-" + (r.left === 0 ? "ok" : r.items.some((i) => i.state === "bad") ? "bad" : "warn")}>{r.summary}</span>
+      </div>
+      <ul className="rc-list">
+        {r.items.map((i) => (
+          <li key={i.key} className={"rc rc-" + i.state}>
+            <i aria-hidden>{mark[i.state]}</i>
+            <div>
+              <b>{i.label}</b> <span className="muted small">{i.detail}</span>
+              {i.next ? <div className="small">Next: <button type="button" className="linkish" onClick={() => go(i.tab)}>{i.next}</button></div> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {k.total > 0 && (
+        <div className="small" style={{ marginTop: ".6rem" }}>
+          <div className="progress two" aria-hidden>
+            <span className="dn" style={{ width: `${(k.done / k.total) * 100}%` }} />
+            <span className="ap" style={{ width: `${(k.approved / k.total) * 100}%` }} />
+          </div>
+          <span className="muted">Tasks: <b>{k.done}</b> of {k.total} done (work finished) · <b>{k.approved}</b> approved by a second person{k.stuck ? ` · ${k.stuck} waiting for a document` : ""}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -197,8 +244,8 @@ export function Eligibility({ t }: P) {
   return (
     <>
       <div className={el.level === "bad" ? "flag-bad" : el.level === "warn" ? "flag-warn" : "note"}>
-        <b>{el.verdict}</b>. {el.hard} hard rule(s) failed, {el.gaps} evidence gap(s), {el.review} to review.
-        This is a check against your profile and documents, not legal advice.
+        <b>{el.verdict}</b>.{el.summary ? <> <span className="elig-sum">{el.summary}.</span></> : <> {el.hard} hard rule(s) failed, {el.gaps} evidence gap(s), {el.review} to review.</>}
+        {" "}This is a check against your profile and documents, not legal advice.
       </div>
       <div className="card table-wrap">
         <table className="tbl stack">
@@ -208,7 +255,8 @@ export function Eligibility({ t }: P) {
               <tr key={i.requirement_id}>
                 <td data-l="Rule">{i.label}</td>
                 <td data-l="Result"><span className={"pill " + RESULT[i.result][1]}>{RESULT[i.result][0]}</span>{i.hard ? <span className="late small"> hard rule</span> : null}</td>
-                <td data-l="Why">{i.why}</td>
+                <td data-l="Why">{i.why}
+                  {i.result === "expired" && i.document_id != null && el.blocks?.[String(i.document_id)]?.text ? <div className="small late">{el.blocks[String(i.document_id)].text}</div> : null}</td>
                 <td data-l="Source"><Cite r={i} /></td>
               </tr>
             ))}
@@ -274,14 +322,18 @@ export function Tasks({ t, reload, can }: P) {
   if (!t.tasks.length) return <Empty>Tasks appear once you decide to bid.</Empty>;
   const ks = [...t.tasks].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (a.due ?? "").localeCompare(b.due ?? ""));
   const done = t.tasks.filter((k) => ["Approved", "Submitted", "Complete"].includes(k.status)).length;
+  const finished = t.tasks.filter((k) => ["Review required", "Approved", "Submitted", "Complete"].includes(k.status)).length;
   return (
     <>
       <Help id="tasks" title="How tasks work">
         Each requirement that needs a document or a signature becomes a task. Attach the document from your vault (expired copies are refused),
         send it for review, and a second person approves it. A corrigendum reopens the tasks it affects.
       </Help>
-      <p>{done} of {t.tasks.length} approved</p>
-      <div className="bar" aria-hidden><i style={{ width: `${(done / t.tasks.length) * 100}%` }} /></div>
+      <p>{finished} of {t.tasks.length} done · {done} approved by a second person</p>
+      <div className="progress two" aria-hidden>
+        <span className="dn" style={{ width: `${(finished / t.tasks.length) * 100}%` }} />
+        <span className="ap" style={{ width: `${(done / t.tasks.length) * 100}%` }} />
+      </div>
       <div className="card table-wrap" style={{ marginTop: ".8rem" }}>
         <table className="tbl stack">
           <thead><tr><th>Task</th><th>Status</th><th>Owner</th><th>Due</th><th>Do</th></tr></thead>
@@ -307,13 +359,16 @@ export function Pricing({ t, set, can, me }: P) {
   const edit = can("pricing.edit");
   const needsOwner = p.needs === "owner";
   const mayApprove = can(needsOwner ? "pricing.approve_high" : "pricing.approve");
+  const rk = p.risks;
   return (
     <>
       <Help id="pricing" title="How the price is built">
         Cost = items + freight + other costs + the cost of the EMD (bank guarantee commission, or interest on money paid online). Price = cost plus margin; GST is added on top.
         Every cost line says where its number comes from. A verbal supplier price must be confirmed in writing before approval. Above {inr(me.company.owner_approval_above)} only the owner can approve.
       </Help>
-      {t.price_stale && <div className="flag-warn">{t.price_stale}</div>}
+      {rk.approval.stale ? (
+        <div className="flag-bad"><b>The approval covers an older amount.</b> {rk.approval.text} Get {inr(rk.approval.quote)} approved again before you submit.</div>
+      ) : t.price_stale ? <div className="flag-warn">{t.price_stale}</div> : null}
       <div className="grid kpis">
         <div className="card kpi"><b>{inr(s.cost)}</b><small>Total cost</small></div>
         <div className="card kpi"><b>{inr(s.price_ex)}</b><small>Price before GST</small></div>
@@ -366,9 +421,11 @@ export function Pricing({ t, set, can, me }: P) {
           {edit && <button disabled={a.busy}>Save settings</button>}
         </form>
       </details>
+      {p.lines.length > 0 && <RiskCard rk={rk} />}
       <div className="grid two" style={{ marginTop: "1rem" }}>
         <div className="card">
           <h2>What if?</h2>
+          {rk.sensitivity ? <p className="small">{rk.sensitivity}</p> : null}
           <table className="tbl"><tbody>
             {s.scenarios.map((x) => <tr key={x.label}><td>{x.label}</td><td className="num">{inr(x.quote)}</td><td className={"num" + (x.margin_pct <= 0 ? " late" : "")}>{x.margin_pct}%</td></tr>)}
           </tbody></table>
@@ -392,12 +449,47 @@ export function Pricing({ t, set, can, me }: P) {
             </>
           )}
           <ul className="timeline">
-            {p.approvals.map((x) => <li key={x.id}>{inr(x.quote)} · {x.formal ? "approved in the app" : `informal ${x.channel.replace("_", " ")} approval (unverified)`} by {x.by}{x.recorded_by ? `, recorded by ${x.recorded_by}` : ""} · {when(x.at)}</li>)}
+            {p.approvals.map((x) => <li key={x.id}>{inr(x.quote)} · {x.formal ? "approved in the app" : `informal ${x.channel.replace("_", " ")} approval (unverified)`} by {x.by}{x.recorded_by ? `, recorded by ${x.recorded_by}` : ""} · {when(x.at)}
+              {Math.abs(x.quote - s.quote) > 1 ? <span className="pill bad" style={{ marginLeft: ".4rem" }}>older amount</span> : null}</li>)}
           </ul>
         </div>
       </div>
       <p className="err" role="alert">{a.error}</p>
     </>
+  );
+}
+
+/** What could cost money beyond the cost sheet: the late-delivery penalty cap, the EMD and the performance guarantee. */
+function RiskCard({ rk }: { rk: PricingRisks }) {
+  const { ld, emd, pbg } = rk;
+  if (!ld && !pbg && !emd.amount && !emd.note) return null;
+  return (
+    <div className="card" style={{ marginTop: "1rem" }}>
+      <h2>Money at risk</h2>
+      <ul className="risks">
+        {ld && ld.worst != null && (
+          <li className={ld.margin_left != null && ld.margin_left < 0 ? "bad-row" : ""}>
+            <b>Late delivery, worst case: {inr(ld.worst)}</b> (penalty capped at {ld.cap_pct}% of the order).{" "}
+            {ld.margin_left != null && ld.margin_left < 0
+              ? <>That is more than your margin of {inr(ld.margin)}: you would lose {inr(-ld.margin_left)}.</>
+              : <>Your margin of {inr(ld.margin)} would fall to {inr(ld.margin_left)}.</>}
+            {ld.per_week ? <> Each week late costs about {inr(ld.per_week)}{ld.weeks_to_wipe != null ? `; ${ld.weeks_to_wipe} weeks late wipes out the margin` : ""}.</> : null}
+          </li>
+        )}
+        {(emd.amount > 0 || emd.note) && (
+          <li>
+            <b>EMD: {emd.mode === "exempt" ? "exempt" : `${inr(emd.amount)} by ${emd.mode === "bg" ? "bank guarantee" : "online payment"}, costing ${inr(emd.cost)}`}</b>
+            {emd.note ? <div className={"small" + (emd.mismatch ? " late" : "")}>{emd.note}</div> : null}
+          </li>
+        )}
+        {pbg && (
+          <li>
+            <b>Performance guarantee if you win: {inr(pbg.amount)}</b> ({pbg.pct}% of the order, held about {pbg.months} months through delivery and warranty).
+            {pbg.fee ? <> Bank commission about {inr(pbg.fee)}, not in the cost sheet.</> : null}
+          </li>
+        )}
+      </ul>
+    </div>
   );
 }
 

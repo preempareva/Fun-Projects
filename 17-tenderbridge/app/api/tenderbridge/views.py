@@ -4,6 +4,7 @@ from sqlalchemy import select
 from .context import Ctx
 from .models import (AuditEntry, ChangeRequest, Contract, Delivery, Invoice, Milestone, Requirement, Task, Tender, TenderVersion, User,
                      VaultDocument, VaultVersion)
+from .modules import advice as AD
 from .modules import auth as A
 from .modules import contracts as K
 from .modules import profile as P
@@ -67,6 +68,8 @@ def tender_detail(ctx: Ctx, t: Tender) -> dict:
         # a consultant cannot see the vault, so they get no eligibility verdict rather than a misleading one
         "eligibility": T.eligibility(ctx, t) if vault else None,
     })
+    if out["eligibility"]:
+        out["eligibility"].update(AD.eligibility_extras(ctx, out["eligibility"]))
     if can(ctx.role, "pricing.view"):
         appr = W.approvals(ctx, t)
         out["pricing"] = {
@@ -75,9 +78,11 @@ def tender_detail(ctx: Ctx, t: Tender) -> dict:
                        "supplier": l.supplier, "quote_ref": l.quote_ref, "confirmed_at": iso(l.confirmed_at)} for l in W.lines(ctx, t)],
             "approvals": [{"id": a.id, "quote": f(a.quote), "channel": a.channel, "formal": a.formal, "by": a.by_name, "role": a.role,
                            "recorded_by": a.recorded_by, "note": a.note, "version": a.version, "at": iso(a.created_at)} for a in appr],
+            "risks": AD.pricing_risks(ctx, t),
         }
     if ctx.role != "consultant":
         out["readiness"] = W.readiness(ctx, t)
+        out["ready_check"] = AD.readiness_checklist(ctx, t) if t.stage in T.LIVE else None
         out["submissions"] = [{"id": s.id, "status": s.status, "portal_ref": s.portal_ref, "error": s.error, "version": s.version, "by": s.by_name,
                                "at": iso(s.created_at)} for s in W.submissions(ctx, t)]
     if can(ctx.role, "users.manage"):
@@ -106,11 +111,13 @@ def contract_detail(ctx: Ctx, c: Contract) -> dict:
                        for m in ctx.db.scalars(select(Milestone).where(Milestone.contract_id == c.id).order_by(Milestone.due)).all()],
         "deliveries": [{"id": d.id, "shipment": d.shipment, "qty": f(d.qty), "dispatched_on": iso(d.dispatched_on), "transport_doc": d.transport_doc,
                         "received_on": iso(d.received_on), "received_by": d.received_by, "acceptance": d.acceptance, "acceptance_label": K.ACCEPT[d.acceptance],
+                        "accepted_on": iso(d.accepted_on),
                         "certificate": d.certificate, "acceptance_note": d.acceptance_note, "follow_up": d.follow_up}
                        for d in ctx.db.scalars(select(Delivery).where(Delivery.contract_id == c.id).order_by(Delivery.shipment)).all()],
         "changes": [{"id": x.id, "description": x.description, "via": x.via, "participants": x.participants, "value_change": f(x.value_change),
                      "days_change": x.days_change, "status": x.status, "decided_by": x.decided_by, "decided_at": iso(x.decided_at)}
                     for x in ctx.db.scalars(select(ChangeRequest).where(ChangeRequest.contract_id == c.id).order_by(ChangeRequest.id)).all()],
+        "summary": AD.contract_summary(ctx, c), "po_qty": f(c.po_qty),
     })
     if can(ctx.role, "money.view"):
         out["invoices"] = [invoice(ctx, i) for i in ctx.db.scalars(select(Invoice).where(Invoice.contract_id == c.id).order_by(Invoice.id)).all()]

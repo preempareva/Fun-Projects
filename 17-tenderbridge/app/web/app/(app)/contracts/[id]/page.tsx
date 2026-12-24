@@ -21,15 +21,25 @@ export default function ContractPage() {
   if (!c) return <p className="muted">Loading…</p>;
   const post = (path: string, body: unknown) => a.run(async () => setC(await api.post<ContractDetail>(path, body)));
   const edit = can("contract.edit");
+  const s = c.summary;
   return (
     <>
       <h1 style={{ marginBottom: ".2rem" }}>{c.number}</h1>
       <p className="muted small">{c.title} · {c.buyer}{c.tender_id ? <> · <Link href={`/tenders/${c.tender_id}`}>from the tender</Link></> : null}</p>
       <div className="factstrip">
         <div><span>Value now</span><b>{inr(c.value)}</b>{c.value !== c.base_value ? <span>was {inr(c.base_value)}</span> : null}</div>
-        <div><span>Starts</span><b>{dayText(c.starts_on)}</b></div>
-        <div><span>Ends</span><b>{dayText(c.ends_on) || "not set"}</b></div>
+        {s.invoiced !== undefined && <div><span>Invoiced</span><b>{inr(s.invoiced)}</b>{s.not_invoiced ? <span>{inr(s.not_invoiced)} not invoiced yet</span> : null}</div>}
+        {s.received !== undefined && <div><span>Received</span><b>{inr(s.received)}</b><span>{s.collected_pct}% of the value{s.deducted ? `, ${inr(s.deducted)} deducted (TDS etc.)` : ""}</span></div>}
+        {s.outstanding !== undefined && <div><span>Outstanding</span><b className={s.outstanding ? "late" : ""}>{inr(s.outstanding)}</b>{s.shortfall ? <span>{inr(s.shortfall)} closed short</span> : null}</div>}
+        <div><span>Delivered</span><b>{s.delivered_pct != null ? `${s.delivered_pct}%` : s.delivered}</b>
+          <span>{s.ordered ? `${s.delivered} of ${s.ordered}` : "order quantity not recorded"}{s.accepted_pct != null ? `; ${s.accepted_pct}% accepted in writing` : ""}</span></div>
+        <div><span>Dates</span><b>{dayText(c.starts_on)}</b><span>to {dayText(c.ends_on) || "not set"}</span></div>
       </div>
+      {s.pending > 0 && (
+        <div className="flag-warn">
+          <b>{s.pending} change request{s.pending > 1 ? "s" : ""} waiting for the owner.</b> If approved, the contract value goes {s.pending_value >= 0 ? "up" : "down"} by {inr(Math.abs(s.pending_value))} ({s.pending_value >= 0 ? "+" : "-"}{Math.abs(s.pending_pct)}%) to {inr(s.value_if_approved)}{s.pending_days ? ` and the end date moves by ${s.pending_days} days` : ""}. Until then, do not supply the extra scope.
+        </div>
+      )}
       {c.differences.length > 0 && (
         <div className={c.diff_ack ? "note" : "flag-bad"}>
           <b>The order differs from the tender:</b> {c.differences.join(" ")}
@@ -61,7 +71,7 @@ export default function ContractPage() {
           {c.deliveries.length ? <ul className="timeline">{c.deliveries.map((d) => (
             <li key={d.id}>
               <b>Shipment {d.shipment}</b>: {d.qty} dispatched {dayText(d.dispatched_on)} ({d.transport_doc}){d.received_on ? `, received ${dayText(d.received_on)}${d.received_by ? ` by ${d.received_by}` : ""}` : ""}
-              <div><span className={"pill " + (d.acceptance === "certified" ? "good" : d.acceptance === "verbal" ? "warn" : d.acceptance === "rejected" ? "bad" : "")}>{d.acceptance_label}</span> {d.certificate}{d.follow_up ? <span className="warn small"> · {d.follow_up}</span> : null}</div>
+              <div><span className={"pill " + (d.acceptance === "certified" ? "good" : d.acceptance === "verbal" ? "warn" : d.acceptance === "rejected" ? "bad" : "")}>{d.acceptance_label}</span> {d.certificate}{d.accepted_on && d.acceptance === "certified" ? <span className="small muted"> · accepted {dayText(d.accepted_on)}</span> : null}{d.follow_up ? <span className="warn small"> · {d.follow_up}</span> : null}</div>
               {edit && d.acceptance !== "certified" && (
                 <div className="row" style={{ marginTop: ".3rem" }}>
                   {!d.received_on && <button className="small" onClick={() => { const by = prompt("Who received it?") ?? ""; post(`/deliveries/${d.id}/receipt`, { received_on: new Date().toISOString().slice(0, 10), received_by: by }); }}>Received today</button>}

@@ -26,6 +26,7 @@ from .context import Ctx
 from .db import bind_tenant, new_session
 from .errors import AppError, invalid, not_found
 from .models import AuditEntry, Contract, Invoice, Tender, TenderVersion, User
+from .modules import advice as AD
 from .modules import auth as A
 from .modules import contracts as K
 from .modules import insights as I
@@ -403,7 +404,7 @@ def today(ctx: C):
         ag = K.aging(ctx)
         kpis["receivable"] = ag["total"]
         kpis["overdue"] = sum(v for k, v in ag["buckets"].items() if k != "Not yet due")
-    return {"kpis": kpis, "needs_you": I.needs_you(ctx)[:20], "tenders": summaries}
+    return {"kpis": kpis, "needs_you": I.needs_you(ctx)[:20], "tenders": summaries, "timeline": AD.timeline(ctx, 30)}
 
 
 # ---------- tenders ----------
@@ -831,7 +832,7 @@ def money(ctx: C):
     names = {c.id: (c.number, c.buyer) for c in ctx.db.scalars(select(Contract)).all()}
     inv = [{**V.invoice(ctx, i), "contract_id": i.contract_id, "contract": names[i.contract_id][0], "buyer": names[i.contract_id][1]}
            for i in ctx.db.scalars(select(Invoice).order_by(Invoice.due)).all()]
-    return {"aging": K.aging(ctx), "invoices": inv}
+    return {"aging": K.aging(ctx), "strip": AD.aging_strip(ctx), "blocker": AD.biggest_blocker(ctx), "msme": AD.msme_status(ctx), "invoices": inv}
 
 
 # ---------- insights and audit ----------

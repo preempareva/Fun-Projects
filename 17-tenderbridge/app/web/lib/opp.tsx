@@ -34,6 +34,7 @@ export function NeedCard({ n }: { n: NeedsYou }) {
     <Link href={needHref(n)} className={"need sev-" + n.severity}>
       <strong>{n.title}</strong>
       <p>{n.detail}</p>
+      {n.why ? <p className="why"><span>Why it matters:</span> {n.why}</p> : null}
     </Link>
   );
 }

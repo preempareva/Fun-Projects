@@ -3,15 +3,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, DataMeta, day, inr, Instrument, num, pct } from "@/lib/api";
 import { useAction, useLoad, useMe } from "@/lib/shell";
-import { Change, DataLine, DataTag, Empty, Help, Kpi, LineChart, Term } from "@/lib/ui";
+import { Change, commonSource, DataLine, DataTag, Empty, Gain, Help, Insight, Kpi, LineChart, RowTag, Term } from "@/lib/ui";
 
 type Holding = { symbol: string; qty: number; avg_cost: number; cost: number; price: number | null; value: number | null; unrealized: number | null; unrealized_pct: number | null; weight: number | null; sector: string; data: DataMeta };
 type Summary = {
   holdings: Holding[]; cash: number; invested: number; total: number; realized: number; unrealized: number; fees: number; start_cash: number;
   sectors: { sector: string; value: number; weight: number }[]; warnings: { code: string; text: string }[];
   transactions: { id: number; d: string; symbol: string; side: string; qty: number; price: number; fees: number; note: string }[]; any_sample: boolean;
+  moved?: { up: Mover[]; down: Mover[]; total: number; concentration: string[]; note: string };
 };
-type Perf = { points: { d: string; account: number; index: number; drawdown: number }[]; benchmark: DataMeta; max_drawdown: number; account_return?: number; index_return?: number; note: string };
+type Mover = { symbol: string; gain: number; sold: boolean };
+type Perf = { points: { d: string; account: number; index: number; drawdown: number }[]; benchmark: DataMeta; max_drawdown: number; account_return?: number; index_return?: number; vs_index?: string; note: string };
 
 export default function PortfolioPage() {
   const { me } = useMe();
@@ -32,6 +34,9 @@ export default function PortfolioPage() {
   const d = s.data;
   if (s.error) return <p className="err">{s.error}</p>;
   if (!d) return <p className="muted">Loading your portfolio…</p>;
+  const src = commonSource(d.holdings.map((h) => h.data));
+  const mv = d.moved;
+  const otherWarn = d.warnings.filter((w) => !w.code.endsWith("CONCENTRATION"));
   return (
     <>
       <div className="row spread">
@@ -65,38 +70,59 @@ export default function PortfolioPage() {
         </section>
       ) : null}
       <p className="err" role="alert">{a.error}</p>
-      <div className="grid kpis">
-        <Kpi label="Account value" value={inr(d.total, 0)} sub={`cash ${inr(d.cash, 0)}`} />
-        <Kpi label="Unrealised gain" value={<span className={d.unrealized >= 0 ? "up" : "down"}>{inr(d.unrealized, 0)}</span>} sub="on shares you still hold" />
-        <Kpi label="Realised gain" value={<span className={d.realized >= 0 ? "up" : "down"}>{inr(d.realized, 0)}</span>} sub="from sales, after charges" />
-        <Kpi label={"Worst fall from a peak"} value={pct(p.data?.max_drawdown ?? null, 1)} sub={<Term tip="Drawdown: how far the account value fell from its previous high.">drawdown, since first trade</Term>} />
+      <div className="grid kpis k4">
+        <Kpi label="Account value" value={inr(d.total, 0)} sub="shares + cash" />
+        <Kpi label="In shares" value={inr(d.invested, 0)} sub={`${pct(d.total ? d.invested / d.total : 0, 0, false)} of the account`} />
+        <Kpi label="Cash" value={inr(d.cash, 0)} sub={`${pct(d.total ? d.cash / d.total : 0, 0, false)} of the account`} />
+        <Kpi label="Unrealised gain" value={<Gain v={d.unrealized} />} sub="on shares you still hold" />
       </div>
-      {d.warnings.length ? <div className="flag">{d.warnings.map((w) => <p key={w.text} className="small">⚠ {w.text}</p>)}</div> : null}
+      <div className="grid kpis k3">
+        <Kpi label="Realised gain" value={<Gain v={d.realized} />} sub="from sales, after charges" />
+        <Kpi label="Since first trade" value={<Change v={p.data?.account_return} dp={1} />} sub={<>Nifty 50: {pct(p.data?.index_return ?? null, 1)}</>} />
+        <Kpi label={"Worst fall from a peak"} value={<span className="down">{pct(p.data?.max_drawdown ?? null, 1)}</span>} sub={<Term tip="Drawdown: how far the account value fell from its previous high.">drawdown, since first trade</Term>} />
+      </div>
+      {otherWarn.length ? <div className="flag">{otherWarn.map((w) => <p key={w.text} className="small">⚠ {w.text}</p>)}</div> : null}
       <section className="card">
-        <h2>Holdings</h2>
+        <div className="row spread"><h2 style={{ margin: 0 }}>Holdings</h2><DataTag data={src} /></div>
         {d.holdings.length ? (
           <div className="table-wrap"><table className="tbl">
             <thead><tr><th>Stock</th><th className="num">Shares</th><th className="num">Avg cost ₹</th><th className="num">Last close ₹</th><th className="num">Value ₹</th><th className="num">Gain</th><th className="num">Of account</th></tr></thead>
             <tbody>{d.holdings.map((h) => (
-              <tr key={h.symbol}><td><Link href={`/research/${h.symbol}`}>{h.symbol}</Link> <DataTag data={h.data} /> <span className="small muted">{h.sector}</span></td>
+              <tr key={h.symbol}><td><Link href={`/research/${h.symbol}`}>{h.symbol}</Link> <RowTag data={h.data} common={src} /> <span className="small muted">{h.sector}</span></td>
                 <td className="num">{num(h.qty)}</td><td className="num">{num(h.avg_cost, 2)}</td><td className="num">{num(h.price, 2)}</td><td className="num">{num(h.value)}</td>
-                <td className="num"><span className={(h.unrealized ?? 0) >= 0 ? "up" : "down"}>{inr(h.unrealized, 0)}</span> <Change v={h.unrealized_pct} dp={1} /></td>
+                <td className="num"><Gain v={h.unrealized} /> <Change v={h.unrealized_pct} dp={1} /></td>
                 <td className="num">{pct(h.weight, 1, false)}</td></tr>
             ))}</tbody>
           </table></div>
         ) : <Empty title="No holdings yet">Add a transaction, or import your broker&apos;s tradebook as CSV.</Empty>}
         {d.any_sample ? <p className="dataline"><span className="tag tag-sample">SAMPLE</span> Some holdings are valued at SAMPLE prices (not real). {me.settings.data_mode === "sample" ? "Switch to live prices in Settings & data." : "Get the latest prices on Today."}</p> : null}
       </section>
+      {mv && (mv.up.length || mv.down.length) ? (
+        <section className="card">
+          <h2>What moved your account</h2>
+          <p className="small muted">Gain or loss in rupees per stock since you bought it, after charges, including shares already sold. Together: <Gain v={mv.total} />.</p>
+          <div className="grid two">
+            {([["Helped most", mv.up, "No stock is up yet."], ["Held back most", mv.down, "No stock is down."]] as const).map(([title, xs, empty]) => (
+              <div key={title}><h3 className="h3">{title}</h3>
+                {xs.length ? <table className="tbl"><tbody>{xs.map((x) => <tr key={x.symbol}><td><Link href={`/research/${x.symbol}`}>{x.symbol}</Link>{x.sold ? <small className="muted"> sold</small> : null}</td><td className="num"><Gain v={x.gain} /></td></tr>)}</tbody></table>
+                  : <p className="small muted">{empty}</p>}
+              </div>
+            ))}
+          </div>
+          <p className={"small " + (mv.concentration.length ? "warn" : "muted")} style={{ marginTop: ".5rem" }}>{mv.note}</p>
+        </section>
+      ) : null}
       <div className="grid two" style={{ marginTop: "1rem" }}>
         <section className="card">
           <h2>You vs the Nifty 50 (both start at 100)</h2>
           {p.data?.points.length ? (
             <>
+              <Insight>{p.data.vs_index}</Insight>
               <LineChart dates={p.data.points.map((x) => x.d)} format={(v) => num(v, 0)} series={[
                 { name: "Your account", color: "var(--s1)", values: p.data.points.map((x) => x.account) },
                 { name: "Nifty 50", color: "var(--s2)", values: p.data.points.map((x) => x.index) },
               ]} />
-              <p className="small">Your account <Change v={p.data.account_return} dp={1} /> vs Nifty 50 <Change v={p.data.index_return} dp={1} /> over the same days. {p.data.note}</p>
+              <p className="small muted">{p.data.note}</p>
               <DataLine data={p.data.benchmark} />
             </>
           ) : <Empty title="Not enough history">{p.data?.note}</Empty>}

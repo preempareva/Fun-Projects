@@ -314,6 +314,12 @@ def watchlist(ctx: C):
     return RS.watchlist(ctx)
 
 
+@app.get("/api/watchlist/summary")
+def watchlist_summary(ctx: C):
+    """One line computed from the watchlist: how many rose, the biggest move, how many are far below their 200-day average."""
+    return RS.watch_summary(ctx)
+
+
 class WatchIn(BaseModel):
     symbol: str
     note: str = ""

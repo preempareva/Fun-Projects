@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { DataMeta, day, inr, pct, Signal, tone } from "./api";
+import { DataMeta, day, inr, pct, Read, Signal, signOf, tone, Trend } from "./api";
 
 /** The source of a price, always visible: SAMPLE, delayed Yahoo, or your CSV. */
 export function DataTag({ data }: { data: DataMeta | null | undefined }) {
@@ -44,7 +44,69 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
 }
 
 export function Change({ v, dp = 2 }: { v: number | null | undefined; dp?: number }) {
-  return <span className={tone(v)}>{pct(v, dp)}</span>;
+  return <span className={tone(v == null ? v : v * 100, dp)}>{pct(v, dp)}</span>;
+}
+
+/** Rupee gain or loss with a sign and colour; a value that rounds to zero shows plain "₹0". */
+export function Gain({ v, dp = 0 }: { v: number | null | undefined; dp?: number }) {
+  return <span className={tone(v, dp)}>{inr(v, dp, true)}</span>;
+}
+
+const sourceKey = (d: DataMeta | null | undefined) => (d ? `${d.sample ? "sample" : d.source}${d.stale ? ":stale" : ""}` : "");
+/** The source most rows in a card share: shown once in the card header instead of on every row. */
+export function commonSource(items: (DataMeta | null | undefined)[]): DataMeta | null {
+  const counts = new Map<string, { n: number; d: DataMeta }>();
+  for (const d of items) if (d) { const k = sourceKey(d); const c = counts.get(k); counts.set(k, { n: (c?.n ?? 0) + 1, d: c?.d ?? d }); }
+  let best: { n: number; d: DataMeta } | null = null;
+  for (const c of counts.values()) if (!best || c.n > best.n) best = c;
+  return best ? best.d : null;
+}
+/** A row's source tag, shown only when it differs from the card's common source (so mixed data stays honest without noise). */
+export function RowTag({ data, common }: { data: DataMeta | null | undefined; common: DataMeta | null }) {
+  if (!data || (common && sourceKey(data) === sourceKey(common))) return null;
+  return <DataTag data={data} />;
+}
+
+/** One sentence computed from the data, above the table it describes. */
+export function Insight({ children }: { children: React.ReactNode }) {
+  return children ? <p className="insight">{children}</p> : null;
+}
+
+/** A tiny line of the last month of closes; colour follows the month's direction. */
+export function Spark({ values, label }: { values: number[] | undefined; label: string }) {
+  if (!values || values.length < 2) return null;
+  const W = 84, H = 24, lo = Math.min(...values), hi = Math.max(...values);
+  const pts = values.map((v, i) => `${((i * W) / (values.length - 1)).toFixed(1)},${(hi === lo ? H / 2 : 2 + ((hi - v) * (H - 4)) / (hi - lo)).toFixed(1)}`).join(" ");
+  const ch = values[values.length - 1] / values[0] - 1, dir = signOf(ch * 100, 1);
+  return (
+    <svg className="spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${label} last month: ${pct(ch)}`}>
+      <polyline points={pts} fill="none" stroke={dir > 0 ? "var(--good)" : dir < 0 ? "var(--bad)" : "var(--muted)"} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function TrendTag({ t }: { t: Trend | undefined }) {
+  if (!t) return null;
+  return <span className={"trend " + t.key} title={t.text}>{t.word}</span>;
+}
+
+/** Trend, momentum, valuation against sector peers, quality: what each number says and why it matters. Never advice. */
+export function PlainRead({ lines, asOf, data }: { lines: Read[]; asOf: string | null; data: DataMeta | null | undefined }) {
+  if (!lines.length) return null;
+  return (
+    <section className="card">
+      <div className="row spread"><h2 style={{ margin: 0 }}>Plain-English read</h2><DataTag data={data} /></div>
+      <p className="small muted">What the numbers say on the close of {day(asOf)}. A description, not a recommendation to buy or sell.</p>
+      <div className="reads">
+        {lines.map((l) => (
+          <div className="read" key={l.key}>
+            <span className="read-k">{l.title}</span>
+            <div><b className={l.tone}>{l.headline}</b><p>{l.text}</p><p className="why"><span>Why it matters:</span> {l.why}</p></div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export function Kpi({ label, value, sub, hot }: { label: string; value: React.ReactNode; sub?: React.ReactNode; hot?: boolean }) {

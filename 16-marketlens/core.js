@@ -33,9 +33,12 @@
   function lastCompleteDay(iso) { let d = addDays(iso, -1); while (!isWeekday(d)) d = addDays(d, -1); return d; }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const niceDate = iso => iso ? (+iso.slice(8, 10)) + ' ' + MONTHS[+iso.slice(5, 7) - 1] + ' ' + iso.slice(0, 4) : '';
-  const num = (v, dp = 2) => v == null || !isFinite(v) ? '-' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  const money = (v, dp = 2) => v == null || !isFinite(v) ? '-' : (v < 0 ? '-₹' : '₹') + num(Math.abs(v), dp);
-  const pct = (v, dp = 1, sign = true) => v == null || !isFinite(v) ? '-' : (sign && v > 0 ? '+' : '') + num(v * 100, dp) + '%';
+  /** Sign of a value after rounding to dp decimals: -0.004 at 2 dp is 0, so it never shows as "-0.00". */
+  const signOf = (v, dp = 2) => v == null || !isFinite(v) ? 0 : Math.abs(v) < 0.5 * 10 ** -dp ? 0 : v > 0 ? 1 : -1;
+  const num = (v, dp = 2) => v == null || !isFinite(v) ? '-' : (signOf(+v, dp) === 0 ? 0 : Number(v)).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  /** Rupees. plus=true adds "+" to gains. Never prints "-₹0". */
+  const money = (v, dp = 2, plus = false) => { if (v == null || !isFinite(v)) return '-'; const sg = signOf(v, dp); return (sg < 0 ? '-₹' : sg > 0 && plus ? '+₹' : '₹') + num(Math.abs(v), dp); };
+  const pct = (v, dp = 1, sign = true) => v == null || !isFinite(v) ? '-' : (sign && signOf(v * 100, dp) > 0 ? '+' : '') + num(v * 100, dp) + '%';
   const round = (v, dp = 2) => Math.round(v * 10 ** dp) / 10 ** dp;
 
   /* ---------- plain-English glossary (tooltips and the Ask box use it) ---------- */
@@ -52,6 +55,8 @@
     'risk per trade': 'Risk per trade: the most you are willing to lose on one trade, as a % of your capital. 1% is a common starting point.',
     'reward to risk': 'Reward to risk: distance to target divided by distance to stop. 2 means you aim to make twice what you risk.',
     'rsi': 'RSI (14): a 0 to 100 gauge of recent up days against down days. Below 30 is often called oversold, above 70 overbought.',
+    'golden cross': 'Golden cross: the 50-day average rises above the 200-day average. A death cross is the opposite. Both describe what prices already did.',
+    'trend': 'Trend, as used here: Uptrend when the close is above both its 50-day and 200-day averages, Downtrend when below both, Sideways when between them. It describes the past only.',
     'moving average': 'Moving average: the average closing price of the last N days. sma(50) is the 50-day simple average.',
     'pe': 'P/E: price divided by the last four quarters of earnings per share. Higher means the market pays more for each rupee of profit.',
     'roe': 'ROE: yearly profit as a % of shareholders\' money.',
@@ -689,6 +694,128 @@
     { id: 'oversold', name: 'Sold off recently', filters: [{ field: 'rsi14', op: '<', value: 40 }], sortBy: 'rsi14' },
   ];
 
+  const OP_WORDS = { '>=': 'at least', '<=': 'at most', '>': 'above', '<': 'below' };
+  /** Which rule removed the most stocks: the count failing each rule, and how many fail only that one. */
+  function screenSummary(res, filters) {
+    if (!filters.length || !res.length) return null;
+    const per = filters.map((f, i) => {
+      const def = SCREEN_FIELDS[f.field] || { label: f.field, unit: '' };
+      const failed = res.filter(r => r.checks[i] && !r.checks[i].ok).length;
+      const onlyThis = res.filter(r => r.checks[i] && !r.checks[i].ok && r.checks.filter(c => !c.ok).length === 1).length;
+      return { index: i, field: f.field, label: def.label + ' ' + (OP_WORDS[f.op] || f.op) + ' ' + f.value + (def.unit === '₹' || !def.unit ? '' : def.unit), failed, onlyThis };
+    });
+    const top = per.slice().sort((a, b) => b.failed - a.failed || b.onlyThis - a.onlyThis)[0];
+    const passed = res.filter(r => r.passed).length;
+    const text = top.failed === 0 ? 'Every stock passes every rule.'
+      : '"' + top.label + '" removed the most: ' + top.failed + ' of ' + res.length + ' stocks fail it' + (top.onlyThis ? ' (' + top.onlyThis + ' fail only that rule, so loosening it would add them)' : '') + '.';
+    return { top, per, passed, total: res.length, text };
+  }
+
+  /* ---------- plain-English reads (descriptive only, never advice) ---------- */
+  const fin = v => v != null && isFinite(v);
+  function median(vals) { const a = vals.filter(fin).sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+  /** Uptrend: close above both the 50- and 200-day averages; Downtrend: below both; Sideways: in between. */
+  function trendWord(close, sma50, sma200) {
+    if (!fin(close) || (!fin(sma50) && !fin(sma200))) return { word: 'Not enough data', key: 'none', text: 'Needs at least 50 days of prices.' };
+    const parts = [];
+    if (fin(sma50)) parts.push({ above: close > sma50, name: '50-day', v: sma50 });
+    if (fin(sma200)) parts.push({ above: close > sma200, name: '200-day', v: sma200 });
+    const key = parts.every(p => p.above) ? 'up' : parts.every(p => !p.above) ? 'down' : 'side';
+    const word = { up: 'Uptrend', down: 'Downtrend', side: 'Sideways' }[key];
+    const text = 'Close ' + money(close) + ' is ' + parts.map(p => (p.above ? 'above' : 'below') + ' its ' + p.name + ' average (' + money(p.v) + ')').join(' and ') + '.';
+    return { word, key, text };
+  }
+  /** The most recent cross of the 50-day over the 200-day average in the last `lookback` bars. */
+  function recentCross(closes, lookback = 30) {
+    const a = sma(closes, 50), b = sma(closes, 200), n = closes.length;
+    for (let i = n - 1; i >= Math.max(1, n - lookback); i--) {
+      if (![a[i], b[i], a[i - 1], b[i - 1]].every(fin)) break;
+      const now = a[i] - b[i], before = a[i - 1] - b[i - 1];
+      if (now > 0 && before <= 0) return { kind: 'golden', index: i, barsAgo: n - 1 - i };
+      if (now < 0 && before >= 0) return { kind: 'death', index: i, barsAgo: n - 1 - i };
+    }
+    return null;
+  }
+  function rsiBand(v) {
+    if (!fin(v)) return { band: 'none', word: 'no reading', text: 'Needs at least 15 days of prices.' };
+    if (v < 30) return { band: 'oversold', word: 'oversold', text: 'Below 30: recent down days have far outweighed up days. Traders call this oversold.' };
+    if (v > 70) return { band: 'overbought', word: 'overbought', text: 'Above 70: recent up days have far outweighed down days. Traders call this overbought.' };
+    return { band: 'neutral', word: 'neutral', text: 'Between 30 and 70: up days and down days have been roughly balanced lately.' };
+  }
+  /**
+   * Four plain-English lines for a stock: trend, momentum, valuation against its sector in this
+   * dataset, quality. Each says what it is, why it matters, and the numbers it used.
+   * f: { symbol, sector, price, sma50, sma200, rsi14, pe, roePct, debtToEquity, cross }
+   * peers: every stock in the dataset as { symbol, sector, pe }.
+   */
+  function plainRead(f, peers = []) {
+    const lines = [];
+    const tr = trendWord(f.price, f.sma50, f.sma200);
+    let crossTxt = '';
+    if (f.cross) crossTxt = ' The 50-day average crossed ' + (f.cross.kind === 'golden' ? 'above' : 'below') + ' the 200-day ' + (f.cross.barsAgo === 0 ? 'on the last close' : f.cross.barsAgo + ' trading day' + (f.cross.barsAgo === 1 ? '' : 's') + ' ago') + ' (a "' + (f.cross.kind === 'golden' ? 'golden' : 'death') + ' cross").';
+    lines.push({ key: 'trend', title: 'Trend', tone: tr.key === 'up' ? 'up' : tr.key === 'down' ? 'down' : '', headline: tr.word, text: tr.text + crossTxt, why: 'Moving averages smooth out daily noise. Price above its long averages means it has been rising on balance; below, falling. It describes the past, not the future.' });
+    const rb = rsiBand(f.rsi14);
+    lines.push({ key: 'momentum', title: 'Momentum', tone: '', headline: fin(f.rsi14) ? 'RSI ' + num(f.rsi14, 0) + ': ' + rb.word : 'No RSI yet', text: rb.text, why: 'RSI shows how one-sided recent trading was. Extreme readings can last for weeks, so on their own they do not time anything.' });
+    if (fin(f.pe)) {
+      const same = peers.filter(p => p.sector === f.sector && fin(p.pe));
+      const useSector = same.length >= 2;
+      const group = useSector ? same : peers.filter(p => fin(p.pe));
+      const med = median(group.map(p => p.pe));
+      const groupName = useSector ? 'the ' + f.sector + ' stocks here' : 'all ' + group.length + ' stocks here';
+      const rel = med == null ? null : f.pe / med - 1;
+      const where = rel == null ? '' : Math.abs(rel) < 0.1 ? 'close to' : rel > 0 ? 'above' : 'below';
+      lines.push({ key: 'valuation', title: 'Valuation', tone: '', headline: 'P/E ' + num(f.pe, 1) + 'x, ' + where + ' the median ' + (med == null ? '-' : num(med, 1) + 'x'),
+        text: 'Compared with ' + groupName + ' (' + (useSector ? group.length + ' stocks, ' : '') + 'median P/E ' + num(med, 1) + 'x).' + (useSector ? '' : ' ' + f.sector + ' has only ' + same.length + ' stock in this dataset, so the whole list is used.'),
+        why: 'P/E is the price paid for each rupee of yearly profit. A higher one usually means buyers expect faster growth or steadier profits; a lower one, the opposite. It is a comparison, not a verdict.', median: med, group: group.length });
+    } else lines.push({ key: 'valuation', title: 'Valuation', tone: '', headline: 'No P/E', text: 'No company results for this stock, so there is nothing to compare.', why: 'P/E needs earnings figures.' });
+    if (fin(f.roePct) || fin(f.debtToEquity)) {
+      const roeW = !fin(f.roePct) ? 'no ROE figure' : f.roePct >= 15 ? 'high' : f.roePct >= 10 ? 'moderate' : 'low';
+      const debtW = !fin(f.debtToEquity) ? 'no debt figure' : f.debtToEquity < 0.5 ? 'low debt' : f.debtToEquity <= 1 ? 'moderate debt' : 'more debt than equity';
+      lines.push({ key: 'quality', title: 'Quality', tone: '', headline: 'ROE ' + num(f.roePct, 1) + '% (' + roeW + '), debt ' + num(f.debtToEquity, 2) + 'x equity (' + debtW + ')',
+        text: 'Return on equity of 15% or more is usually called high, under 10% low. Debt to equity under 0.5 is low; above 1 means the company owes more than its shareholders own.',
+        why: 'A company that earns well on its own money and borrows little has more room to get through a bad year.' });
+    }
+    return lines;
+  }
+  /** One line about a watchlist: how many rose, the biggest move, how many sit far below their 200-day average. */
+  function watchSummary(rows, farBelow = -0.10) {
+    const r = rows.filter(x => fin(x.chg1d));
+    if (!r.length) return { up: 0, total: 0, text: 'No prices yet for your watchlist.' };
+    const up = r.filter(x => signOf(x.chg1d * 100, 1) > 0).length;
+    const big = r.slice().sort((a, b) => Math.abs(b.chg1d) - Math.abs(a.chg1d))[0];
+    const far = rows.filter(x => fin(x.aboveSma200) && x.aboveSma200 < farBelow);
+    const farTxt = far.length === 0 ? 'None is more than ' + num(-farBelow * 100, 0) + '% below its 200-day average.'
+      : far.length + ' stock' + (far.length === 1 ? ' is' : 's are') + ' more than ' + num(-farBelow * 100, 0) + '% below ' + (far.length === 1 ? 'its' : 'their') + ' 200-day average.';
+    return { up, total: r.length, biggest: big, far: far.map(x => x.symbol), text: up + ' of ' + r.length + ' up today. Biggest move: ' + big.symbol + ' ' + pct(big.chg1d, 1) + '. ' + farTxt };
+  }
+  /** Top contributors and drags by rupee gain or loss. items: [{ symbol, gain }]. */
+  function movers(items, n = 3) {
+    const ok = items.filter(x => fin(x.gain));
+    return { up: ok.filter(x => x.gain > 0).sort((a, b) => b.gain - a.gain).slice(0, n), down: ok.filter(x => x.gain < 0).sort((a, b) => a.gain - b.gain).slice(0, n), total: ok.reduce((a, x) => a + x.gain, 0) };
+  }
+  /** Account vs index over the same dates, in words. mine and bench are total returns (0.1 = 10%). */
+  function vsIndex(mine, bench, fromIso, indexName = 'the index') {
+    if (!fin(mine) || !fin(bench)) return null;
+    const pp = (mine - bench) * 100, sg = signOf(pp, 1);
+    const verb = v => (signOf(v * 100, 1) >= 0 ? 'up ' : 'down ') + pct(Math.abs(v), 1, false);
+    return { pp, text: 'Since ' + niceDate(fromIso) + ' your account is ' + verb(mine) + '; the same money in ' + indexName + ' would be ' + verb(bench) + '. ' +
+      (sg === 0 ? 'That is level with the index.' : 'That puts you ' + num(Math.abs(pp), 1) + ' percentage points ' + (sg > 0 ? 'ahead of' : 'behind') + ' the index.') };
+  }
+  /** Strategy against simply holding the stock over the same dates. m, hold: backtest metrics. */
+  function backtestVerdict(m, hold, symbol) {
+    if (!m) return '';
+    const word = (v, a, b) => signOf(v * 100, 1) >= 0 ? a : b;
+    let t = word(m.totalReturn, 'Made ', 'Lost ') + pct(Math.abs(m.totalReturn), 1, false);
+    if (hold && fin(hold.totalReturn)) {
+      t += ' while simply holding ' + symbol + ' ' + word(hold.totalReturn, 'made ', 'lost ') + pct(Math.abs(hold.totalReturn), 1, false) + '. ';
+      const gap = (m.totalReturn - hold.totalReturn) * 100;
+      t += signOf(gap, 1) === 0 ? 'That is about the same as holding. ' : 'The rules did ' + num(Math.abs(gap), 1) + ' points ' + (gap > 0 ? 'better' : 'worse') + ' than holding. ';
+    } else t += '. ';
+    if (!m.trades) t += 'No trades were made.';
+    else if (fin(m.winRate)) t += 'Win rate ' + pct(m.winRate, 0, false) + (m.winRate < 0.5 ? ', so most trades lost.' : m.winRate > 0.5 ? ', so most trades made money.' : ', half the trades made money.');
+    return t.trim();
+  }
+
   /* ---------- alerts ---------- */
   const ALERT_KINDS = {
     above: { label: 'Price closes above', unit: '₹' }, below: { label: 'Price closes below', unit: '₹' },
@@ -811,7 +938,8 @@
   }
 
   return {
-    setClock, now, today, localDay, addDays, daysBetween, isWeekday, lastCompleteDay, niceDate, num, money, pct, round,
+    setClock, now, today, localDay, addDays, daysBetween, isWeekday, lastCompleteDay, niceDate, num, money, pct, round, signOf,
+    median, trendWord, recentCross, rsiBand, plainRead, watchSummary, movers, vsIndex, backtestVerdict, screenSummary,
     GLOSSARY, UNIVERSE, INDEX, SAMPLE_START, meta, hashStr, mulberry32, sampleBars, quarterLabels, sampleFundamentals, fundamentalFacts,
     sma, ema, rsi, highestPrev, lowestPrev, changePct, atr,
     parseCsv, parseDay, parseBarsCsv, parseTransactionsCsv, toCsv,

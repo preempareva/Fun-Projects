@@ -13,18 +13,26 @@ const NAV: [string, [string, string][]][] = [
   ["Practise", [["/plan", "Plan a trade"], ["/strategies", "Strategy lab"], ["/paper", "Paper trading"], ["/journal", "Journal"]]],
   ["More", [["/ask", "Ask"], ["/settings", "Settings & data"]]],
 ];
+/** Phone nav: four primary pages always visible, the rest behind "More" (no sideways scrolling at 390px). */
+const PRIMARY: [string, string][] = [["/", "Today"], ["/watchlist", "Watchlist"], ["/research", "Research"], ["/portfolio", "Portfolio"]];
+const SHORT: Record<string, string> = { "/screener": "Screener", "/plan": "Plan", "/strategies": "Strategies", "/paper": "Paper", "/journal": "Journal", "/ask": "Ask", "/settings": "Settings" };
+const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState("");
+  const [more, setMore] = useState(false);
   const reload = useCallback(() => { api.get<Me>("/me").then(setMe).catch((e) => setErr(e.message)); }, []);
   useEffect(reload, [reload]);
+  useEffect(() => { setMore(false); }, [path]);
   if (!me) return <div className="auth card">{err || "Loading…"}</div>;
   const logout = async () => {
     await api.post("/auth/logout");
     location.href = "/login";
   };
+  const secondary = NAV.flatMap(([, items]) => items).filter(([href]) => !PRIMARY.some(([p]) => p === href));
+  const activeSecondary = secondary.find(([href]) => isActive(href, path));
   return (
     <Ctx.Provider value={{ me, reload }}>
       <header className="top">
@@ -42,11 +50,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div key={group} className="navgroup">
               <span className="navhead">{group}</span>
               {items.map(([href, label]) => {
-                const active = href === "/" ? path === "/" : path.startsWith(href);
+                const active = isActive(href, path);
                 return <Link key={href} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>{label}</Link>;
               })}
             </div>
           ))}
+        </nav>
+        <nav className="mnav" aria-label="Main (phone)">
+          <div className="mnav-bar">
+            {PRIMARY.map(([href, label]) => {
+              const active = isActive(href, path);
+              return <Link key={href} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>{label}</Link>;
+            })}
+            <button type="button" className={activeSecondary ? "active" : ""} aria-expanded={more} aria-controls="mnav-more" onClick={() => setMore(!more)}>
+              {activeSecondary ? SHORT[activeSecondary[0]] ?? "More" : "More"} <span aria-hidden>{more ? "▴" : "▾"}</span>
+            </button>
+          </div>
+          {more ? (
+            <div className="mnav-more" id="mnav-more">
+              {secondary.map(([href, label]) => {
+                const active = isActive(href, path);
+                return <Link key={href} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>{label}</Link>;
+              })}
+            </div>
+          ) : null}
         </nav>
         <main className="main">
           {children}

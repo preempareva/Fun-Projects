@@ -44,7 +44,7 @@ def pre_trade_checks(*, cash: float, positions: dict[str, int], price_of, risk: 
             f"invested would be {exposure / eq * 100 if eq else 0:.1f}% (cap {r['max_exposure_pct']:g}%)")
         ds = day_start_equity or eq
         day = (eq - ds) / ds if ds else 0
-        add("Daily loss limit", day > -r["daily_loss_pct"] / 100, f"today {day * 100:+.2f}% (limit -{r['daily_loss_pct']:g}%)")
+        add("Daily loss limit", day > -r["daily_loss_pct"] / 100, f"today {0.0 if abs(day) < 0.00005 else day * 100:+.2f}% (limit -{r['daily_loss_pct']:g}%)")
     else:
         add("Have the shares", 0 < qty <= held, f"holding {held}")
     return checks

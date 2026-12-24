@@ -78,7 +78,25 @@ def summary(ctx: Ctx) -> dict:
         h["data"] = M.meta_of(M.series(ctx, h["symbol"]))
     out["transactions"] = rows
     out["any_sample"] = any(h["data"]["sample"] for h in out["holdings"])
+    out["moved"] = moved(rows, out, s["stock_limit_pct"], s["sector_limit_pct"])
     return out
+
+
+def moved(rows: list[dict], pf: dict, stock_pct: float, sector_pct: float) -> dict:
+    """Biggest rupee gains and losses per stock (unrealised plus anything already sold, after fees), and concentration against your limits."""
+    by_h = {h["symbol"]: h for h in pf["holdings"]}
+    items = [{"symbol": p["symbol"], "gain": (p["realized"] or 0) + ((by_h[p["symbol"]]["unrealized"] or 0) if p["symbol"] in by_h else 0), "sold": p["qty"] == 0}
+             for p in A.positions_from(rows)["positions"]]
+    mv = A.movers(items, 3)
+    conc = [w["text"] for w in pf["warnings"] if w["code"].endswith("CONCENTRATION")]
+    top_h = max((h for h in pf["holdings"] if h["weight"] is not None), key=lambda h: h["weight"], default=None)
+    top_s = pf["sectors"][0] if pf["sectors"] else None
+    if conc:
+        note = " ".join(f"Concentration: {c}. If it falls, a big share of your account falls with it." for c in conc)
+    else:
+        largest = ", ".join(x for x in [f"{top_h['symbol']} {A.fmt_pct(top_h['weight'], 0, False)}" if top_h else "", f"{top_s['sector']} {A.fmt_pct(top_s['weight'], 0, False)}" if top_s else ""] if x)
+        note = f"Concentration: nothing is over your limits ({stock_pct:g}% in one stock, {sector_pct:g}% in one sector)." + (f" Largest: {largest}." if largest else "")
+    return {**mv, "concentration": conc, "note": note}
 
 
 def performance(ctx: Ctx) -> dict:
@@ -99,8 +117,10 @@ def performance(ctx: Ctx) -> dict:
         peak = max(peak, p["v"])
         pts.append({"d": p["d"].isoformat(), "account": p["v"] / base_a * 100, "index": ib[p["d"]] / base_i * 100,
                     "drawdown": p["v"] / peak - 1 if peak > 0 else 0, "value": p["v"]})
+    acct_ret, idx_ret = acct[-1]["v"] / base_a - 1, ib[days[-1]] / base_i - 1
+    vs = A.vs_index(acct_ret, idx_ret, days[0].strftime("%d %b %Y").lstrip("0"), "the Nifty 50" + (" (SAMPLE)" if idx["sample"] else ""))
     return {"points": pts, "benchmark": M.meta_of(idx), "max_drawdown": max_drawdown([p["v"] for p in acct]),
-            "account_return": acct[-1]["v"] / base_a - 1, "index_return": ib[days[-1]] / base_i - 1,
+            "account_return": acct_ret, "index_return": idx_ret, "vs_index": vs["text"] if vs else "",
             "note": "Both start at 100 on your first transaction day. Deposits and withdrawals are not modelled."}
 
 

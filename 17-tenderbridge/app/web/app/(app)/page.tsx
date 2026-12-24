@@ -1,11 +1,47 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, inr, NeedsYou, TenderSummary } from "@/lib/api";
+import { api, dayText, inr, NeedsYou, TenderSummary, TimelineItem } from "@/lib/api";
 import { NeedCard, OppCard } from "@/lib/opp";
 import { Empty, Help, useMe } from "@/lib/shell";
 
-type Today = { kpis: Record<string, number>; needs_you: NeedsYou[]; tenders: TenderSummary[] };
+type Today = { kpis: Record<string, number>; needs_you: NeedsYou[]; tenders: TenderSummary[]; timeline?: TimelineItem[] };
+
+const KIND: Record<TimelineItem["kind"], string> = {
+  bid: "Bid deadline", meeting: "Meeting", expiry: "Document", milestone: "Contract", invoice: "Payment due", msme: "MSME limit",
+};
+
+function timelineHref(x: TimelineItem) {
+  if (x.ref_kind === "tender") return `/tenders/${x.ref}${x.tab ? `?tab=${x.tab}` : ""}`;
+  if (x.ref_kind === "contract") return x.tab === "money" ? "/money" : `/contracts/${x.ref}`;
+  if (x.ref_kind === "vault") return "/company";
+  return "/";
+}
+
+function Timeline({ items }: { items: TimelineItem[] }) {
+  return (
+    <div className="card">
+      <h2>Next 30 days</h2>
+      {items.length ? (
+        <ol className="tl">
+          {items.map((x, i) => (
+            <li key={i} className={"tl-" + x.kind}>
+              <span className="tl-when">
+                <b>{x.days === 0 ? "Today" : x.days === 1 ? "Tomorrow" : `In ${x.days} days`}</b>
+                <small>{dayText(x.date)}{x.time ? ` ${x.time}` : ""}</small>
+              </span>
+              <Link href={timelineHref(x)} className="tl-what">
+                <small className="tl-kind">{KIND[x.kind]}</small>
+                <strong>{x.label}</strong>
+                {x.detail ? <small className="muted">{x.detail}</small> : null}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="muted small">Nothing dated in the next 30 days.</p>}
+    </div>
+  );
+}
 
 export default function TodayPage() {
   const { me, can } = useMe();
@@ -24,7 +60,8 @@ export default function TodayPage() {
         {can("tender.create") && <Link className="btn primary" href="/tenders/new">Add a tender</Link>}
       </div>
       <Help id="today" title="What this page is for">
-        Start here every day. <b>Needs you</b> lists what a person must do, most urgent first. Below are your live tenders, each with its deadline, owner, next step and risk.
+        Start here every day. <b>Needs you</b> lists what a person must do, most urgent first, and why it matters. <b>Next 30 days</b> puts every
+        dated thing in order: bid deadlines, meetings, document expiries, deliveries and payments.
       </Help>
       <div className="grid kpis">
         <div className="card kpi"><b>{k.live}</b><small>Live tenders</small></div>
@@ -38,11 +75,14 @@ export default function TodayPage() {
           <h2>Needs you ({d.needs_you.length})</h2>
           {d.needs_you.length ? d.needs_you.map((n, i) => <NeedCard key={i} n={n} />) : <Empty>Nothing needs you right now.</Empty>}
         </section>
-        <section>
-          <h2>Live tenders</h2>
-          <div className="opps">
-            {d.tenders.length ? d.tenders.map((t) => <OppCard key={t.id} t={t} />)
-              : <Empty>No live tenders. {can("tender.create") ? <Link href="/tenders/new">Add one</Link> : "When one is shared with you it appears here."}</Empty>}
+        <section className="stack-col">
+          {d.timeline ? <Timeline items={d.timeline} /> : null}
+          <div>
+            <h2>Live tenders</h2>
+            <div className="opps">
+              {d.tenders.length ? d.tenders.map((t) => <OppCard key={t.id} t={t} />)
+                : <Empty>No live tenders. {can("tender.create") ? <Link href="/tenders/new">Add one</Link> : "When one is shared with you it appears here."}</Empty>}
+            </div>
           </div>
         </section>
       </div>

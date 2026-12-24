@@ -7,6 +7,10 @@
       const needs = d.querySelectorAll('.need').length;
       const pump = st().tenders.find(t => /Submersible/.test(t.title));
       const amc = st().tenders.find(t => /AMC/.test(t.title));
+      const why = d.querySelectorAll('.need .why').length, timeline = d.querySelectorAll('.tl li').length;
+      // overview: readiness checklist with a count of what is left
+      w.__tb.go('tender', { id: pump.id, tab: 'overview' }); await sleep(200);
+      const checks = d.querySelectorAll('.rc').length, left = (q('.ready-sum') || {}).textContent || '';
       // corrigendum: diff shown, EMD task reopened, then marked as read
       w.__tb.go('tender', { id: pump.id, tab: 'changes' }); await sleep(200);
       const diff = [...d.querySelectorAll('#main ins')].map(e => e.textContent).join(' | ');
@@ -25,15 +29,16 @@
       // pricing: verbal price blocks approval
       w.__tb.go('tender', { id: pump.id, tab: 'pricing' }); await sleep(200);
       const noApprove = !q('[data-act=price-approve]') && /verbal/i.test(q('#main').textContent);
+      const staleFlag = /covers an older amount/.test(q('#main').textContent), ldLine = /Late delivery, worst case/.test(q('#main').textContent);
       // consultant: only the shared tender, no pricing tab, no money
       const sel = d.getElementById('as-user'); sel.value = st().users.find(u => u.role === 'consultant').id; sel.dispatchEvent(new w.Event('change')); await sleep(250);
       w.__tb.go('tenders'); await sleep(150);
       const consultantCards = d.querySelectorAll('#main .tcard').length;
       const moneyHidden = q('#nav [data-v=money]').classList.contains('hidden');
       sel.value = 'U-1'; sel.dispatchEvent(new w.Event('change')); await sleep(200);
-      // money: aging buckets
+      // money: one aging strip, the biggest blocker, the MSME 45-day note
       w.__tb.go('money'); await sleep(200);
-      const buckets = d.querySelectorAll('#main .kpi').length;
-      const ok = needs >= 8 && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && consultantCards === 1 && moneyHidden && buckets === 5;
-      log('tenderbridge', ok, `needs-you ${needs}; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging buckets ${buckets}`); errs(w, 'tenderbridge');
+      const segs = d.querySelectorAll('#main .aging-seg').length, blocker = /Biggest blocker/.test(q('#main').textContent), msme = /MSMED Act 2006/.test(q('#main').textContent);
+      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme;
+      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}`); errs(w, 'tenderbridge');
     },

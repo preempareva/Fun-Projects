@@ -223,6 +223,73 @@ test('CSV: bars and transactions are parsed, bad rows are reported not guessed',
   assert.match(C.parseBarsCsv('a,b\n1,2').errors[0], /Columns needed/);
 });
 
+test('number formatting never prints a negative zero', () => {
+  assert.equal(C.num(-0.004, 2), '0.00'); assert.equal(C.num(-0, 1), '0.0');
+  assert.equal(C.pct(-0.0004), '0.0%'); assert.equal(C.pct(-0.0004, 2), '-0.04%');
+  assert.equal(C.pct(0.00004), '0.0%', 'no "+" on a value that rounds to zero');
+  assert.equal(C.money(-0.001), '₹0.00'); assert.equal(C.money(-0.4, 0), '₹0'); assert.equal(C.money(-0.6, 0), '-₹1');
+  assert.equal(C.money(1234.5, 0, true), '+₹1,235'); assert.equal(C.money(0.2, 0, true), '₹0');
+  assert.equal(C.signOf(-0.004, 2), 0); assert.equal(C.signOf(-0.006, 2), -1);
+});
+
+test('trend word: above both averages is an uptrend, below both a downtrend, between is sideways', () => {
+  assert.equal(C.trendWord(110, 100, 90).word, 'Uptrend');
+  assert.equal(C.trendWord(80, 100, 90).word, 'Downtrend');
+  assert.equal(C.trendWord(95, 100, 90).word, 'Sideways');
+  assert.equal(C.trendWord(95, 90, NaN).word, 'Uptrend', 'only the 50-day exists yet');
+  assert.equal(C.trendWord(95, NaN, NaN).key, 'none');
+  assert.match(C.trendWord(110, 100, 90).text, /above its 50-day average \(₹100\.00\) and above its 200-day/);
+  const cross = C.recentCross([...Array(260).keys()].map(i => i < 230 ? 200 - i * 0.2 : 154 + (i - 229) * 8), 40);
+  assert.equal(cross.kind, 'golden');
+});
+
+test('plain-English read: RSI bands, P/E against sector peers, never advice words', () => {
+  assert.equal(C.rsiBand(25).band, 'oversold'); assert.equal(C.rsiBand(75).band, 'overbought'); assert.equal(C.rsiBand(50).band, 'neutral');
+  const peers = [{ symbol: 'A', sector: 'Banks', pe: 10 }, { symbol: 'B', sector: 'Banks', pe: 20 }, { symbol: 'C', sector: 'Banks', pe: 30 }, { symbol: 'D', sector: 'IT', pe: 50 }];
+  const r = C.plainRead({ symbol: 'C', sector: 'Banks', price: 100, sma50: 90, sma200: 80, rsi14: 50, pe: 30, roePct: 18, debtToEquity: 0.3 }, peers);
+  assert.deepEqual(r.map(x => x.key), ['trend', 'momentum', 'valuation', 'quality']);
+  const val = r.find(x => x.key === 'valuation');
+  assert.equal(val.median, 20); assert.match(val.headline, /above the median 20\.0x/);
+  const lone = C.plainRead({ symbol: 'D', sector: 'IT', price: 1, pe: 50 }, peers).find(x => x.key === 'valuation');
+  assert.equal(lone.group, 4, 'a sector with one stock is compared with the whole list');
+  assert.ok(r.every(x => !/\b(buy|sell)\b/i.test(x.headline + x.text + x.why)));
+});
+
+test('watchlist summary counts risers, names the biggest move and the stocks far below their 200-day average', () => {
+  const s = C.watchSummary([{ symbol: 'A', chg1d: 0.01, aboveSma200: 0.05 }, { symbol: 'B', chg1d: -0.02, aboveSma200: -0.15 }, { symbol: 'C', chg1d: 0.00001, aboveSma200: -0.12 }]);
+  assert.equal(s.up, 1, 'a change that rounds to 0.0% is not "up"');
+  assert.equal(s.text, '1 of 3 up today. Biggest move: B -2.0%. 2 stocks are more than 10% below their 200-day average.');
+});
+
+test('what moved the account: top contributors and drags by rupees, and the gap to the index', () => {
+  const m = C.movers([{ symbol: 'A', gain: 500 }, { symbol: 'B', gain: -300 }, { symbol: 'C', gain: 900 }, { symbol: 'D', gain: -50 }, { symbol: 'E', gain: 10 }, { symbol: 'F', gain: 20 }, { symbol: 'G', gain: 0 }], 3);
+  assert.deepEqual(m.up.map(x => x.symbol), ['C', 'A', 'F']);
+  assert.deepEqual(m.down.map(x => x.symbol), ['B', 'D']);
+  assert.equal(m.total, 1080);
+  const v = C.vsIndex(0.142, 0.448, '2025-02-03', 'the Nifty 50');
+  near(v.pp, -30.6, 1e-9);
+  assert.match(v.text, /up 14\.2%.*up 44\.8%.*30\.6 percentage points behind the index/);
+  assert.match(C.vsIndex(0.1, 0.1004, '2025-02-03').text, /level with/);
+});
+
+test('screener summary names the rule that removed the most stocks', () => {
+  const filters = [{ field: 'roePct', op: '>=', value: 15 }, { field: 'pe', op: '<=', value: 40 }];
+  const rows = [{ symbol: 'A', roePct: 20, pe: 50 }, { symbol: 'B', roePct: 20, pe: 60 }, { symbol: 'C', roePct: 10, pe: 70 }, { symbol: 'D', roePct: 20, pe: 10 }];
+  const sum = C.screenSummary(C.screen(rows, filters, 'roePct'), filters);
+  assert.equal(sum.top.field, 'pe'); assert.equal(sum.top.failed, 3); assert.equal(sum.top.onlyThis, 2);
+  assert.match(sum.text, /"P\/E at most 40x" removed the most: 3 of 4 stocks fail it \(2 fail only that rule/);
+  assert.equal(C.screenSummary(C.screen([{ symbol: 'A', roePct: 30, pe: 5 }], filters), filters).text, 'Every stock passes every rule.');
+});
+
+test('backtest verdict compares the rules with simply holding over the same dates', () => {
+  const t = C.backtestVerdict({ totalReturn: -0.196, trades: 13, winRate: 0.23 }, { totalReturn: 0.275 }, 'ICICIBANK');
+  assert.equal(t, 'Lost 19.6% while simply holding ICICIBANK made 27.5%. The rules did 47.1 points worse than holding. Win rate 23%, so most trades lost.');
+  assert.match(C.backtestVerdict({ totalReturn: 0.3, trades: 4, winRate: 0.75 }, { totalReturn: -0.1 }, 'X'), /^Made 30\.0% while simply holding X lost 10\.0%\. The rules did 40\.0 points better/);
+  const b = SEED.barsFor('ICICIBANK'), st = C.fromTemplate('breakout', {});
+  const real = C.backtestVerdict(C.backtest(b, st).metrics, C.buyAndHold(b).metrics, 'ICICIBANK');
+  assert.match(real, /holding ICICIBANK (made|lost) \d/);
+});
+
 test('sample data is deterministic, labelled SAMPLE, and the seed adds up', () => {
   assert.deepEqual(C.sampleBars('TCS', '2024-03-01'), C.sampleBars('TCS', '2024-03-01'));
   assert.ok(C.freshness({ source: 'sample', bars: [{ d: '2026-12-23' }] }, '2026-12-24').text.startsWith('SAMPLE'));

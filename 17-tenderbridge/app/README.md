@@ -37,7 +37,7 @@ uv run --project api pytest api/tests      # needs the dev database running; use
 cd web && npx tsc --noEmit && npm run build
 ```
 
-Last run: 46 pytest tests passed; `tsc` clean; `next build` succeeded (13 routes). A headless-browser walk through the running app (web, API, worker and Postgres together) passed 24 of 24 checks, including the 390px phone width.
+Last run: 54 pytest tests passed; `tsc` clean; `next build` succeeded (13 routes). A headless-browser walk through the running app (web, API, worker and Postgres together) passed 24 of 24 checks, including the 390px phone width.
 
 ### Settings
 

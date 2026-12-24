@@ -76,7 +76,7 @@ Copy `.env.example` to `api/.env`. Every value has a working development default
 ## Tests
 
 ```powershell
-cd api; uv run pytest        # 50 tests, against marketlens_test as the restricted app role
+cd api; uv run pytest        # 56 tests, against marketlens_test as the restricted app role
 cd web; npx tsc --noEmit; npm run build
 ```
 

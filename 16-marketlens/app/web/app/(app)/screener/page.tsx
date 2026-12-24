@@ -3,12 +3,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, DataMeta, inr, num, pct } from "@/lib/api";
 import { useAction } from "@/lib/shell";
-import { DataTag, Empty, Help } from "@/lib/ui";
+import { commonSource, DataTag, Empty, Help, Insight, RowTag } from "@/lib/ui";
 
 type Filter = { field: string; op: string; value: number };
 type Result = {
   rows: ({ symbol: string; name: string; sector: string; price: number; chg1m: number | null; pe: number | null; roe_pct: number | null; rsi14: number | null; passed: boolean; checks: { ok: boolean; text: string }[]; data: DataMeta })[];
-  passed: number; fields: Record<string, { label: string; unit: string }>; presets: { id: string; name: string; filters: Filter[]; sort_by: string }[]; note: string;
+  passed: number; summary: { text: string } | null; fields: Record<string, { label: string; unit: string }>; presets: { id: string; name: string; filters: Filter[]; sort_by: string }[]; note: string;
 };
 
 export default function ScreenerPage() {
@@ -18,6 +18,7 @@ export default function ScreenerPage() {
   const a = useAction();
   const run = (f = filters, s = sortBy) => a.run(async () => setRes(await api.post<Result>("/screener", { filters: f, sort_by: s })));
   useEffect(() => { run(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const src = commonSource((res?.rows ?? []).map((r) => r.data));
   const set = (i: number, k: keyof Filter, v: string) => setFilters(filters.map((f, j) => (j === i ? { ...f, [k]: k === "value" ? Number(v) : v } : f)));
   return (
     <>
@@ -41,15 +42,18 @@ export default function ScreenerPage() {
         <p className="err" role="alert">{a.error}</p>
       </section>
       <section className="card">
-        <h2>{res ? `${res.passed} of ${res.rows.length} pass` : "Results"}</h2>
+        <div className="row spread"><h2 style={{ margin: 0 }}>{res ? `${res.passed} of ${res.rows.length} pass` : "Results"}</h2><DataTag data={src} /></div>
+        {res?.summary ? <Insight>{res.summary.text}</Insight> : null}
         {res?.rows.length ? (
           <div className="table-wrap"><table className="tbl">
-            <thead><tr><th>Stock</th><th className="num">Price ₹</th><th className="num">1 month</th><th className="num">P/E (x)</th><th className="num">ROE %</th><th>Checks</th></tr></thead>
+            <thead><tr><th>Stock</th><th className="num">Price ₹</th><th className="num hide-m">1 month</th><th className="num hide-m">P/E (x)</th><th className="num hide-m">ROE %</th><th>Rules</th></tr></thead>
             <tbody>{res.rows.map((r) => (
               <tr key={r.symbol} className={r.passed ? "" : "fail"}>
-                <td><Link href={`/research/${r.symbol}`}>{r.symbol}</Link> <DataTag data={r.data} />{r.passed ? <span className="pill up" style={{ marginLeft: ".3rem" }}>passes</span> : null}</td>
-                <td className="num">{inr(r.price)}</td><td className="num">{pct(r.chg1m)}</td><td className="num">{num(r.pe, 1)}</td><td className="num">{num(r.roe_pct, 1)}</td>
-                <td><ul className="checks">{r.checks.map((c, i) => <li key={i} className={c.ok ? "" : "no"}>{c.text}</li>)}</ul></td>
+                <td><Link href={`/research/${r.symbol}`}>{r.symbol}</Link> <RowTag data={r.data} common={src} /></td>
+                <td className="num">{inr(r.price)}</td><td className="num hide-m">{pct(r.chg1m)}</td><td className="num hide-m">{num(r.pe, 1)}</td><td className="num hide-m">{num(r.roe_pct, 1)}</td>
+                <td className="small">{r.passed
+                  ? <span><span className="up">✓</span> {r.checks.length === 1 ? "The rule passes" : `All ${r.checks.length} rules pass`}</span>
+                  : <ul className="checks">{r.checks.filter((c) => !c.ok).map((c, i) => <li key={i} className="no">{c.text}</li>)}</ul>}</td>
               </tr>
             ))}</tbody>
           </table></div>

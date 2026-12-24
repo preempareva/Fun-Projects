@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, day, inr, Instrument, newId, num, Paper } from "@/lib/api";
 import { useAction, useLoad } from "@/lib/shell";
-import { DataTag, Empty, Help, Kpi, Term } from "@/lib/ui";
+import { commonSource, DataTag, Empty, Gain, Help, Kpi, RowTag, Term } from "@/lib/ui";
 
 type Check = { name: string; ok: boolean; detail: string };
 
@@ -38,6 +38,7 @@ export default function PaperPage() {
     if (reason) setData(await api.post<Paper>("/paper/kill-switch", { on: true, reason }));
   });
   const saveRisk = () => a.run(async () => { if (risk) setData(await api.put<Paper>("/paper/risk", risk)); });
+  const posSrc = commonSource(p.positions.map((x) => x.data));
   const cancel = (id: number) => a.run(async () => { await api.post(`/paper/orders/${id}/cancel`); load(); });
   return (
     <>
@@ -51,7 +52,7 @@ export default function PaperPage() {
         Before an order is accepted MarketLens checks: <Term tip="One button that blocks every new order.">kill switch</Term>, fresh prices, whole shares, enough cash, the per-stock cap, total money invested, and today&apos;s loss limit. Each order keeps the result of every check.
       </Help>
       <div className="grid kpis">
-        <Kpi label="Account value" value={inr(p.equity, 0)} sub={<span className={p.pnl >= 0 ? "up" : "down"}>{inr(p.pnl, 0)} since start ({inr(p.start_cash, 0)})</span>} />
+        <Kpi label="Account value" value={inr(p.equity, 0)} sub={<span><Gain v={p.pnl} /> since start ({inr(p.start_cash, 0)})</span>} />
         <Kpi label="Cash" value={inr(p.cash, 0)} />
         <Kpi label="Invested" value={inr(p.invested, 0)} sub={`${p.positions.length} position(s)`} />
       </div>
@@ -75,10 +76,10 @@ export default function PaperPage() {
           <p className="err" role="alert">{a.error}</p>
         </section>
         <section className="card">
-          <h2>Positions</h2>
+          <div className="row spread"><h2 style={{ margin: 0 }}>Positions</h2><DataTag data={posSrc} /></div>
           {p.positions.length ? (
-            <table className="tbl"><thead><tr><th>Stock</th><th className="num">Shares</th><th className="num">Avg ₹</th><th className="num">Last ₹</th><th className="num">P&amp;L</th></tr></thead>
-              <tbody>{p.positions.map((x) => <tr key={x.symbol}><td>{x.symbol} <DataTag data={x.data} /></td><td className="num">{num(x.qty)}</td><td className="num">{num(x.avg_price, 2)}</td><td className="num">{num(x.price, 2)}</td><td className={"num " + (x.pnl >= 0 ? "up" : "down")}>{inr(x.pnl, 0)}</td></tr>)}</tbody></table>
+            <div className="table-wrap"><table className="tbl"><thead><tr><th>Stock</th><th className="num">Shares</th><th className="num">Avg ₹</th><th className="num">Last ₹</th><th className="num">P&amp;L</th></tr></thead>
+              <tbody>{p.positions.map((x) => <tr key={x.symbol}><td>{x.symbol} <RowTag data={x.data} common={posSrc} /></td><td className="num">{num(x.qty)}</td><td className="num">{num(x.avg_price, 2)}</td><td className="num">{num(x.price, 2)}</td><td className="num"><Gain v={x.pnl} /></td></tr>)}</tbody></table></div>
           ) : <Empty title="No paper positions">Place an order to start practising.</Empty>}
           <details style={{ marginTop: ".8rem" }}><summary className="small">Risk limits</summary>
             {risk ? (

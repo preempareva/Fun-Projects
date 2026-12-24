@@ -28,6 +28,13 @@ export default function TenderPage() {
     const h = setTimeout(load, 1500);
     return () => clearTimeout(h);
   }, [t, load]);
+  // on a phone the tab strip scrolls sideways: keep the open tab in view
+  const loaded = !!t;
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('.tabs [aria-selected="true"]');
+    const strip = el?.parentElement;
+    if (el && strip && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = el.offsetLeft - strip.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
+  }, [tab, loaded]);
   if (err) return <p className="err">{err}</p>;
   if (!t) return <p className="muted">Loading…</p>;
   const pick = (k: string) => {

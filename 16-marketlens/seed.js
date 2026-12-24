@@ -70,9 +70,11 @@
     // a Paper-stage strategy with its tests on record, and a Draft one to try
     const st1 = C.fromTemplate('breakout', { entryDays: 20, exitDays: 10 }, { stopLossPct: 8 });
     const bars1 = barsFor('ICICIBANK');
-    const r1 = C.backtest(bars1, st1), sp1 = C.splitTest(bars1, st1);
+    const r1 = C.backtest(bars1, st1), h1 = C.buyAndHold(bars1), sp1 = C.splitTest(bars1, st1);
+    const slim = eq => eq.map(p => ({ d: p.d, v: Math.round(p.v) }));
     s.strategies.push({ id: 'ST-1', name: '20-day breakout', symbol: 'ICICIBANK', status: 'Paper', created: C.now(),
-      versions: [{ v: 1, rules: st1, createdAt: C.now(), results: { at: C.now(), dataLabel: 'SAMPLE prices', metrics: r1.metrics, from: r1.from, to: r1.to, split: { date: sp1.splitDate, inSample: sp1.inSample.metrics, outOfSample: sp1.outOfSample.metrics, holdIn: sp1.holdIn, holdOut: sp1.holdOut } } }],
+      versions: [{ v: 1, rules: st1, createdAt: C.now(), results: { at: C.now(), dataLabel: 'SAMPLE prices', metrics: r1.metrics, from: r1.from, to: r1.to,
+        holdMetrics: h1.metrics, equity: slim(r1.equity), holdEquity: slim(h1.equity), trades: r1.trades, pendingAtEnd: r1.pendingAtEnd, split: { date: sp1.splitDate, inSample: sp1.inSample.metrics, outOfSample: sp1.outOfSample.metrics, holdIn: sp1.holdIn, holdOut: sp1.holdOut } } }],
       history: [{ to: 'Tested', at: C.now(), version: 1 }, { to: 'Paper', at: C.now(), version: 1 }] });
     s.strategies.push({ id: 'ST-2', name: 'Trend follower', symbol: 'INFY', status: 'Draft', created: C.now(),
       versions: [{ v: 1, rules: C.fromTemplate('ma_cross', { fast: 20, slow: 50 }), createdAt: C.now(), results: null }], history: [] });

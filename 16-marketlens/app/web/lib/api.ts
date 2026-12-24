@@ -41,7 +41,8 @@ export type DataMeta = { source: "csv" | "yahoo" | "sample"; label: string; samp
 export type Settings = { capital: number; risk_pct: number; start_cash: number; stock_limit_pct: number; sector_limit_pct: number; data_mode: "live" | "sample"; costs: Record<string, number> };
 export type Me = { user: { id: number; name: string; email: string }; settings: Settings; provider: string; ai: boolean; disclaimer: string };
 export type Instrument = { symbol: string; name: string; sector: string; kind: "stock" | "index" };
-export type Quote = { symbol: string; name: string; sector: string; close: number | null; change_pct: number | null; day: string | null; data: DataMeta; note?: string };
+export type Quote = { symbol: string; name: string; sector: string; close: number | null; change_pct: number | null; day: string | null; data: DataMeta; note?: string;
+  spark?: number[]; chg1m?: number | null; rsi14?: number | null; above_sma200?: number | null; trend?: Trend };
 export type Signal = {
   id: string; symbol: string; rule_id: string; rule_version: number; name: string; kind: "setup" | "warning"; data_time: string; close: number;
   conditions: { text: string; met: boolean }[]; contrary: { rule: string; text: string; detail: string }[]; invalidation: string;
@@ -69,7 +70,7 @@ export type Metrics = {
 export type Rules = { entry: string[]; exit: string[]; stop_loss_pct: number | null; take_profit_pct: number | null; position_pct: number; template?: string | null; params?: Record<string, number> };
 export type StrategyView = {
   id: number; name: string; symbol: string; status: string; version: number; rules: Rules; plain: string; has_results: boolean; has_split: boolean; next: string[];
-  headline?: { total_return: number; cagr: number | null; max_drawdown: number; trades: number };
+  headline?: { total_return: number; cagr: number | null; max_drawdown: number; trades: number }; verdict?: string;
   results?: {
     ran_at: string; capital: number; metrics: Metrics; trades: { signal_date: string; entry_date: string; entry_price: number; exit_date: string; exit_price: number; qty: number; pnl: number; return_pct: number; reason: string }[];
     trade_count: number; equity: { d: string; v: number }[]; hold: { metrics: Metrics; equity: { d: string; v: number }[] };
@@ -83,9 +84,23 @@ export type StrategyView = {
 
 const inrFmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
-export const inr = (v: number | null | undefined, dp = 2) => (v == null || !isFinite(v) ? "-" : (v < 0 ? "-" : "") + "₹" + (dp ? inrFmt : inr0).format(Math.abs(v)));
-export const pct = (v: number | null | undefined, dp = 1, sign = true) => (v == null || !isFinite(v) ? "-" : (sign && v > 0 ? "+" : "") + (v * 100).toFixed(dp) + "%");
-export const num = (v: number | null | undefined, dp = 0) => (v == null || !isFinite(v) ? "-" : v.toLocaleString("en-IN", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
+/** Sign after rounding to dp decimals: -0.004 at 2 dp is 0, so nothing ever prints as "-0.00". */
+export const signOf = (v: number | null | undefined, dp = 2) => (v == null || !isFinite(v) || Math.abs(v) < 0.5 * 10 ** -dp ? 0 : v > 0 ? 1 : -1);
+/** Rupees. plus=true adds "+" to gains. Never prints "-₹0". */
+export const inr = (v: number | null | undefined, dp = 2, plus = false) => {
+  if (v == null || !isFinite(v)) return "-";
+  const sg = signOf(v, dp);
+  return (sg < 0 ? "-₹" : sg > 0 && plus ? "+₹" : "₹") + (dp ? inrFmt : inr0).format(sg === 0 ? 0 : Math.abs(v));
+};
+export const pct = (v: number | null | undefined, dp = 1, sign = true) => {
+  if (v == null || !isFinite(v)) return "-";
+  const sg = signOf(v * 100, dp);
+  return (sign && sg > 0 ? "+" : "") + (sg === 0 ? 0 : v * 100).toFixed(dp) + "%";
+};
+export const num = (v: number | null | undefined, dp = 0) => (v == null || !isFinite(v) ? "-" : (signOf(v, dp) === 0 ? 0 : v).toLocaleString("en-IN", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
 export const day = (iso: string | null | undefined) => (iso ? new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "-");
-export const tone = (v: number | null | undefined) => (v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "");
+/** Colour class for a value; dp is the precision it is shown at, so a value that prints as 0 gets no colour. */
+export const tone = (v: number | null | undefined, dp = 2) => { const s = signOf(v, dp); return s > 0 ? "up" : s < 0 ? "down" : ""; };
+export type Trend = { word: string; key: "up" | "down" | "side" | "none"; text: string };
+export type Read = { key: string; title: string; tone: string; headline: string; text: string; why: string };
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

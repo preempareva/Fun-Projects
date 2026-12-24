@@ -39,12 +39,23 @@
   const nameOf = sym => (C.meta(sym) || {}).name || (s.csvBars[sym] && s.csvBars[sym].name) || sym;
   const symbols = () => [...new Set(C.UNIVERSE.map(u => u.symbol).concat(Object.keys(s.csvBars).filter(k => k !== C.INDEX.symbol)))];
   const isSample = sym => !s.csvBars[sym] && !!C.meta(sym);
-  const sampleTag = sym => isSample(sym) ? ' <span class="tag-sample" title="Generated sample price, not a real market price">SAMPLE</span>' : '';
+  /** One SAMPLE note per card (the header pill and the banner already say it for the page). */
+  const cardSample = syms => syms.some(isSample) ? '<span class="tag-sample" title="Generated sample prices, not real market prices">SAMPLE</span>' : '';
   const SIM = '<span class="tag-sim" title="Simulated: no broker, no real money">SIMULATED</span>';
   const updown = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
-  const sigPct = (v, dp = 1) => '<span class="' + updown(v) + '">' + pct(v, dp) + '</span>';
-  const sigMoney = (v, dp = 2) => '<span class="' + updown(v) + '">' + (v > 0 ? '+' : '') + money(v, dp) + '</span>';
-  const symCell = sym => '<td class="sym"><b>' + E(sym) + sampleTag(sym) + '</b><small>' + E(nameOf(sym)) + '</small></td>';
+  const sigPct = (v, dp = 1) => '<span class="' + updown(C.signOf(v * 100, dp)) + '">' + pct(v, dp) + '</span>';
+  const sigMoney = (v, dp = 2) => '<span class="' + updown(C.signOf(v, dp)) + '">' + money(v, dp, true) + '</span>';
+  const symCell = sym => '<td class="sym"><b>' + E(sym) + '</b><small>' + E(nameOf(sym)) + '</small></td>';
+  /** Tiny inline line of the last ~1 month of closes; colour follows the month's direction. */
+  function spark(sym, n = 22) {
+    const b = (barsOf(sym) || []).slice(-n); if (b.length < 2) return '';
+    const vals = b.map(x => x.c), lo = Math.min(...vals), hi = Math.max(...vals), W = 84, H = 24;
+    const pts = vals.map((v, i) => (i * W / (vals.length - 1)).toFixed(1) + ',' + (hi === lo ? H / 2 : 2 + (hi - v) * (H - 4) / (hi - lo)).toFixed(1)).join(' ');
+    const dir = C.signOf(vals[vals.length - 1] / vals[0] - 1, 3);
+    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + E(sym) + ' last month: ' + E(pct(vals[vals.length - 1] / vals[0] - 1)) + '"><polyline points="' + pts + '" fill="none" stroke="' + (dir > 0 ? 'var(--up)' : dir < 0 ? 'var(--down)' : 'var(--muted)') + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  }
+  const trendOf = f => C.trendWord(f.price, f.sma50, f.sma200);
+  const trendTag = f => { const t = trendOf(f); return '<span class="trend t-' + t.key + '" title="' + E(t.text) + '">' + E(t.word) + '</span>'; };
   const tip = key => C.GLOSSARY[key] ? '<span class="tip-q" data-tip="' + E(key) + '" title="' + E(C.GLOSSARY[key]) + '" tabindex="0" role="button" aria-label="What is ' + E(key) + '?">?</span>' : '';
   const symOptions = (sel, list) => (list || symbols()).map(x => '<option value="' + E(x) + '"' + (x === sel ? ' selected' : '') + '>' + E(x + ' · ' + nameOf(x)) + '</option>').join('');
 
@@ -138,14 +149,22 @@
     const needs = needsYou();
     const counts = { today: needs.filter(n => n.sev !== 'low').length, portfolio: (portfolio().warnings || []).length, paper: s.paper.orders.filter(o => o.status === 'open').length + (s.settings.risk.killSwitch ? 1 : 0) };
     document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n && b.dataset.count === 'today' && needs.some(x => x.sev === 'high') ? 'hot' : ''; });
-    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
+    document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === view));
+    // phones: four main sections plus More; More names the section you are in and adds up hidden counts
+    const cur = document.querySelector('#nav button[data-v="' + view + '"]'), secondary = cur && !cur.hasAttribute('data-primary');
+    $('nav-more').classList.toggle('active', !!secondary);
+    const name = el => { const c = el.cloneNode(true); c.querySelectorAll('b, .lbl-full').forEach(x => x.remove()); return c.textContent.trim(); };
+    $('nav-more-label').textContent = secondary ? name(cur) : 'More';
+    const hidden = [...document.querySelectorAll('#nav button[data-v]:not([data-primary]) b[data-count]')].reduce((a, b) => a + (+b.textContent || 0), 0);
+    $('nav-more-count').textContent = hidden && !$('nav').classList.contains('open') ? hidden : '';
   }
+  $('nav-more').onclick = () => { const n = $('nav'), open = !n.classList.contains('open'); n.classList.toggle('open', open); $('nav-more').setAttribute('aria-expanded', open); renderHeader(); };
   function go(v, opts = {}) {
     view = v; if (opts.sym) researchSym = opts.sym;
     if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v + location.search);
     document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.id !== 'v-' + v));
+    $('nav').classList.remove('open'); $('nav-more').setAttribute('aria-expanded', 'false');
     render(); if (!opts.keepScroll) window.scrollTo(0, 0);
-    const b = document.querySelector('#nav button.active'); if (b && b.scrollIntoView && matchMedia('(max-width: 860px)').matches) b.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
   $('nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
   function render() {
@@ -164,26 +183,27 @@
 
   /* ---------- Today ---------- */
   function needsYou() {
-    const out = []; const add = (sev, title, text, label, fn) => out.push({ sev, title, text, label, fn });
-    if (s.settings.risk.killSwitch) add('high', 'Kill switch is on', 'No new practice orders can be placed. Open orders are frozen for your review.', 'Review', () => go('paper'));
+    const out = []; const add = (sev, title, text, label, fn, why) => out.push({ sev, title, text, label, fn, why });
+    if (s.settings.risk.killSwitch) add('high', 'Kill switch is on', 'No new practice orders can be placed. Open orders are frozen for your review.', 'Review', () => go('paper'), 'You cannot practise new trades until you turn it off.');
     const day = lastDay();
-    s.notifications.filter(n => n.dataTime === day).forEach(n => add('medium', 'Alert: ' + n.symbol, n.text + ' · close of ' + niceDate(n.dataTime), 'Research', () => go('research', { sym: n.symbol })));
+    s.notifications.filter(n => n.dataTime === day).forEach(n => add('medium', 'Alert: ' + n.symbol, n.text + ' · close of ' + niceDate(n.dataTime), 'Research', () => go('research', { sym: n.symbol }), 'You asked to hear about this move. Check whether it changes your reason for watching or owning it.'));
     s.theses.forEach(t => {
       const r = C.checkThesis(t, facts(t.symbol).ff, { aboveSma200: facts(t.symbol).aboveSma200 });
-      if (r.challenged) add('high', 'Thesis challenged: ' + t.symbol, r.results.filter(x => x.status === 'challenged').map(x => x.detail).join('. '), 'Open thesis', () => go('research', { sym: t.symbol }));
-      else if (r.overdue) add('medium', 'Thesis review overdue: ' + t.symbol, 'You planned to review "' + t.title + '" by ' + niceDate(t.reviewDate) + '.', 'Review', () => go('research', { sym: t.symbol }));
+      if (r.challenged) add('high', 'Thesis challenged: ' + t.symbol, r.results.filter(x => x.status === 'challenged').map(x => x.detail).join('. '), 'Open thesis', () => go('research', { sym: t.symbol }), 'A reason you wrote down for this stock no longer matches the numbers.');
+      else if (r.overdue) add('medium', 'Thesis review overdue: ' + t.symbol, 'You planned to review "' + t.title + '" by ' + niceDate(t.reviewDate) + '.', 'Review', () => go('research', { sym: t.symbol }), 'Reviewing on schedule stops an old reason from quietly going stale.');
     });
     signalsAll().forEach(g => {
-      if (g.kind === 'warning' && g.held) add('medium', 'You hold ' + g.symbol + ': ' + g.name.toLowerCase(), g.invalidation, 'See why', () => go('research', { sym: g.symbol }));
-      else if (g.kind === 'setup') add('low', g.symbol + ': ' + g.name, (g.contrary.length ? g.contrary.length + ' point' + (g.contrary.length > 1 ? 's' : '') + ' against. ' : 'Nothing found against by this rule. ') + 'Data: close of ' + niceDate(g.dataTime) + '.', 'See signal', () => go('research', { sym: g.symbol }));
+      if (g.kind === 'warning' && g.held) add('medium', 'You hold ' + g.symbol + ': ' + g.name.toLowerCase(), g.invalidation, 'See why', () => go('research', { sym: g.symbol }), 'It is about a stock you own, so it affects your money directly.');
+      else if (g.kind === 'setup') add('low', g.symbol + ': ' + g.name, (g.contrary.length ? g.contrary.length + ' point' + (g.contrary.length > 1 ? 's' : '') + ' against. ' : 'Nothing found against by this rule. ') + 'Data: close of ' + niceDate(g.dataTime) + '.', 'See signal', () => go('research', { sym: g.symbol }), 'A pattern you can study matched. It is not a recommendation.');
     });
-    const pf = portfolio(); (pf.warnings || []).forEach(w => add('medium', w.code === 'NEGATIVE_CASH' ? 'Cash below zero' : 'Concentration', w.text, 'Portfolio', () => go('portfolio')));
-    if (pf.error) add('high', 'Transactions do not add up', pf.error, 'Fix', () => go('portfolio'));
-    Object.entries(s.csvBars).forEach(([sym, x]) => { const f = C.freshness({ bars: x.bars, source: 'csv' }, C.today()); if (f.stale) add('medium', 'Old prices for ' + sym, 'Last close ' + niceDate(f.last) + ' (' + f.age + ' days ago). Import a newer file.', 'Settings', () => go('settings')); });
+    const pf = portfolio(); (pf.warnings || []).forEach(w => add('medium', w.code === 'NEGATIVE_CASH' ? 'Cash below zero' : w.code === 'NO_PRICE' ? 'Missing price' : 'Concentration', w.text, 'Portfolio', () => go('portfolio'),
+      w.code === 'NEGATIVE_CASH' ? 'The maths assumes money you did not have, so returns look better than they are.' : w.code === 'NO_PRICE' ? 'Without a price this holding counts as zero in your totals.' : 'If that one stock or sector falls, a big share of your account falls with it.'));
+    if (pf.error) add('high', 'Transactions do not add up', pf.error, 'Fix', () => go('portfolio'), 'Every portfolio number depends on them.');
+    Object.entries(s.csvBars).forEach(([sym, x]) => { const f = C.freshness({ bars: x.bars, source: 'csv' }, C.today()); if (f.stale) add('medium', 'Old prices for ' + sym, 'Last close ' + niceDate(f.last) + ' (' + f.age + ' days ago). Import a newer file.', 'Settings', () => go('settings'), 'Old prices make values, alerts and checks wrong.'); });
     const open = s.paper.orders.filter(o => o.status === 'open');
-    if (open.length) add('low', open.length + ' practice order' + (open.length > 1 ? 's' : '') + ' waiting', open.map(o => o.side + ' ' + o.qty + ' ' + o.symbol + ' at ' + money(o.limit)).join(', '), 'Paper trading', () => go('paper'));
+    if (open.length) add('low', open.length + ' practice order' + (open.length > 1 ? 's' : '') + ' waiting', open.map(o => o.side + ' ' + o.qty + ' ' + o.symbol + ' at ' + money(o.limit)).join(', '), 'Paper trading', () => go('paper'), 'They fill on their own if a close reaches your price.');
     const bare = s.journal.filter(j => !j.reason);
-    if (bare.length) add('low', 'Add notes to ' + bare.length + ' trade' + (bare.length > 1 ? 's' : ''), 'Why you traded and how you felt helps you learn from it later.', 'Journal', () => go('journal'));
+    if (bare.length) add('low', 'Add notes to ' + bare.length + ' trade' + (bare.length > 1 ? 's' : ''), 'Why you traded and how you felt.', 'Journal', () => go('journal'), 'Notes written now are what you learn from later.');
     const order = { high: 0, medium: 1, low: 2 }; return out.sort((a, b) => order[a.sev] - order[b.sev]);
   }
   function needList(list, limit) {
@@ -191,7 +211,7 @@
     if (!list.length) { box.innerHTML = '<div class="empty">Nothing needs you. New alerts, signals and thesis checks appear here after each close.</div>'; return box; }
     list.slice(0, limit || 99).forEach(n => {
       const el = document.createElement('div'); el.className = 'need ' + n.sev;
-      el.innerHTML = '<span class="dot" aria-hidden="true"></span><div class="body"><b>' + E(n.title) + '</b><p>' + E(n.text) + '</p></div>';
+      el.innerHTML = '<span class="dot" aria-hidden="true"></span><div class="body"><b>' + E(n.title) + '</b><p>' + E(n.text) + '</p>' + (n.why ? '<p class="why"><span>Why it matters:</span> ' + E(n.why) + '</p>' : '') + '</div>';
       const b = document.createElement('button'); b.textContent = n.label; b.onclick = n.fn; el.appendChild(b); box.appendChild(el);
     });
     return box;
@@ -202,7 +222,8 @@
     const uni = C.UNIVERSE.map(u => facts(u.symbol)).filter(f => f.chg1d != null);
     const up = uni.filter(f => f.chg1d > 0).length;
     const pfDay = (pf.holdings || []).reduce((a, h) => { const b = barsOf(h.symbol); return a + (b && b.length > 1 ? h.qty * (b[b.length - 1].c - b[b.length - 2].c) : 0); }, 0);
-    const movers = s.watchlist.map(facts).filter(f => f.chg1d != null).sort((a, b) => Math.abs(b.chg1d) - Math.abs(a.chg1d)).slice(0, 6);
+    const wl = s.watchlist.map(facts), wsum = C.watchSummary(wl);
+    const movers = wl.filter(f => f.chg1d != null).sort((a, b) => Math.abs(b.chg1d) - Math.abs(a.chg1d)).slice(0, 5);
     const sectors = {}; uni.forEach(f => { (sectors[f.sector] = sectors[f.sector] || []).push(f.chg1d); });
     const secRows = Object.entries(sectors).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length, v.length]).sort((a, b) => b[1] - a[1]);
     const events = SEED.sampleEvents().filter(e => C.daysBetween(C.today(), e.date) <= 21);
@@ -222,9 +243,9 @@
       '<p class="small muted" style="margin:.4rem 0 .6rem">Index level, last 6 months of daily closes.</p>' +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>Sector (sample stocks)</th><th class="num">Avg change, 1 day</th><th class="num">Stocks</th></tr></thead><tbody>' +
       secRows.map(r => '<tr><td>' + E(r[0]) + '</td><td class="num">' + sigPct(r[1], 2) + '</td><td class="num">' + r[2] + '</td></tr>').join('') + '</tbody></table></div></div></div>' +
-      '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Watchlist movers</h3><span class="spacer"></span><button class="link" data-go="watchlist">Watchlist</button></div>' +
-      (movers.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th class="num">Close ₹</th><th class="num">1 day</th><th class="num hide-m">1 month</th></tr></thead><tbody>' +
-        movers.map(f => '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num">' + money(f.price) + '</td><td class="num">' + sigPct(f.chg1d, 2) + '</td><td class="num hide-m">' + sigPct(f.chg1m) + '</td></tr>').join('') + '</tbody></table></div>'
+      '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Watchlist movers</h3><span class="spacer"></span>' + cardSample(movers.map(f => f.symbol)) + '<button class="link" data-go="watchlist">All ' + wl.length + '</button></div>' +
+      (movers.length ? '<p class="insight">' + E(wsum.text) + '</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Biggest moves</th><th class="num">1 day</th><th class="hide-m">Last month</th></tr></thead><tbody>' +
+        movers.map(f => '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num">' + sigPct(f.chg1d, 2) + '<br><small class="muted">' + money(f.price) + '</small></td><td class="hide-m">' + spark(f.symbol) + '</td></tr>').join('') + '</tbody></table></div>'
         : '<div class="empty">Your watchlist is empty. Add stocks in Watchlist &amp; alerts.</div>') + '</div>' +
       '<div class="card"><div class="row"><h3 style="margin:0">Coming up (next 3 weeks)</h3><span class="spacer"></span><span class="tag-sample">SAMPLE</span></div><p class="small muted">Made-up dates to show how the calendar works. Check the exchange or the company for real dates.</p>' +
       '<div class="table-wrap"><table class="tbl"><tbody>' + events.map(e => '<tr' + (e.symbol ? ' class="click" data-sym="' + E(e.symbol) + '"' : '') + '><td class="nowrap">' + E(niceDate(e.date)) + '</td><td>' + E(e.title) + (e.symbol && (s.watchlist.includes(e.symbol) || holdingsSyms().includes(e.symbol)) ? ' <span class="pill">yours</span>' : '') + '</td></tr>').join('') + '</tbody></table></div></div></div>';
@@ -239,11 +260,11 @@
   /* ---------- Watchlist & alerts ---------- */
   function renderWatchlist() {
     const v = $('v-watchlist'), sig = signalsAll();
-    const rows = s.watchlist.map(facts);
+    const rows = s.watchlist.map(facts), wsum = C.watchSummary(rows);
     v.innerHTML = '<h2 class="view-title">Watchlist &amp; alerts</h2><p class="view-sub">The stocks you follow, and the price moves you want to hear about.</p>' +
-      '<div class="card"><div class="row"><h3 style="margin:0">Watchlist</h3><span class="spacer"></span><select id="w-add" style="width:auto;max-width:240px"><option value="">Pick a stock…</option>' + symOptions('', symbols().filter(x => !s.watchlist.includes(x))) + '</select><button class="primary" id="w-add-btn">Add to watchlist</button></div>' +
-      (rows.length ? '<div class="table-wrap"><table class="tbl" style="margin-top:.6rem"><thead><tr><th>Stock</th><th class="num">Close ₹</th><th class="num">1 day</th><th class="num hide-m">1 month</th><th class="num hide-m">RSI 14' + tip('rsi') + '</th><th class="num hide-m">vs 200-day avg' + tip('moving average') + '</th><th>Signals</th><th></th></tr></thead><tbody>' +
-        rows.map(f => { const sg = sig.filter(x => x.symbol === f.symbol); return '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num">' + money(f.price) + '</td><td class="num">' + sigPct(f.chg1d, 2) + '</td><td class="num hide-m">' + sigPct(f.chg1m) + '</td><td class="num hide-m">' + num(f.rsi14, 0) + '</td><td class="num hide-m">' + sigPct(f.aboveSma200) + '</td><td>' + (sg.map(x => '<span class="pill' + (x.kind === 'warning' ? ' warn' : '') + '">' + E(x.name) + '</span>').join(' ') || '<span class="muted small">none</span>') + '</td><td class="nowrap"><button data-alert="' + E(f.symbol) + '">Alert</button> <button class="ghost" data-unwatch="' + E(f.symbol) + '" title="Remove from watchlist" aria-label="Remove ' + E(f.symbol) + '">✕</button></td></tr>'; }).join('') + '</tbody></table></div>'
+      '<div class="card"><div class="row"><h3 style="margin:0">Watchlist</h3>' + cardSample(s.watchlist) + '<span class="spacer"></span><select id="w-add" style="width:auto;max-width:240px"><option value="">Pick a stock…</option>' + symOptions('', symbols().filter(x => !s.watchlist.includes(x))) + '</select><button class="primary" id="w-add-btn">Add to watchlist</button></div>' +
+      (rows.length ? '<p class="insight" id="w-summary">' + E(wsum.text) + '</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th class="num">Close ₹</th><th class="num">1 day</th><th class="hide-m">Last month</th><th>Trend' + tip('trend') + '</th><th class="num hide-m">RSI 14' + tip('rsi') + '</th><th class="num hide-m">vs 200-day avg' + tip('moving average') + '</th><th></th></tr></thead><tbody>' +
+        rows.map(f => { const sg = sig.filter(x => x.symbol === f.symbol); return '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num">' + money(f.price) + '</td><td class="num">' + sigPct(f.chg1d, 2) + '</td><td class="hide-m nowrap">' + spark(f.symbol) + ' <small class="muted">' + pct(f.chg1m) + '</small></td><td>' + trendTag(f) + (sg.length ? '<br>' + sg.map(x => '<span class="pill' + (x.kind === 'warning' ? ' warn' : '') + '">' + E(x.name) + '</span>').join(' ') : '') + '</td><td class="num hide-m">' + num(f.rsi14, 0) + '</td><td class="num hide-m">' + sigPct(f.aboveSma200) + '</td><td class="nowrap"><button data-alert="' + E(f.symbol) + '">Alert</button> <button class="ghost" data-unwatch="' + E(f.symbol) + '" title="Remove from watchlist" aria-label="Remove ' + E(f.symbol) + '">✕</button></td></tr>'; }).join('') + '</tbody></table></div>'
         : '<div class="empty" style="margin-top:.6rem">No stocks yet. Pick one above and press Add to watchlist.</div>') + '</div>' +
       '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Your alerts</h3><span class="spacer"></span><button id="al-new">New alert</button></div><p class="small muted">Checked on each daily close. Each alert tells you once per close, never twice.</p>' +
       (s.alerts.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>When</th><th></th></tr></thead><tbody>' + s.alerts.map(a => '<tr><td><b>' + E(a.symbol) + '</b></td><td>' + E(C.ALERT_KINDS[a.kind].label) + ' ' + E(a.kind === 'above' || a.kind === 'below' ? money(a.value) : a.value + C.ALERT_KINDS[a.kind].unit) + (a.lastBar ? '<br><small class="muted">last told you: close of ' + E(niceDate(a.lastBar)) + '</small>' : '') + '</td><td class="nowrap"><label class="small" style="display:inline-flex"><input type="checkbox" data-al-on="' + a.id + '"' + (a.active ? ' checked' : '') + '> on</label> <button class="ghost" data-al-del="' + a.id + '" aria-label="Delete alert">✕</button></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No alerts. Press New alert, or Alert next to a stock.</div>') + '</div>' +
@@ -293,6 +314,7 @@
       '<div style="text-align:right"><b style="font-size:1.4rem">' + money(f.price) + '</b> ' + sigPct(f.chg1d, 2) + '<br><small class="muted">' + E(dataLabel(sym)) + '</small></div></div>' +
       '<div class="row" style="margin:.6rem 0 .2rem"><span class="ranges">' + ['3M', '1Y', 'All'].map(r => '<button data-range="' + r + '" class="' + (r === range ? 'on' : '') + '">' + r + '</button>').join('') + '</span><span class="spacer"></span><small class="muted">Daily closes, ₹</small></div>' +
       lineChart([{ name: 'Close', color: 'var(--s1)', points: pts(closes) }, { name: '50-day average', color: 'var(--s2)', points: pts(s50) }, { name: '200-day average', color: 'var(--s3)', points: pts(s200) }], { h: 240, fmt: v => num(v, 0), tipFmt: v => money(v) }) + '</div>' +
+      plainReadCard(sym, f, closes) +
       '<div class="card"><div class="row"><h3 style="margin:0">Key numbers</h3><span class="spacer"></span>' + (ff ? '<span class="tag-sample">SAMPLE</span>' : '') + '</div>' +
       (ff ? '<p class="small muted">Latest quarter ' + E(ff.period) + ' (ended ' + E(niceDate(ff.periodEnd)) + '). Amounts in ' + E(ff.unit) + '. Sample results are generated, not the company\'s real figures.</p><div class="facts">' +
         fact('P/E', num(ff.pe, 1) + 'x', 'price ÷ last 4 quarters EPS', 'pe') + fact('Revenue growth', pct(ff.revenueGrowthYoY), 'vs same quarter a year ago · ' + fsub, '') +
@@ -308,6 +330,14 @@
     v.querySelectorAll('[data-range]').forEach(x => x.onclick = () => { range = x.dataset.range; render(); });
     $('r-watch').onclick = () => act(() => { const i = s.watchlist.indexOf(sym); if (i >= 0) s.watchlist.splice(i, 1); else s.watchlist.push(sym); }, s.watchlist.includes(sym) ? 'Removed' : 'Added to watchlist');
     $('r-alert').onclick = () => alertDialog(sym);
+  }
+  /** Trend, momentum, valuation against sector peers here, quality: what each number says and why it matters. */
+  function plainReadCard(sym, f, closes) {
+    const peers = symbols().map(facts).filter(x => x.ff).map(x => ({ symbol: x.symbol, sector: x.sector, pe: x.ff.pe }));
+    const lines = C.plainRead({ symbol: sym, sector: f.sector, price: f.price, sma50: f.sma50, sma200: f.sma200, rsi14: f.rsi14, pe: f.ff && f.ff.pe, roePct: f.ff && f.ff.roePct, debtToEquity: f.ff && f.ff.debtToEquity, cross: C.recentCross(closes, 60) }, peers);
+    return '<div class="card" id="r-read"><div class="row"><h3 style="margin:0">Plain-English read</h3><span class="spacer"></span>' + cardSample([sym]) + '</div>' +
+      '<p class="small muted" style="margin:.2rem 0 .5rem">What the numbers say today, close of ' + E(niceDate(f.date)) + '. A description, not a recommendation to buy or sell.</p><div class="reads">' +
+      lines.map(l => '<div class="read"><span class="read-k">' + E(l.title) + '</span><div><b class="' + l.tone + '">' + E(l.headline) + '</b><p>' + E(l.text) + '</p><p class="why"><span>Why it matters:</span> ' + E(l.why) + '</p></div></div>').join('') + '</div></div>';
   }
   function renderThesis(sym, th) {
     const box = $('r-thesis');
@@ -369,21 +399,40 @@
       chartHtml = lineChart([{ name: 'Your account', color: 'var(--s1)', points: acct }, { name: 'Same money in Nifty 50 (sample)', color: 'var(--s2)', points: bench }], { h: 240, w: 460, fmt: v => '₹' + num(v / 1e5, 1) + 'L', tipFmt: v => money(v, 0), label: 'Account value against the index' }) +
         '<h4 style="margin:.8rem 0 .2rem">Drawdown' + tip('drawdown') + '</h4>' + lineChart([{ name: 'Drawdown', color: 'var(--s4)', points: acct.map((a, i) => ({ d: a.d, v: ddS[i] * 100 })) }], { h: 140, w: 460, zero: true, area: true, fmt: v => num(v, 0) + '%', label: 'Drawdown in percent' });
     }
+    const vsLine = vs ? C.vsIndex(vs.mine, vs.bench, span[0], 'the Nifty 50 (sample)') : null;
+    const otherWarn = pf.warnings.filter(w => !/CONCENTRATION/.test(w.code));
     v.innerHTML = '<h2 class="view-title">Portfolio</h2><p class="view-sub">Valued at the last close. All money is assumed to come from your starting cash of ' + money(s.startCash, 0) + ' (change it in Settings).</p>' +
-      '<div class="kpi-row">' + kpi(money(pf.total, 0), 'Account value', 'shares + cash') + kpi(money(pf.invested, 0), 'In shares', pct(pf.total ? pf.invested / pf.total : 0, 0, false) + ' of the account') + kpi(money(pf.cash, 0), 'Cash', '') +
-      kpi(sigMoney(pf.unrealized, 0), 'Unrealised', 'shares you still hold') + kpi(sigMoney(pf.realized, 0), 'Realised', 'from sales, after fees') +
+      '<div class="kpi-row k4">' + kpi(money(pf.total, 0), 'Account value', 'shares + cash') + kpi(money(pf.invested, 0), 'In shares', pct(pf.total ? pf.invested / pf.total : 0, 0, false) + ' of the account') + kpi(money(pf.cash, 0), 'Cash', pct(pf.total ? pf.cash / pf.total : 0, 0, false) + ' of the account') +
+      kpi(sigMoney(pf.unrealized, 0), 'Unrealised', 'shares you still hold') + '</div><div class="kpi-row k3">' + kpi(sigMoney(pf.realized, 0), 'Realised', 'from sales, after fees') +
       kpi(vs ? sigPct(vs.mine) : '-', 'Since first buy', vs ? 'index: ' + pct(vs.bench) + ' · ' + tip('benchmark') : '') + kpi(dd ? '<span class="down">' + pct(dd.maxDd, 1) + '</span>' : '-', 'Worst drop', 'max drawdown ' + tip('max drawdown')) + '</div>' +
-      (pf.warnings.length ? '<div class="card"><h3>Worth a look</h3>' + pf.warnings.map(w => '<p class="warn" style="margin:.2rem 0">' + E(w.text) + '</p>').join('') + '</div>' : '') +
+      (otherWarn.length ? '<div class="card"><h3>Worth a look</h3>' + otherWarn.map(w => '<p class="warn" style="margin:.2rem 0">' + E(w.text) + '</p>').join('') + '</div>' : '') +
       '<div class="card"><div class="row"><h3 style="margin:0">Holdings</h3><span class="spacer"></span><button class="primary" id="tx-add">Add a transaction</button></div><div class="table-wrap"><table class="tbl" style="margin-top:.5rem"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num hide-m">Avg cost ₹</th><th class="num">Close ₹</th><th class="num">Value ₹</th><th class="num">Gain/loss</th><th class="num hide-m">Weight</th></tr></thead><tbody>' +
       (pf.holdings.map(h => '<tr class="click" data-sym="' + E(h.symbol) + '">' + symCell(h.symbol) + '<td class="num">' + h.qty + '</td><td class="num hide-m">' + money(h.avgCost) + '</td><td class="num">' + money(h.price) + '</td><td class="num">' + money(h.value, 0) + '</td><td class="num">' + sigMoney(h.unrealized, 0) + '<br><small>' + sigPct(h.unrealizedPct) + '</small></td><td class="num hide-m">' + pct(h.weight, 1, false) + '</td></tr>').join('') || '<tr><td colspan="7"><div class="empty">No holdings. Add a transaction or import a CSV from the Data menu.</div></td></tr>') +
-      '</tbody></table></div><p class="small muted">Gain/loss uses the average cost method, including fees. Prices: ' + (pf.holdings.some(h => isSample(h.symbol)) ? '<span class="tag-sample">SAMPLE</span> generated' : 'your CSV') + ', close of ' + E(niceDate(lastDay())) + '.</p></div>' +
-      '<div class="grid two-col"><div class="card"><h3>Account vs the index</h3>' + chartHtml + '</div>' +
+      '</tbody></table></div><p class="small muted">Gain/loss uses the average cost method, including fees. Prices: ' + (pf.holdings.some(h => isSample(h.symbol)) ? '<span class="tag-sample">SAMPLE</span> generated, not real' : 'your CSV') + ', close of ' + E(niceDate(lastDay())) + '.</p></div>' +
+      movedCard(pf) +
+      '<div class="grid two-col"><div class="card"><h3>Account vs the index</h3>' + (vsLine ? '<p class="insight" id="p-vs">' + E(vsLine.text) + '</p>' : '') + chartHtml + '</div>' +
       '<div class="card"><h3>Where your money is</h3><p class="small muted">Share of account value by sector. Amber bars are over your ' + s.settings.limits.sectorPct + '% limit.</p><div class="bars">' +
       pf.sectors.map(x => '<div class="barrow"><span>' + E(x.sector) + '</span><span class="track"><span class="fill' + (x.weight > s.settings.limits.sectorPct / 100 ? ' over' : '') + '" style="width:' + (x.weight * 100).toFixed(1) + '%"></span></span><span class="num">' + pct(x.weight, 0, false) + '</span></div>').join('') +
       '<div class="barrow"><span>Cash</span><span class="track"><span class="fill" style="width:' + Math.max(0, pf.cash / pf.total * 100).toFixed(1) + '%;background:var(--muted)"></span></span><span class="num">' + pct(pf.cash / pf.total, 0, false) + '</span></div></div></div></div>' +
       txTable();
     $('tx-add').onclick = () => txDialog();
     wireTx(v);
+  }
+  /** Biggest rupee gains and losses per stock (unrealised plus anything already sold), and concentration against your limits. */
+  function movedCard(pf) {
+    let pos = []; try { pos = C.positionsFrom(s.transactions).positions; } catch (e) { return ''; }
+    const byH = Object.fromEntries(pf.holdings.map(h => [h.symbol, h]));
+    const items = pos.map(p => ({ symbol: p.symbol, gain: (p.realized || 0) + (byH[p.symbol] && byH[p.symbol].unrealized != null ? byH[p.symbol].unrealized : 0), sold: p.qty === 0 }));
+    const mv = C.movers(items, 3);
+    if (!mv.up.length && !mv.down.length) return '';
+    const lim = s.settings.limits, conc = pf.warnings.filter(w => /CONCENTRATION/.test(w.code));
+    const topH = pf.holdings.filter(h => h.weight != null).sort((a, b) => b.weight - a.weight)[0], topS = pf.sectors[0];
+    const row = x => '<tr class="click" data-sym="' + E(x.symbol) + '"><td><b>' + E(x.symbol) + '</b>' + (x.sold ? ' <small class="muted">sold</small>' : '') + '</td><td class="num">' + sigMoney(x.gain, 0) + '</td></tr>';
+    const list = (title, xs, empty) => '<div><h4 style="margin:.2rem 0">' + title + '</h4>' + (xs.length ? '<table class="tbl"><tbody>' + xs.map(row).join('') + '</tbody></table>' : '<p class="small muted">' + empty + '</p>') + '</div>';
+    return '<div class="card" id="p-moved"><h3>What moved your account</h3><p class="small muted" style="margin-top:-.3rem">Gain or loss in rupees per stock since you bought it, after fees, including shares already sold. Together: ' + sigMoney(mv.total, 0) + '.</p>' +
+      '<div class="grid two-col tight">' + list('Helped most', mv.up, 'No stock is up yet.') + list('Held back most', mv.down, 'No stock is down.') + '</div>' +
+      (conc.length ? conc.map(w => '<p class="warn small" style="margin:.5rem 0 0">Concentration: ' + E(w.text) + '. If it falls, a big share of your account falls with it.</p>').join('')
+        : '<p class="small muted" style="margin:.5rem 0 0">Concentration: nothing is over your limits (' + lim.stockPct + '% in one stock, ' + lim.sectorPct + '% in one sector). Largest: ' + (topH ? E(topH.symbol) + ' ' + pct(topH.weight, 0, false) : '-') + (topS ? ', ' + E(topS.sector) + ' ' + pct(topS.weight, 0, false) : '') + '.</p>') + '</div>';
   }
   function txTable() {
     const rows = s.transactions.map((t, i) => [t, i]).sort((a, b) => a[0].date < b[0].date ? 1 : -1);
@@ -413,7 +462,7 @@
   /* ---------- Screener ---------- */
   function renderScreener() {
     const v = $('v-screener'), rows = symbols().map(facts);
-    const res = C.screen(rows, scr.filters, scr.sortBy), passed = res.filter(r => r.passed);
+    const res = C.screen(rows, scr.filters, scr.sortBy), passed = res.filter(r => r.passed), sum = C.screenSummary(res, scr.filters);
     const fieldOpts = sel => Object.entries(C.SCREEN_FIELDS).map(([k, d]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + E(d.label + (d.unit ? ' (' + d.unit + ')' : '')) + '</option>').join('');
     const cols = [...new Set(scr.filters.map(f => f.field).concat(['chg1m']))].slice(0, 4);
     v.innerHTML = '<h2 class="view-title">Screener</h2><p class="view-sub">Filter stocks by rules you can read. Every result shows the number it was judged on.</p>' +
@@ -421,8 +470,8 @@
       '<div id="filters" style="margin-top:.6rem">' + scr.filters.map((f, i) => '<div class="row" style="margin-bottom:.35rem"><select data-ff="' + i + '" style="flex:2;min-width:180px">' + fieldOpts(f.field) + '</select><select data-fo="' + i + '" style="width:auto">' + ['>=', '<=', '>', '<'].map(o => '<option' + (o === f.op ? ' selected' : '') + '>' + o + '</option>').join('') + '</select><input data-fv="' + i + '" type="number" step="any" value="' + E(f.value) + '" style="width:7rem"><button class="ghost" data-fdel="' + i + '" aria-label="Remove filter">✕</button></div>').join('') + '</div>' +
       '<div class="row"><button id="f-add">Add a filter</button><label class="small" style="display:inline-flex;margin:0">Sort by <select id="f-sort" style="width:auto;margin-left:.4rem">' + fieldOpts(scr.sortBy) + '</select></label><span class="spacer"></span><button id="f-save" class="ghost">Save this screen</button></div>' +
       '<p class="small muted" style="margin:.5rem 0 0">Percent values are written as numbers: 15 means 15%. Fundamentals are <span class="tag-sample">SAMPLE</span> results for the latest quarter.</p></div>' +
-      '<div class="card"><h3>' + passed.length + ' of ' + res.length + ' stocks pass</h3><div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>Result</th>' + cols.map(c => '<th class="num hide-m">' + E(C.SCREEN_FIELDS[c].label) + '</th>').join('') + '<th>Why</th></tr></thead><tbody>' +
-      res.map(r => '<tr class="click" data-sym="' + E(r.symbol) + '">' + symCell(r.symbol) + '<td>' + (r.passed ? '<span class="up">passes</span>' : '<span class="muted">fails ' + r.checks.filter(c => !c.ok).length + '</span>') + '</td>' + cols.map(c => '<td class="num hide-m">' + (r[c] == null ? '-' : C.SCREEN_FIELDS[c].fmt(r[c])) + '</td>').join('') + '<td class="small">' + r.checks.map(c => '<div class="' + (c.ok ? '' : 'muted') + '">' + (c.ok ? '✓ ' : '✕ ') + E(c.text) + '</div>').join('') + '</td></tr>').join('') + '</tbody></table></div></div>';
+      '<div class="card"><h3>' + passed.length + ' of ' + res.length + ' stocks pass</h3>' + (sum ? '<p class="insight" id="s-summary">' + E(sum.text) + '</p>' : '') + '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>Result</th>' + cols.map(c => '<th class="num hide-m">' + E(C.SCREEN_FIELDS[c].label) + '</th>').join('') + '<th>Why</th></tr></thead><tbody>' +
+      res.map(r => '<tr class="click" data-sym="' + E(r.symbol) + '">' + symCell(r.symbol) + '<td>' + (r.passed ? '<span class="up">passes</span>' : '<span class="muted">fails ' + r.checks.filter(c => !c.ok).length + '</span>') + '</td>' + cols.map(c => '<td class="num hide-m">' + (r[c] == null ? '-' : C.SCREEN_FIELDS[c].fmt(r[c])) + '</td>').join('') + '<td class="small">' + (r.passed ? '<span class="up">✓</span> ' + (r.checks.length === 1 ? 'The rule passes' : 'All ' + r.checks.length + ' rules pass') : r.checks.filter(c => !c.ok).map(c => '<div><span class="down">✕</span> ' + E(c.text) + '</div>').join('')) + '</td></tr>').join('') + '</tbody></table></div></div>';
     v.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { const p = C.PRESET_SCREENS.find(x => x.id === b.dataset.preset); scr = { filters: JSON.parse(JSON.stringify(p.filters)), sortBy: p.sortBy, preset: p.id }; render(); });
     v.querySelectorAll('[data-saved]').forEach(b => b.onclick = () => { const p = s.screens.find(x => x.id === b.dataset.saved); scr = { filters: JSON.parse(JSON.stringify(p.filters)), sortBy: p.sortBy, preset: null }; render(); });
     v.querySelectorAll('[data-ff]').forEach(x => x.onchange = () => { scr.filters[+x.dataset.ff].field = x.value; scr.preset = null; render(); });
@@ -562,7 +611,8 @@
   function saveVersion(st) {
     readDraft(); const r = labDraft.rules;
     if (r.template && !C.TEMPLATES[r.template].valid(r.params)) throw new Error('Those settings do not make sense together (for example the short average must be shorter than the long one)');
-    const v = C.newVersion(st, Object.assign({}, r, { symbol: labDraft.symbol })); st.symbol = labDraft.symbol; labDraft = null; log('strategy.version', st.id + ' v' + v.v); return v;
+    const v = C.newVersion(st, Object.assign({}, r, { symbol: labDraft.symbol })); st.symbol = labDraft.symbol; labDraft = null;
+    st.versions.slice(0, -1).forEach(x => { if (x.results) { delete x.results.equity; delete x.results.holdEquity; delete x.results.trades; } }); // older versions keep their numbers only log('strategy.version', st.id + ' v' + v.v); return v;
   }
   function wireLab(st, cv, changed) {
     $('st-name').onchange = e => act(() => { st.name = e.target.value.trim() || st.name; });
@@ -577,7 +627,7 @@
       if (!bars || bars.length < 60) throw new Error('Not enough price history for ' + (v.rules.symbol || st.symbol) + ' (need 60+ days)');
       const opts = { capital: 100000, costs: s.settings.costs };
       const bt = C.backtest(bars, v.rules, opts), hold = C.buyAndHold(bars, opts);
-      v.results = Object.assign({}, v.results || {}, { at: C.now(), dataLabel: dataLabel(v.rules.symbol || st.symbol), metrics: bt.metrics, from: bt.from, to: bt.to, split: v.results && v.results.split ? v.results.split : null });
+      v.results = resultsFrom(bt, hold, v.rules.symbol || st.symbol, v.results);
       labRun = { id: st.id, version: v.v, bt, hold };
       log('backtest.run', st.id + ' v' + v.v + ' ' + pct(bt.metrics.totalReturn));
       return bt;
@@ -585,26 +635,39 @@
     document.querySelectorAll('[data-life]').forEach(b => b.onclick = () => act(() => { C.moveStrategy(st, b.dataset.life); log('strategy.move', st.id + ' ' + b.dataset.life); }, 'Moved to ' + b.dataset.life));
     if ($('st-today')) $('st-today').onclick = () => strategyToday(st);
   }
+  const slim = eq => eq.map(p => ({ d: p.d, v: Math.round(p.v) }));
+  /** What a backtest keeps: metrics plus the curve, trades and buy-and-hold, so a saved result can be drawn again. */
+  function resultsFrom(bt, hold, sym, prev) {
+    return { at: C.now(), dataLabel: dataLabel(sym), metrics: bt.metrics, from: bt.from, to: bt.to, split: prev && prev.split ? prev.split : null,
+      holdMetrics: hold.metrics, equity: slim(bt.equity), holdEquity: slim(hold.equity), trades: bt.trades, pendingAtEnd: bt.pendingAtEnd };
+  }
   function renderLabResults(st, cv, run, res) {
     const box = $('lab-results');
     if (!res) { box.innerHTML = '<div class="card"><div class="empty">Press <b>Run backtest</b> to see how these rules would have done on past prices, with charges included.</div></div>'; return; }
-    const m = run ? run.bt.metrics : res.metrics, h = run ? run.hold.metrics : null;
+    const sym = cv.rules.symbol || st.symbol;
+    if (!run && !res.equity) { // saved before curves were kept: redo it once (same rules, same prices) and keep it
+      const bars = barsOf(sym);
+      if (bars && bars.length >= 60) { try { const opts = { capital: 100000, costs: s.settings.costs }; cv.results = res = resultsFrom(C.backtest(bars, cv.rules, opts), C.buyAndHold(bars, opts), sym, res); save(); } catch (e) { /* keep the stored metrics */ } }
+    }
+    const m = run ? run.bt.metrics : res.metrics, h = run ? run.hold.metrics : res.holdMetrics || null;
+    const eqS = run ? run.bt.equity : res.equity, eqH = run ? run.hold.equity : res.holdEquity, trades = run ? run.bt.trades : res.trades, pend = run ? run.bt.pendingAtEnd : res.pendingAtEnd;
     const cell = (label, val, holdVal, key) => '<div class="metric"><span>' + E(label) + (key ? tip(key) : '') + '</span><b>' + val + '</b>' + (holdVal != null ? '<small>buy &amp; hold: ' + holdVal + '</small>' : '') + '</div>';
     const pf = m.profitFactor === Infinity ? 'no losing trades' : m.profitFactor == null ? '-' : num(m.profitFactor, 2);
     let html = '<div class="card"><div class="row"><h3 style="margin:0">Backtest, version ' + cv.v + '</h3><span class="spacer"></span>' + (/SAMPLE/.test(res.dataLabel) ? '<span class="tag-sample">SAMPLE</span>' : '') + '</div>' +
-      '<p class="small muted">' + E(cv.rules.symbol || st.symbol) + ', ' + E(niceDate(res.from)) + ' to ' + E(niceDate(res.to)) + ' · ₹1,00,000 start · decisions on the close, orders at the next open · charges and ' + s.settings.costs.slippageBps + ' bps slippage both ways · ' + E(res.dataLabel) + '</p>' +
+      '<p class="verdict" id="bt-verdict">' + E(C.backtestVerdict(m, h, sym)) + '</p>' +
+      '<p class="small muted">' + E(sym) + ', ' + E(niceDate(res.from)) + ' to ' + E(niceDate(res.to)) + ' · ₹1,00,000 start · decisions on the close, orders at the next open · charges and ' + s.settings.costs.slippageBps + ' bps slippage both ways · ' + E(res.dataLabel) + '</p>' +
       '<div class="metric-grid">' + cell('Total return', sigPct(m.totalReturn), h ? pct(h.totalReturn) : null) + cell('Yearly growth (CAGR)', pct(m.cagr), h ? pct(h.cagr) : null, 'cagr') +
       cell('Worst drop', '<span class="down">' + pct(m.maxDrawdown) + '</span>', h ? pct(h.maxDrawdown) : null, 'max drawdown') + cell('Sharpe ratio', num(m.sharpe, 2), h ? num(h.sharpe, 2) : null, 'sharpe') +
       cell('Trades', m.trades, null) + cell('Win rate', m.winRate == null ? '-' : pct(m.winRate, 0, false), null, 'win rate') + cell('Profit factor', pf, null, 'profit factor') + cell('Time in the market', pct(m.exposure, 0, false), null, 'exposure') +
       (m.costsPaid != null ? cell('Charges paid', money(m.costsPaid, 0), null, 'stt') : '') + '</div>';
     if (m.trades < 10) html += '<p class="warn small" style="margin:.6rem 0 0">Only ' + m.trades + ' trades: too few to tell skill from luck.</p>';
-    if (h && m.totalReturn < h.totalReturn) html += '<p class="small muted" style="margin:.4rem 0 0">Simply holding the stock did better over this period.</p>';
-    if (run) {
-      html += '<h4 style="margin:.8rem 0 .2rem">Growth of ₹1,00,000</h4>' + lineChart([{ name: 'Strategy', color: 'var(--s1)', points: run.bt.equity }, { name: 'Buy and hold', color: 'var(--s2)', points: run.hold.equity }], { h: 200, fmt: v => '₹' + num(v / 1000, 0) + 'k', tipFmt: v => money(v, 0) });
-      if (run.bt.pendingAtEnd) html += '<p class="small muted">A ' + run.bt.pendingAtEnd.side + ' signal fired on the last close (' + E(niceDate(run.bt.pendingAtEnd.date)) + '); it would fill at the next open, so it is not counted.</p>';
-      html += '<details class="more"><summary>All ' + run.bt.trades.length + ' trades</summary><div class="table-wrap"><table class="tbl"><thead><tr><th>Signal</th><th>Bought (open)</th><th class="num">at ₹</th><th>Sold</th><th class="num">at ₹</th><th>Why sold</th><th class="num">Result</th></tr></thead><tbody>' +
-        run.bt.trades.map(t => '<tr><td class="nowrap">' + E(niceDate(t.signalDate)) + '</td><td class="nowrap">' + E(niceDate(t.entryDate)) + '</td><td class="num">' + money(t.entryPrice) + '</td><td class="nowrap">' + E(niceDate(t.exitDate)) + '</td><td class="num">' + money(t.exitPrice) + '</td><td>' + E(t.reason) + '</td><td class="num">' + sigMoney(t.pnl) + '</td></tr>').join('') + '</tbody></table></div></details>';
-    } else html += '<p class="small muted">Press Run backtest again to see the chart and trade list.</p>';
+    if (eqS && eqS.length > 1) {
+      html += '<h4 style="margin:.8rem 0 .2rem">Growth of ₹1,00,000</h4>' + lineChart([{ name: 'Strategy', color: 'var(--s1)', points: eqS }].concat(eqH ? [{ name: 'Buy and hold', color: 'var(--s2)', points: eqH }] : []), { h: 200, fmt: v => '₹' + num(v / 1000, 0) + 'k', tipFmt: v => money(v, 0) });
+      if (pend) html += '<p class="small muted">A ' + pend.side + ' signal fired on the last close (' + E(niceDate(pend.date)) + '); it would fill at the next open, so it is not counted.</p>';
+      if (!run) html += '<p class="small muted">Saved result from ' + E(new Date(res.at).toLocaleString()) + '. Run backtest again to use today\'s prices and charges.</p>';
+      html += '<details class="more"><summary>All ' + (trades || []).length + ' trades</summary><div class="table-wrap"><table class="tbl"><thead><tr><th>Signal</th><th>Bought (open)</th><th class="num">at ₹</th><th>Sold</th><th class="num">at ₹</th><th>Why sold</th><th class="num">Result</th></tr></thead><tbody>' +
+        (trades || []).map(t =>'<tr><td class="nowrap">' + E(niceDate(t.signalDate)) + '</td><td class="nowrap">' + E(niceDate(t.entryDate)) + '</td><td class="num">' + money(t.entryPrice) + '</td><td class="nowrap">' + E(niceDate(t.exitDate)) + '</td><td class="num">' + money(t.exitPrice) + '</td><td>' + E(t.reason) + '</td><td class="num">' + sigMoney(t.pnl) + '</td></tr>').join('') + '</tbody></table></div></details>';
+    }
     html += '</div>';
     // out-of-sample and sensitivity
     const sp = res.split;
@@ -621,7 +684,7 @@
     $('st-split').onclick = () => act(() => {
       const v = curVersion(st), bars = barsOf(v.rules.symbol || st.symbol);
       const sp2 = C.splitTest(bars, v.rules, { capital: 100000, costs: s.settings.costs });
-      if (!v.results) { const bt = C.backtest(bars, v.rules, { capital: 100000, costs: s.settings.costs }); v.results = { at: C.now(), dataLabel: dataLabel(v.rules.symbol || st.symbol), metrics: bt.metrics, from: bt.from, to: bt.to }; }
+      if (!v.results) { const opts = { capital: 100000, costs: s.settings.costs }; v.results = resultsFrom(C.backtest(bars, v.rules, opts), C.buyAndHold(bars, opts), v.rules.symbol || st.symbol, null); }
       v.results.split = { date: sp2.splitDate, inSample: sp2.inSample.metrics, outOfSample: sp2.outOfSample.metrics, holdIn: sp2.holdIn, holdOut: sp2.holdOut };
       log('backtest.split', st.id + ' v' + v.v);
     }, 'Unseen-data check done');
@@ -682,7 +745,7 @@
       '<div><label for="tk-type">Order type</label><select id="tk-type"><option value="market">At the last close</option><option value="limit">Only at my price (limit)</option></select></div>' +
       '<div><label for="tk-limit">My price ₹</label><input id="tk-limit" type="number" step="any" placeholder="limit orders only"></div></div>' +
       '<div id="tk-preview" style="margin-top:.6rem"></div><div class="row" style="margin-top:.6rem"><button class="primary" id="tk-go">Place SIMULATED order</button></div></form></div>' +
-      '<div class="card"><h3>Positions</h3>' + (pos.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num">Avg ₹</th><th class="num">Close ₹</th><th class="num">Gain/loss</th></tr></thead><tbody>' +
+      '<div class="card"><div class="row"><h3 style="margin:0">Positions</h3><span class="spacer"></span>' + cardSample(pos.map(x => x.symbol)) + '</div>' + (pos.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num">Avg ₹</th><th class="num">Close ₹</th><th class="num">Gain/loss</th></tr></thead><tbody>' +
         pos.map(x => { const px = priceOf(x.symbol), val = px * x.qty; return '<tr>' + symCell(x.symbol) + '<td class="num">' + x.qty + '</td><td class="num">' + money(x.cost / x.qty) + '</td><td class="num">' + money(px) + '</td><td class="num">' + sigMoney(val - x.cost) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">No practice positions.</div>') + '</div></div>' +
       '<div class="card"><h3>Orders</h3>' + (p.orders.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Order</th><th>What</th><th>Status</th><th>Checks</th><th></th></tr></thead><tbody>' +
         p.orders.slice().reverse().slice(0, 60).map(o => '<tr><td class="nowrap">' + E(o.id) + '<br><small class="muted mono">' + E(o.clientOrderId) + '</small></td><td>' + E(o.side + ' ' + o.qty + ' ' + o.symbol) + (o.type === 'limit' ? ' at ' + money(o.limit) : ' at close') + '<br><small class="muted">' + E(o.source) + ' · ' + E(niceDate(o.dataDay)) + '</small></td><td><span class="order-st ' + o.status + '">' + E(o.status) + '</span> ' + SIM + (o.fillId ? '<br><small class="muted">' + E((p.fills.find(f => f.id === o.fillId) || {}).basis || '') + '</small>' : '') + '</td><td><details><summary class="small">' + o.checks.filter(c => c.ok).length + '/' + o.checks.length + ' passed</summary><ul class="checks">' + o.checks.map(c => '<li class="' + (c.ok ? '' : 'no') + '">' + E(c.name) + ': ' + E(c.detail) + '</li>').join('') + '</ul></details></td><td>' + (o.status === 'open' ? '<button data-cancel="' + o.id + '">Cancel</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No practice orders yet. Use the form above.</div>') + '</div>' +

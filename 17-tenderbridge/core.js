@@ -863,12 +863,13 @@
     const t = tenderId ? tender(s, tenderId) : null;
     if (t && t.stage !== 'Won') throw fail('BLOCKED', 'Only a won tender becomes a contract');
     if (!clean(number) || !(+value > 0)) throw fail('INVALID', 'Enter the contract or PO number and its value');
-    const c = { id: nextId(s, 'C'), tenderId: t ? t.id : null, number: clean(number), title: clean(title) || (t ? t.title : ''), buyer: clean(buyer) || (t ? t.buyer : ''), value: +value, baseValue: +value, start: start || today(), end: end || '', milestones: [], deliveries: [], changes: [], invoices: [], differences: [], diffAck: null, created: now() };
+    const c = { id: nextId(s, 'C'), tenderId: t ? t.id : null, number: clean(number), title: clean(title) || (t ? t.title : ''), buyer: clean(buyer) || (t ? t.buyer : ''), value: +value, baseValue: +value, poQty: +poQty || null, start: start || today(), end: end || '', milestones: [], deliveries: [], changes: [], invoices: [], differences: [], diffAck: null, created: now() };
     if (t) {
       const quote = t.pricing.approval ? t.pricing.approval.quote : priceSheet(t.pricing).quote;
       if (quote && Math.abs(quote - c.value) / quote > 0.005) c.differences.push('Order value ' + money(c.value) + ' differs from our approved quote ' + money(quote) + '.');
       const scope = activeReqs(t).filter(r => r.key.startsWith('scope_')).reduce((a, r) => a + ((r.value && r.value.qty) || 0), 0);
       if (poQty && scope && +poQty !== scope) c.differences.push('Order quantity ' + poQty + ' differs from the tender quantity ' + scope + '.');
+      if (!c.poQty && scope) c.poQty = scope;
     }
     s.contracts.push(c);
     audit(s, 'contract.create', 'contract', c.id, c.number + ', ' + money(c.value) + (c.differences.length ? '; needs review: ' + c.differences.join(' ') : ''));
@@ -913,6 +914,7 @@
     if (status === 'certified' && !clean(certificate)) throw fail('INVALID', 'Enter the inspection or acceptance certificate number');
     if (status === 'verbal' && !clean(who)) throw fail('INVALID', 'Who said it was accepted, and when?');
     d.acceptance = status; d.acceptanceNote = clean(note) + (who ? (note ? '; ' : '') + 'said by ' + clean(who) : '');
+    d.acceptedAt = ['certified', 'verbal'].includes(status) ? today() : '';
     if (status === 'certified') { d.certificate = clean(certificate); d.followUp = ''; }
     if (status === 'verbal') d.followUp = 'Get the written acceptance certificate from ' + clean(who);
     audit(s, 'delivery.acceptance', 'contract', c.id, 'Shipment ' + d.shipment + ': ' + ACCEPT[status] + (d.certificate ? ' ' + d.certificate : '') + (who ? ' (' + clean(who) + ')' : '')); return d;
@@ -1015,30 +1017,36 @@
 
   /* ---------- the Today list and insights ---------- */
   function needsYou(s) {
-    const out = []; const me = user(s); const push = (sev, title, detail, ref, tab) => out.push({ sev, title, detail, ref, tab });
+    const out = []; const me = user(s); const push = (sev, title, detail, ref, tab, why) => out.push({ sev, title, detail, ref, tab, why: why || '' });
+    const worth = t => { const v = tenderValue(t); return v ? ' worth ' + shortMoney(v) : ''; };
     for (const t of s.tenders) {
       if (!canSeeTender(s, t.id)) continue;
       const na = nextAction(s, t); const live = ['Reviewing', 'Bidding', 'Ready'].includes(t.stage);
-      if (live && na.risk === 'high') push('high', t.title + ': ' + na.why, na.text + ' (' + na.who + ')', t.id, 'overview');
+      if (live && na.risk === 'high') push('high', t.title + ': ' + na.why, na.text + ' (' + na.who + ')', t.id, 'overview', /eligib/i.test(na.why) ? 'As things stand the bid would be rejected at the technical stage.' : 'A bid that misses the deadline cannot be submitted at all.');
       const unread = t.amendments.filter(a => !a.acknowledged && a.changes.length);
-      if (live && unread.length) push('high', 'Corrigendum changed ' + t.title, unread[unread.length - 1].changes.map(c => c.label + (c.old && c.new ? ': ' + c.old + ' to ' + c.new : ' ' + c.type)).join('; '), t.id, 'changes');
-      if (t.flags.length && live) push('high', 'Instruction-like text in ' + t.title, '"' + t.flags[0].text + '" was treated as plain text. Check the document with the buyer.', t.id, 'requirements');
+      if (live && unread.length) { const a = unread[unread.length - 1]; push('high', 'Corrigendum changed ' + t.title, a.changes.map(c => c.label + (c.old && c.new ? ': ' + c.old + ' to ' + c.new : ' ' + c.type)).join('; '), t.id, 'changes', 'The bid must follow the new terms' + (a.reopened.length ? '; ' + a.reopened.length + ' task' + (a.reopened.length > 1 ? 's were' : ' was') + ' reopened' : '') + '. Readiness stays red until someone marks it as read.'); }
+      if (t.flags.length && live) push('high', 'Instruction-like text in ' + t.title, '"' + t.flags[0].text + '" was treated as plain text. Check the document with the buyer.', t.id, 'requirements', 'A planted line could mislead whoever evaluates the bid. Nothing was changed because of it.');
       const last = t.submissions[t.submissions.length - 1];
-      if (last && last.status === 'failed' && t.stage !== 'Submitted') push('high', 'Portal upload failed: ' + t.title, last.error + '. Not submitted. Try again before ' + (t.deadline || 'the deadline').replace('T', ' ') + '.', t.id, 'submit');
-      if (live && t.pricing.lines.some(l => l.basis === 'verbal')) push('medium', 'Verbal supplier price: ' + t.title, t.pricing.lines.filter(l => l.basis === 'verbal').map(l => l.followUp).join('; '), t.id, 'pricing');
-      if (live && t.approvals.some(a => !a.formal) && !(t.pricing.approval && t.pricing.approval.formal)) push('medium', 'Phone approval to confirm: ' + t.title, 'Recorded as informal. The approver confirms in the app.', t.id, 'pricing');
-      if (live && t.pricing.stale) push('medium', 'Price needs approval again: ' + t.title, t.pricing.stale, t.id, 'pricing');
-      if (live && me.role !== 'consultant') { const mine = t.tasks.filter(k => k.ownerId === me.id && !['Approved', 'Submitted', 'Complete'].includes(k.status)); if (mine.length) push('low', 'Your tasks on ' + t.title, mine.map(k => k.title + ' (' + k.status + (k.due ? ', due ' + k.due : '') + ')').slice(0, 3).join('; '), t.id, 'workspace'); }
-      if (live && (me.role === 'owner' || me.role === 'bid_manager')) { const rev = t.tasks.filter(k => k.status === 'Review required'); if (rev.length) push('medium', rev.length + ' task' + (rev.length > 1 ? 's' : '') + ' waiting for your review', t.title + ': ' + rev.map(k => k.title).join('; '), t.id, 'workspace'); }
+      if (last && last.status === 'failed' && t.stage !== 'Submitted') push('high', 'Portal upload failed: ' + t.title, last.error + '. Not submitted. Try again before ' + (t.deadline || 'the deadline').replace('T', ' ') + '.', t.id, 'submit', 'The bid is not in. ' + (na.daysLeft != null ? na.daysLeft + ' day' + (na.daysLeft === 1 ? '' : 's') + ' left.' : ''));
+      if (live && t.pricing.lines.some(l => l.basis === 'verbal')) push('medium', 'Verbal supplier price: ' + t.title, t.pricing.lines.filter(l => l.basis === 'verbal').map(l => l.followUp).join('; '), t.id, 'pricing', 'Blocks price approval for a bid' + worth(t) + '.');
+      if (live && t.approvals.some(a => !a.formal) && !(t.pricing.approval && t.pricing.approval.formal)) { const ap = approvalStatus(t); push('medium', 'Phone approval to confirm: ' + t.title, 'Recorded as informal. The approver confirms in the app.', t.id, 'pricing', ap.stale ? 'It covered ' + money(ap.approved) + '; the quote is now ' + money(ap.quote) + '. It needs a fresh approval.' : 'A phone call is not a signature: the price is not approved yet.'); }
+      if (live && t.pricing.stale) push('medium', 'Price needs approval again: ' + t.title, t.pricing.stale, t.id, 'pricing', 'The bid cannot be signed off without an approved price.');
+      if (live && me.role !== 'consultant') { const mine = t.tasks.filter(k => k.ownerId === me.id && !['Approved', 'Submitted', 'Complete'].includes(k.status)); if (mine.length) push('low', 'Your tasks on ' + t.title, mine.map(k => k.title + ' (' + k.status + (k.due ? ', due ' + k.due : '') + ')').slice(0, 3).join('; '), t.id, 'workspace', 'Each open task keeps the bid from being signed off.'); }
+      if (live && (me.role === 'owner' || me.role === 'bid_manager')) { const rev = t.tasks.filter(k => k.status === 'Review required'); if (rev.length) push('medium', rev.length + ' task' + (rev.length > 1 ? 's' : '') + ' waiting for your review', t.title + ': ' + rev.map(k => k.title).join('; '), t.id, 'workspace', 'Work is done but not approved; the bid cannot be signed off until it is.'); }
     }
     if (me.role !== 'consultant') {
-      for (const d of s.vault) { const st = docStatus(s, d); if (st.code === 'expired' || st.code === 'expiring') push(st.code === 'expired' ? 'high' : 'medium', d.title + ': ' + st.label.toLowerCase(), st.code === 'expired' ? 'Blocks any bid that needs it. Upload the renewed copy.' : 'Start the renewal now so bids are not blocked.', d.id, 'vault'); }
+      for (const d of s.vault) {
+        const st = docStatus(s, d); if (st.code !== 'expired' && st.code !== 'expiring') continue;
+        const blocked = st.code === 'expired' ? tendersBlockedByDoc(s, d.id) : [];
+        push(st.code === 'expired' ? 'high' : 'medium', d.title + ': ' + st.label.toLowerCase(), st.code === 'expired' ? 'Blocks any bid that needs it. Upload the renewed copy.' : 'Start the renewal now so bids are not blocked.', d.id, 'vault',
+          st.code === 'expired' ? (blocked.length ? blockedText(blocked) + '.' : 'No live bid needs it right now, but the next one will.') : 'From ' + current(d).expires + ' it blocks every bid that needs it.');
+      }
       for (const c of s.contracts) {
-        if (c.differences.length && !c.diffAck) push('high', 'Order differs from the tender: ' + c.number, c.differences.join(' '), c.id, 'contract');
-        c.milestones.forEach(m => { const st = milestoneState(m); if (st === 'Overdue' || st === 'At risk') push(st === 'Overdue' ? 'high' : 'medium', c.number + ': ' + m.title + ' ' + st.toLowerCase(), 'Due ' + m.due, c.id, 'contract'); });
-        c.deliveries.filter(d => d.acceptance === 'verbal').forEach(d => push('medium', c.number + ' shipment ' + d.shipment + ': acceptance only verbal', d.followUp, c.id, 'contract'));
-        c.changes.filter(x => x.status === 'Pending approval').forEach(x => push('medium', 'Change request waiting: ' + c.number, x.description, c.id, 'contract'));
-        c.invoices.forEach(i => { const st = invoiceState(i); if (st.overdueDays > 0 && st.balance > 0 && !i.closed) push(st.overdueDays > 60 ? 'high' : 'medium', 'Invoice ' + i.number + ' overdue ' + st.overdueDays + ' days', money(st.balance) + ' outstanding from ' + c.buyer, c.id, 'money'); });
+        if (c.differences.length && !c.diffAck) push('high', 'Order differs from the tender: ' + c.number, c.differences.join(' '), c.id, 'contract', 'Invoices against a mismatched order are often short-paid or held.');
+        c.milestones.forEach(m => { const st = milestoneState(m); if (st === 'Overdue' || st === 'At risk') push(st === 'Overdue' ? 'high' : 'medium', c.number + ': ' + m.title + ' ' + st.toLowerCase(), 'Due ' + m.due, c.id, 'contract', 'Late delivery can attract a late-delivery penalty (LD) and holds up the next payment.'); });
+        c.deliveries.filter(d => d.acceptance === 'verbal').forEach(d => { const inv = c.invoices.filter(i => (i.deliveryIds || []).includes(d.id) && invoiceState(i).balance > 0 && !i.closed); push('medium', c.number + ' shipment ' + d.shipment + ': acceptance only verbal', d.followUp, c.id, 'contract', inv.length ? 'Invoice ' + inv.map(i => i.number + ' (' + money(invoiceState(i).balance) + ')').join(', ') + ' is hard to chase without it.' : 'Buyers usually pay only against the written certificate.'); });
+        c.changes.filter(x => x.status === 'Pending approval').forEach(x => push('medium', 'Change request waiting: ' + c.number, x.description, c.id, 'contract', 'If approved: contract value ' + (x.valueChange >= 0 ? '+' : '-') + money(Math.abs(x.valueChange)) + (x.daysChange ? ', ' + x.daysChange + ' more days' : '') + '. Until then, do not supply it.'));
+        c.invoices.forEach(i => { const st = invoiceState(i); if (st.overdueDays > 0 && st.balance > 0 && !i.closed) push(st.overdueDays > 60 ? 'high' : 'medium', 'Invoice ' + i.number + ' overdue ' + st.overdueDays + ' days', money(st.balance) + ' outstanding from ' + c.buyer, c.id, 'money', 'Cash stuck for ' + st.overdueDays + ' days past the due date.'); });
       }
     }
     const rank = { high: 0, medium: 1, low: 2 };
@@ -1064,7 +1072,217 @@
     const toSubmit = T.filter(t => t.submissions.some(x => x.status === 'success')).map(t => daysBetween(t.source.receivedAt.slice(0, 10), t.submissions.find(x => x.status === 'success').at.slice(0, 10)));
     const noBid = {}; decided.filter(t => t.decision.choice === 'no_bid').forEach(t => { noBid[t.decision.rationale] = (noBid[t.decision.rationale] || 0) + 1; });
     const won = T.filter(t => t.stage === 'Won').length, sub = funnel[2].n;
-    return { funnel, winRate: sub ? Math.round(won / sub * 100) : null, reasons, disq, noBid, avgDaysToDecision: avg(toDecision), avgDaysToSubmit: avg(toSubmit), effortHours: decided.reduce((a, t) => a + (t.decision.effortHours || 0), 0), receivables: aging(s) };
+    funnel.forEach((f, i) => { f.pct = i && funnel[i - 1].n ? Math.round(f.n / funnel[i - 1].n * 100) : null; });
+    // value views: what was bid (the approved or current quote) against what was won
+    const bidQuote = t => t.pricing.approval ? t.pricing.approval.quote : tenderValue(t);
+    const submittedT = T.filter(t => ['Submitted', 'Won', 'Lost', 'Disqualified'].includes(t.stage));
+    const values = {
+      bid: submittedT.reduce((a, t) => a + bidQuote(t), 0),
+      won: T.filter(t => t.stage === 'Won').reduce((a, t) => a + bidQuote(t), 0),
+      lost: T.filter(t => ['Lost', 'Disqualified'].includes(t.stage)).reduce((a, t) => a + bidQuote(t), 0),
+      pending: T.filter(t => t.stage === 'Submitted').reduce((a, t) => a + bidQuote(t), 0),
+      live: T.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage)).reduce((a, t) => a + tenderValue(t), 0),
+    };
+    values.wonPct = values.bid ? Math.round(values.won / values.bid * 100) : null;
+    const sample = { submitted: sub, enough: sub >= 5, note: sub >= 5 ? '' : 'Based on ' + sub + ' submitted bid' + (sub === 1 ? '' : 's') + '; too few to judge a win rate. Treat it as a record, not a trend.' };
+    return { funnel, winRate: sub ? Math.round(won / sub * 100) : null, reasons, disq, noBid, avgDaysToDecision: avg(toDecision), avgDaysToSubmit: avg(toSubmit), effortHours: decided.reduce((a, t) => a + (t.decision.effortHours || 0), 0), receivables: aging(s), values, sample, scale: Math.max(1, T.length) };
+  }
+  /** Bars for a count card: widths share one scale (so a single item is not a full bar), labels show the count and its share. */
+  function barRows(obj, scaleMax) {
+    const e = Object.entries(obj || {}); const total = e.reduce((a, [, n]) => a + n, 0); const max = Math.max(1, scaleMax || 0, ...e.map(([, n]) => n));
+    return e.sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, n, pct: total ? Math.round(n / total * 100) : 0, width: Math.round(n / max * 100) }));
+  }
+
+  /* ---------- insight helpers: plain numbers behind the screens (no DOM) ---------- */
+  const r1 = n => Math.round(n * 10) / 10;
+  /** ₹32.9L, ₹2.1 crore: for sentences. Tables keep the full amount. */
+  function shortMoney(n) { const v = Math.abs(+n || 0), sign = n < 0 ? '-' : ''; return v >= 1e7 ? sign + '₹' + r1(v / 1e7) + ' crore' : v >= 1e5 ? sign + '₹' + r1(v / 1e5) + 'L' : sign + money(v); }
+  const DONE_TASK = ['Review required', 'Approved', 'Submitted', 'Complete'], APPROVED_TASK = ['Approved', 'Submitted', 'Complete'];
+  /** What the bid is worth today: the quote from the pricing sheet (0 when there are no cost lines). */
+  function tenderValue(t) { return t.pricing && t.pricing.lines.length ? priceSheet(t.pricing).quote : 0; }
+  /** Does the latest approval cover the quote as it stands? A phone approval for an older amount does not. */
+  function approvalStatus(t) {
+    const quote = priceSheet(t.pricing).quote;
+    const formal = t.pricing.approval && t.pricing.approval.formal ? t.pricing.approval : null;
+    const informal = t.approvals.filter(a => !a.formal).slice(-1)[0] || null;
+    const rec = formal || informal;
+    if (!rec) return { state: 'none', quote, approved: null, stale: false, diff: 0, rec: null, text: 'Not approved yet' + (t.pricing.stale ? ': ' + t.pricing.stale : '') };
+    const diff = Math.round(quote - rec.quote), stale = Math.abs(diff) > 1;
+    const kind = formal ? 'The approval' : 'The ' + rec.channel.replace('_', '-') + ' approval';
+    const text = stale ? kind + ' was for ' + money(rec.quote) + '; the quote is now ' + money(quote) + ' (' + (diff > 0 ? '+' : '-') + money(Math.abs(diff)) + '). It does not cover the new amount.'
+      : formal ? 'Approved in the app by ' + rec.by + ' for ' + money(rec.quote) : 'Only a ' + rec.channel.replace('_', '-') + ' approval by ' + rec.by + ' for ' + money(rec.quote) + ': not in writing yet';
+    return { state: stale ? 'stale' : formal ? 'formal' : 'informal', formal: !!formal, quote, approved: rec.quote, stale, diff, rec, text };
+  }
+  /** Worst-case late-delivery penalty (LD cap) on the order value, and the margin left if it hits. */
+  function ldRisk(t, sheet) {
+    const r = reqByKey(t, 'penalty_ld'); if (!r || !r.value) return null;
+    sheet = sheet || priceSheet(t.pricing);
+    const { ratePct, per, capPct } = r.value; const base = sheet.quote;
+    const weekly = ratePct ? ratePct * (per === 'day' ? 7 : per === 'month' ? 0.25 : 1) : null;
+    const worst = capPct != null ? Math.round(base * capPct / 100) : null;
+    const perWeek = weekly ? Math.round(base * weekly / 100) : null;
+    return { capPct, ratePct, per, base, worst, perWeek, marginAmt: sheet.marginAmt, marginLeft: worst != null ? sheet.marginAmt - worst : null, weeksToCap: weekly && capPct ? r2(capPct / weekly) : null, weeksToWipe: perWeek ? Math.floor(sheet.marginAmt / perWeek) : null };
+  }
+  /** The money risks of a bid in one place: stale approval, LD worst case, EMD and performance guarantee cost, the what-if in a sentence. */
+  function pricingRisks(s, t) {
+    const p = t.pricing, sheet = priceSheet(p);
+    const er = reqByKey(t, 'emd'), ex = reqByKey(t, 'emd_exemption'), ud = evidenceFor(s, 'udyam');
+    const tenderEmd = er && er.value ? +er.value : null, exemptLikely = !!(ex && ud.status === 'valid');
+    const emd = { mode: p.emdMode, amount: +p.emdAmount || 0, cost: sheet.emdCost, tenderEmd, exemptLikely, note: '' };
+    const notes = [];
+    if (tenderEmd && p.emdMode !== 'exempt' && Math.abs(tenderEmd - emd.amount) > 1) { emd.mismatch = true; notes.push('Pricing assumes an EMD of ' + money(emd.amount) + ' but the tender now says ' + money(tenderEmd) + ': update the assumption.'); }
+    if (exemptLikely && p.emdMode !== 'exempt') notes.push('The tender exempts registered MSEs and your Udyam registration is valid: if the exemption is accepted, this cost goes away.');
+    emd.note = notes.join(' ');
+    const pr = reqByKey(t, 'pbg'), dl = reqByKey(t, 'delivery_period'), wr = reqByKey(t, 'warranty');
+    let pbg = null;
+    if (pr && pr.value && sheet.quote) {
+      const months = Math.round(((dl && +dl.value) || 60) / 30) + ((wr && +wr.value) || 12);
+      const amount = Math.round(sheet.quote * pr.value / 100);
+      pbg = { pct: pr.value, amount, months, fee: Math.round(amount * (+p.bgCommissionPct || 0) / 100 * months / 12) };
+    }
+    const sc = sheet.scenarios;
+    const sensitivity = sheet.priceEx ? 'As planned you keep ' + money(sheet.marginAmt) + ' (' + r1(sc[0].marginPct) + '% of the price before GST). If costs rise 10% at the same price, that falls to ' + r1(sc[1].marginPct) + '%; a 5% price cut to compete leaves ' + r1(sc[2].marginPct) + '%.' : '';
+    return { sheet, approval: approvalStatus(t), ld: ldRisk(t, sheet), emd, pbg, sensitivity };
+  }
+  /** "Ready to submit?" in plain words: each item green / amber / red with the next action, and how many are left. */
+  function readinessChecklist(s, tenderId) {
+    const t = tender(s, tenderId), el = eligibility(s, tenderId), sheet = priceSheet(t.pricing), ap = approvalStatus(t);
+    const items = []; const add = (key, state, label, detail, next, tab) => items.push({ key, state, label, detail, next: state === 'ok' ? '' : next, tab });
+    const unread = t.amendments.filter(a => !a.acknowledged && a.changes.length);
+    add('corrigendum', unread.length ? 'bad' : 'ok', 'Corrigendum read', unread.length ? 'Version ' + unread.map(a => a.v).join(', ') + ' changed ' + unread.reduce((n, a) => n + a.changes.length, 0) + ' item(s): not marked as read' : t.amendments.length ? 'All ' + t.amendments.length + ' read' : 'No corrigendum so far', 'Read the changes and mark them as read', 'changes');
+    const gaps = el.items.filter(i => ['missing', 'expired'].includes(i.result));
+    add('eligibility', el.hard || gaps.length ? 'bad' : el.review ? 'warn' : 'ok', 'Eligibility gaps',
+      el.hard ? el.hard + ' rule not met' + (gaps.length ? ', ' + gaps.length + ' document gap(s)' : '') : gaps.length ? gaps.length + ' open: ' + gaps.map(i => i.label + (i.result === 'expired' ? ' (expired)' : ' (missing)')).join(', ') : el.review ? el.review + ' unclear clause(s) to read' : 'None open',
+      el.hard ? 'Decide with the owner: bid with a reason, or drop it' : gaps.length ? 'Upload the renewed or missing document' + (gaps.length > 1 ? 's' : '') + ' in Company & documents' : 'Record how the unclear clause should be read', 'eligibility');
+    const reqs = activeReqs(t).filter(r => r.status !== 'removed');
+    const checked = reqs.filter(r => ['confirmed', 'corrected', 'added'].includes(r.status)).length;
+    const low = reqs.filter(r => r.mandatory && r.status === 'extracted' && r.conf < s.policy.reviewConfidence).length;
+    add('requirements', checked === reqs.length ? 'ok' : low ? 'bad' : 'warn', 'Requirements checked by a person', checked + ' of ' + reqs.length + ' checked' + (low ? '; ' + low + ' read with low confidence' : ''), 'Check the other ' + (reqs.length - checked) + ' against their clause', 'requirements');
+    const total = t.tasks.length, done = t.tasks.filter(k => DONE_TASK.includes(k.status)).length, approved = t.tasks.filter(k => APPROVED_TASK.includes(k.status)).length;
+    const stuck = t.tasks.filter(k => k.status === 'Needs evidence').length, waiting = t.tasks.filter(k => k.status === 'Review required').length;
+    if (!t.decision || t.decision.choice !== 'bid') add('tasks', 'bad', 'Tasks done and approved', 'No decision to bid yet, so no tasks', 'Record the bid / no-bid decision', 'eligibility');
+    else add('tasks', total && approved === total ? 'ok' : stuck ? 'bad' : 'warn', 'Tasks done and approved', done + ' of ' + total + ' done, ' + approved + ' approved' + (stuck ? '; ' + stuck + ' waiting for a document' : ''), waiting ? 'Review the ' + waiting + ' task' + (waiting > 1 ? 's' : '') + ' waiting for approval' : 'Finish ' + (total - done) + ' open task' + (total - done === 1 ? '' : 's'), 'workspace');
+    add('prices', sheet.unverified.length ? 'bad' : t.pricing.lines.length ? 'ok' : 'warn', 'Supplier prices in writing', sheet.unverified.length ? sheet.unverified.length + ' only verbal: ' + sheet.unverified.map(l => l.item).join(', ') : t.pricing.lines.length ? 'All written or our own costs' : 'No cost lines yet', sheet.unverified.length ? 'Ask ' + (sheet.unverified[0].supplier || 'the supplier') + ' for it by email or letter' : 'Add the cost lines', 'pricing');
+    add('approval', ap.state === 'formal' ? 'ok' : ap.state === 'informal' ? 'warn' : 'bad', 'Price approved in writing', ap.text, ap.stale ? 'Get ' + money(ap.quote) + ' approved again' : ap.state === 'informal' ? 'Ask the approver to confirm in the app' : 'Get the price approved', 'pricing');
+    const signed = t.signoff && t.signoff.version === latest(t).v;
+    add('signoff', signed ? 'ok' : 'warn', 'Declarations signed off', signed ? t.signoff.by + ' on ' + t.signoff.at.slice(0, 10) : 'Last step, after everything above is green', 'Sign off on the Submit tab', 'submit');
+    const left = items.filter(i => i.state !== 'ok').length;
+    const daysLeft = t.deadline ? daysBetween(today(), t.deadline) : null;
+    const dl = daysLeft == null ? '' : daysLeft < 0 ? 'the deadline has passed' : daysLeft === 0 ? 'it closes today' : daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' to the deadline';
+    const summary = left ? left + ' thing' + (left === 1 ? '' : 's') + ' left before you can submit' + (dl ? ', ' + dl : '') : 'Everything is in place' + (dl ? ' (' + dl + ')' : '') + ': submit on the portal and record the reference';
+    return { items, left, daysLeft, summary, tasks: { total, done, approved, stuck, waiting } };
+  }
+  /** "4 rules met, 2 blocked by expired documents, 1 for information" */
+  function eligibilitySummary(el) {
+    const c = {}; el.items.forEach(i => { c[i.result] = (c[i.result] || 0) + 1; });
+    const pl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const parts = [];
+    if (c.meets) parts.push(pl(c.meets, 'rule met', 'rules met'));
+    if (c.fails) parts.push(pl(c.fails, 'rule not met', 'rules not met'));
+    if (c.expired) parts.push(c.expired + ' blocked by ' + (c.expired === 1 ? 'an expired document' : 'expired documents'));
+    if (c.missing) parts.push(c.missing + ' missing evidence');
+    if (c.review) parts.push(pl(c.review, 'unclear clause for a person', 'unclear clauses for a person'));
+    if (c.info) parts.push(c.info + ' for information');
+    return { counts: c, text: parts.join(', ') };
+  }
+  /** Live tenders that an expired vault document is blocking right now. */
+  function tendersBlockedByDoc(s, docId) {
+    return s.tenders.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage) && canSeeTender(s, t.id))
+      .filter(t => eligibility(s, t.id).items.some(i => i.docId === docId && i.result === 'expired'))
+      .map(t => ({ id: t.id, title: t.title, value: tenderValue(t) }));
+  }
+  /** "Blocks 2 live bids (1 priced, worth ₹32.9L)" */
+  function blockedText(blocked) {
+    const priced = blocked.filter(b => b.value > 0), val = priced.reduce((a, b) => a + b.value, 0);
+    return 'Blocks ' + blocked.length + ' live bid' + (blocked.length > 1 ? 's' : '') + (!priced.length ? '' : priced.length === blocked.length ? ' worth ' + shortMoney(val) : ' (' + priced.length + ' priced, worth ' + shortMoney(val) + ')');
+  }
+  /** One aging strip instead of five tiles: only the buckets that hold money, with their share. */
+  function agingStrip(s) {
+    const ag = aging(s);
+    const segs = Object.keys(ag.buckets).filter(k => ag.buckets[k] > 0).map(k => ({ label: k, amount: r2(ag.buckets[k]), pct: ag.total ? Math.round(ag.buckets[k] / ag.total * 100) : 0, count: ag.rows.filter(r => r.bucket === k).length, late: k !== 'Not yet due' }));
+    return { total: r2(ag.total), overdue: r2(ag.rows.filter(r => r.daysLate > 0).reduce((a, r) => a + r.balance, 0)), count: ag.rows.length, segs, rows: ag.rows };
+  }
+  /** When the buyer accepted what an invoice is for: the written certificate, or deemed acceptance (received, no written objection within 15 days). */
+  function invoiceAcceptance(c, i) {
+    const dels = (i.deliveryIds || []).map(id => c.deliveries.find(d => d.id === id)).filter(Boolean);
+    if (!dels.length) return { start: i.date, basis: 'invoice date (no shipment linked)', written: false, dels };
+    let start = '', basis = '', written = true;
+    for (const d of dels) {
+      let ds, b;
+      if (d.acceptance === 'certified') { ds = d.acceptedAt || d.received || i.date; b = 'written acceptance on ' + ds; }
+      else if (d.acceptance !== 'rejected' && d.received && daysBetween(d.received, today()) >= 15) { ds = d.received; b = 'deemed acceptance: received ' + d.received + ', no written objection recorded'; written = false; }
+      else return { start: null, basis: d.acceptance === 'rejected' ? 'shipment rejected' : d.received ? 'buyer can still object (15 days from receipt)' : 'not received yet', written: false, dels };
+      if (ds > start) { start = ds; basis = b; }
+    }
+    return { start, basis, written, dels };
+  }
+  /** MSMED Act 2006, sections 15-16: information for registered micro and small suppliers, not legal advice. */
+  function msmeStatus(s) {
+    const ud = evidenceFor(s, 'udyam');
+    const label = clean(s.company.udyam) + ' ' + (ud.doc ? ud.doc.title : '');
+    if (!clean(s.company.udyam) || ud.status !== 'valid') return { applies: false, why: 'Needs a valid Udyam registration in the profile and the vault.', rows: [], past: [] };
+    if (/medium/i.test(label)) return { applies: false, why: 'The 45-day rule covers micro and small enterprises, not medium ones.', rows: [], past: [] };
+    const rows = [];
+    for (const c of s.contracts) for (const i of c.invoices) {
+      const st = invoiceState(i); if (st.balance <= 0 || i.closed) continue;
+      const acc = invoiceAcceptance(c, i); if (!acc.start) continue;
+      const limit = addDays(acc.start, 45), late = daysBetween(limit, today());
+      rows.push({ contractId: c.id, contract: c.number, buyer: c.buyer, invoice: i.number, invoiceId: i.id, balance: st.balance, start: acc.start, basis: acc.basis, written: acc.written, limit, past: late > 0, daysPast: Math.max(0, late), daysTo: Math.max(0, -late) });
+    }
+    rows.sort((a, b) => a.limit.localeCompare(b.limit));
+    return { applies: true, why: '', rows, past: rows.filter(r => r.past) };
+  }
+  /** The one invoice to chase first, and what unblocks it. */
+  function biggestBlocker(s) {
+    const list = [];
+    for (const c of s.contracts) for (const i of c.invoices) {
+      const st = invoiceState(i); if (st.balance <= 0 || i.closed) continue;
+      const weak = (i.deliveryIds || []).map(id => c.deliveries.find(d => d.id === id)).filter(d => d && d.acceptance !== 'certified');
+      list.push({ c, i, st, weak });
+    }
+    if (!list.length) return null;
+    list.sort((a, b) => (b.weak.length ? 1 : 0) - (a.weak.length ? 1 : 0) || b.st.balance - a.st.balance || b.st.overdueDays - a.st.overdueDays);
+    const x = list[0], d = x.weak[0];
+    const state = x.st.paid + x.st.deducted > 0 ? 'part paid' : 'unpaid';
+    return { contractId: x.c.id, invoiceId: x.i.id, invoice: x.i.number, balance: x.st.balance, overdueDays: x.st.overdueDays, buyer: x.c.buyer,
+      title: 'Invoice ' + x.i.number + ' (' + money(x.st.balance) + ') is ' + state + (x.st.overdueDays ? ', ' + x.st.overdueDays + ' days late' : '') + (d ? ', and its acceptance is ' + (d.acceptance === 'verbal' ? 'only verbal' : 'still pending') : ''),
+      action: d ? (d.followUp || 'Get the written acceptance certificate for shipment ' + d.shipment) + '. Buyers usually release payment only against it.' : 'Call ' + x.c.buyer + ' accounts with the invoice and the portal or receipt reference.' };
+  }
+  /** Next N days in date order: bid deadlines, pre-bid meetings, document expiries, invoice due dates, contract milestones, 45-day MSME limits. */
+  function timeline(s, days) {
+    days = days || 30; const from = today(), to = addDays(from, days); const out = [];
+    const inWin = d => !!d && String(d).slice(0, 10) >= from && String(d).slice(0, 10) <= to;
+    const add = (date, kind, label, detail, ref, tab) => { date = String(date); out.push({ date: date.slice(0, 10), time: date.length > 10 ? date.slice(11, 16) : '', kind, label, detail: detail || '', ref, tab, days: daysBetween(from, date) }); };
+    const me = user(s);
+    for (const t of s.tenders) {
+      if (!canSeeTender(s, t.id) || !['Reviewing', 'Bidding', 'Ready'].includes(t.stage)) continue;
+      if (inWin(t.deadline)) add(t.deadline, 'bid', 'Bid deadline: ' + t.title, (v => v ? 'Quote ' + shortMoney(v) : '')(tenderValue(t)), t.id, 'overview');
+      const pb = reqByKey(t, 'prebid'); if (pb && inWin(pb.value)) add(pb.value, 'meeting', 'Pre-bid meeting: ' + t.title, 'Ask about unclear clauses here', t.id, 'requirements');
+    }
+    if (me.role !== 'consultant') {
+      for (const d of s.vault) { const v = current(d); if (v && inWin(v.expires)) add(v.expires, 'expiry', d.title + ' expires', 'Renew before it blocks a bid', d.id, 'vault'); }
+      for (const c of s.contracts) {
+        c.milestones.filter(m => m.status !== 'Done' && inWin(m.due)).forEach(m => add(m.due, 'milestone', m.title, c.number, c.id, 'contract'));
+        if (inWin(c.end)) add(c.end, 'milestone', 'Contract ends: ' + c.number, c.title, c.id, 'contract');
+        c.invoices.forEach(i => { const st = invoiceState(i); if (st.balance > 0 && !i.closed && inWin(i.due)) add(i.due, 'invoice', 'Invoice ' + i.number + ' due', money(st.balance) + ' from ' + c.buyer, c.id, 'money'); });
+      }
+      const ms = msmeStatus(s); ms.rows.filter(r => inWin(r.limit)).forEach(r => add(r.limit, 'msme', '45-day MSME limit: ' + r.invoice, money(r.balance) + ' from ' + r.buyer, r.contractId, 'money'));
+    }
+    const rank = { bid: 0, meeting: 1, expiry: 2, milestone: 3, invoice: 4, msme: 5 };
+    return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '') || rank[a.kind] - rank[b.kind]);
+  }
+  /** Contract header: value, invoiced, received, outstanding, delivered %, and what a pending change would do. */
+  function contractSummary(s, c) {
+    let invoiced = 0, received = 0, deducted = 0, outstanding = 0, shortfall = 0;
+    c.invoices.forEach(i => { const st = invoiceState(i); invoiced += i.amount; received += st.paid; deducted += st.deducted; if (i.closed) shortfall += Math.max(0, st.balance); else outstanding += Math.max(0, st.balance); });
+    const t = c.tenderId ? tender(s, c.tenderId) : null;
+    const ordered = c.poQty || (t ? activeReqs(t).filter(r => r.key.startsWith('scope_')).reduce((a, r) => a + ((r.value && r.value.qty) || 0), 0) : 0) || null;
+    const delivered = c.deliveries.reduce((a, d) => a + d.qty, 0), accepted = c.deliveries.filter(d => d.acceptance === 'certified').reduce((a, d) => a + d.qty, 0);
+    const pending = c.changes.filter(x => x.status === 'Pending approval');
+    const pendingValue = pending.reduce((a, x) => a + (x.valueChange || 0), 0), pendingDays = pending.reduce((a, x) => a + (x.daysChange || 0), 0);
+    return { value: c.value, baseValue: c.baseValue, invoiced: r2(invoiced), received: r2(received), deducted: r2(deducted), outstanding: r2(outstanding), shortfall: r2(shortfall), notInvoiced: r2(Math.max(0, c.value - invoiced)),
+      ordered, delivered, accepted, deliveredPct: ordered ? Math.round(delivered / ordered * 100) : null, acceptedPct: ordered ? Math.round(accepted / ordered * 100) : null,
+      pending: pending.length, pendingValue, pendingDays, valueIfApproved: c.value + pendingValue, pendingPct: c.value ? r1(pendingValue / c.value * 100) : 0, collectedPct: c.value ? Math.round(received / c.value * 100) : 0 };
   }
 
   /* ---------- exports ---------- */
@@ -1090,5 +1308,7 @@
     contract, createContract, ackDifferences, addMilestone, completeMilestone, milestoneState, addDelivery, recordReceipt, setAcceptance, raiseChange, decideChange,
     addInvoice, invoiceState, addPayment, closeShort, aging,
     addUser, shareTender, revokeUser, needsYou, insights, toCsv, checklistRows,
+    shortMoney, barRows, tenderValue, approvalStatus, ldRisk, pricingRisks, readinessChecklist, eligibilitySummary, tendersBlockedByDoc,
+    blockedText, agingStrip, invoiceAcceptance, msmeStatus, biggestBlocker, timeline, contractSummary,
   };
 });

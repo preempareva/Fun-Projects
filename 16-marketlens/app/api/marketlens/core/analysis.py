@@ -6,10 +6,48 @@ from . import indicators as ind
 from . import rules as R
 
 
-def money(v: float | None) -> str:
-    if v is None:
+def sign_of(v: float | None, dp: int = 2) -> int:
+    """Sign after rounding to dp decimals: -0.004 at 2 dp is 0, so nothing prints as "-0.00"."""
+    if v is None or not ind.finite(v) or abs(v) < 0.5 * 10 ** -dp:
+        return 0
+    return 1 if v > 0 else -1
+
+
+def _group_in(s: str) -> str:
+    """Indian digit grouping for the whole-number part: 1234567 -> 12,34,567."""
+    if len(s) <= 3:
+        return s
+    head, tail = s[:-3], s[-3:]
+    parts = []
+    while len(head) > 2:
+        parts.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        parts.insert(0, head)
+    return ",".join(parts) + "," + tail
+
+
+def fmt_num(v: float | None, dp: int = 2) -> str:
+    if v is None or not ind.finite(v):
         return "-"
-    return ("-" if v < 0 else "") + "₹" + f"{abs(v):,.2f}"
+    x = 0.0 if sign_of(v, dp) == 0 else float(v)
+    s = f"{abs(x):.{dp}f}"
+    whole, _, frac = s.partition(".")
+    return ("-" if x < 0 else "") + _group_in(whole) + ("." + frac if frac else "")
+
+
+def fmt_pct(v: float | None, dp: int = 1, sign: bool = True) -> str:
+    if v is None or not ind.finite(v):
+        return "-"
+    return ("+" if sign and sign_of(v * 100, dp) > 0 else "") + fmt_num(v * 100, dp) + "%"
+
+
+def money(v: float | None, dp: int = 2, plus: bool = False) -> str:
+    """Rupees with Indian grouping. Never prints "-₹0"; plus=True adds "+" to gains."""
+    if v is None or not ind.finite(v):
+        return "-"
+    sg = sign_of(v, dp)
+    return ("-₹" if sg < 0 else "+₹" if sg > 0 and plus else "₹") + fmt_num(abs(v), dp)
 
 
 # ---------- portfolio (average cost) ----------
@@ -274,6 +312,176 @@ def screen_row(symbol: str, name: str, sector: str, bars: list[dict], facts: dic
             "debt_to_equity": (facts or {}).get("debt_to_equity"), "as_of": bars[-1]["d"].isoformat() if bars else None}
 
 
+OP_WORDS = {">=": "at least", "<=": "at most", ">": "above", "<": "below"}
+
+
+def screen_summary(rows: list[dict], filters: list[dict]) -> dict | None:
+    """Which rule removed the most stocks: how many fail each rule, and how many fail only that one."""
+    if not filters or not rows:
+        return None
+    per = []
+    for i, f in enumerate(filters):
+        d = SCREEN_FIELDS.get(f["field"], {"label": f["field"], "unit": ""})
+        unit = "" if d["unit"] in ("₹", "") else d["unit"]
+        failed = sum(1 for r in rows if not r["checks"][i]["ok"])
+        only = sum(1 for r in rows if not r["checks"][i]["ok"] and sum(1 for c in r["checks"] if not c["ok"]) == 1)
+        per.append({"index": i, "field": f["field"], "label": f"{d['label']} {OP_WORDS.get(f['op'], f['op'])} {f['value']:g}{unit}", "failed": failed, "only_this": only})
+    top = sorted(per, key=lambda p: (-p["failed"], -p["only_this"]))[0]
+    if top["failed"] == 0:
+        text = "Every stock passes every rule."
+    else:
+        text = (f"\"{top['label']}\" removed the most: {top['failed']} of {len(rows)} stocks fail it"
+                + (f" ({top['only_this']} fail only that rule, so loosening it would add them)" if top["only_this"] else "") + ".")
+    return {"top": top, "per": per, "passed": sum(1 for r in rows if r["passed"]), "total": len(rows), "text": text}
+
+
+# ---------- plain-English reads (descriptive only, never advice) ----------
+
+def _fin(v) -> bool:
+    return v is not None and ind.finite(v)
+
+
+def median(vals: list) -> float | None:
+    a = sorted(v for v in vals if _fin(v))
+    if not a:
+        return None
+    m = len(a) // 2
+    return a[m] if len(a) % 2 else (a[m - 1] + a[m]) / 2
+
+
+def trend_word(close, sma50, sma200) -> dict:
+    """Uptrend: close above both the 50- and 200-day averages; Downtrend: below both; Sideways: in between."""
+    if not _fin(close) or (not _fin(sma50) and not _fin(sma200)):
+        return {"word": "Not enough data", "key": "none", "text": "Needs at least 50 days of prices."}
+    parts = [(close > v, name, v) for name, v in (("50-day", sma50), ("200-day", sma200)) if _fin(v)]
+    key = "up" if all(p[0] for p in parts) else "down" if not any(p[0] for p in parts) else "side"
+    word = {"up": "Uptrend", "down": "Downtrend", "side": "Sideways"}[key]
+    text = f"Close {money(close)} is " + " and ".join(f"{'above' if a else 'below'} its {n} average ({money(v)})" for a, n, v in parts) + "."
+    return {"word": word, "key": key, "text": text}
+
+
+def recent_cross(closes: list[float], lookback: int = 30) -> dict | None:
+    """The most recent cross of the 50-day over the 200-day average in the last `lookback` bars."""
+    a, b, n = ind.sma(closes, 50), ind.sma(closes, 200), len(closes)
+    for i in range(n - 1, max(1, n - lookback) - 1, -1):
+        if not all(_fin(x) for x in (a[i], b[i], a[i - 1], b[i - 1])):
+            break
+        now, before = a[i] - b[i], a[i - 1] - b[i - 1]
+        if now > 0 and before <= 0:
+            return {"kind": "golden", "index": i, "bars_ago": n - 1 - i}
+        if now < 0 and before >= 0:
+            return {"kind": "death", "index": i, "bars_ago": n - 1 - i}
+    return None
+
+
+def rsi_band(v) -> dict:
+    if not _fin(v):
+        return {"band": "none", "word": "no reading", "text": "Needs at least 15 days of prices."}
+    if v < 30:
+        return {"band": "oversold", "word": "oversold", "text": "Below 30: recent down days have far outweighed up days. Traders call this oversold."}
+    if v > 70:
+        return {"band": "overbought", "word": "overbought", "text": "Above 70: recent up days have far outweighed down days. Traders call this overbought."}
+    return {"band": "neutral", "word": "neutral", "text": "Between 30 and 70: up days and down days have been roughly balanced lately."}
+
+
+def plain_read(f: dict, peers: list[dict]) -> list[dict]:
+    """Trend, momentum, valuation against sector peers in this dataset, quality: what each says, why it matters, the numbers used.
+    f: {symbol, sector, price, sma50, sma200, rsi14, pe, roe_pct, debt_to_equity, cross}; peers: [{symbol, sector, pe}]."""
+    lines = []
+    tr = trend_word(f.get("price"), f.get("sma50"), f.get("sma200"))
+    cross_txt = ""
+    c = f.get("cross")
+    if c:
+        when = "on the last close" if c["bars_ago"] == 0 else f"{c['bars_ago']} trading day{'' if c['bars_ago'] == 1 else 's'} ago"
+        cross_txt = f" The 50-day average crossed {'above' if c['kind'] == 'golden' else 'below'} the 200-day {when} (a \"{c['kind']} cross\")."
+    lines.append({"key": "trend", "title": "Trend", "tone": {"up": "up", "down": "down"}.get(tr["key"], ""), "headline": tr["word"], "text": tr["text"] + cross_txt,
+                  "why": "Moving averages smooth out daily noise. Price above its long averages means it has been rising on balance; below, falling. It describes the past, not the future."})
+    rb = rsi_band(f.get("rsi14"))
+    lines.append({"key": "momentum", "title": "Momentum", "tone": "", "headline": f"RSI {fmt_num(f['rsi14'], 0)}: {rb['word']}" if _fin(f.get("rsi14")) else "No RSI yet",
+                  "text": rb["text"], "why": "RSI shows how one-sided recent trading was. Extreme readings can last for weeks, so on their own they do not time anything."})
+    pe = f.get("pe")
+    if _fin(pe):
+        same = [p for p in peers if p.get("sector") == f.get("sector") and _fin(p.get("pe"))]
+        use_sector = len(same) >= 2
+        group = same if use_sector else [p for p in peers if _fin(p.get("pe"))]
+        med = median([p["pe"] for p in group])
+        name = f"the {f.get('sector')} stocks here" if use_sector else f"all {len(group)} stocks here"
+        rel = None if not med else pe / med - 1
+        where = "" if rel is None else "close to" if abs(rel) < 0.1 else "above" if rel > 0 else "below"
+        lines.append({"key": "valuation", "title": "Valuation", "tone": "", "headline": f"P/E {fmt_num(pe, 1)}x, {where} the median {fmt_num(med, 1) + 'x' if med is not None else '-'}",
+                      "text": f"Compared with {name} ({len(group)} stock{'' if len(group) == 1 else 's'}, median P/E {fmt_num(med, 1)}x)."
+                              + ("" if use_sector else f" {f.get('sector')} has only {len(same)} stock in this dataset, so the whole list is used."),
+                      "why": "P/E is the price paid for each rupee of yearly profit. A higher one usually means buyers expect faster growth or steadier profits; a lower one, the opposite. It is a comparison, not a verdict.",
+                      "median": med, "group": len(group)})
+    else:
+        lines.append({"key": "valuation", "title": "Valuation", "tone": "", "headline": "No P/E", "text": "No company results for this stock, so there is nothing to compare.", "why": "P/E needs earnings figures."})
+    roe, de = f.get("roe_pct"), f.get("debt_to_equity")
+    if _fin(roe) or _fin(de):
+        roe_w = "no ROE figure" if not _fin(roe) else "high" if roe >= 15 else "moderate" if roe >= 10 else "low"
+        de_w = "no debt figure" if not _fin(de) else "low debt" if de < 0.5 else "moderate debt" if de <= 1 else "more debt than equity"
+        lines.append({"key": "quality", "title": "Quality", "tone": "", "headline": f"ROE {fmt_num(roe, 1)}% ({roe_w}), debt {fmt_num(de, 2)}x equity ({de_w})",
+                      "text": "Return on equity of 15% or more is usually called high, under 10% low. Debt to equity under 0.5 is low; above 1 means the company owes more than its shareholders own.",
+                      "why": "A company that earns well on its own money and borrows little has more room to get through a bad year."})
+    return lines
+
+
+def watch_summary(rows: list[dict], far_below: float = -0.10) -> dict:
+    """One line: how many rose, the biggest move, how many sit far below their 200-day average. rows: [{symbol, change_pct, above_sma200}]."""
+    r = [x for x in rows if _fin(x.get("change_pct"))]
+    if not r:
+        return {"up": 0, "total": 0, "far": [], "text": "No prices yet for your watchlist."}
+    up = sum(1 for x in r if sign_of(x["change_pct"] * 100, 1) > 0)
+    big = max(r, key=lambda x: abs(x["change_pct"]))
+    far = [x["symbol"] for x in rows if _fin(x.get("above_sma200")) and x["above_sma200"] < far_below]
+    lim = fmt_num(-far_below * 100, 0)
+    far_txt = (f"None is more than {lim}% below its 200-day average." if not far else
+               f"{len(far)} stock{' is' if len(far) == 1 else 's are'} more than {lim}% below {'its' if len(far) == 1 else 'their'} 200-day average.")
+    return {"up": up, "total": len(r), "biggest": big["symbol"], "far": far,
+            "text": f"{up} of {len(r)} up today. Biggest move: {big['symbol']} {fmt_pct(big['change_pct'], 1)}. {far_txt}"}
+
+
+def movers(items: list[dict], n: int = 3) -> dict:
+    """Top contributors and drags by rupee gain or loss. items: [{symbol, gain}]."""
+    ok = [x for x in items if _fin(x.get("gain"))]
+    return {"up": sorted((x for x in ok if x["gain"] > 0), key=lambda x: -x["gain"])[:n],
+            "down": sorted((x for x in ok if x["gain"] < 0), key=lambda x: x["gain"])[:n], "total": sum(x["gain"] for x in ok)}
+
+
+def vs_index(mine, bench, from_day: str, index_name: str = "the index") -> dict | None:
+    """Account against the index over the same dates, in words. mine and bench are total returns (0.1 = 10%)."""
+    if not _fin(mine) or not _fin(bench):
+        return None
+    pp = (mine - bench) * 100
+    sg = sign_of(pp, 1)
+
+    def verb(v: float) -> str:
+        return ("up " if sign_of(v * 100, 1) >= 0 else "down ") + fmt_pct(abs(v), 1, False)
+    tail = "That is level with the index." if sg == 0 else f"That puts you {fmt_num(abs(pp), 1)} percentage points {'ahead of' if sg > 0 else 'behind'} the index."
+    return {"pp": pp, "text": f"Since {from_day} your account is {verb(mine)}; the same money in {index_name} would be {verb(bench)}. {tail}"}
+
+
+def backtest_verdict(m: dict | None, hold: dict | None, symbol: str) -> str:
+    """The strategy against simply holding the stock over the same dates. m, hold: backtest metrics."""
+    if not m:
+        return ""
+
+    def word(v: float, a: str, b: str) -> str:
+        return a if sign_of(v * 100, 1) >= 0 else b
+    t = word(m["total_return"], "Made ", "Lost ") + fmt_pct(abs(m["total_return"]), 1, False)
+    if hold and _fin(hold.get("total_return")):
+        t += f" while simply holding {symbol} " + word(hold["total_return"], "made ", "lost ") + fmt_pct(abs(hold["total_return"]), 1, False) + ". "
+        gap = (m["total_return"] - hold["total_return"]) * 100
+        t += "That is about the same as holding. " if sign_of(gap, 1) == 0 else f"The rules did {fmt_num(abs(gap), 1)} points {'better' if gap > 0 else 'worse'} than holding. "
+    else:
+        t += ". "
+    wr = m.get("win_rate")
+    if not m.get("trades"):
+        t += "No trades were made."
+    elif _fin(wr):
+        t += f"Win rate {fmt_pct(wr, 0, False)}" + (", so most trades lost." if wr < 0.5 else ", so most trades made money." if wr > 0.5 else ", half the trades made money.")
+    return t.strip()
+
+
 # ---------- alerts ----------
 
 ALERT_KINDS = {"above": ("Price closes above", "₹"), "below": ("Price closes below", "₹"), "move": ("Moves more than (1 day, either way)", "%"),
@@ -291,7 +499,7 @@ def check_alert(kind: str, value: float, bars: list[dict]) -> tuple[bool, str]:
         return b["c"] < value, f"closed at {money(b['c'])}"
     if kind == "move":
         ch = b["c"] / bars[-2]["c"] - 1
-        return abs(ch) * 100 >= value, f"moved {ch * 100:+.2f}%"
+        return abs(ch) * 100 >= value, f"moved {fmt_pct(ch, 2)}"
     r = ind.rsi([x["c"] for x in bars], 14)[-1]
     if not ind.finite(r):
         return False, "not enough prices for RSI"

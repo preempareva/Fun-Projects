@@ -15,7 +15,10 @@ FUNDAMENTALS_NOTE = "SAMPLE quarterly results (generated, not real). No free lic
 
 
 def quote(ctx: Ctx, symbol: str) -> dict:
-    s = M.series(ctx, symbol)
+    return _quote_of(M.series(ctx, symbol))
+
+
+def _quote_of(s: dict) -> dict:
     b = s["bars"]
     last, prev = (b[-1] if b else None), (b[-2] if len(b) > 1 else None)
     return {"symbol": s["symbol"], "name": s["name"], "sector": s["sector"], "close": last["c"] if last else None,
@@ -24,8 +27,28 @@ def quote(ctx: Ctx, symbol: str) -> dict:
 
 # ---------- watchlist ----------
 
+def _trend_fields(bars: list[dict]) -> dict:
+    """Last month of closes for a sparkline, the 1-month change, RSI, distance to the 200-day average and a plain trend word."""
+    closes = [b["c"] for b in bars]
+    if not closes:
+        return {"spark": [], "chg1m": None, "rsi14": None, "above_sma200": None, "trend": A.trend_word(None, None, None)}
+    s50, s200 = ind.sma(closes, 50)[-1], ind.sma(closes, 200)[-1]
+    r = ind.rsi(closes, 14)[-1] if len(closes) > 14 else None
+    return {"spark": [round(c, 2) for c in closes[-22:]], "chg1m": closes[-1] / closes[-22] - 1 if len(closes) >= 22 else None,
+            "rsi14": r if ind.finite(r) else None, "above_sma200": closes[-1] / s200 - 1 if ind.finite(s200) else None,
+            "trend": A.trend_word(closes[-1], s50 if ind.finite(s50) else None, s200 if ind.finite(s200) else None)}
+
+
 def watchlist(ctx: Ctx) -> list[dict]:
-    return [{**quote(ctx, w.symbol), "note": w.note} for w in ctx.db.scalars(select(WatchItem).order_by(WatchItem.created_at)).all()]
+    out = []
+    for w in ctx.db.scalars(select(WatchItem).order_by(WatchItem.created_at)).all():
+        s = M.series(ctx, w.symbol)
+        out.append({**_quote_of(s), "note": w.note, **_trend_fields(s["bars"])})
+    return out
+
+
+def watch_summary(ctx: Ctx, rows: list[dict] | None = None) -> dict:
+    return A.watch_summary(rows if rows is not None else watchlist(ctx))
 
 
 def watch(ctx: Ctx, symbol: str, note: str = "") -> None:
@@ -125,9 +148,26 @@ def company(ctx: Ctx, symbol: str, days: int = 260) -> dict:
     f = sample_fundamentals(s["symbol"])
     th = [thesis_view(ctx, t) for t in ctx.db.scalars(select(Thesis).where(Thesis.symbol == s["symbol"])).all()]
     b = s["bars"]
-    return {**quote(ctx, symbol), "chart": chart, "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": FUNDAMENTALS_NOTE if f else "",
+    return {**_quote_of(s), "chart": chart, "read": plain_read(ctx, s, closes, s50, s200), "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": FUNDAMENTALS_NOTE if f else "",
             "high_52w": max(x["h"] for x in b[-252:]) if b else None, "low_52w": min(x["l"] for x in b[-252:]) if b else None,
             "signals": signals(ctx, symbol), "theses": th, "watching": ctx.db.get(WatchItem, (ctx.user_id, s["symbol"])) is not None}
+
+
+def plain_read(ctx: Ctx, s: dict, closes: list[float], s50: list[float], s200: list[float]) -> list[dict]:
+    """Trend, momentum, valuation against the stock's sector peers here, quality. Descriptive, never advice."""
+    if not closes:
+        return []
+    f = facts(ctx, s["symbol"]) or {}
+    peers = []
+    for i in M.instruments(ctx):
+        if i.kind == "stock":
+            pf = facts(ctx, i.symbol)
+            if pf:
+                peers.append({"symbol": i.symbol, "sector": i.sector, "pe": pf.get("pe")})
+    r = ind.rsi(closes, 14)[-1] if len(closes) > 14 else None
+    fin = lambda v: v if ind.finite(v) else None  # noqa: E731
+    return A.plain_read({"symbol": s["symbol"], "sector": s["sector"], "price": closes[-1], "sma50": fin(s50[-1]), "sma200": fin(s200[-1]), "rsi14": fin(r),
+                         "pe": f.get("pe"), "roe_pct": f.get("roe_pct"), "debt_to_equity": f.get("debt_to_equity"), "cross": A.recent_cross(closes, 60)}, peers)
 
 
 # ---------- theses ----------
@@ -214,7 +254,7 @@ def screen(ctx: Ctx, filters: list[dict], sort_by: str | None = None) -> dict:
         out = A.screen(rows, filters, sort_by)
     except ValueError as e:
         raise invalid(str(e))
-    return {"rows": out, "passed": sum(1 for r in out if r["passed"]), "fields": A.SCREEN_FIELDS, "presets": A.PRESET_SCREENS,
+    return {"rows": out, "passed": sum(1 for r in out if r["passed"]), "summary": A.screen_summary(out, filters), "fields": A.SCREEN_FIELDS, "presets": A.PRESET_SCREENS,
             "note": "Price fields use each stock's own data source (shown per row). Results fields (P/E, growth, margin, ROE, debt) are SAMPLE."}
 
 
@@ -240,31 +280,41 @@ def today(ctx: Ctx) -> dict:
     fired = check_alerts(ctx)
     needs = []
     for a in fired:
-        needs.append({"kind": "alert", "text": a["last_message"], "link": f"/research/{a['symbol']}"})
+        needs.append({"kind": "alert", "text": a["last_message"], "link": f"/research/{a['symbol']}",
+                      "why": "You asked to hear about this move. Check whether it changes your reason for watching or owning it."})
     for t in th:
         if t["state"] == "open" and t["check"]["challenged"]:
-            needs.append({"kind": "thesis", "text": f"{t['symbol']}: thesis \"{t['title']}\" is challenged by new data", "link": f"/research/{t['symbol']}"})
+            needs.append({"kind": "thesis", "text": f"{t['symbol']}: thesis \"{t['title']}\" is challenged by new data", "link": f"/research/{t['symbol']}",
+                          "why": "A reason you wrote down for this stock no longer matches the numbers."})
         elif t["state"] == "open" and t["check"]["overdue"]:
-            needs.append({"kind": "thesis", "text": f"{t['symbol']}: thesis review was due {t['review_date']}", "link": f"/research/{t['symbol']}"})
+            needs.append({"kind": "thesis", "text": f"{t['symbol']}: thesis review was due {t['review_date']}", "link": f"/research/{t['symbol']}",
+                          "why": "Reviewing on schedule stops an old reason from quietly going stale."})
     for w in pf["warnings"]:
-        needs.append({"kind": "portfolio", "text": w["text"], "link": "/portfolio"})
+        why = ("The maths assumes money you did not have, so returns look better than they are." if w["code"] == "NEGATIVE_CASH"
+               else "Without a price this holding counts as zero in your totals." if w["code"] == "NO_PRICE"
+               else "If that one stock or sector falls, a big share of your account falls with it.")
+        needs.append({"kind": "portfolio", "text": w["text"], "link": "/portfolio", "why": why})
     acct = ctx.db.get(PaperAccount, ctx.user_id)
     if acct and acct.kill_switch:
-        needs.append({"kind": "paper", "text": "Paper trading kill switch is ON" + (f" ({acct.kill_reason})" if acct.kill_reason else ""), "link": "/paper"})
+        needs.append({"kind": "paper", "text": "Paper trading kill switch is ON" + (f" ({acct.kill_reason})" if acct.kill_reason else ""), "link": "/paper",
+                      "why": "You cannot practise new trades until you turn it off."})
     open_orders = ctx.db.scalars(select(PaperOrder).where(PaperOrder.status == "open")).all()
     if open_orders:
-        needs.append({"kind": "paper", "text": f"{len(open_orders)} open paper order(s) waiting for their price", "link": "/paper"})
+        needs.append({"kind": "paper", "text": f"{len(open_orders)} open paper order(s) waiting for their price", "link": "/paper",
+                      "why": "They fill on their own if a close reaches your price."})
     for st in ctx.db.scalars(select(Strategy).where(Strategy.status == "Paper")).all():
-        needs.append({"kind": "strategy", "text": f"Strategy \"{st.name}\" is paper trading: run today's check", "link": f"/strategies/{st.id}"})
+        needs.append({"kind": "strategy", "text": f"Strategy \"{st.name}\" is paper trading: run today's check", "link": f"/strategies/{st.id}",
+                      "why": "Its practice orders are only placed when you run the check on the latest close."})
     syms = sorted({*(w["symbol"] for w in wl), *(h["symbol"] for h in pf["holdings"]), "NIFTY50"})
     status = M.data_status(ctx, syms)
     if status["stale"]:
-        needs.append({"kind": "data", "text": f"Prices are old for {', '.join(status['stale'][:5])}: get the latest prices or import a CSV", "link": "/settings"})
+        needs.append({"kind": "data", "text": f"Prices are old for {', '.join(status['stale'][:5])}: get the latest prices or import a CSV", "link": "/settings",
+                      "why": "Old prices make values, alerts and checks wrong."})
     movers = sorted([w for w in wl if w["change_pct"] is not None], key=lambda w: -abs(w["change_pct"]))[:5]
     sig = []
     for s in syms:
         if s != "NIFTY50":
             sig.extend(signals(ctx, s))
-    return {"index": idx, "watchlist": wl, "movers": movers, "needs": needs, "signals": sig[:8],
+    return {"index": idx, "watchlist": wl, "movers": movers, "watch_summary": A.watch_summary(wl)["text"] if wl else "", "needs": needs, "signals": sig[:8],
             "portfolio": {"total": pf["total"], "unrealized": pf["unrealized"], "cash": pf["cash"], "holdings": len(pf["holdings"])},
             "paper": P.overview(ctx), "events": sample_events(ctx, [w["symbol"] for w in wl]), "data": status}

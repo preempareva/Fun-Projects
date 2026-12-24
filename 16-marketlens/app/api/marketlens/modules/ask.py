@@ -114,7 +114,7 @@ def analyst() -> Analyst | None:
 
 
 def _pct(v):
-    return "-" if v is None else f"{v * 100:+.1f}%"
+    return A.fmt_pct(v, 1)
 
 
 def snapshot(ctx: Ctx) -> dict:

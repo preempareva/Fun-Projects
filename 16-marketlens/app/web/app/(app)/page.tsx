@@ -3,11 +3,11 @@ import Link from "next/link";
 import { day, inr, Quote, Signal } from "@/lib/api";
 import { RefreshPrices } from "@/lib/refresh";
 import { useLoad, useMe } from "@/lib/shell";
-import { Change, DataLine, DataTag, Empty, Help, Kpi, SignalCard } from "@/lib/ui";
+import { Change, commonSource, Gain, DataTag, Empty, Help, Insight, Kpi, RowTag, SignalCard, Spark } from "@/lib/ui";
 
 type Today = {
-  index: Quote; watchlist: Quote[]; movers: Quote[]; signals: Signal[];
-  needs: { kind: string; text: string; link: string }[];
+  index: Quote; watchlist: Quote[]; movers: Quote[]; signals: Signal[]; watch_summary: string;
+  needs: { kind: string; text: string; link: string; why?: string }[];
   portfolio: { total: number; unrealized: number; cash: number; holdings: number };
   paper: { equity: number; pnl: number; kill_switch: boolean };
   events: { symbol: string; d: string; what: string }[];
@@ -20,6 +20,7 @@ export default function TodayPage() {
   if (error) return <p className="err">{error}</p>;
   if (!t) return <p className="muted">Loading your briefing…</p>;
   const c = t.data.counts;
+  const moversSrc = commonSource(t.movers.map((m) => m.data));
   return (
     <>
       <div className="row spread">
@@ -35,25 +36,32 @@ export default function TodayPage() {
       </Help>
       <div className="grid kpis">
         <Kpi label="Nifty 50, last close" value={inr(t.index.close, 0)} sub={<><Change v={t.index.change_pct} /> · <DataTag data={t.index.data} /></>} />
-        <Kpi label="Your account value" value={inr(t.portfolio.total, 0)} sub={<>unrealised <span className={t.portfolio.unrealized >= 0 ? "up" : "down"}>{inr(t.portfolio.unrealized, 0)}</span></>} />
+        <Kpi label="Your account value" value={inr(t.portfolio.total, 0)} sub={<>unrealised <Gain v={t.portfolio.unrealized} /></>} />
         <Kpi label="Needs you" value={t.needs.length} hot={t.needs.length > 0} sub="items below" />
-        <Kpi label="Paper account (SIMULATED)" value={inr(t.paper.equity, 0)} sub={<span className={t.paper.pnl >= 0 ? "up" : "down"}>{inr(t.paper.pnl, 0)} since start</span>} hot={t.paper.kill_switch} />
+        <Kpi label="Paper account (SIMULATED)" value={inr(t.paper.equity, 0)} sub={<><Gain v={t.paper.pnl} /> since start</>} hot={t.paper.kill_switch} />
       </div>
       <div className="grid two">
         <section className="card">
           <h2>Needs you now</h2>
           {t.needs.length ? (
-            <ul className="needs">{t.needs.map((n, i) => <li key={i}><span className="pill">{n.kind}</span><span className="grow">{n.text}</span><Link href={n.link} className="small">Open</Link></li>)}</ul>
+            <ul className="needs">{t.needs.map((n, i) => (
+              <li key={i}><span className="pill">{n.kind}</span>
+                <span className="grow">{n.text}{n.why ? <span className="why"><b>Why it matters:</b> {n.why}</span> : null}</span>
+                <Link href={n.link} className="small">Open</Link></li>
+            ))}</ul>
           ) : <Empty title="Nothing needs you">Alerts, challenged theses and limit breaches will show up here.</Empty>}
         </section>
         <section className="card">
-          <h2>Biggest moves on your watchlist (1 day)</h2>
+          <div className="row spread"><h2 style={{ margin: 0 }}>Watchlist movers</h2><span className="row"><DataTag data={moversSrc} /><Link href="/watchlist" className="small">All {t.watchlist.length}</Link></span></div>
           {t.movers.length ? (
-            <table className="tbl"><tbody>{t.movers.map((m) => (
-              <tr key={m.symbol}><td><Link href={`/research/${m.symbol}`}>{m.symbol}</Link> <DataTag data={m.data} /></td><td className="num">{inr(m.close)}</td><td className="num"><Change v={m.change_pct} /></td></tr>
-            ))}</tbody></table>
+            <>
+              <Insight>{t.watch_summary}</Insight>
+              <table className="tbl"><tbody>{t.movers.map((m) => (
+                <tr key={m.symbol}><td><Link href={`/research/${m.symbol}`}>{m.symbol}</Link> <RowTag data={m.data} common={moversSrc} /></td>
+                  <td className="num"><Change v={m.change_pct} /><br /><small className="muted">{inr(m.close)}</small></td><td className="hide-m"><Spark values={m.spark} label={m.symbol} /></td></tr>
+              ))}</tbody></table>
+            </>
           ) : <Empty title="Your watchlist is empty"><Link href="/watchlist">Add stocks to watch</Link></Empty>}
-          <DataLine data={t.index.data} />
         </section>
       </div>
       <div className="grid two" style={{ marginTop: "1rem" }}>

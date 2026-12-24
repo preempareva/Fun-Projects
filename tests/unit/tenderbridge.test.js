@@ -260,6 +260,151 @@ test('task review gate: evidence first, a second person approves', () => {
   assert.equal(code(() => C.moveTask(s, t.id, k.id, 'Complete')), 'BAD_MOVE');
 });
 
+test('readiness checklist: green / amber / red items, what is left, tasks done vs approved', () => {
+  const s = world(); eligibleCompany(s);
+  const t = C.createTender(s, { title: 'Pumps', channel: 'portal', text: X.PUMPS_V1 });
+  let r = C.readinessChecklist(s, t.id);
+  const item = k => r.items.find(i => i.key === k);
+  assert.equal(item('tasks').state, 'bad', 'no decision yet');
+  assert.equal(item('eligibility').state, 'bad', 'expired ISO is a gap');
+  assert.match(item('eligibility').detail, /ISO 9001.*expired/);
+  assert.equal(item('requirements').state === 'ok', false);
+  assert.match(item('requirements').detail, /^\d+ of \d+ checked/);
+  C.decide(s, t.id, { choice: 'bid', rationale: 'Core product' });
+  const gst = t.tasks.find(k => k.reqKey === 'gst');
+  C.moveTask(s, t.id, gst.id, 'In progress'); C.attachEvidence(s, t.id, gst.id, s.vault.find(d => d.type === 'gst').id); C.moveTask(s, t.id, gst.id, 'Review required');
+  r = C.readinessChecklist(s, t.id);
+  assert.equal(r.tasks.done, 1); assert.equal(r.tasks.approved, 0, 'done and approved are counted apart');
+  assert.match(item('tasks').detail, /1 of \d+ done, 0 approved/);
+  assert.match(item('tasks').next, /Review the 1 task/);
+  assert.equal(r.left, r.items.filter(i => i.state !== 'ok').length);
+  assert.match(r.summary, new RegExp('^' + r.left + ' things left before you can submit, ' + r.daysLeft + ' days to the deadline'));
+  r.items.forEach(i => { assert.ok(['ok', 'warn', 'bad'].includes(i.state)); if (i.state !== 'ok') assert.ok(i.next, i.key + ' says what to do next'); });
+});
+
+test('stale approval: a phone approval for an older amount does not cover the new quote', () => {
+  const s = world();
+  const t = C.createTender(s, { title: 'Pumps', channel: 'portal', text: X.PUMPS_V1 });
+  C.addPriceLine(s, t.id, { item: 'Pump', qty: 40, unitCost: 38500, basis: 'written' });
+  assert.equal(C.approvalStatus(t).state, 'none');
+  as(s, 'F', () => C.approvePricing(s, t.id, { channel: 'phone', approverName: 'Owner' }));
+  let ap = C.approvalStatus(t);
+  assert.equal(ap.state, 'informal'); assert.equal(ap.stale, false);
+  C.addPriceLine(s, t.id, { item: 'Cable', qty: 40, unitCost: 6800, basis: 'written' });
+  ap = C.approvalStatus(t);
+  assert.equal(ap.state, 'stale'); assert.equal(ap.stale, true);
+  assert.equal(ap.diff, ap.quote - ap.approved); assert.ok(ap.diff > 0);
+  assert.match(ap.text, /does not cover the new amount/);
+  assert.equal(C.readinessChecklist(s, t.id).items.find(i => i.key === 'approval').state, 'bad');
+  C.approvePricing(s, t.id, { channel: 'in_app' });
+  assert.equal(C.approvalStatus(t).state, 'formal');
+});
+
+test('late-delivery penalty worst case and margin left; EMD mismatch and MSE exemption noted', () => {
+  const s = world(); C.addVaultDoc(s, { type: 'udyam', title: 'Udyam (small)' }); s.company.udyam = 'UDYAM-XX-00-0000000';
+  const t = C.createTender(s, { title: 'Pumps', channel: 'portal', text: X.PUMPS_V1 });
+  C.addPriceLine(s, t.id, { item: 'Pump', qty: 10, unitCost: 100000, basis: 'written' });
+  C.setPricing(s, t.id, { marginPct: 5, gstPct: 18, emdAmount: 100000, emdMode: 'bg', freight: 0, otherCosts: 0 });
+  const sheet = C.priceSheet(t.pricing), ld = C.ldRisk(t, sheet);
+  assert.equal(ld.capPct, 10); assert.equal(ld.ratePct, 0.5); assert.equal(ld.per, 'week');
+  assert.equal(ld.worst, Math.round(sheet.quote * 0.10));
+  assert.equal(ld.marginLeft, sheet.marginAmt - ld.worst);
+  assert.ok(ld.marginLeft < 0, '5% markup cannot absorb a 10% penalty');
+  assert.equal(ld.weeksToCap, 20);
+  assert.equal(ld.weeksToWipe, Math.floor(sheet.marginAmt / Math.round(sheet.quote * 0.005)));
+  const rk = C.pricingRisks(s, t);
+  assert.equal(rk.emd.tenderEmd, 150000); assert.equal(rk.emd.mismatch, true); assert.equal(rk.emd.exemptLikely, true);
+  assert.match(rk.emd.note, /1,50,000/); assert.match(rk.emd.note, /exempt/);
+  assert.equal(rk.pbg.pct, 5); assert.equal(rk.pbg.amount, Math.round(sheet.quote * 0.05)); assert.equal(rk.pbg.months, 2 + 24);
+  assert.match(rk.sensitivity, /If costs rise 10%/);
+  assert.equal(C.ldRisk(C.createTender(s, { title: 'Lights', channel: 'portal', text: X.LIGHTS }), null), null, 'no LD clause, no LD risk');
+});
+
+test('MSME 45-day rule: only with a valid Udyam; clock from written or deemed acceptance', () => {
+  const s = world();
+  const c = C.createContract(s, { number: 'PO-9', value: 300000, title: 'Sample', buyer: 'Sample Board' });
+  const d1 = C.addDelivery(s, c.id, { qty: 5, dispatched: '2026-10-20', transportDoc: 'LR 1' });
+  C.recordReceipt(s, c.id, d1.id, { received: '2026-10-22' });
+  C.setClock(() => new Date('2026-10-25T10:00:00+05:30')); C.setAcceptance(s, c.id, d1.id, { status: 'certified', certificate: 'IC-1' }); C.setClock(() => T);
+  const d2 = C.addDelivery(s, c.id, { qty: 5, dispatched: '2026-11-25', transportDoc: 'LR 2' });
+  C.recordReceipt(s, c.id, d2.id, { received: '2026-11-28' });
+  C.setAcceptance(s, c.id, d2.id, { status: 'verbal', who: 'Site engineer' });
+  const d3 = C.addDelivery(s, c.id, { qty: 5, dispatched: '2026-12-30', transportDoc: 'LR 3' });
+  C.recordReceipt(s, c.id, d3.id, { received: '2027-01-01' });
+  const i1 = as(s, 'F', () => C.addInvoice(s, c.id, { number: 'A1', date: '2026-10-26', amount: 100000, channel: 'portal', creditDays: 60, deliveryIds: [d1.id] }));
+  as(s, 'F', () => C.addInvoice(s, c.id, { number: 'A2', date: '2026-11-29', amount: 100000, channel: 'portal', deliveryIds: [d2.id] }));
+  as(s, 'F', () => C.addInvoice(s, c.id, { number: 'A3', date: '2027-01-02', amount: 100000, channel: 'portal', deliveryIds: [d3.id] }));
+  assert.equal(C.msmeStatus(s).applies, false, 'no Udyam, no note');
+  s.company.udyam = 'UDYAM-XX-00-0000000'; C.addVaultDoc(s, { type: 'udyam', title: 'Udyam (micro)' });
+  let ms = C.msmeStatus(s);
+  assert.equal(ms.applies, true);
+  const row = n => ms.rows.find(r => r.invoice === n);
+  assert.equal(row('A1').start, '2026-10-25'); assert.equal(row('A1').written, true);
+  assert.equal(row('A1').limit, '2026-12-09'); assert.equal(row('A1').past, true); assert.equal(row('A1').daysPast, 26);
+  assert.equal(row('A2').start, '2026-11-28', 'verbal acceptance: clock from receipt (deemed)'); assert.equal(row('A2').written, false);
+  assert.equal(row('A2').limit, '2027-01-12'); assert.equal(row('A2').past, false); assert.equal(row('A2').daysTo, 8);
+  assert.equal(row('A3'), undefined, 'received 3 days ago: the buyer can still object, no clock yet');
+  assert.deepEqual(ms.past.map(r => r.invoice), ['A1']);
+  as(s, 'F', () => C.addPayment(s, c.id, i1.id, { amount: 100000, mode: 'NEFT', utr: 'U1' }));
+  assert.equal(C.msmeStatus(s).rows.some(r => r.invoice === 'A1'), false, 'paid invoices drop out');
+  s.company.udyam = 'UDYAM-XX-00-0000000 (medium)';
+  assert.equal(C.msmeStatus(s).applies, false, 'medium enterprises are not covered');
+});
+
+test('aging strip keeps only buckets with money; biggest blocker prefers unverified acceptance', () => {
+  const s = world();
+  const c = C.createContract(s, { number: 'PO-7', value: 500000, title: 'Sample', buyer: 'Sample Board' });
+  const d = C.addDelivery(s, c.id, { qty: 5, dispatched: '2026-11-01', transportDoc: 'LR 1' });
+  C.recordReceipt(s, c.id, d.id, { received: '2026-11-03' }); C.setAcceptance(s, c.id, d.id, { status: 'verbal', who: 'Mr Sample, stores' });
+  as(s, 'F', () => C.addInvoice(s, c.id, { number: 'B1', date: '2026-10-01', amount: 300000, channel: 'email', creditDays: 30 }));
+  as(s, 'F', () => C.addInvoice(s, c.id, { number: 'B2', date: '2026-11-20', amount: 100000, channel: 'portal', creditDays: 30, deliveryIds: [d.id] }));
+  as(s, 'F', () => C.addInvoice(s, c.id, { number: 'B3', date: '2027-01-01', amount: 100000, channel: 'portal', creditDays: 30 }));
+  const st = C.agingStrip(s);
+  assert.equal(st.total, 500000); assert.equal(st.overdue, 400000); assert.equal(st.count, 3);
+  assert.deepEqual(st.segs.map(g => g.label), ['Not yet due', '1-30 days', '61-90 days']);
+  assert.equal(st.segs.reduce((a, g) => a + g.pct, 0), 100);
+  assert.ok(st.segs.every(g => g.amount > 0), 'no empty buckets');
+  const bl = C.biggestBlocker(s);
+  assert.equal(bl.invoice, 'B2', 'the verbally accepted one, even though B1 is bigger');
+  assert.match(bl.title, /only verbal/); assert.match(bl.action, /Mr Sample, stores/);
+});
+
+test('insights: conversion between stages, value bid vs won, small-sample note, shared bar scale', () => {
+  C.setClock(null);
+  const s = SEED.build();
+  const x = C.insights(s);
+  assert.equal(x.funnel[0].pct, null);
+  x.funnel.slice(1).forEach((f, i) => assert.equal(f.pct, Math.round(f.n / x.funnel[i].n * 100)));
+  assert.equal(x.sample.submitted, 2); assert.equal(x.sample.enough, false); assert.match(x.sample.note, /2 submitted bids; too few/);
+  assert.ok(x.values.won > 0 && x.values.bid >= x.values.won); assert.equal(x.values.wonPct, Math.round(x.values.won / x.values.bid * 100));
+  const rows = C.barRows({ Unknown: 1 }, x.scale);
+  assert.equal(rows[0].pct, 100, 'share within the card'); assert.equal(rows[0].width, 20, 'one of five tenders, not a full bar');
+  assert.deepEqual(C.barRows({ a: 1, b: 3 }, 0).map(r => r.width), [100, 33]);
+});
+
+test('timeline, blocked-by-document, eligibility summary and contract header on the sample', () => {
+  C.setClock(null);
+  const s = SEED.build();
+  const pump = s.tenders.find(t => /Submersible/.test(t.title));
+  const tl = C.timeline(s, 30);
+  assert.ok(tl.length >= 4);
+  assert.deepEqual(tl.map(e => e.date), tl.map(e => e.date).slice().sort(), 'in date order');
+  assert.ok(tl.every(e => e.days >= 0 && e.days <= 30));
+  assert.ok(tl.some(e => e.kind === 'bid' && e.ref === pump.id));
+  assert.match(C.eligibilitySummary(C.eligibility(s, pump.id)).text, /^4 rules met, 2 blocked by expired documents, 1 for information$/);
+  const iso = s.vault.find(d => d.type === 'iso_9001');
+  assert.equal(C.tendersBlockedByDoc(s, iso.id).length, 2, 'the pump bid and the AMC bid both need ISO 9001');
+  const isoNeed = C.needsYou(s).find(n => n.ref === iso.id);
+  assert.match(isoNeed.why, /^Blocks 2 live bids \(1 priced, worth ₹32\.9L\)\.$/);
+  assert.ok(C.needsYou(s).every(n => n.why), 'every item says why it matters');
+  const c = s.contracts[0], sm = C.contractSummary(s, c);
+  assert.equal(sm.ordered, 60); assert.equal(sm.delivered, 60); assert.equal(sm.deliveredPct, 100); assert.equal(sm.accepted, 30);
+  assert.equal(Math.round(sm.invoiced), Math.round(c.invoices.reduce((a, i) => a + i.amount, 0)));
+  assert.equal(Math.round(sm.received + sm.deducted + sm.outstanding), Math.round(sm.invoiced));
+  assert.equal(sm.pendingValue, 112000); assert.equal(sm.valueIfApproved, c.value + 112000);
+  assert.equal(C.shortMoney(3289628), '₹32.9L'); assert.equal(C.shortMoney(25000000), '₹2.5 crore'); assert.equal(C.shortMoney(5000), '₹5,000');
+});
+
 test('sample company builds and its story is consistent', () => {
   C.setClock(null);
   const s = SEED.build();

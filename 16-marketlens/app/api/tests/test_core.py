@@ -263,3 +263,60 @@ def test_yahoo_errors_become_provider_errors():
         _yahoo(lambda req: httpx.Response(429)).daily_bars("TCS.NS", "TCS")
     with pytest.raises(ProviderError, match="unexpected shape"):
         _yahoo(lambda req: httpx.Response(200, json={"chart": {"result": None}})).daily_bars("TCS.NS", "TCS")
+
+
+def test_number_formatting_never_prints_a_negative_zero():
+    assert A.fmt_num(-0.004, 2) == "0.00" and A.fmt_pct(-0.0004) == "0.0%" and A.fmt_pct(0.00004) == "0.0%"
+    assert A.fmt_pct(-0.0004, 2) == "-0.04%"
+    assert A.money(-0.001) == "₹0.00" and A.money(-0.4, 0) == "₹0" and A.money(-0.6, 0) == "-₹1"
+    assert A.money(1234567.5, 0, plus=True) == "+₹12,34,568" and A.money(0.2, 0, plus=True) == "₹0"
+    assert A.sign_of(-0.004, 2) == 0 and A.sign_of(-0.006, 2) == -1
+
+
+def test_trend_word_and_recent_cross():
+    assert A.trend_word(110, 100, 90)["word"] == "Uptrend"
+    assert A.trend_word(80, 100, 90)["word"] == "Downtrend"
+    assert A.trend_word(95, 100, 90)["word"] == "Sideways"
+    assert A.trend_word(95, 90, None)["word"] == "Uptrend"
+    assert A.trend_word(95, None, None)["key"] == "none"
+    assert "above its 50-day average (₹100.00) and above its 200-day" in A.trend_word(110, 100, 90)["text"]
+    closes = [200 - i * 0.2 if i < 230 else 154 + (i - 229) * 8 for i in range(260)]
+    assert A.recent_cross(closes, 40)["kind"] == "golden"
+
+
+def test_plain_read_compares_pe_with_sector_peers_and_gives_no_advice():
+    assert [A.rsi_band(v)["band"] for v in (25, 50, 75)] == ["oversold", "neutral", "overbought"]
+    peers = [{"symbol": "A", "sector": "Banks", "pe": 10}, {"symbol": "B", "sector": "Banks", "pe": 20}, {"symbol": "C", "sector": "Banks", "pe": 30}, {"symbol": "D", "sector": "IT", "pe": 50}]
+    r = A.plain_read({"symbol": "C", "sector": "Banks", "price": 100, "sma50": 90, "sma200": 80, "rsi14": 50, "pe": 30, "roe_pct": 18, "debt_to_equity": 0.3}, peers)
+    assert [x["key"] for x in r] == ["trend", "momentum", "valuation", "quality"]
+    val = r[2]
+    assert val["median"] == 20 and "above the median 20.0x" in val["headline"]
+    assert A.plain_read({"symbol": "D", "sector": "IT", "price": 1, "pe": 50}, peers)[2]["group"] == 4
+    assert not any(w in (x["headline"] + x["text"] + x["why"]).lower().split() for x in r for w in ("buy", "sell"))
+
+
+def test_watch_summary_movers_and_vs_index():
+    s = A.watch_summary([{"symbol": "A", "change_pct": 0.01, "above_sma200": 0.05}, {"symbol": "B", "change_pct": -0.02, "above_sma200": -0.15},
+                         {"symbol": "C", "change_pct": 0.00001, "above_sma200": -0.12}])
+    assert s["text"] == "1 of 3 up today. Biggest move: B -2.0%. 2 stocks are more than 10% below their 200-day average."
+    m = A.movers([{"symbol": k, "gain": g} for k, g in [("A", 500), ("B", -300), ("C", 900), ("D", -50), ("E", 10), ("F", 20), ("G", 0)]])
+    assert [x["symbol"] for x in m["up"]] == ["C", "A", "F"] and [x["symbol"] for x in m["down"]] == ["B", "D"] and m["total"] == 1080
+    v = A.vs_index(0.142, 0.448, "3 Feb 2025", "the Nifty 50")
+    assert abs(v["pp"] + 30.6) < 1e-9 and "30.6 percentage points behind the index" in v["text"]
+    assert "level with" in A.vs_index(0.1, 0.1004, "3 Feb 2025")["text"]
+
+
+def test_screen_summary_names_the_rule_that_removed_most():
+    filters = [{"field": "roe_pct", "op": ">=", "value": 15}, {"field": "pe", "op": "<=", "value": 40}]
+    rows = [{"symbol": "A", "roe_pct": 20, "pe": 50}, {"symbol": "B", "roe_pct": 20, "pe": 60}, {"symbol": "C", "roe_pct": 10, "pe": 70}, {"symbol": "D", "roe_pct": 20, "pe": 10}]
+    s = A.screen_summary(A.screen(rows, filters, "roe_pct"), filters)
+    assert s["top"]["field"] == "pe" and s["top"]["failed"] == 3 and s["top"]["only_this"] == 2
+    assert s["text"].startswith('"P/E at most 40x" removed the most: 3 of 4 stocks fail it (2 fail only that rule')
+    assert A.screen_summary(A.screen([{"symbol": "A", "roe_pct": 30, "pe": 5}], filters), filters)["text"] == "Every stock passes every rule."
+
+
+def test_backtest_verdict_compares_with_buy_and_hold():
+    t = A.backtest_verdict({"total_return": -0.196, "trades": 13, "win_rate": 0.23}, {"total_return": 0.275}, "ICICIBANK")
+    assert t == "Lost 19.6% while simply holding ICICIBANK made 27.5%. The rules did 47.1 points worse than holding. Win rate 23%, so most trades lost."
+    assert A.backtest_verdict({"total_return": 0.3, "trades": 4, "win_rate": 0.75}, {"total_return": -0.1}, "X").startswith("Made 30.0% while simply holding X lost 10.0%. The rules did 40.0 points better")
+    assert A.backtest_verdict({"total_return": 0.0, "trades": 0, "win_rate": None}, None, "X") == "Made 0.0%. No trades were made."

@@ -91,6 +91,9 @@
     renderHeader();
     const main = $('main');
     main.innerHTML = ({ today: viewToday, tenders: viewTenders, tender: viewTender, company: viewCompany, contracts: viewContracts, contract: viewContract, money: viewMoney, insights: viewInsights, team: viewTeam })[route.view]();
+    // on a phone the tab strip scrolls: keep the open tab in view
+    const strip = main.querySelector('.tabs[role=tablist]'), on = strip && strip.querySelector('.active');
+    if (on && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.offsetLeft - 24);
   }
 
   /* ---------- Today ---------- */
@@ -110,13 +113,20 @@
       '</div>' +
       '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Needs you now</h3></div>' +
       (needs.length ? needs.slice(0, 9).map(needRow).join('') + (needs.length > 9 ? '<p class="muted small">' + (needs.length - 9) + ' more lower-priority items.</p>' : '') : empty('✓', 'Nothing waiting. New deadlines, expiring documents and overdue payments appear here.')) + '</section>' +
-      '<section class="card"><div class="section-title"><h3>Live tenders</h3><span class="spacer"></span>' + (can('tender.create') ? '<button class="primary" data-act="add-tender">Add a tender</button>' : '') + '</div>' +
-      (live.length ? live.sort(byDeadline).map(tenderCard).join('') : empty('📄', 'No live tenders. Add one: paste the text, or upload the PDF the buyer sent.')) + '</section></div>' + DISCLAIMER;
+      '<div class="stack-col">' + timelineCard() + '<section class="card"><div class="section-title"><h3>Live tenders</h3><span class="spacer"></span>' + (can('tender.create') ? '<button class="primary" data-act="add-tender">Add a tender</button>' : '') + '</div>' +
+      (live.length ? live.sort(byDeadline).map(tenderCard).join('') : empty('📄', 'No live tenders. Add one: paste the text, or upload the PDF the buyer sent.')) + '</section></div></div>' + DISCLAIMER;
+  }
+  const TL_KIND = { bid: 'Bid deadline', meeting: 'Pre-bid', expiry: 'Expiry', milestone: 'Contract', invoice: 'Invoice due', msme: 'MSME 45 days' };
+  function timelineCard() {
+    const list = C.timeline(s, 30);
+    return '<section class="card"><div class="section-title"><h3>Next 30 days</h3><span class="spacer"></span><span class="muted tiny">' + list.length + ' date' + (list.length === 1 ? '' : 's') + '</span></div>' +
+      (list.length ? '<ol class="tl">' + list.map(e => '<li class="tl-' + e.kind + '"><button data-act="open-need" data-ref="' + E(e.ref) + '" data-tab="' + E(e.tab) + '"><span class="tl-date"><b>' + E(new Date(e.date + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) + '</b><small>' + (e.days === 0 ? 'today' : 'in ' + e.days + ' d') + '</small></span><span class="tl-body"><span class="tl-kind">' + E(TL_KIND[e.kind] || e.kind) + (e.time ? ' · ' + E(e.time) : '') + '</span><span class="tl-label">' + E(e.label) + '</span>' + (e.detail ? '<small class="muted">' + E(e.detail) + '</small>' : '') + '</span></button></li>').join('') + '</ol>'
+        : '<p class="muted small">Nothing dated in the next 30 days.</p>') + '</section>';
   }
   const byDeadline = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
   function kpi(v, label, sub, to, hot) { return '<button class="kpi' + (hot ? ' hot' : '') + '" data-act="nav" data-to="' + to + '"><b>' + E(v) + '</b><span>' + E(label) + '</span>' + (sub ? '<small>' + E(sub) + '</small>' : '') + '</button>'; }
   function needRow(n) {
-    return '<div class="need sev-' + n.sev + '"><div><b>' + E(n.title) + '</b><p>' + E(n.detail) + '</p></div><button data-act="open-need" data-ref="' + E(n.ref) + '" data-tab="' + E(n.tab) + '">Open</button></div>';
+    return '<div class="need sev-' + n.sev + '"><div><b>' + E(n.title) + '</b><p>' + E(n.detail) + '</p>' + (n.why ? '<p class="why"><span>Why it matters:</span> ' + E(n.why) + '</p>' : '') + '</div><button data-act="open-need" data-ref="' + E(n.ref) + '" data-tab="' + E(n.tab) + '">Open</button></div>';
   }
   function tenderCard(t) {
     const na = C.nextAction(s, t), dl = deadlineText(t);
@@ -178,15 +188,35 @@
     const el = C.eligibility(s, t.id), reqs = C.activeReqs(t).filter(r => r.status !== 'removed');
     const get = k => C.reqByKey(t, k);
     const key = [['bid_due', 'Deadline'], ['emd', 'EMD'], ['turnover_min', 'Turnover needed'], ['experience_min', 'Experience needed'], ['delivery_period', 'Delivery'], ['payment_terms', 'Payment'], ['penalty_ld', 'Late penalty']].map(([k, l]) => { const r = get(k); return r ? '<span>' + (k === 'emd' ? term('EMD') : k === 'penalty_ld' ? 'Late penalty (' + term('LD') + ')' : E(l)) + '</span><span>' + E(r.display) + '</span>' : ''; }).join('');
-    const done = t.tasks.filter(k => ['Approved', 'Submitted', 'Complete'].includes(k.status)).length;
-    return '<div class="grid two-col"><section class="card"><h3>At a glance</h3><div class="calc">' + (key || '<span class="muted">No key terms read yet.</span><span></span>') + '</div>' +
-      '<p class="small muted" style="margin-top:.7rem">' + reqs.length + ' requirements read from the tender, ' + reqs.filter(r => ['confirmed', 'corrected', 'added'].includes(r.status)).length + ' checked by a person.</p></section>' +
-      '<section class="card"><h3>Where it stands</h3>' +
-      '<div class="banner ' + el.level + '"><b>Eligibility: ' + E(el.verdict) + '</b>' + (el.hard ? el.hard + ' rule not met. ' : '') + (el.gaps ? el.gaps + ' document gap(s). ' : '') + (el.review ? el.review + ' unclear clause(s).' : '') + '</div>' +
-      (t.decision ? '<p><b>Decision:</b> ' + (t.decision.choice === 'bid' ? 'Bid' : 'No bid') + ' · ' + E(t.decision.rationale) + ' <span class="muted small">(' + E(t.decision.by) + ', ' + E(dayText(t.decision.at)) + ')</span></p>' : '<p class="muted">No bid / no-bid decision yet.</p>') +
-      (t.tasks.length ? '<p class="small">Tasks: ' + done + ' of ' + t.tasks.length + ' approved</p><div class="progress"><i style="width:' + Math.round(done / t.tasks.length * 100) + '%"></i></div>' : '') +
-      (el.risks.length ? '<h3 style="margin-top:.8rem">Commercial risks</h3><ul class="feed">' + el.risks.map(r => '<li><b>' + E(r.label) + ':</b> ' + E(r.risk) + '</li>').join('') + '</ul>' : '') +
-      '</section></div>' + (t.outcome ? '<div class="card"><h3>Result: ' + E(C.OUTCOMES[t.outcome.result]) + '</h3><p>' + E(t.outcome.reason) + (t.outcome.ourRank ? ' · our rank ' + E(t.outcome.ourRank) : '') + (t.outcome.l1Price ? ' · ' + term('L1') + ' price ' + money(t.outcome.l1Price) : '') + '</p></div>' : '');
+    const live = ['Reviewing', 'Bidding', 'Ready'].includes(t.stage);
+    const decision = t.decision ? '<p class="small" style="margin-top:.7rem"><b>Decision:</b> ' + (t.decision.choice === 'bid' ? 'Bid' : 'No bid') + ' · ' + E(t.decision.rationale) + ' <span class="muted">(' + E(t.decision.by) + ', ' + E(dayText(t.decision.at)) + ')</span></p>' : '<p class="muted small" style="margin-top:.7rem">No bid / no-bid decision yet.</p>';
+    const ld = me().role !== 'consultant' && t.pricing.lines.length ? C.ldRisk(t) : null;
+    return '<div class="grid two-col"><section class="card"><h3>At a glance</h3><div class="kv">' + (key || '<span class="muted">No key terms read yet.</span><span></span>') + '</div>' +
+      '<p class="small muted" style="margin-top:.7rem">' + reqs.length + ' requirements read from the tender, ' + reqs.filter(r => ['confirmed', 'corrected', 'added'].includes(r.status)).length + ' checked by a person.</p>' +
+      (el.risks.length || (ld && ld.worst) ? '<h3 style="margin-top:.9rem">Commercial risks</h3><ul class="feed">' + el.risks.map(r => '<li><b>' + E(r.label) + ':</b> ' + E(r.risk) + '</li>').join('') +
+        (ld && ld.worst ? '<li><b>Worst-case late penalty:</b> ' + money(ld.worst) + ' (' + ld.capPct + '% of the quote)' + (ld.marginLeft < 0 ? ' is more than your margin of ' + money(ld.marginAmt) + ': a long delay turns this bid into a loss.' : ', leaving ' + money(ld.marginLeft) + ' of margin.') + '</li>' : '') + '</ul>' : '') +
+      '</section>' + (live ? readinessCard(t, decision) : '<section class="card"><h3>Where it stands</h3><div class="banner ' + el.level + '"><b>Eligibility: ' + E(el.verdict) + '</b>' + E(C.eligibilitySummary(el).text) + '</div>' + decision + taskBars(t) + '</section>') +
+      '</div>' + (t.outcome ? '<div class="card"><h3>Result: ' + E(C.OUTCOMES[t.outcome.result]) + '</h3><p>' + E(t.outcome.reason) + (t.outcome.ourRank ? ' · our rank ' + E(t.outcome.ourRank) : '') + (t.outcome.l1Price ? ' · ' + term('L1') + ' price ' + money(t.outcome.l1Price) : '') + '</p></div>' : '');
+  }
+
+  /** Tasks: done (work finished) and approved (second person agreed), shown as two layers of one bar. */
+  function taskBars(t) {
+    const n = t.tasks.length; if (!n) return '';
+    const done = t.tasks.filter(k => ['Review required', 'Approved', 'Submitted', 'Complete'].includes(k.status)).length, ok = t.tasks.filter(k => ['Approved', 'Submitted', 'Complete'].includes(k.status)).length;
+    return '<p class="small" style="margin:.7rem 0 .2rem">Tasks: <b>' + done + '</b> of ' + n + ' done · <b>' + ok + '</b> approved</p><div class="progress two" role="img" aria-label="' + done + ' of ' + n + ' tasks done, ' + ok + ' approved"><i class="ap" style="width:' + (ok / n * 100) + '%"></i><i class="dn" style="width:' + ((done - ok) / n * 100) + '%"></i></div>' +
+      '<p class="legend tiny" style="margin:.1rem 0 0"><span><span class="sw ap"></span>approved</span><span><span class="sw dn"></span>done, waiting for review</span><span><span class="sw"></span>still open</span></p>';
+  }
+  function readinessCard(t, decision) {
+    const r = C.readinessChecklist(s, t.id), cons = me().role === 'consultant';
+    const icon = { ok: '✓', warn: '!', bad: '✕' };
+    return '<section class="card"><h3>Ready to submit?</h3>' +
+      '<div class="ready-sum rs-' + (r.left ? (r.items.some(i => i.state === 'bad') ? 'bad' : 'warn') : 'ok') + '"><b>' + E(r.summary) + '</b></div>' +
+      r.items.map(i => {
+        const hidden = cons && ['prices', 'approval'].includes(i.key);
+        const tab = cons && i.tab === 'pricing' ? null : i.tab;
+        return '<div class="rc rc-' + i.state + '"><i aria-hidden="true">' + icon[i.state] + '</i><div><b>' + E(i.label) + '</b><small>' + E(hidden ? 'The owner and finance handle prices.' : i.detail) + '</small>' +
+          (i.next && !hidden ? (tab ? '<button class="link small" data-act="tab" data-tab="' + tab + '">' + E(i.next) + ' →</button>' : '<small class="muted">' + E(i.next) + '</small>') : '') + '</div></div>';
+      }).join('') + taskBars(t) + decision + '</section>';
   }
 
   const CAT = { deadline: 'Dates', eligibility: 'Who can bid (eligibility)', emd: 'Money to put up', scope: 'What to supply', payment: 'Payment', penalty: 'Penalties', form: 'Forms to fill', submission: 'Submission rules' };
@@ -219,8 +249,14 @@
   function tabEligibility(t) {
     const el = C.eligibility(s, t.id);
     const canDecide = can('decision.make') && C.canSeeTender(s, t.id) && ['Reviewing', 'Bidding'].includes(t.stage);
-    return '<div class="banner ' + el.level + '"><b>' + E(el.verdict) + '</b>Checked against your company profile and the document vault on ' + dayText(C.today()) + '. ' + (el.level === 'ok' ? 'This is a checklist, not a guarantee: read the tender yourself before bidding.' : 'Fix what is red or amber, or decide not to bid.') + '</div>' +
-      '<div class="grid two-col"><section class="card"><h3>Each rule</h3>' + (el.items.length ? el.items.map(i => '<div class="elig"><span class="res ' + i.result + '">' + E(C.RESULT[i.result]) + '</span><div><b>' + labelWithTerms(i.label) + '</b><div class="small">' + E(i.why) + '</div>' +
+    const sum = C.eligibilitySummary(el);
+    const blockNote = i => {
+      if (i.result !== 'expired' || !i.docId) return '';
+      const all = C.tendersBlockedByDoc(s, i.docId), others = all.filter(x => x.id !== t.id);
+      return '<div class="small bad">' + (others.length ? 'The same document also blocks ' + others.length + ' other live tender' + (others.length > 1 ? 's' : '') + ': ' + E(others.map(x => x.title.split(' - ')[0]).join(', ')) + '. One renewal fixes ' + all.length + '.' : 'Only this live tender needs it right now.') + '</div>';
+    };
+    return '<div class="banner ' + el.level + '"><b>' + E(el.verdict) + '</b>' + (sum.text ? '<span class="elig-sum">' + E(sum.text) + '.</span> ' : '') + 'Checked against your company profile and the document vault on ' + dayText(C.today()) + '. ' + (el.level === 'ok' ? 'This is a checklist, not a guarantee: read the tender yourself before bidding.' : 'Fix what is red or amber, or decide not to bid.') + '</div>' +
+      '<div class="grid two-col"><section class="card"><h3>Each rule</h3>' + (el.items.length ? el.items.map(i => '<div class="elig"><span class="res ' + i.result + '">' + E(C.RESULT[i.result]) + '</span><div><b>' + labelWithTerms(i.label) + '</b><div class="small">' + E(i.why) + '</div>' + blockNote(i) +
         (i.docId && me().role !== 'consultant' ? '<button class="link small" data-act="nav" data-to="company">Open ' + E((C.vdoc(s, i.docId) || {}).title || 'document') + '</button> ' : '') +
         '<details class="small"><summary>Clause, page ' + E(i.page || '?') + '</summary><blockquote class="src">' + E(i.clause) + '</blockquote></details></div></div>').join('') : '<p class="muted">No eligibility clauses were read. Check the Requirements tab.</p>') + '</section>' +
       '<section class="card"><h3>Bid or no bid?</h3>' + (t.decision ? decisionView(t) + (canDecide && t.stage === 'Reviewing' ? '' : '') : canDecide ? decisionForm(t, el) : '<p class="muted">The owner or the bid manager decides.</p>') +
@@ -265,8 +301,9 @@
     const p = t.pricing, sh = C.priceSheet(p), edit = can('pricing.edit');
     const needs = C.approvalNeeds(s, t);
     const basisTag = l => l.basis === 'written' || l.basis === 'past' ? '<span class="tag verified">' + E(C.BASIS[l.basis]) + '</span>' : l.basis === 'verbal' ? '<span class="tag unverified">Verbal: unverified</span>' : '<span class="tag assumed">Our estimate</span>';
+    const rk = C.pricingRisks(s, t), ap = rk.approval;
     return '<p class="legend"><span><span class="tag verified">Written</span> backed by a document</span><span><span class="tag assumed">Our estimate</span> your assumption</span><span><span class="tag unverified">Verbal</span> said on a call: get it in writing</span></p>' +
-      (p.stale ? '<div class="banner warn"><b>Approve again</b>' + E(p.stale) + '</div>' : '') +
+      (ap.stale ? '<div class="banner bad"><b>The approval covers an older amount</b>' + E(ap.text) + ' Get ' + money(ap.quote) + ' approved again before you submit.</div>' : p.stale ? '<div class="banner warn"><b>Approve again</b>' + E(p.stale) + '</div>' : '') +
       '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Costs</h3><span class="spacer"></span>' + (edit ? '<button data-act="price-line" data-id="' + t.id + '">Add cost line</button>' : '') + '</div>' +
       (p.lines.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit cost</th><th class="num">Amount</th></tr></thead><tbody>' +
         p.lines.map(l => '<tr><td>' + E(l.item) + '<br>' + basisTag(l) + (l.supplier ? ' <span class="tiny muted">' + E(l.supplier) + '</span>' : '') + (l.basis === 'verbal' && edit ? '<br><button class="link small" data-act="price-confirm" data-id="' + t.id + '" data-l="' + l.id + '">Supplier sent it in writing</button>' : '') + '</td><td class="num">' + E(l.qty) + '</td><td class="num">' + money(l.unitCost) + '</td><td class="num">' + money(l.qty * l.unitCost) + '</td></tr>').join('') +
@@ -279,8 +316,18 @@
       '<section class="card"><h3>Price</h3><div class="calc"><span>Materials</span><span>' + money(sh.material) + '</span><span>Freight</span><span>' + money(sh.freight) + '</span><span>Other costs</span><span>' + money(sh.otherCosts) + '</span><span>Cost of the ' + term('EMD') + ' (' + E(p.emdMode === 'bg' ? 'bank guarantee fee' : p.emdMode === 'online' ? 'money locked' : 'exempt') + ')</span><span>' + money(sh.emdCost) + '</span>' +
       '<span class="sum">Total cost</span><span class="sum">' + money(sh.cost) + '</span><span>Margin ' + E(p.marginPct) + '%</span><span>' + money(sh.marginAmt) + '</span><span>Price before GST</span><span>' + money(sh.priceEx) + '</span><span>GST ' + E(p.gstPct) + '% (assumed)</span><span>' + money(sh.gst) + '</span></div>' +
       '<p style="margin-top:.6rem">Quote <span class="quote">' + money(sh.quote) + '</span></p>' +
-      '<details class="fold"><summary>What if? <span class="muted">sensitivity</span></summary><table class="tbl"><tbody>' + sh.scenarios.map(x => '<tr><td>' + E(x.label) + '</td><td class="num">' + money(x.quote) + '</td><td class="num ' + (x.marginPct < 5 ? 'bad' : '') + '">' + x.marginPct + '% margin</td></tr>').join('') + '</tbody></table></details>' +
+      (p.lines.length ? '<details class="fold" open><summary>What if? <span class="muted">sensitivity</span></summary>' + (rk.sensitivity ? '<p class="small">' + E(rk.sensitivity) + '</p>' : '') + '<table class="tbl"><tbody>' + sh.scenarios.map(x => '<tr><td>' + E(x.label) + '</td><td class="num">' + money(x.quote) + '</td><td class="num ' + (x.marginPct < 5 ? 'bad' : '') + '">' + x.marginPct + '% margin</td></tr>').join('') + '</tbody></table><p class="tiny muted">Margin here is the share of the price before GST that you keep.</p></details>' : '') +
+      (p.lines.length ? riskBlock(rk) : '') +
       '<h3 style="margin-top:1rem">Approval</h3>' + approvalBlock(t, sh, needs) + '</section></div>';
+  }
+  function riskBlock(rk) {
+    const ld = rk.ld, e = rk.emd, rows = [];
+    if (ld && ld.worst) rows.push('<li class="' + (ld.marginLeft < 0 ? 'bad-row' : '') + '"><b>Late delivery, worst case:</b> the penalty (' + term('LD') + ') is ' + ld.ratePct + '% per ' + E(ld.per) + ' up to ' + ld.capPct + '% = <b>' + money(ld.worst) + '</b> on this quote. ' +
+      (ld.marginLeft < 0 ? 'That is more than the ' + money(ld.marginAmt) + ' margin: you would lose <b>' + money(-ld.marginLeft) + '</b>.' : 'You would still keep ' + money(ld.marginLeft) + '.') + (ld.weeksToWipe != null ? ' About ' + ld.weeksToWipe + ' weeks late wipes out the margin; plan the delivery with slack.' : '') + '</li>');
+    else if (ld && !ld.capPct) rows.push('<li><b>Late delivery:</b> the penalty has no cap in the clause we read. Check it: an uncapped penalty can exceed the margin.</li>');
+    rows.push('<li><b>' + term('EMD') + ' cost:</b> ' + (e.mode === 'exempt' ? 'none (exempt)' : money(e.cost) + ' (' + (e.mode === 'bg' ? 'bank guarantee fee' : 'interest on money locked') + ' on ' + money(e.amount) + ')') + (e.note ? '. <span class="warn">' + E(e.note) + '</span>' : '') + '</li>');
+    if (rk.pbg) rows.push('<li><b>Performance guarantee (' + term('PBG') + '):</b> ' + rk.pbg.pct + '% = ' + money(rk.pbg.amount) + ' held about ' + rk.pbg.months + ' months (delivery plus warranty). The bank fee is roughly ' + money(rk.pbg.fee) + ', not in the cost lines yet.</li>');
+    return '<h3 style="margin-top:1rem">Risks in this price</h3><ul class="feed risks">' + rows.join('') + '</ul>';
   }
   function approvalBlock(t, sh, needs) {
     const p = t.pricing, rows = t.approvals.slice().reverse();
@@ -288,7 +335,7 @@
       : '<p class="small">Quotes above ' + money(s.policy.ownerApprovalAbove) + ' need the <b>owner</b>; below that the bid manager can approve. This one needs: <b>' + (needs === 'owner' ? 'the owner' : 'the bid manager or owner') + '</b>.</p>';
     const canApprove = can(needs === 'owner' ? 'pricing.approve_high' : 'pricing.approve');
     return head + (!p.approval && can('pricing.edit') ? '<div class="row">' + (sh.unverified.length ? '<span class="small warn">Get the verbal price in writing first, then approve.</span>' : canApprove ? '<button class="primary" data-act="price-approve" data-id="' + t.id + '">Approve ' + money(sh.quote) + '</button>' : '<span class="muted small">Switch to ' + (needs === 'owner' ? 'the owner' : 'the bid manager') + ' to approve.</span>') + '<button class="ghost" data-act="price-phone" data-id="' + t.id + '">Record a phone / in-person approval</button></div>' : '') +
-      (rows.length ? '<ul class="feed" style="margin-top:.6rem">' + rows.map(a => '<li>' + (a.formal ? '<span class="tag verified">Formal</span> ' : '<span class="tag unverified">Informal: not a signature</span> ') + money(a.quote) + ' by ' + E(a.by) + ' via ' + E(a.channel.replace('_', ' ')) + (a.recordedBy ? ', noted by ' + E(a.recordedBy) : '') + ' · ' + E(dayText(a.at)) + (a.note ? ' · ' + E(a.note) : '') + '</li>').join('') + '</ul>' : '');
+      (rows.length ? '<ul class="feed" style="margin-top:.6rem">' + rows.map(a => '<li>' + (a.formal ? '<span class="tag verified">Formal</span> ' : '<span class="tag unverified">Informal: not a signature</span> ') + money(a.quote) + (Math.abs(a.quote - sh.quote) > 1 ? ' <span class="tag unverified" title="The quote has changed since">older amount: now ' + money(sh.quote) + '</span>' : '') + ' by ' + E(a.by) + ' via ' + E(a.channel.replace('_', ' ')) + (a.recordedBy ? ', noted by ' + E(a.recordedBy) : '') + ' · ' + E(dayText(a.at)) + (a.note ? ' · ' + E(a.note) : '') + '</li>').join('') + '</ul>' : '');
   }
 
   function tabSubmit(t) {
@@ -342,11 +389,19 @@
   function viewContract() {
     const c = C.contract(s, route.id); if (!c) return empty('?', 'That contract is gone.');
     const edit = can('contract.edit'), boss = can('contract.approve_change');
-    return '<button class="link back" data-act="nav" data-to="contracts">← All contracts</button><h2 class="page">' + E(c.number) + ' · ' + E(c.title) + '</h2><p class="sub">' + E(c.buyer) + ' · value now ' + money(c.value) + (c.value !== c.baseValue ? ' (signed at ' + money(c.baseValue) + ', changed by approved change orders)' : '') + ' · ' + E(dayText(c.start)) + ' to ' + E(dayText(c.end) || 'open') + '</p>' +
+    const sm = C.contractSummary(s, c);
+    const head = '<div class="facts cfacts">' +
+      '<div class="fact"><span>Contract value</span><b>' + money(sm.value) + '</b><small class="muted">' + (sm.value !== sm.baseValue ? 'signed at ' + money(sm.baseValue) : 'as signed') + '</small></div>' +
+      '<div class="fact"><span>Delivered</span><b>' + (sm.deliveredPct == null ? sm.delivered + ' units' : sm.deliveredPct + '%') + '</b><small class="muted">' + (sm.ordered ? sm.delivered + ' of ' + sm.ordered + ', ' + sm.accepted + ' accepted in writing' : 'order quantity not recorded') + '</small></div>' +
+      '<div class="fact"><span>Invoiced</span><b>' + money(sm.invoiced) + '</b><small class="muted">' + (sm.notInvoiced ? money(sm.notInvoiced) + ' not invoiced yet' : 'all of it') + '</small></div>' +
+      '<div class="fact"><span>Received</span><b>' + money(sm.received) + '</b><small class="muted">' + sm.collectedPct + '% of value' + (sm.deducted ? ' · ' + money(sm.deducted) + ' deducted (TDS etc.)' : '') + '</small></div>' +
+      '<div class="fact ' + (sm.outstanding ? 'risk-medium' : '') + '"><span>Outstanding</span><b>' + money(sm.outstanding) + '</b><small class="muted">' + (sm.shortfall ? money(sm.shortfall) + ' closed short' : 'still to collect') + '</small></div></div>' +
+      (sm.pending ? '<div class="banner warn"><b>A change request would move the value</b>If approved, the contract goes from ' + money(sm.value) + ' to ' + money(sm.valueIfApproved) + ' (' + (sm.pendingValue >= 0 ? '+' : '-') + money(Math.abs(sm.pendingValue)) + ', ' + (sm.pendingValue >= 0 ? '+' : '') + sm.pendingPct + '%)' + (sm.pendingDays ? ' and ' + sm.pendingDays + ' days are added to the end date' : '') + '. Until the owner approves it as a change order, do not supply or invoice the extra.</div>' : '');
+    return '<button class="link back" data-act="nav" data-to="contracts">← All contracts</button><h2 class="page">' + E(c.number) + ' · ' + E(c.title) + '</h2><p class="sub">' + E(c.buyer) + ' · ' + E(dayText(c.start)) + ' to ' + E(dayText(c.end) || 'open') + (c.value !== c.baseValue ? ' · value changed by approved change orders' : '') + '</p>' + head +
       (c.differences.length ? '<div class="banner ' + (c.diffAck ? 'ok' : 'bad') + '"><b>' + (c.diffAck ? 'Difference reviewed' : 'The order differs from the tender') + '</b>' + E(c.differences.join(' ')) + (c.diffAck ? ' Noted by ' + E(c.diffAck.by) + ': ' + E(c.diffAck.note) : boss ? ' <button class="link" data-act="diff-ack" data-c="' + c.id + '">Record what was agreed</button>' : ' The owner reviews this.') + '</div>' : '') +
       '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Milestones and obligations</h3><span class="spacer"></span>' + (edit ? '<button data-act="ms-add" data-c="' + c.id + '">Add</button>' : '') + '</div>' + (c.milestones.length ? c.milestones.map(m => { const st = C.milestoneState(m); return '<div class="check ' + (st === 'Done' ? 'ok' : st === 'Pending' ? 'soft' : 'no') + '"><i>' + (st === 'Done' ? '✓' : st === 'Pending' ? '·' : '!') + '</i><div><b>' + E(m.title) + '</b><small class="muted">' + E(st) + ' · due ' + E(dayText(m.due)) + (m.note ? ' · ' + E(m.note) : '') + '</small></div>' + (edit && st !== 'Done' ? '<button data-act="ms-done" data-c="' + c.id + '" data-m="' + m.id + '">Done</button>' : '') + '</div>'; }).join('') : '<p class="muted">Add delivery dates, inspections and the warranty end.</p>') + '</section>' +
       '<section class="card"><div class="section-title"><h3>Change requests</h3><span class="spacer"></span>' + (edit ? '<button data-act="cr-add" data-c="' + c.id + '">Record a change</button>' : '') + '</div><p class="tiny muted">A change asked for on a call is recorded with who was there. Only an approved change order moves the contract value or dates.</p>' + (c.changes.length ? c.changes.map(x => '<div class="check ' + (x.status === 'Approved' ? 'ok' : x.status === 'Rejected' ? 'no' : 'soft') + '"><i>' + (x.status === 'Approved' ? '✓' : x.status === 'Rejected' ? '✕' : '?') + '</i><div><b>' + E(x.description) + '</b><small class="muted">' + E(x.status) + ' · via ' + E(x.via) + (x.participants ? ' (' + E(x.participants) + ')' : '') + ' · ' + (x.valueChange ? money(x.valueChange) : 'no value change') + (x.daysChange ? ', +' + x.daysChange + ' days' : '') + '</small></div>' + (boss && x.status === 'Pending approval' ? '<button class="primary" data-act="cr-yes" data-c="' + c.id + '" data-x="' + x.id + '">Approve</button><button class="ghost" data-act="cr-no" data-c="' + c.id + '" data-x="' + x.id + '">Reject</button>' : '') + '</div>').join('') : '<p class="muted small">None.</p>') + '</section></div>' +
-      '<section class="card"><div class="section-title"><h3>Shipments</h3><span class="spacer"></span>' + (edit ? '<button class="primary" data-act="del-add" data-c="' + c.id + '">Record a dispatch</button>' : '') + '</div>' + (c.deliveries.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>#</th><th class="num">Qty</th><th>Dispatched</th><th>Received</th><th>Acceptance</th><th></th></tr></thead><tbody>' + c.deliveries.map(d => '<tr><td>' + d.shipment + '</td><td class="num">' + d.qty + '</td><td>' + E(dayText(d.dispatched)) + '<br><span class="tiny muted">' + E(d.transportDoc) + '</span></td><td>' + (d.received ? E(dayText(d.received)) + '<br><span class="tiny muted">' + E(d.receivedBy) + '</span>' : '<span class="muted">Not yet</span>') + '</td><td>' + (d.acceptance === 'certified' ? '<span class="tag verified">In writing · ' + E(d.certificate) + '</span>' : d.acceptance === 'verbal' ? '<span class="tag unverified">Verbal: unverified</span><br><span class="tiny muted">' + E(d.followUp) + '</span>' : '<span class="tag plain">' + E(C.ACCEPT[d.acceptance]) + '</span>') + '</td><td class="nowrap">' + (edit ? (!d.received ? '<button data-act="del-recv" data-c="' + c.id + '" data-d="' + d.id + '">Received</button>' : '') + (d.acceptance !== 'certified' ? ' <button data-act="del-accept" data-c="' + c.id + '" data-d="' + d.id + '">Acceptance</button>' : '') : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Record each dispatch with its LR or e-way bill number.</p>') + '</section>' +
+      '<section class="card"><div class="section-title"><h3>Shipments</h3><span class="spacer"></span>' + (edit ? '<button class="primary" data-act="del-add" data-c="' + c.id + '">Record a dispatch</button>' : '') + '</div>' + (c.deliveries.length ? '<div class="table-wrap"><table class="tbl stack"><thead><tr><th>#</th><th class="num">Qty</th><th>Dispatched</th><th>Received</th><th>Acceptance</th><th></th></tr></thead><tbody>' + c.deliveries.map(d => '<tr><td><b class="mobile-only">Shipment </b>' + d.shipment + '</td><td class="num" data-l="Qty">' + d.qty + '</td><td data-l="Dispatched">' + E(dayText(d.dispatched)) + '<br><span class="tiny muted">' + E(d.transportDoc) + '</span></td><td data-l="Received">' + (d.received ? E(dayText(d.received)) + '<br><span class="tiny muted">' + E(d.receivedBy) + '</span>' : '<span class="muted">Not yet</span>') + '</td><td class="full">' + (d.acceptance === 'certified' ? '<span class="tag verified">In writing · ' + E(d.certificate) + '</span>' : d.acceptance === 'verbal' ? '<span class="tag unverified">Verbal: unverified</span><br><span class="tiny muted">' + E(d.followUp) + '</span>' : '<span class="tag plain">' + E(C.ACCEPT[d.acceptance]) + '</span>') + '</td><td class="nowrap">' + (edit ? (!d.received ? '<button data-act="del-recv" data-c="' + c.id + '" data-d="' + d.id + '">Received</button>' : '') + (d.acceptance !== 'certified' ? ' <button data-act="del-accept" data-c="' + c.id + '" data-d="' + d.id + '">Acceptance</button>' : '') : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Record each dispatch with its LR or e-way bill number.</p>') + '</section>' +
       '<section class="card"><div class="section-title"><h3>Invoices for this contract</h3><span class="spacer"></span>' + (can('money.edit') ? '<button data-act="inv-add" data-c="' + c.id + '">Add an invoice</button>' : '') + '</div>' + invoiceTable(c.invoices.map(i => ({ c, i }))) + '</section>';
   }
 
@@ -359,22 +414,43 @@
       '</td><td class="num" data-l="Amount">' + money(i.amount) + '</td><td class="num" data-l="Received">' + money(st.paid + st.deducted) + '</td><td class="num" data-l="Balance"><b>' + money(st.balance) + '</b></td><td data-l="Status" class="' + (/overdue|Short/.test(st.status) ? 'bad' : st.status === 'Paid' ? 'good' : '') + '">' + E(st.status) + (st.overdueDays ? '<br><span class="tiny">' + st.overdueDays + ' days late</span>' : '') + '</td><td class="nowrap">' + (edit && st.balance > 0 && !i.closed ? '<button class="primary" data-act="pay-add" data-c="' + c.id + '" data-i="' + i.id + '">Record payment</button> <button class="ghost" data-act="inv-short" data-c="' + c.id + '" data-i="' + i.id + '">Close short</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function viewMoney() {
-    const ag = C.aging(s), all = s.contracts.flatMap(c => c.invoices.map(i => ({ c, i })));
+    const st = C.agingStrip(s), all = s.contracts.flatMap(c => c.invoices.map(i => ({ c, i })));
+    const bl = C.biggestBlocker(s), ms = C.msmeStatus(s);
+    const segClass = l => l === 'Not yet due' ? 'a0' : l === '1-30 days' ? 'a1' : l === '31-60 days' ? 'a2' : l === '61-90 days' ? 'a3' : 'a4';
+    const strip = '<section class="card"><div class="section-title"><h3>Who owes you</h3></div>' +
+      (st.total ? '<p class="owed"><b>' + money(st.total) + '</b> outstanding on ' + st.count + ' invoice' + (st.count === 1 ? '' : 's') + (st.overdue ? ' · <span class="bad">' + money(st.overdue) + ' past due</span>' : ' · nothing past due') + '</p>' +
+        '<div class="aging" role="img" aria-label="Outstanding by age">' + st.segs.map(g => '<span class="aging-seg ' + segClass(g.label) + '" style="flex-grow:' + Math.max(g.pct, 3) + '" title="' + E(g.label) + ': ' + money(g.amount) + '"></span>').join('') + '</div>' +
+        '<ul class="aging-legend">' + st.segs.map(g => '<li><span class="sw ' + segClass(g.label) + '"></span>' + E(g.label === 'Not yet due' ? 'Not yet due' : g.label + ' late') + ' <b>' + money(g.amount) + '</b> <span class="muted">' + g.pct + '% · ' + g.count + ' invoice' + (g.count === 1 ? '' : 's') + '</span></li>').join('') + '</ul>'
+        : '<p class="muted">Nothing outstanding. Every recorded invoice is paid or closed.</p>') + '</section>';
+    const blocker = bl ? '<section class="card insight"><h3>Biggest blocker</h3><p><b>' + E(bl.title) + '.</b></p><p class="small">' + E(bl.action) + '</p><button data-act="open-contract" data-id="' + E(bl.contractId) + '">Open the contract</button></section>' : '';
+    const msme = ms.applies && ms.rows.length ? '<section class="card"><h3>' + term('MSE', 'MSME') + ' payment rule: 45 days</h3>' +
+      '<p class="small">Under the MSMED Act 2006 (sections 15-16), a buyer must pay a registered micro or small supplier by the agreed date, and never later than 45 days from accepting the goods (or deemed acceptance). Paying later means owing compound interest at three times the bank rate notified by the RBI. Your Udyam registration is valid, so this can apply to you.</p>' +
+      '<div class="table-wrap"><table class="tbl stack"><thead><tr><th>Invoice</th><th class="num">Balance</th><th>Clock starts</th><th>45 days end</th><th></th></tr></thead><tbody>' +
+      ms.rows.map(r => '<tr><td>' + E(r.invoice) + '<br><span class="tiny muted">' + E(r.buyer) + '</span></td><td class="num" data-l="Balance">' + money(r.balance) + '</td><td class="small" data-l="Clock starts">' + E(dayText(r.start)) + '<br><span class="tiny muted">' + E(r.basis.replace(/ on \d{4}-\d{2}-\d{2}$/, '')) + '</span></td><td class="small" data-l="45 days end">' + E(dayText(r.limit)) + '</td><td class="small ' + (r.past ? 'bad' : r.daysTo <= 7 ? 'warn' : 'muted') + '">' + (r.past ? r.daysPast + ' days past the limit' : r.daysTo + ' days left') + '</td></tr>').join('') + '</tbody></table></div>' +
+      (ms.past.length ? '<p class="small">For invoices past the limit you can remind the buyer of the rule in writing, or file on the government\'s MSME Samadhaan portal for delayed payments.</p>' : '') +
+      '<p class="tiny muted">Information, not legal advice. The clock uses the written acceptance date, or the receipt date when no written objection is recorded within 15 days. Check the dates and your contract with an adviser before you rely on it.</p></section>' : '';
     return '<h2 class="page">Money</h2><p class="sub">Invoices, payments and who still owes you. A payment counts when it has a bank reference; deductions such as ' + term('TDS') + ' are recorded separately.</p>' +
-      '<div class="kpi-row">' + Object.entries(ag.buckets).map(([k, v]) => '<div class="kpi' + (/61|90/.test(k) && v ? ' hot' : '') + '"><b>' + money(v) + '</b><span>' + E(k) + (k === 'Not yet due' ? '' : ' late') + '</span></div>').join('') + '</div>' +
+      '<div class="grid two-col">' + strip + blocker + '</div>' + msme +
       '<section class="card"><div class="section-title"><h3>All invoices</h3><span class="spacer"></span>' + (can('money.edit') && s.contracts.length ? '<button data-act="inv-add">Add an invoice</button>' : '') + '</div>' + (all.length ? invoiceTable(all) : empty('₹', 'No invoices yet. Add one from a contract once you have delivered.')) + '</section>';
   }
 
   /* ---------- Insights ---------- */
   function viewInsights() {
-    const x = C.insights(s), max = Math.max(1, ...x.funnel.map(f => f.n));
-    const bars = obj => { const e = Object.entries(obj); const m = Math.max(1, ...e.map(([, n]) => n)); return e.length ? '<div class="bars">' + e.sort((a, b) => b[1] - a[1]).map(([k, n]) => '<div class="bar"><span>' + E(k) + '</span><i style="width:' + Math.round(n / m * 100) + '%"></i><b>' + n + '</b></div>').join('') + '</div>' : '<p class="muted small">Nothing yet.</p>'; };
+    const x = C.insights(s), max = x.scale, v = x.values;
+    // every count bar shares one scale (tenders reviewed), so a single item never looks like a full bar
+    const bars = (obj, of) => { const rows = C.barRows(obj, max); return rows.length ? '<div class="bars">' + rows.map(r => '<div class="bar"><span>' + E(r.label) + '</span><span class="track"><i style="width:' + r.width + '%"></i></span><b>' + r.n + ' <small>' + r.pct + '% of ' + E(of) + '</small></b></div>').join('') + '</div>' : '<p class="muted small">Nothing yet.</p>'; };
+    const vbar = (label, n, cls) => '<div class="bar"><span>' + E(label) + '</span><span class="track"><i class="' + (cls || '') + '" style="width:' + (v.bid || v.live ? Math.round(n / Math.max(v.bid, v.live) * 100) : 0) + '%"></i></span><b>' + E(C.shortMoney(n)) + '</b></div>';
     return '<h2 class="page">Insights</h2><p class="sub">Learn from past bids. One result is not a rule: look for patterns over many tenders.</p>' +
-      '<div class="kpi-row"><div class="kpi"><b>' + (x.winRate == null ? '-' : x.winRate + '%') + '</b><span>Win rate of submitted bids</span></div><div class="kpi"><b>' + (x.avgDaysToDecision == null ? '-' : x.avgDaysToDecision + ' d') + '</b><span>Tender received to decision</span></div><div class="kpi"><b>' + (x.avgDaysToSubmit == null ? '-' : x.avgDaysToSubmit + ' d') + '</b><span>Received to submitted</span></div><div class="kpi"><b>' + x.effortHours + ' h</b><span>Effort estimated on decided tenders</span></div></div>' +
-      '<div class="grid two-col"><section class="card"><h3>Pipeline</h3><div class="bars">' + x.funnel.map(f => '<div class="bar"><span>' + E(f.label) + '</span><i style="width:' + Math.round(f.n / max * 100) + '%"></i><b>' + f.n + '</b></div>').join('') + '</div></section>' +
-      '<section class="card"><h3>Why we lost</h3>' + bars(x.reasons) + '<p class="tiny muted">"Unknown" is allowed: record the reason when the buyer publishes it, not a guess.</p></section>' +
-      '<section class="card"><h3>Disqualification and not-eligible causes</h3>' + bars(x.disq) + '</section>' +
-      '<section class="card"><h3>Why we did not bid</h3>' + bars(x.noBid) + '</section></div>';
+      (x.sample.note ? '<div class="banner warn"><b>Small sample</b>' + E(x.sample.note) + '</div>' : '') +
+      '<div class="kpi-row"><div class="kpi"><b>' + (x.winRate == null ? '-' : x.winRate + '%') + '</b><span>Win rate of submitted bids' + (x.sample.enough || !x.sample.submitted ? '' : ' (' + x.funnel[3].n + ' of ' + x.sample.submitted + ')') + '</span></div><div class="kpi"><b>' + (x.avgDaysToDecision == null ? '-' : x.avgDaysToDecision + ' d') + '</b><span>Tender received to decision</span></div><div class="kpi"><b>' + (x.avgDaysToSubmit == null ? '-' : x.avgDaysToSubmit + ' d') + '</b><span>Received to submitted</span></div><div class="kpi"><b>' + x.effortHours + ' h</b><span>Effort estimated on decided tenders</span></div></div>' +
+      '<div class="grid two-col"><section class="card"><h3>Pipeline</h3><div class="bars">' + x.funnel.map(f => '<div class="bar"><span>' + E(f.label) + '</span><span class="track"><i style="width:' + Math.round(f.n / max * 100) + '%"></i></span><b>' + f.n + (f.pct != null ? ' <small>' + f.pct + '% of the step above</small>' : '') + '</b></div>').join('') + '</div>' +
+      '<p class="tiny muted">Each percentage is how many made it from the step above. The biggest drop shows where effort is lost.</p></section>' +
+      '<section class="card"><h3>Value: bid against won</h3>' + (v.bid || v.live ? '<div class="bars">' + vbar('Quoted on submitted bids', v.bid) + vbar('Won', v.won, 'good') + (v.lost ? vbar('Lost or disqualified', v.lost, 'bad') : '') + (v.pending ? vbar('Waiting for the result', v.pending) : '') + (v.live ? vbar('Being prepared now', v.live, 'muted') : '') + '</div>' +
+        '<p class="small">' + (v.bid ? 'You won ' + E(C.shortMoney(v.won)) + ' of ' + E(C.shortMoney(v.bid)) + ' quoted (' + v.wonPct + '% by value). ' : '') + (v.live ? E(C.shortMoney(v.live)) + ' is in bids being prepared.' : '') + '</p>' : '<p class="muted small">Nothing priced yet.</p>') + '</section>' +
+      '<section class="card"><h3>Why we lost</h3>' + bars(x.reasons, 'losses') + '<p class="tiny muted">"Unknown" is allowed: record the reason when the buyer publishes it, not a guess.</p></section>' +
+      '<section class="card"><h3>Disqualification and not-eligible causes</h3>' + bars(x.disq, 'these') + '</section>' +
+      '<section class="card"><h3>Why we did not bid</h3>' + bars(x.noBid, 'no-bids') + '</section></div>' +
+      '<p class="tiny muted">Bar lengths share one scale: the ' + max + ' tender' + (max === 1 ? '' : 's') + ' reviewed.</p>';
   }
 
   /* ---------- Team & history ---------- */
