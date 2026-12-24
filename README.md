@@ -1,6 +1,13 @@
 # Fun Projects
 
-Fifteen small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
+Seventeen small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
+
+The home page (live at https://preem-projects.vercel.app) is also the hub for the rest of my work:
+- `bi/`: a page per Power BI dashboard (from the [Analyst](https://github.com/preempareva/Analyst) repo).
+- `web/`: earlier web builds (from [Experiments](https://github.com/preempareva/Experiments) and the [Cloud-Based Bus Pass System](https://github.com/preempareva/Cloud-Based-Bus-Pass-System), shown as a front-end preview).
+- Work case studies link to my [portfolio](https://preempareva.vercel.app).
+
+`bi/` and `web/` are generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with those repos cloned next to this one (`../Repos/...`).
 
 | # | App | What it does |
 |---|---|---|

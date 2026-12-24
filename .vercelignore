@@ -1,0 +1,19 @@
+# Vercel serves the static apps only. The server versions of 15-17 (API, Postgres, Next.js) need their own hosting.
+*/app/
+tests/
+shots/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+*.csv
+run.cmd
+*/run.cmd
+shared/run.mjs
+03-notch-prompter/desktop/
+01-tripper/ble/
+13-preem-os/js/data.js
+13-preem-os/tests/
+13-preem-os/tools/
+13-preem-os/backup/
+/tools/

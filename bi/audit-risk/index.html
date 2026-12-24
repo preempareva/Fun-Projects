@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise Audit Risk Analytics · Preem's Projects</title>
+<link rel="stylesheet" href="../../shared/base.css">
+<style>:root { --c: #f97316; }
+  body { background: radial-gradient(1000px 500px at 0% -10%, color-mix(in srgb, var(--c) 18%, transparent) 0%, transparent 60%), var(--bg); }
+  main { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+  .back { display: inline-block; margin-bottom: 1.2rem; color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--text); }
+  .head { display: flex; gap: 1rem; align-items: center; margin-bottom: .6rem; }
+  .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.9rem;
+    background: color-mix(in srgb, var(--c) 18%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+  h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); margin: 0; letter-spacing: -.02em; }
+  .lead { font-size: 1.05rem; max-width: 720px; }
+  .tags { display: flex; gap: .35rem; flex-wrap: wrap; margin: .6rem 0 1.4rem; }
+  .tags span { font-size: .75rem; padding: .15em .6em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  section { margin: 2rem 0; }
+  h2 { font-size: 1.1rem; color: color-mix(in srgb, var(--c) 70%, var(--text)); }
+  ul.q { padding-left: 1.2rem; } ul.q li { margin: .25rem 0; }
+  .pages { display: grid; gap: .6rem; }
+  .pg { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .pg b { display: block; margin-bottom: .15rem; }
+  .pg span { color: var(--muted); font-size: .92rem; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
+  .shots a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .shots img { display: block; width: 100%; height: auto; }
+  .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+  .files { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .files a { padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
+  .files a:hover { border-color: var(--c); }
+  .files a.primary { background: var(--c); color: #0b0d12; border-color: transparent; font-weight: 600; }
+  iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../../#data">← All projects</a>
+<div class="head"><div class="ico">🛡️</div><h1>Enterprise Audit Risk Analytics</h1></div>
+<p class="lead">One report across finance, procurement, HR and audit risk, so leadership sees spend, vendors, attrition and control risk side by side.</p>
+<div class="tags"><span>Power BI</span><span>DAX</span><span>Excel</span><span>Data modelling</span></div>
+<div class="files"><a class="primary" href="https://github.com/preempareva/Analyst/raw/main/Audit%20Risk%20Dashboard%20Project/Enterprise_Audit_Risk_Analytics.pbix">Download the Power BI file (.pbix)</a><a href="https://github.com/preempareva/Analyst/tree/main/Audit%20Risk%20Dashboard%20Project">Data and files on GitHub</a></div>
+<section><h2>Questions it answers</h2><ul class="q"><li>Where is spend going, and how far is it from budget?</li><li>Which vendors and categories carry the most procurement spend?</li><li>Which departments have high attrition or salary pressure?</li><li>Where are inherent, control and detection risk highest?</li></ul></section>
+<section><h2>Report pages</h2><div class="pages"><div class="pg"><b>Home</b><span>Headline cards and a risk treemap by department</span></div><div class="pg"><b>Executive Summary</b><span>Total finance spend, finance variance %, average audit risk, average salary and attrition rate, with spend over time</span></div><div class="pg"><b>Finance</b><span>Spend by department and vendor, average spend per vendor, active vendors, contract status and the invoice table</span></div><div class="pg"><b>Procurement</b><span>Procurement spend, unique vendors and average PO value by category and month</span></div><div class="pg"><b>HR</b><span>Average salary, attrition rate and tenure by department and role</span></div><div class="pg"><b>Audit Risk View</b><span>Average audit, control and detection risk by department, with a risk gauge and drill table</span></div></div></section>
+<section><h2>Screens</h2><div class="shots"><a href="shot-1.png" target="_blank" rel="noopener"><img src="shot-1.png" alt="Enterprise Audit Risk Analytics, page 1" loading="lazy"></a><a href="shot-2.png" target="_blank" rel="noopener"><img src="shot-2.png" alt="Enterprise Audit Risk Analytics, page 2" loading="lazy"></a><a href="shot-3.png" target="_blank" rel="noopener"><img src="shot-3.png" alt="Enterprise Audit Risk Analytics, page 3" loading="lazy"></a><a href="shot-4.png" target="_blank" rel="noopener"><img src="shot-4.png" alt="Enterprise Audit Risk Analytics, page 4" loading="lazy"></a><a href="shot-5.png" target="_blank" rel="noopener"><img src="shot-5.png" alt="Enterprise Audit Risk Analytics, page 5" loading="lazy"></a><a href="shot-6.png" target="_blank" rel="noopener"><img src="shot-6.png" alt="Enterprise Audit Risk Analytics, page 6" loading="lazy"></a></div></section>
+
+<section><h2>Data</h2><p>Four Kaggle sheets (AUDIT, FINANCE, HR, PROCUREMENT) cleaned in Excel and joined into one Enterprise Audit Master table.</p></section>
+<footer>Part of <a href="../../">Preem's Projects</a>.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer churn and demographics · Preem's Projects</title>
+<link rel="stylesheet" href="../../shared/base.css">
+<style>:root { --c: #a855f7; }
+  body { background: radial-gradient(1000px 500px at 0% -10%, color-mix(in srgb, var(--c) 18%, transparent) 0%, transparent 60%), var(--bg); }
+  main { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+  .back { display: inline-block; margin-bottom: 1.2rem; color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--text); }
+  .head { display: flex; gap: 1rem; align-items: center; margin-bottom: .6rem; }
+  .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.9rem;
+    background: color-mix(in srgb, var(--c) 18%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+  h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); margin: 0; letter-spacing: -.02em; }
+  .lead { font-size: 1.05rem; max-width: 720px; }
+  .tags { display: flex; gap: .35rem; flex-wrap: wrap; margin: .6rem 0 1.4rem; }
+  .tags span { font-size: .75rem; padding: .15em .6em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  section { margin: 2rem 0; }
+  h2 { font-size: 1.1rem; color: color-mix(in srgb, var(--c) 70%, var(--text)); }
+  ul.q { padding-left: 1.2rem; } ul.q li { margin: .25rem 0; }
+  .pages { display: grid; gap: .6rem; }
+  .pg { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .pg b { display: block; margin-bottom: .15rem; }
+  .pg span { color: var(--muted); font-size: .92rem; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
+  .shots a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .shots img { display: block; width: 100%; height: auto; }
+  .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+  .files { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .files a { padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
+  .files a:hover { border-color: var(--c); }
+  .files a.primary { background: var(--c); color: #0b0d12; border-color: transparent; font-weight: 600; }
+  iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../../#data">← All projects</a>
+<div class="head"><div class="ico">📉</div><h1>Customer churn and demographics</h1></div>
+<p class="lead">A telecom churn report: who is leaving, what they pay, which contracts they are on and how many support tickets they raised.</p>
+<div class="tags"><span>Power BI</span><span>DAX</span></div>
+<div class="files"><a class="primary" href="https://github.com/preempareva/Analyst/raw/main/Churn%20demographics/churn%20deographics%20dashboard.pbix">Download the Power BI file (.pbix)</a><a href="https://github.com/preempareva/Analyst/tree/main/Churn%20demographics">Data and files on GitHub</a></div>
+<section><h2>Questions it answers</h2><ul class="q"><li>How many customers are at risk of churning?</li><li>Do tech or admin tickets come before churn?</li><li>Which contracts, payment methods and charges churn most?</li><li>How do gender, senior citizens and partners differ?</li></ul></section>
+<section><h2>Report pages</h2><div class="pages"><div class="pg"><b>Welcome</b><span>Guide to the report</span></div><div class="pg"><b>Churn</b><span>Customers at risk, tech and admin tickets, monthly and yearly charges, contract type, payment method and demographics</span></div></div></section>
+<section><h2>Screens</h2><p class="noshot">No screenshots yet. Open the .pbix in Power BI Desktop (free) to explore the live report.</p></section>
+
+<section><h2>Data</h2><p>Telecom customer table: contract, charges, tickets, payment method and demographics.</p></section>
+<footer>Part of <a href="../../">Preem's Projects</a>.</footer>
+</main>
+</body>
+</html>
