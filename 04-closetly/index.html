@@ -48,7 +48,8 @@
 
   <section data-view="closet" class="hidden">
     <div class="row filters">
-      <select id="f-cat" style="width:auto"></select>
+      <input id="f-q" type="search" placeholder="Search name, brand, colour" aria-label="Search your closet" autocomplete="off" style="width:auto;min-width:11rem;flex:1;max-width:16rem">
+      <select id="f-cat" style="width:auto" aria-label="Category"></select>
       <select id="f-season" style="width:auto"><option value="">All seasons</option><option>summer</option><option>monsoon</option><option>winter</option><option>all-year</option></select>
       <select id="f-sort" style="width:auto"><option value="recent">Newest</option><option value="worn">Most worn</option><option value="cpw">Best cost per wear</option><option value="never">Never worn first</option><option value="color">By colour</option></select>
       <label class="row" style="margin:0"><input type="checkbox" id="f-never"> Only never worn</label>
@@ -139,6 +140,7 @@
         <div class="row"><div style="flex:1"><label>Price</label><input id="i-price" type="number" min="0"></div><div style="flex:1"><label>Brand</label><input id="i-brand"></div></div>
         <div><label>Colours (detected)</label><div id="i-colors" class="swatches"></div></div>
         <div class="row"><button type="button" id="btn-ai-tag">Auto-tag with AI</button><small class="muted" id="ai-tag-status"></small></div>
+        <div id="i-stats" class="item-stats hidden" aria-live="polite"></div>
       </div>
     </div>
     <div class="row" style="margin-top:1rem"><button type="button" class="danger hidden" id="btn-del-item">Delete</button><span class="spacer"></span><button value="cancel" class="ghost">Cancel</button><button type="button" class="primary" id="btn-save-item">Save</button></div>
@@ -148,6 +150,7 @@
 <script src="../shared/ai.js"></script>
 <script src="vision.js"></script>
 <script src="pack.js"></script>
+<script src="wardrobe.js"></script>
 <script src="sample.js"></script>
 <script src="app.js"></script>
 </body>

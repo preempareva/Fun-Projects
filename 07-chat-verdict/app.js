@@ -3,7 +3,8 @@
   const $ = id => document.getElementById(id);
   const { toast, esc, download } = window.FP;
   const P = window.ChatParse, MX = window.ChatMetrics;
-  let msgs = [], M = null, X = null, meName = null;
+  // allMsgs = the whole chat; msgs = the part being looked at (the "Look at" range)
+  let allMsgs = [], msgs = [], M = null, X = null, meName = null, fmt = '';
   AI.mountSettings(() => { $('ai-who').textContent = AI.providerLabel; });
   FP.help({ key: 'chat-verdict', title: 'How Chat Verdict works', steps: [
     'Export a chat from WhatsApp (open the chat > More > Export chat > Without media) or iMessage, and drop the file here.',
@@ -17,21 +18,30 @@
   }
 
   /* ---------- load ---------- */
+  const loadError = msg => { $('load-error').textContent = msg || ''; $('load-error').classList.toggle('hidden', !msg); };
   async function loadFile(file) {
+    loadError('');
+    if (file.size > 200 * 1048576) return loadError(`That file is ${Math.round(file.size / 1048576)} MB. Export the chat "Without media": the text alone is usually under 20 MB.`);
     try {
       const text = await P.readFile(file);
-      ingest(text);
-    } catch (e) { toast('Could not read that file: ' + e.message, 5000); }
+      ingest(text, file.name);
+    } catch (e) { loadError('Could not read that file: ' + e.message + '. Pick the .txt (or the .zip) that WhatsApp or imessage-exporter made.'); }
   }
-  function ingest(text) {
+  function ingest(text, fileName) {
     const res = P.parse(text);
-    msgs = res.msgs.filter(m => !m.deleted);
-    if (msgs.length < 20) return toast('Found only ' + msgs.length + ' messages. Is this a WhatsApp or iMessage export?', 6000);
-    const people = MX.people(msgs);
-    const first = new Date(msgs[0].t).toLocaleDateString(), last = new Date(msgs[msgs.length - 1].t).toLocaleDateString();
-    $('who-meta').textContent = `${res.format} export: ${msgs.length.toLocaleString()} messages from ${first} to ${last}, ${people.length} people.`;
-    $('who-buttons').innerHTML = people.slice(0, 12).map(p => `<button data-who="${esc(p.name)}">${esc(p.name)} <small class="muted">${p.n}</small></button>`).join('');
+    const kept = res.msgs.filter(m => !m.deleted);
+    if (kept.length < 20) return loadError(`Found only ${kept.length} message${kept.length === 1 ? '' : 's'}${fileName ? ' in ' + fileName : ''}. ` +
+      'Chat Verdict needs a WhatsApp export (.txt or .zip, lines like "31/12/2023, 21:41 - Name: text") or an iMessage export from imessage-exporter, with at least 20 messages.');
+    const people = MX.people(kept);
+    if (people.length < 2) return loadError(`Every message in this file is from ${people[0].name}. A chat needs at least two people to compare.`);
+    loadError('');
+    allMsgs = kept; msgs = kept; fmt = res.format; $('range').value = '0';
+    const first = new Date(kept[0].t).toLocaleDateString(), last = new Date(kept[kept.length - 1].t).toLocaleDateString();
+    $('who-meta').textContent = `${res.format} export: ${kept.length.toLocaleString()} messages from ${first} to ${last}, ${people.length} people.`;
+    $('who-buttons').innerHTML = people.slice(0, 24).map(p => `<button data-who="${esc(p.name)}">${esc(p.name)} <small class="muted">${p.n.toLocaleString()}</small></button>`).join('') +
+      (people.length > 24 ? `<small class="muted">and ${people.length - 24} more who wrote less</small>` : '');
     show('step-who');
+    const b = $('who-buttons').querySelector('button'); if (b) b.focus();
   }
   $('who-buttons').onclick = e => { const b = e.target.closest('button'); if (!b) return; meName = b.dataset.who; analyse(); };
 
@@ -40,12 +50,23 @@
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
-  $('btn-restart').onclick = () => { msgs = []; M = null; $('file').value = ''; show('step-upload'); };
+  $('btn-restart').onclick = () => { allMsgs = []; msgs = []; M = null; meName = null; $('file').value = ''; $('phrase').value = ''; $('phrase-out').textContent = ''; loadError(''); show('step-upload'); };
   $('btn-sample').onclick = () => ingest(sampleChat());
   setTimeout(() => { if (new URLSearchParams(location.search).has('demo')) { ingest(sampleChat()); meName = 'Alex'; analyse(); } });
 
   /* ---------- analyse + render ---------- */
+  $('range').onchange = () => {
+    const days = +$('range').value, part = MX.lastDays(allMsgs, days);
+    if (part.length < 20 || MX.people(part).length < 2) {
+      toast(`The last ${days} days have only ${part.length} message${part.length === 1 ? '' : 's'}${MX.people(part).length < 2 ? ' from one person' : ''}: too few to score. Showing the whole chat.`, 5000);
+      $('range').value = '0'; msgs = allMsgs;
+    } else msgs = part;
+    analyse();
+  };
   function analyse() {
+    if (!msgs.length) msgs = allMsgs;
+    const days = +$('range').value;
+    $('range-note').textContent = days ? `${msgs.length.toLocaleString()} of ${allMsgs.length.toLocaleString()} messages, from ${new Date(msgs[0].t).toLocaleDateString()}` : `${fmt} export, ${allMsgs.length.toLocaleString()} messages`;
     M = MX.compute(msgs, meName);
     const { findings, steps } = MX.findings(M);
     show('step-result');
@@ -59,7 +80,8 @@
     $('steps').innerHTML = steps.map(f => `<li>${esc(f)}</li>`).join('');
     X = MX.extras(msgs, meName, M);
     chartMonths(); chartReply(); chartHours(); table();
-    kpis(); chartCal(); chartStarts(); replySpread(); weekHeat(); tops();
+    kpis(); chartCal(); chartStarts(); replySpread(); weekHeat(); tops(); groupTable(); phraseIdeas();
+    if ($('phrase').value.trim()) countPhrase(); else $('phrase-out').textContent = '';
     $('ai-who').textContent = AI.providerLabel;
     $('ai-out').className = 'muted';
     $('ai-out').textContent = 'Optional. Sends your scores plus about 220 messages, with names replaced, to the AI chosen with the gear button (bottom right).';
@@ -177,7 +199,39 @@
       row('Emoji', r.me.emoji, r.them.emoji) +
       row('Apologies', r.me.sorry, r.them.sorry) +
       row('Media sent', r.me.media, r.them.media) +
+      (r.me.calls + r.them.calls ? row('Calls (voice and video, from the export)', r.me.calls, r.them.calls) : '') +
       row('Late night (00:00 to 05:00)', r.me.late, r.them.late);
+  }
+
+  /* ---------- group chats: each person on their own ---------- */
+  function groupTable() {
+    const rows = MX.perPerson(msgs), group = rows.length > 2;
+    $('group-card').classList.toggle('hidden', !group);
+    if (!group) { $('group').innerHTML = ''; return; }
+    $('group').innerHTML = '<tr><th>Person</th><th>Messages</th><th>Share</th><th>Words per message</th><th>Started</th><th>Median reply</th></tr>' +
+      rows.slice(0, 40).map(p => `<tr${p.name === meName ? ' class="me-row"' : ''}><td>${esc(p.name)}${p.name === meName ? ' <small style="color:var(--me)">(you)</small>' : ''}</td><td>${p.msgs.toLocaleString()}</td>` +
+        `<td>${Math.round(p.share * 100)}%</td><td>${p.wordsPerMsg.toFixed(1)}</td><td>${p.starts}</td><td>${MX.fmtDur(p.medianReply)}</td></tr>`).join('') +
+      (rows.length > 40 ? `<tr><td colspan="6">and ${rows.length - 40} more</td></tr>` : '');
+  }
+
+  /* ---------- count a word or phrase ---------- */
+  function phraseIdeas() {
+    const ideas = ['love you', 'sorry', 'thank', 'haha', 'good morning', 'miss you'];
+    if (X && X.words.me[0]) ideas.push(X.words.me[0][0]);
+    $('phrase-ideas').innerHTML = [...new Set(ideas)].map(w => `<button type="button" data-phrase="${esc(w)}">${esc(w)}</button>`).join('');
+  }
+  $('phrase-ideas').onclick = e => { const b = e.target.closest('[data-phrase]'); if (!b) return; $('phrase').value = b.dataset.phrase; countPhrase(); };
+  $('phrase-form').onsubmit = e => { e.preventDefault(); countPhrase(); };
+  function countPhrase() {
+    const q = $('phrase').value.trim(); if (!q || !M) return;
+    const c = MX.countPhrase(msgs, meName, q), out = $('phrase-out');
+    if (!c.me && !c.them) { out.innerHTML = `Nobody wrote <b>${esc(q)}</b> in ${+$('range').value ? 'this part of ' : ''}the chat.`; return; }
+    const others = Object.entries(c.people).filter(([n]) => n !== meName).sort((a, b) => b[1] - a[1]);
+    const fmtD = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const months = Object.keys(c.months).sort(), peak = months.reduce((a, k) => (!a || c.months[k] > c.months[a] ? k : a), null);
+    out.innerHTML = `<b>${esc(q)}</b>: you <b>${c.me}</b> time${c.me === 1 ? '' : 's'}, them <b>${c.them}</b>` +
+      (others.length > 1 ? ` (${others.slice(0, 5).map(([n, k]) => esc(n) + ' ' + k).join(', ')}${others.length > 5 ? ', ...' : ''})` : '') +
+      `. First on ${fmtD(c.first)}, last on ${fmtD(c.last)}` + (months.length > 1 ? `; most in ${peak} (${c.months[peak]}).` : '.');
   }
 
   /* ---------- AI read ---------- */

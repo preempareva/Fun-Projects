@@ -68,3 +68,17 @@ dialog.wide { max-width: min(880px, 95vw); width: 880px; }
 .cal-d em { font-size: .6rem; font-style: normal; color: var(--muted); }
 .cal-d.now { outline: 2px solid var(--accent); }
 .cal-d.future { opacity: .35; }
+.item-stats { border-top: 1px solid var(--line); padding-top: .6rem; font-size: .9rem; }
+.item-stats .mini { position: relative; cursor: default; }
+.item-stats .mini em { position: absolute; right: 2px; bottom: 2px; font-size: .62rem; font-style: normal; background: var(--panel); border-radius: 6px; padding: 0 .25em; color: var(--muted); }
+.tile:focus-visible, .mini:focus-visible, .outfit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* phones: the six tabs scroll sideways instead of squeezing the header */
+@media (max-width: 700px) {
+  .app-header { flex-wrap: wrap; row-gap: .4rem; }
+  .app-header .tabs { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .app-header .tabs button { flex: 0 0 auto; }
+  .closet { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .suggest .slot { width: calc(50% - .4rem); }
+  .builder { grid-template-columns: 1fr; }
+  .filters { gap: .4rem; }
+}

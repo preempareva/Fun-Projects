@@ -105,6 +105,52 @@ test('zip exports: deflated and stored', async () => {
   await assert.rejects(P.readZipText(new ArrayBuffer(40)), /Not a zip/);
 });
 
+test('edited marks are stripped, calls and foreign-language media are flagged, quoted system lines are skipped', () => {
+  const m = P.parseWhatsApp([
+    '01/02/2024, 10:00 - Asha: see you at 8 <This message was edited>',
+    '01/02/2024, 10:01 - Ravi: Missed voice call',
+    '01/02/2024, 10:02 - Ravi: <Médias omis>',
+    '01/02/2024, 10:03 - Asha: null',
+    '01/02/2024, 10:04 - Ravi changed the subject from "trip" to "plans: Goa"',
+    '01/02/2024, 10:05 - Ravi: voice call me later?',
+  ].join('\n'));
+  assert.equal(m.length, 5);
+  assert.equal(m[0].text, 'see you at 8');
+  assert.equal(m[0].edited, true);
+  assert.equal(m[1].call, true);
+  assert.equal(m[2].media, true);
+  assert.equal(m[3].media, true);           // view-once photo
+  assert.equal(m[4].call, false);           // a real message that starts with "voice call"
+  const R = M.compute(m, 'Asha');
+  assert.equal(R.r.them.calls, 1);
+  const X = M.extras(m, 'Asha', R);
+  assert.ok(!X.words.them.some(([w]) => w === 'missed'), 'call lines do not count as words');
+  assert.ok(!X.words.me.some(([w]) => w === 'edited'), 'edit marks do not count as words');
+});
+
+test('lastDays keeps the end of the chat; perPerson splits a group; countPhrase matches whole words', () => {
+  const m = (t, who, text) => ({ t, who, text, media: false });
+  const msgs = [
+    m(at(2026, 1, 1, 9, 0), 'Me', 'love you all'), m(at(2026, 1, 1, 9, 1), 'Bo', 'glove found'), m(at(2026, 1, 1, 9, 3), 'Cy', 'LOVE this, love it'),
+    m(at(2026, 3, 1, 9, 0), 'Bo', 'morning'), m(at(2026, 3, 1, 9, 10), 'Me', 'good morning, love'),
+  ];
+  assert.equal(M.lastDays(msgs, 10).length, 2);
+  assert.equal(M.lastDays(msgs, 0).length, 5);
+  const rows = M.perPerson(msgs);
+  assert.deepEqual(rows.map(r => r.name), ['Bo', 'Me', 'Cy']);
+  const bo = rows.find(r => r.name === 'Bo');
+  assert.equal(bo.starts, 1);                     // 1 Mar after a long gap
+  assert.equal(bo.medianReply, 60e3);             // replied to Me after 1 min
+  assert.equal(Math.round(rows.reduce((a, r) => a + r.share, 0) * 100), 100);
+  const c = M.countPhrase(msgs, 'Me', 'love');
+  assert.equal(c.me, 2); assert.equal(c.them, 2);  // "glove" does not count
+  assert.deepEqual(c.people, { Me: 2, Cy: 2 });
+  assert.equal(c.first, at(2026, 1, 1, 9, 0)); assert.equal(c.last, at(2026, 3, 1, 9, 10));
+  assert.equal(M.countPhrase(msgs, 'Me', 'good morning').me, 1);
+  assert.equal(M.countPhrase(msgs, 'Me', '').me, 0);
+  assert.equal(M.countPhrase(msgs, 'Me', 'love (').me, 0); // regex characters are safe
+});
+
 /* ---------- metrics ---------- */
 const H = 3600e3, MIN = 60e3, T0 = at(2024, 3, 4, 10, 0);
 const msg = (dt, who, text = 'ok') => ({ t: T0 + dt, who, text, media: false, deleted: false });

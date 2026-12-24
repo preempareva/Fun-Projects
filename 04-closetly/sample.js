@@ -53,7 +53,7 @@
   async function build() {
     const out = []; let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const day = n => window.ClosetWardrobe.dayKey(new Date(Date.now() - n * 864e5)); // local date, like the wear log
     for (const [name, category, shape, color, warmth, season, occasion, price, wearCount, detail] of ITEMS) {
       const wears = new Set(); while (wears.size < wearCount) wears.add(day(1 + Math.floor(rnd() * 60)));
       out.push({

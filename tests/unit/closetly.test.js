@@ -43,6 +43,42 @@ test('bottoms are re-used, so a long trip packs fewer bottoms than days', () => 
   assert.ok(bottoms.every(p => p.days <= 3), 'no bottom worn more than 3 days');
 });
 
+/* ---------- wardrobe.js: local dates, wear stats, import checks ---------- */
+const W = require('../../04-closetly/wardrobe.js');
+
+test('dates are local calendar days, not UTC ones', () => {
+  assert.equal(W.dayKey(new Date(2026, 11, 25, 0, 30)), '2026-12-25'); // 00:30 local stays on the 25th in any time zone
+  assert.equal(W.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(W.addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(W.daysSince('2026-12-20', new Date(2026, 11, 25, 23, 0)), 5);
+  assert.equal(W.daysSince(null), Infinity);
+  assert.equal(W.lastWorn({ wears: ['2026-12-20', '2026-12-24', '2026-11-02'] }), '2026-12-24'); // unordered after an import
+});
+
+test('item stats: wears, cost per wear and what it is most worn with', () => {
+  const list = [
+    { id: 'tee', price: 600, wears: ['2026-12-01', '2026-12-05', '2026-12-09'] },
+    { id: 'jeans', wears: ['2026-12-01', '2026-12-05', '2026-12-20'] },
+    { id: 'shoes', wears: ['2026-12-09'] },
+    { id: 'cap', wears: [] },
+  ];
+  const s = W.itemStats(list, 'tee');
+  assert.equal(s.wears, 3); assert.equal(s.last, '2026-12-09'); assert.equal(s.cpw, 200);
+  assert.deepEqual(s.wornWith.map(w => [w.item.id, w.n]), [['jeans', 2], ['shoes', 1]]);
+  assert.equal(W.itemStats(list, 'cap').cpw, null);
+  assert.equal(W.itemStats(list, 'nope'), null);
+});
+
+test('import check fills defaults and drops unusable items', () => {
+  assert.equal(W.normalizeImport({ id: 'x' }), null);                          // no photo
+  assert.equal(W.normalizeImport({ image: 'data:image/png;base64,AA' }), null); // no id
+  assert.equal(W.normalizeImport({ id: 'x', image: 'javascript:alert(1)' }), null);
+  const it = W.normalizeImport({ id: 'x', image: 'data:image/png;base64,AA', category: 'Hats', warmth: 9, price: '450', colors: ['#112233', 'red'], wears: ['2026-12-02', 'bad', '2026-12-01', '2026-12-02'] });
+  assert.equal(it.category, 'Tops'); assert.equal(it.warmth, 3); assert.equal(it.price, 450);
+  assert.deepEqual(it.colors, ['#112233']); assert.deepEqual(it.wears, ['2026-12-01', '2026-12-02']);
+  assert.equal(it.season, 'all-year'); assert.equal(it.laundry, false);
+});
+
 test('missing categories are reported', () => {
   const t = P.planTrip([item('tee', 'Tops', 1)], [day('2026-12-20', 10, 2)]);
   assert.deepEqual(t.missing, ['a jacket or layer', 'shoes']);

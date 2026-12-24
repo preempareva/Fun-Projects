@@ -62,9 +62,21 @@
   const fileOf = it => it.file ? Promise.resolve(it.file) : it.handle.getFile();
   const keyOf = it => it.size + '|' + (it.vis ? it.vis.dhash : it.name);
 
+  // what was read from each file (dates, hashes, pixels), so the re-scan after "Sort now" or an option change
+  // does not read and hash every photo again. Moved files keep their name, size and modified time.
+  const seen = new Map(), SEEN_MAX = 20000;
+  const SEEN_KEYS = ['date', 'dateSource', 'model', 'gps', 'fp', 'vis', 'h1', 'h2'];
   async function analyse(entry) {
     const file = entry.file || await entry.handle.getFile();
     const it = { id: Math.random().toString(36).slice(2), name: entry.name, path: entry.path, parent: entry.parent, handle: entry.handle, file: entry.file || null, size: file.size, kind: VIDEO.test(entry.name) ? 'video' : 'photo' };
+    const sk = entry.name + '|' + file.size + '|' + file.lastModified, prior = seen.get(sk);
+    if (prior) {
+      SEEN_KEYS.forEach(k => { if (prior[k] !== undefined) it[k] = prior[k]; });
+      if ($('dups').value !== 'off' && !it.fp) { it.fp = await M.fingerprint(file); prior.fp = it.fp; }
+      look(it);
+      const cached = aiCache.get(keyOf(it)); if (cached) it.ai = cached;
+      return it;
+    }
     let date = null, src = '';
     if (it.kind === 'photo') {
       let ex = /\.jpe?g$/i.test(entry.name) ? await M.jpegExif(file).catch(() => null) : null;
@@ -77,6 +89,7 @@
     it.date = date; it.dateSource = src;
     if ($('dups').value !== 'off') it.fp = await M.fingerprint(file);
     if (it.kind === 'photo') { it.vis = await M.visual(file).catch(() => null); if (it.vis) { it.h1 = parseInt(it.vis.dhash.slice(0, 8), 16) >>> 0; it.h2 = parseInt(it.vis.dhash.slice(8), 16) >>> 0; } }
+    if (seen.size < SEEN_MAX) { const keep = {}; SEEN_KEYS.forEach(k => { keep[k] = it[k]; }); seen.set(sk, keep); }
     look(it);
     const cached = aiCache.get(keyOf(it)); if (cached) it.ai = cached;
     return it;
@@ -164,8 +177,11 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
       if (mode !== 'folder') { const all = new Set(['']); entries.forEach(e => e.path.forEach((_, n) => all.add(e.path.slice(0, n + 1).join('/')))); scanInfo.folders = all.size; }
       if (scanInfo.unreadable.length) toast(`Could not open ${scanInfo.unreadable.length} folder${scanInfo.unreadable.length === 1 ? '' : 's'}: ${scanInfo.unreadable.slice(0, 3).join(', ')}`, 6000);
       items = [];
+      const t0 = performance.now();
       for (let i = 0; i < entries.length; i++) {
-        progress('Looking at each photo: dates, contents, duplicates...', i + 1, entries.length);
+        // after a few files there is a fair time estimate; show it for longer scans
+        const el = performance.now() - t0, left = i >= 5 ? el / i * (entries.length - i) : 0;
+        progress('Looking at each photo: dates, contents, duplicates...' + (left > 8000 ? ` About ${left > 90000 ? Math.round(left / 60000) + ' min' : Math.round(left / 1000) + ' s'} left.` : ''), i + 1, entries.length);
         try { items.push(await analyse(entries[i])); } catch (e) { console.warn(entries[i].name, e); }
       }
       if (useAi()) await aiLook(items);
@@ -213,9 +229,13 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
       Object.values(sets).filter(g => g.length > 1).forEach(g => out.push({ kind: 'similar', items: g, keep: best(g).id }));
     }
     const prevKeeps = new Set(groups.map(g => g.keep));
-    out.forEach(g => { const k = g.items.find(i => prevKeeps.has(i.id)); if (k) g.keep = k.id; });
+    out.forEach(g => { const k = g.items.find(i => prevKeeps.has(i.id)); if (k) g.keep = k.id; g.ignored = keepAll.has(groupSig(g)); });
     return out;
   }
+  // groups the user marked "not duplicates": remembered by content, so they stay kept after a re-scan
+  const keepAll = new Set();
+  const groupSig = g => g.items.map(keyOf).sort().join(',');
+  const liveGroups = () => groups.filter(g => !g.ignored);
 
   function buildPlan() {
     groups = findGroups();
@@ -229,8 +249,8 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     $('plan').classList.remove('hidden');
     $('step2').classList.add('on'); $('step3').classList.toggle('on', !!lastRun);
     const photos = items.filter(i => i.kind === 'photo').length, videos = items.length - photos;
-    const exact = groups.filter(g => g.kind === 'exact').reduce((a, g) => a + g.items.length - 1, 0);
-    const similar = groups.filter(g => g.kind === 'similar').reduce((a, g) => a + g.items.length - 1, 0);
+    const exact = liveGroups().filter(g => g.kind === 'exact').reduce((a, g) => a + g.items.length - 1, 0);
+    const similar = liveGroups().filter(g => g.kind === 'similar').reduce((a, g) => a + g.items.length - 1, 0);
     const srcs = {}; items.forEach(i => { srcs[i.dateSource] = (srcs[i.dateSource] || 0) + 1; });
     const dupBytes = plan.moves.filter(m => m.dup).reduce((a, m) => a + m.it.size, 0);
     const cats = {}; items.forEach(i => { cats[i.cat] = (cats[i.cat] || 0) + 1; });
@@ -249,11 +269,13 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     const sel = $('cat').value;
     $('cat').innerHTML = '<option value="">Everything</option>' + CAT_ORDER.filter(c => cats[c]).map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
     renderMoves(); renderTimeline(); renderCats(); renderEvents(); renderFound();
-    $('dup-count').textContent = groups.length || '';
+    $('dup-count').textContent = liveGroups().length || '';
     $('ev-count').textContent = bigEv || '';
-    $('groups').innerHTML = groups.length ? groups.map((g, gi) => `<div class="group"><b>${g.kind === 'exact' ? 'Exact copies' : 'Similar shots'}</b> <span class="muted">${g.items.length} files</span><div class="items">` +
-      g.items.map(i => `<div class="gi ${i.id === g.keep ? 'keep' : ''}" data-g="${gi}" data-id="${i.id}">${i.vis ? `<img src="${i.vis.thumb}" alt="">` : '<div style="height:110px;display:grid;place-items:center">video</div>'}
-        ${i.id === g.keep ? '<span class="k">KEEP</span> ' : ''}${esc(i.name)}<br>${i.vis ? i.vis.width + 'x' + i.vis.height + ', sharp ' + Math.round(i.vis.sharp) : ''} ${(i.size / 1048576).toFixed(1)} MB</div>`).join('') + '</div></div>').join('') : '<div class="empty">No duplicates found.</div>';
+    const sizeTxt = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+    $('groups').innerHTML = groups.length ? groups.map((g, gi) => `<div class="group${g.ignored ? ' ignored' : ''}"><div class="row"><b>${g.kind === 'exact' ? 'Exact copies' : 'Similar shots'}</b> <span class="muted">${g.items.length} files${g.ignored ? ', all kept' : `, frees ${sizeTxt(g.items.filter(i => i.id !== g.keep).reduce((a, i) => a + i.size, 0))}`}</span><span class="spacer"></span>` +
+      `<button type="button" class="ghost small" data-keepall="${gi}">${g.ignored ? 'Treat as duplicates again' : 'Not duplicates: keep all'}</button></div><div class="items">` +
+      g.items.map(i => `<button type="button" class="gi ${i.id === g.keep && !g.ignored ? 'keep' : ''}" data-g="${gi}" data-id="${i.id}" aria-pressed="${i.id === g.keep}" ${g.ignored ? 'disabled' : ''} title="${g.ignored ? 'All files in this group are kept' : 'Keep this one'}">${i.vis ? `<img src="${i.vis.thumb}" alt="">` : '<div style="height:110px;display:grid;place-items:center">video</div>'}
+        ${i.id === g.keep && !g.ignored ? '<span class="k">KEEP</span> ' : ''}${esc(i.name)}<br><span class="muted">${esc(['.', ...i.path].join('/'))}</span><br>${i.vis ? i.vis.width + 'x' + i.vis.height + ', sharp ' + Math.round(i.vis.sharp) + ', ' : ''}${sizeTxt(i.size)}</button>`).join('') + '</div></div>').join('') : '<div class="empty">No duplicates found.</div>';
     $('folders').innerHTML = plan.folders.map(f => `<li>${esc(f)}/</li>`).join('') || '<li class="muted">None</li>';
     $('btn-apply').disabled = !plan.moves.length;
     $('btn-zip').disabled = !items.length;
@@ -330,10 +352,22 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     userCat.set(keyOf(recatItem), b.dataset.c); $('recat').close(); buildPlan(); toast(`${recatItem.name}: ${b.dataset.c}`);
   };
 
-  $('groups').onclick = e => { const gi = e.target.closest('.gi'); if (!gi) return; groups[+gi.dataset.g].keep = gi.dataset.id; rebuildFromGroups(); };
+  $('groups').onclick = e => {
+    const ka = e.target.closest('[data-keepall]');
+    if (ka) {
+      const g = groups[+ka.dataset.keepall]; g.ignored = !g.ignored;
+      if (g.ignored) keepAll.add(groupSig(g)); else keepAll.delete(groupSig(g));
+      rebuildFromGroups(); toast(g.ignored ? `Keeping all ${g.items.length} files where they belong.` : 'Back to keeping one and setting the rest aside.');
+      const again = document.querySelector(`#groups [data-keepall="${ka.dataset.keepall}"]`); if (again) again.focus();
+      return;
+    }
+    const gi = e.target.closest('.gi'); if (!gi || gi.disabled) return;
+    groups[+gi.dataset.g].keep = gi.dataset.id; rebuildFromGroups();
+    const again = document.querySelector(`#groups .gi[data-id="${gi.dataset.id}"]`); if (again) again.focus();
+  };
   /** Moves from the current groups and keep choices. Files already in their target folder are skipped. */
   function rebuildFromGroups() {
-    const dupOf = new Map(); groups.forEach(g => g.items.forEach(i => { if (i.id !== g.keep) dupOf.set(i.id, g); }));
+    const dupOf = new Map(); liveGroups().forEach(g => g.items.forEach(i => { if (i.id !== g.keep) dupOf.set(i.id, g); }));
     const taken = new Map(); const moves = [];
     items.forEach(it => {
       const dir = dupOf.has(it.id) ? ['_duplicates'] : folderFor(it);
@@ -495,6 +529,8 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
       const moves = fresh.map(it => ({ it, dir: folderFor(it), name: nameFor(it) }));
       const n = await apply(moves, true);
       $('watch-status').textContent = `Watching: sorted ${n} new file${n === 1 ? '' : 's'} at ${new Date().toLocaleTimeString()}`;
+      // refresh the plan and counts so they match the folder again (quick: files already looked at are remembered)
+      if (n) await scan();
     };
     tick(); watchTimer = setInterval(tick, 30000);
   };

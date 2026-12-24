@@ -16,12 +16,15 @@ Tags are explained in [the root README](../README.md#status-tags).
 | `_review/Blurry`, `_review/Blank`, `_review/Dark` option; rename to `2024-05-12 1830 beach sunset.jpg` option | BUILT+TESTED (walkthrough) |
 | Search by what is in the photo (beach, dog, receipt), file name or folder | BUILT+TESTED (walkthrough) |
 | Sorted copy as a zip (any browser, and inside Claude), plan as CSV | BUILT+TESTED (zip extracted and checked) |
-| JPEG EXIF date, EXIF inside HEIC / PNG / WebP, MP4/MOV creation time; dates before 1995 or in the future ignored | BUILT (EXIF not covered by a test yet; try a real camera folder) |
+| JPEG EXIF date and camera, EXIF inside HEIC / PNG / WebP, MP4/MOV creation time; dates before 1995 or in the future ignored | BUILT+TESTED (unit: hand-built JPEG, HEIC-style and MP4 files; a real camera folder not checked yet) |
+| Dates in file names: phone, Pixel (with milliseconds), WhatsApp, screenshots, times without seconds; impossible dates such as 31 February are rejected instead of rolling into March | BUILT+TESTED (unit) |
 | Near-duplicates by perceptual hash (dHash, noise-steady), only between pictures of the same shape | BUILT+TESTED (demo bursts) |
+| Duplicates tab: "Not duplicates: keep all" per group (remembered across re-scans), space each group frees, which folder each copy is in; the keep choice is a real button, so it works from the keyboard | BUILT+TESTED (smoke: sorterdups) |
+| Re-scans after "Sort now", undo, an option change or watch mode reuse what was already read from each file (same name, size and date), so they do not hash every photo again; long scans show the time left | BUILT+TESTED (smoke: sort + re-scan of the demo in under a second) |
 | Every folder inside the chosen one, at every level. Only its own `_duplicates` / `_review`, hidden (`.name`) and system folders are skipped; folders that cannot be opened are named, not fatal | BUILT+TESTED (4 levels deep, in both move and zip-copy mode) |
 | "Found in" tab: each folder with its photos, videos, size and main contents; click one to see its files. "Folders looked in" count | BUILT+TESTED (walkthrough) |
 | Remove folders left empty after sorting (on by default; undo brings them back; a folder with other files in it stays) | BUILT+TESTED (walkthrough + smoke) |
-| Watch mode (top folder, every 30 s) | BUILT |
+| Watch mode (top folder, every 30 s); the plan and counts refresh after it sorts something | BUILT |
 | Demo folder: 22 drawn files (copies, bursts, people, documents, a meme, night, blank and blurry shots, a day out) | BUILT+TESTED (smoke + walkthrough) |
 | Drag and drop a folder or photos | BUILT (needs a real drag; headless tests cannot drag from the desktop) |
 | Faces | Uses the browser's FaceDetector where it exists (Chrome on Mac and Android); elsewhere skin tones in the middle of the picture |

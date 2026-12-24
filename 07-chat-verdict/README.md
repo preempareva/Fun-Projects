@@ -15,6 +15,11 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Reply-time spread (under 1 min to 6 h+) for each side | BUILT+TESTED (unit and smoke) |
 | Day-of-week by hour heatmap | BUILT+TESTED (unit and smoke) |
 | Top emoji and top words per side (common words filtered, English and some Hinglish) | BUILT+TESTED (unit and smoke) |
+| Cleaner parsing: `<This message was edited>` marks removed, voice and video call lines counted as calls (not words), media placeholders in French, German, Spanish, Dutch, Portuguese and Italian exports, view-once "null" lines, quoted group-subject changes skipped | BUILT+TESTED (unit) |
+| "Look at" range: the whole chat or its last 12 / 6 / 3 months or 30 days; every score and chart follows | BUILT+TESTED (unit: lastDays; smoke: chat-more) |
+| Group chats: a table with each person's messages, share, words per message, conversations started and median reply | BUILT+TESTED (unit: perPerson; smoke: chat-more with a 3-person file) |
+| Count a word or phrase: you vs them (and each person in a group), first and last time, busiest month; whole words only | BUILT+TESTED (unit: countPhrase; smoke: chat-more) |
+| Clear message on the page when a file is not a chat, has too few messages or only one person; drop zone works from the keyboard; phone layout tightened | BUILT+TESTED (smoke: chat-more, a non-chat file) |
 | `?demo=1` opens straight to the sample chat's results | BUILT |
 | A real export from your phone | Not checked yet (see TESTING.md) |
 | AI read on a name-scrubbed sample | BUILT (needs Ollama or Claude) |

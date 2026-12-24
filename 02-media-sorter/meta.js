@@ -77,8 +77,14 @@
   }
 
   function nameDate(name) {
-    let m = /(?:^|[^\d])(20\d{2}|19\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[-_. ]?([01]\d|2[0-3])[-_.:]?([0-5]\d)[-_.:]?([0-5]\d))?/.exec(name);
-    if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0), +(m[6] || 0));
+    // date, then an optional time with or without seconds (IMG_20240512_093015, photo_2024-05-12_09-30, 20240512_0930)
+    let m = /(?:^|[^\d])(20\d{2}|19\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[-_. T]?([01]\d|2[0-3])[-_.:h]?([0-5]\d)(?:[-_.:m]?([0-5]\d))?)?/.exec(name);
+    if (m) {
+      const d = new Date(+m[1], +m[2] - 1, +m[3], m[4] != null ? +m[4] : 12, +(m[5] || 0), +(m[6] || 0));
+      // 20230231 is not a date: JavaScript would roll it into March, so reject it instead
+      if (d.getMonth() === +m[2] - 1 && d.getDate() === +m[3]) return d;
+      return null;
+    }
     m = /(?:^|[^\d])(1[3-9]\d{8}|1[3-9]\d{11})(?:[^\d]|$)/.exec(name); // unix seconds or millis in the name
     if (m) { const n = +m[1]; const d = new Date(m[1].length === 13 ? n : n * 1000); if (d.getFullYear() > 2005) return d; }
     return null;
@@ -161,5 +167,7 @@
     return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('');
   }
 
-  root.MediaMeta = { jpegExif, anyExif, aiImage, mp4Date, nameDate, visual, hamming, fingerprint, parseExifDate };
-})(window);
+  const api = { jpegExif, anyExif, aiImage, mp4Date, nameDate, visual, hamming, fingerprint, parseExifDate };
+  // browser: window.MediaMeta; Node (unit tests for the EXIF, video and file-name readers): module.exports
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MediaMeta = api;
+})(typeof window !== 'undefined' ? window : globalThis);

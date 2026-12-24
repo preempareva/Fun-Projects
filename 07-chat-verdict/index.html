@@ -23,10 +23,11 @@
       The chat also contains the other person's messages, so treat it with care.
     </div>
     <label class="drop" id="drop">
-      <input type="file" id="file" accept=".txt,.zip,text/plain,application/zip" class="hidden">
+      <input type="file" id="file" accept=".txt,.zip,text/plain,application/zip" class="vh" aria-label="Choose an exported chat file">
       <div class="big">Drop your exported chat here</div>
       <div class="muted">WhatsApp <span class="kbd">.txt</span> or <span class="kbd">.zip</span> (Chat &rarr; More &rarr; Export chat &rarr; Without media), or an iMessage export from imessage-exporter.</div>
     </label>
+    <p id="load-error" class="load-error hidden" role="alert"></p>
     <div class="row" style="justify-content:center"><button id="btn-sample">Try a made-up sample chat</button></div>
   </section>
 
@@ -38,6 +39,14 @@
   </section>
 
   <section id="step-result" class="hidden stack">
+    <div class="row range no-print">
+      <label for="range" style="margin:0">Look at</label>
+      <select id="range" style="width:auto">
+        <option value="0">The whole chat</option><option value="365">The last 12 months</option><option value="180">The last 6 months</option>
+        <option value="90">The last 3 months</option><option value="30">The last 30 days</option>
+      </select>
+      <small class="muted" id="range-note"></small>
+    </div>
     <div class="card hero">
       <div class="overall"><div class="num" id="overall">0</div><div class="lbl" id="overall-label"></div><div class="muted" id="overall-meta"></div></div>
       <div class="scores" id="scores"></div>
@@ -75,7 +84,18 @@
       <div class="card"><h2>Your words and emoji</h2><div id="top-me" class="top"></div></div>
       <div class="card"><h2>Their words and emoji</h2><div id="top-them" class="top"></div></div>
     </div>
-    <div class="card"><h2>Side by side</h2><table class="cmp" id="cmp"></table></div>
+    <div class="card"><h2>Side by side</h2><div class="table-scroll"><table class="cmp" id="cmp"></table></div></div>
+    <div class="card hidden" id="group-card"><h2>Everyone in the group</h2><p class="muted small">Above, everyone except you counts as "them". Here is each person on their own.</p><div class="table-scroll"><table class="cmp" id="group"></table></div></div>
+
+    <div class="card">
+      <h2>Count a word or phrase</h2><p class="muted small" style="margin-top:0">Matches whole words in any case, so "haha" does not count "hahaha".</p>
+      <form class="row" id="phrase-form" autocomplete="off">
+        <input id="phrase" type="search" placeholder="love you, sorry, good morning, haha..." aria-label="Word or phrase to count" style="flex:1;min-width:12rem">
+        <button class="primary">Count</button>
+      </form>
+      <div class="chips" id="phrase-ideas"></div>
+      <div id="phrase-out" class="muted small" aria-live="polite"></div>
+    </div>
 
     <div class="card">
       <div class="row"><h2>AI read</h2><span class="spacer"></span><small class="muted" id="ai-who"></small><button id="btn-ai" class="primary">Get an AI read</button></div>

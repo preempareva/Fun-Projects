@@ -20,7 +20,7 @@
 
   function compute(msgs, me) {
     const side = m => (m.who === me ? 'me' : 'them');
-    const S = () => ({ msgs: 0, words: 0, media: 0, questions: 0, warm: 0, sorry: 0, emoji: 0, late: 0, starts: 0, ends: 0, doubles: 0, replies: [] });
+    const S = () => ({ msgs: 0, words: 0, media: 0, calls: 0, questions: 0, warm: 0, sorry: 0, emoji: 0, late: 0, starts: 0, ends: 0, doubles: 0, replies: [] });
     const r = { me: S(), them: S() };
     const hours = { me: new Array(24).fill(0), them: new Array(24).fill(0) };
     const months = {};
@@ -30,8 +30,8 @@
     msgs.forEach((m, i) => {
       const s = side(m), x = r[s];
       const d = new Date(m.t);
-      x.msgs++; x.words += m.text.split(/\s+/).filter(Boolean).length;
-      if (m.media) x.media++;
+      x.msgs++;
+      if (m.media) x.media++; else if (m.call) x.calls++; else x.words += m.text.split(/\s+/).filter(Boolean).length;
       if (m.text.includes('?')) x.questions++;
       if (WARM.test(m.text)) x.warm++;
       if (SORRY.test(m.text)) x.sorry++;
@@ -169,7 +169,7 @@
       week[(d.getDay() + 6) % 7][d.getHours()]++;
       if (!prev || m.t - prev.t >= SESSION_GAP) { starts[mk] = starts[mk] || { me: 0, them: 0 }; starts[mk][s]++; }
       prev = m;
-      if (m.media) continue;
+      if (m.media || m.call) continue;
       for (const e of m.text.match(EMOJI) || []) emoji[s][e] = (emoji[s][e] || 0) + 1;
       for (const w of m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}'][\p{L}\p{N}']+/gu) || []) {
         if (w.length < 3 || STOP.has(w)) continue;
@@ -191,6 +191,49 @@
       replySpread: { me: spread('me'), them: spread('them') }, bestRun, busiest: busiest && { day: busiest, n: daily[busiest] } };
   }
 
-  const api = { people, compute, findings, fmtDur, verdictLabel, extras, dayKey };
+  /** Messages from the last `days` days of the chat (counted back from its last message). 0 or less = all. */
+  function lastDays(msgs, days) {
+    if (!days || days <= 0 || !msgs.length) return msgs;
+    const from = msgs[msgs.length - 1].t - days * 864e5;
+    return msgs.filter(m => m.t >= from);
+  }
+
+  /** One row per person, for group chats: messages, share, words per message, conversations started, median reply. */
+  function perPerson(msgs) {
+    const rows = {}, row = who => rows[who] || (rows[who] = { name: who, msgs: 0, words: 0, media: 0, starts: 0, replies: [] });
+    let prev = null;
+    for (const m of msgs) {
+      const r = row(m.who); r.msgs++;
+      if (m.media) r.media++; else if (!m.call) r.words += m.text.split(/\s+/).filter(Boolean).length;
+      const gap = prev ? m.t - prev.t : Infinity;
+      if (gap >= SESSION_GAP) r.starts++;
+      else if (prev.who !== m.who) r.replies.push(gap);
+      prev = m;
+    }
+    const total = Math.max(1, msgs.length);
+    return Object.values(rows).map(r => ({ name: r.name, msgs: r.msgs, share: r.msgs / total, wordsPerMsg: r.msgs - r.media ? r.words / (r.msgs - r.media) : 0,
+      media: r.media, starts: r.starts, medianReply: median(r.replies) })).sort((a, b) => b.msgs - a.msgs || (a.name < b.name ? -1 : 1));
+  }
+
+  /** How often a word or phrase was said, per side and per person, with the first and last time. Case-insensitive;
+   *  a single word only matches whole words ("love" does not count "glove"). */
+  function countPhrase(msgs, me, q) {
+    const needle = String(q || '').trim().toLowerCase();
+    const out = { q: needle, me: 0, them: 0, people: {}, first: null, last: null, months: {} };
+    if (!needle) return out;
+    const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = /^[\p{L}\p{N}' ]+$/u.test(needle) ? new RegExp('(?<![\\p{L}\\p{N}])' + esc + '(?![\\p{L}\\p{N}])', 'giu') : new RegExp(esc, 'gi');
+    for (const m of msgs) {
+      if (m.media || m.call) continue;
+      const n = (m.text.match(re) || []).length; if (!n) continue;
+      out[m.who === me ? 'me' : 'them'] += n;
+      out.people[m.who] = (out.people[m.who] || 0) + n;
+      const mk = dayKey(m.t).slice(0, 7); out.months[mk] = (out.months[mk] || 0) + n;
+      if (out.first == null) out.first = m.t; out.last = m.t;
+    }
+    return out;
+  }
+
+  const api = { people, compute, findings, fmtDur, verdictLabel, extras, dayKey, lastDays, perPerson, countPhrase };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.ChatMetrics = api;
 })();

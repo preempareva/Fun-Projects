@@ -10,8 +10,11 @@
  */
 (function () {
   const WA = /^[‎‏﻿]?\[?(\d{1,4})[\/.\-](\d{1,2})[\/.\-](\d{1,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([aApP]\.?\s?[mM]\.?)?\]?\s*(?:[-–]\s*)?(.*)$/;
-  const MEDIA = /(<media omitted>|<attached:|image omitted|video omitted|audio omitted|sticker omitted|gif omitted|document omitted|contact card omitted|‎image omitted|\.(jpg|jpeg|png|webp|opus|mp4) \(file attached\))/i;
+  // media placeholders, including the common non-English exports and "null" (a view-once photo)
+  const MEDIA = /(<media omitted>|<attached:|image omitted|video omitted|audio omitted|sticker omitted|gif omitted|document omitted|contact card omitted|‎image omitted|<médias omis>|<medien ausgeschlossen>|<multimedia omitido>|<media weggelaten>|<mídia oculta>|<media omessi>|^null$|\.(jpg|jpeg|png|webp|opus|mp4) \(file attached\))/i;
   const DELETED = /(this message was deleted|you deleted this message|message deleted)/i;
+  const EDITED = /\s*<this message was edited>\s*$/i;
+  const CALL = /^(missed (voice|video|group voice|group video) call|(voice|video) call)(\s*[,.].*)?$/i;
   const IM_DATE = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\s+(\d{1,2}):(\d{2}):(\d{2}) ([AP]M)/;
   const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 
@@ -26,7 +29,8 @@
       if (m) {
         const rest = m[8];
         const colon = rest.indexOf(': ');
-        if (colon > 0 && colon < 60) raw.push({ d: [+m[1], +m[2], +m[3]], h: +m[4], mi: +m[5], s: +(m[6] || 0), ap: m[7], who: rest.slice(0, colon).trim(), text: rest.slice(colon + 2) });
+        // a quote mark before the colon is a system line such as: X changed the subject to "plans: Goa"
+        if (colon > 0 && colon < 60 && !/["“”]/.test(rest.slice(0, colon))) raw.push({ d: [+m[1], +m[2], +m[3]], h: +m[4], mi: +m[5], s: +(m[6] || 0), ap: m[7], who: rest.slice(0, colon).trim(), text: rest.slice(colon + 2) });
         else raw.push(null); // system line ("Messages are end-to-end encrypted", "X added Y")
       } else if (raw.length && raw[raw.length - 1]) {
         raw[raw.length - 1].text += '\n' + line;
@@ -46,8 +50,10 @@
       let h = r.h;
       if (r.ap) { const pm = /p/i.test(r.ap); if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0; }
       const t = new Date(y, mo - 1, da, h, r.mi, r.s).getTime();
-      const text = r.text.trim();
-      return { t, who: r.who, text, media: MEDIA.test(text), deleted: DELETED.test(text) };
+      let text = r.text.trim();
+      const edited = EDITED.test(text); if (edited) text = text.replace(EDITED, '');
+      const call = CALL.test(text);
+      return { t, who: r.who, text, media: MEDIA.test(text), deleted: DELETED.test(text), edited, call };
     }).filter(m => !isNaN(m.t));
   }
 

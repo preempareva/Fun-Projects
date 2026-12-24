@@ -42,5 +42,22 @@ svg text { fill: var(--muted); font-size: 11px; }
 .top .words { display: flex; flex-wrap: wrap; gap: .35rem; }
 .top .words span { padding: .2em .6em; border-radius: 99px; background: var(--panel-2); font-size: .85rem; }
 .top .words span small { color: var(--muted); margin-left: .3em; }
+/* visually hidden but still focusable, so the drop zone works from the keyboard */
+.vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.drop { position: relative; }
+.drop:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+.load-error { margin: 0; padding: .7rem .9rem; border: 1px solid var(--bad); border-radius: var(--radius-sm); color: var(--text); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.range { gap: .6rem; align-items: center; }
+.table-scroll { overflow-x: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0; }
+.chips button { border-radius: 99px; padding: .25em .8em; font-size: .82rem; }
+#phrase-out b { color: var(--text); }
+@media (max-width: 520px) {
+  .score-row { grid-template-columns: 100px 1fr 32px; gap: .5rem; }
+  .overall .num { font-size: 3.6rem; }
+  .spread-row, .spread-head { grid-template-columns: 5.2rem 1fr 1fr; }
+  .week-heat { grid-template-columns: 1.9rem repeat(24, 1fr); gap: 2px; font-size: .6rem; }
+  .cmp th, .cmp td { padding: .35rem .3rem; font-size: .85rem; }
+}
 #ai-out { white-space: pre-wrap; margin-top: .6rem; }
 #ai-out.done { color: var(--text); }

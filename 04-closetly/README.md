@@ -19,6 +19,13 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Laundry: worn tops and dresses go to a laundry basket and drop out of daily picks until marked clean | BUILT+TESTED (smoke) |
 | Wear calendar, last 5 weeks | BUILT+TESTED (smoke) |
 | Delete with undo; the offline cache now updates straight away (network first) | BUILT |
+| "Wore it today" and "I wore this" can be undone from the message (wear log and laundry go back as they were) | BUILT+TESTED (smoke: closetmore) |
+| Wear dates use your own calendar day (a wear logged after midnight no longer lands on yesterday's UTC date) | BUILT+TESTED (unit) |
+| Closet search (name, brand, colour, category, season, occasion) with a "Show everything" button when nothing matches | BUILT+TESTED (smoke: closetmore) |
+| Item details: number of wears, when last worn, cost per wear and the pieces it is most often worn with | BUILT+TESTED (unit: itemStats; smoke: closetmore) |
+| Keyboard: closet tiles, outfit-builder pieces, laundry and saved outfits open with Enter or Space; tabs scroll sideways on phones | BUILT+TESTED (smoke: Enter on a tile) |
+| Import checks every item (needs an id and a photo, fixes unknown categories, bad prices and dates), reports what it skipped, and adds saved outfits instead of replacing yours | BUILT+TESTED (unit: normalizeImport) |
+| Shopping check: shows progress while it cuts out the photo, re-scores when you change the category or price, says when your closet has nothing to pair it with; photos the browser cannot open give a clear message | BUILT |
 
 ## Background removal
 - **Smart** (default): the [`@imgly/background-removal`](https://github.com/imgly/background-removal-js) IS-Net model.
