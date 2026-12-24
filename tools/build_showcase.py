@@ -5,6 +5,7 @@ Sources (siblings of this repo):  ../Repos/Analyst, ../Repos/Cloud-Based-Bus-Pas
 ../Work/BI projects/Call center.  The output is committed, so Vercel needs no build step.
 The web copies get fixes after copying (missing images, styles and dead links: see WEB_FILES and WEB_EDITS).
 To re-apply only those fixes to the committed web/ without the sibling repos:  python tools/build_showcase.py --patch-only
+Both modes rewrite sitemap.xml. Pillow also makes the small WebP screenshots the BI pages show (full PNGs stay as links).
 """
 import html
 import re
@@ -15,6 +16,7 @@ import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SITE = "https://preem-projects.vercel.app/"  # used for canonical links, share cards and the sitemap
 PROJECTS = ROOT.parent
 ANALYST = PROJECTS / "Repos" / "Analyst"
 BUSPASS = PROJECTS / "Repos" / "Cloud-Based-Bus-Pass-System"
@@ -143,8 +145,8 @@ BI = [
 
 PAGE_CSS = """
   body { background: radial-gradient(1000px 500px at 0% -10%, color-mix(in srgb, var(--c) 18%, transparent) 0%, transparent 60%), var(--bg); }
-  main { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
-  .back { display: inline-block; margin-bottom: 1.2rem; color: var(--muted); text-decoration: none; }
+  .page { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
+  .back { display: inline-flex; align-items: center; min-height: 40px; margin-bottom: .6rem; color: var(--muted); text-decoration: none; }
   .back:hover { color: var(--text); }
   .head { display: flex; gap: 1rem; align-items: center; margin-bottom: .6rem; }
   .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.9rem;
@@ -160,12 +162,14 @@ PAGE_CSS = """
   .pg { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   .pg b { display: block; margin-bottom: .15rem; }
   .pg span { color: var(--muted); font-size: .92rem; }
+  .pg > a { display: block; margin: -.8rem -1rem; padding: .8rem 1rem; border-radius: 12px; text-decoration: none; }
+  .pg > a b { margin: 0; } .pg > a:hover b { text-decoration: underline; }
   .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
   .shots a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
   .shots img { display: block; width: 100%; height: auto; }
   .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
   .files { display: flex; gap: .6rem; flex-wrap: wrap; }
-  .files a { padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
+  .files a { display: inline-flex; align-items: center; min-height: 40px; padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
   .files a:hover { border-color: var(--c); }
   .files a.primary { background: var(--c); color: #0b0d12; border-color: transparent; font-weight: 600; }
   iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
@@ -173,25 +177,60 @@ PAGE_CSS = """
 """
 
 
-def page(title: str, color: str, body: str, up: str = "../../") -> str:
+def page(title: str, color: str, body: str, up: str = "../../", desc: str = "", path: str = "", back: str = "#data",
+         image: str = "") -> str:
+    e = html.escape
+    url = SITE + path
+    img = SITE + (image or "og.png")
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} · Preem's Projects</title>
+<title>{e(title)} · Preem's Projects</title>
+<meta name="description" content="{e(desc)}">
+<link rel="canonical" href="{url}">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="{up}favicon.ico" sizes="48x48">
+<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Preem's Projects">
+<meta property="og:url" content="{url}">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:image" content="{img}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="{up}shared/base.css">
 <style>:root {{ --c: {color}; }}{PAGE_CSS}</style>
 </head>
 <body>
+<div class="page">
+<nav aria-label="Breadcrumb"><a class="back" href="{up}{back}">← All projects</a></nav>
 <main>
-<a class="back" href="{up}#data">← All projects</a>
 {body}
-<footer>Part of <a href="{up}">Preem's Projects</a>.</footer>
 </main>
+<footer>Part of <a href="{up}">Preem's Projects</a>.</footer>
+</div>
 </body>
 </html>
 """
+
+
+def web_thumb(src: Path, dest: Path, width: int = 800) -> tuple[int, int] | None:
+    """Writes a small WebP for the screenshot grid (the full PNG stays as the link). Returns its size, or None
+    without Pillow, in which case the page shows the PNG itself."""
+    try:
+        from PIL import Image
+    except ImportError:
+        print("Pillow not installed: screenshots shown at full size", file=sys.stderr)
+        return None
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        if im.width > width:
+            im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+        im.save(dest, "WEBP", quality=82, method=6)
+        return im.size
 
 
 def build_bi() -> None:
@@ -227,12 +266,15 @@ def build_bi() -> None:
         for i, s in enumerate(p["shots"], 1):
             name = f"shot-{i}{s.suffix.lower()}"
             shutil.copy2(s, d / name)
-            shots.append(f'<a href="{name}" target="_blank" rel="noopener"><img src="{name}" alt="{e(p["title"])}, page {i}" loading="lazy"></a>')
+            size = web_thumb(d / name, d / f"shot-{i}.webp")
+            img = (f'<img src="shot-{i}.webp" width="{size[0]}" height="{size[1]}"' if size else f'<img src="{name}"')
+            shots.append(f'<a href="{name}" target="_blank" rel="noopener">{img} alt="{e(p["title"])} report, page {i} (opens full size)"'
+                         ' loading="lazy" decoding="async"></a>')
         shots_html = (f'<div class="shots">{"".join(shots)}</div>' if shots else
                       '<p class="noshot">No screenshots yet. Open the .pbix in Power BI Desktop (free) to explore the live report.</p>')
-        pdf_html = ('<section><h2>Parameter scoping</h2><iframe class="pdf" src="parameter-scoping.pdf" title="Parameter scoping PDF"></iframe></section>'
+        pdf_html = ('<section><h2>Parameter scoping</h2><iframe class="pdf" src="parameter-scoping.pdf" title="Parameter scoping PDF" loading="lazy"></iframe></section>'
                     if p.get("pdf") else "")
-        body = f"""<div class="head"><div class="ico">{p["ico"]}</div><h1>{e(p["title"])}</h1></div>
+        body = f"""<div class="head"><div class="ico" aria-hidden="true">{p["ico"]}</div><h1>{e(p["title"])}</h1></div>
 <p class="lead">{e(p["one"])}</p>
 <div class="tags">{"".join(f"<span>{e(t)}</span>" for t in p["tools"])}</div>
 <div class="files">{"".join(files)}</div>
@@ -241,7 +283,8 @@ def build_bi() -> None:
 <section><h2>Screens</h2>{shots_html}</section>
 {pdf_html}
 <section><h2>Data</h2><p>{e(p["data"])}</p></section>"""
-        (d / "index.html").write_text(page(p["title"], p["c"], body), encoding="utf-8")
+        (d / "index.html").write_text(page(p["title"], p["c"], body, desc=p["one"], path=f'bi/{p["slug"]}/',
+                                           image=f'bi/{p["slug"]}/shot-1.png' if shots else ""), encoding="utf-8")
         print("bi:", p["slug"], f"({len(shots)} screenshots)")
 
 
@@ -259,6 +302,14 @@ WEB = [  # (slug, source folder, entry file)
     # Experiments/portfolio is left out: its index.html, styles.css and script.js are empty files.
 ]
 FCC = EXPERIMENTS / "Front end freeCodeCampwebDesign"
+FCC_NAMES = {  # folder slug -> name shown on the index (the folder names have typos; the URLs keep them)
+    "acess-with-quiz": "Accessibility quiz", "balance-sheet": "Balance sheet", "cat": "Cat photo app",
+    "cert-survey-form": "Survey form (certificate project)", "coffe-menu": "Cafe menu", "color": "Colored markers",
+    "ferris-wheel-anima": "Ferris wheel animation", "form": "Registration form",
+    "porduct-landing-page-freecodecamp": "Product landing page (certificate project)",
+    "portfolio": "Personal portfolio (certificate project)", "technical-doc-page": "Technical documentation page (certificate project)",
+    "topography-with-nutrition-label": "Nutrition label (typography)", "tribute-page": "Tribute page (certificate project)",
+}
 SKIP = shutil.ignore_patterns(".git", "*.scss", "scss", "*.php", "*.sql", "Dockerfile", "docker-compose*", "*.md", "*.txt", "demo-files", "demo.html",
                               "selection.json")
 
@@ -376,11 +427,12 @@ def build_web() -> None:
     for d in sorted(p for p in fcc.iterdir() if p.is_dir()):
         slug = re.sub(r"[^a-z0-9]+", "-", d.name.lower()).strip("-")
         d.rename(fcc / slug)
-        items.append(f'<div class="pg"><a href="{slug}/"><b>{html.escape(d.name.title())}</b></a></div>')
-    body = ('<div class="head"><div class="ico">🎓</div><h1>freeCodeCamp Responsive Web Design</h1></div>'
-            f'<p class="lead">The {len(items)} pages built for the freeCodeCamp Responsive Web Design certificate.</p>'
+        items.append(f'<div class="pg"><a href="{slug}/"><b>{html.escape(FCC_NAMES.get(slug, d.name.title()))}</b></a></div>')
+    lead = f"The {len(items)} pages built for the freeCodeCamp Responsive Web Design certificate."
+    body = ('<div class="head"><div class="ico" aria-hidden="true">🎓</div><h1>freeCodeCamp Responsive Web Design</h1></div>'
+            f'<p class="lead">{lead}</p>'
             f'<section><div class="pages">{"".join(items)}</div></section>')
-    (fcc / "index.html").write_text(page("freeCodeCamp", "#0a7d3b", body).replace('href="../../#data"', 'href="../../#web"'), encoding="utf-8")
+    (fcc / "index.html").write_text(page("freeCodeCamp", "#0a7d3b", body, desc=lead, path="web/freecodecamp/", back="#web"), encoding="utf-8")
     print("web: freecodecamp", len(items), "pages")
     # Bus pass: static front end plus a note on every page
     bp = out / "bus-pass"
@@ -394,9 +446,23 @@ def build_web() -> None:
     shrink_photos(out)
 
 
+def write_sitemap() -> None:
+    """sitemap.xml for the hub, every app and every showcase page (robots.txt points at it)."""
+    paths = [""]
+    paths += sorted(f"{d.name}/" for d in ROOT.iterdir() if re.match(r"\d\d-", d.name) and (d / "index.html").exists())
+    for group in ("bi", "web"):
+        paths += sorted(f"{group}/{d.name}/" for d in (ROOT / group).iterdir() if (d / "index.html").exists())
+    urls = "".join(f"  <url><loc>{SITE}{urllib.parse.quote(p)}</loc></url>\n" for p in paths)
+    (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+                                      f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n',
+                                      encoding="utf-8", newline="\n")
+    print("sitemap:", len(paths), "pages")
+
+
 if __name__ == "__main__":
     if "--patch-only" in sys.argv:  # re-apply the web fixes to the committed copies, no sibling repos needed
         patch_web(ROOT / "web")
     else:
         build_bi()
         build_web()
+    write_sitemap()

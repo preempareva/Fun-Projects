@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://preem-projects.vercel.app/sitemap.xml

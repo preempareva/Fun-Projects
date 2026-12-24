@@ -4,11 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sales dashboard · Preem's Projects</title>
+<meta name="description" content="A year of electronics orders: total sales, the best months and cities, the best-selling products and the hours people buy.">
+<link rel="canonical" href="https://preem-projects.vercel.app/bi/sales/">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="../../favicon.ico" sizes="48x48">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Preem's Projects">
+<meta property="og:url" content="https://preem-projects.vercel.app/bi/sales/">
+<meta property="og:title" content="Sales dashboard">
+<meta property="og:description" content="A year of electronics orders: total sales, the best months and cities, the best-selling products and the hours people buy.">
+<meta property="og:image" content="https://preem-projects.vercel.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../../shared/base.css">
 <style>:root { --c: #eab308; }
   body { background: radial-gradient(1000px 500px at 0% -10%, color-mix(in srgb, var(--c) 18%, transparent) 0%, transparent 60%), var(--bg); }
-  main { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
-  .back { display: inline-block; margin-bottom: 1.2rem; color: var(--muted); text-decoration: none; }
+  .page { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
+  .back { display: inline-flex; align-items: center; min-height: 40px; margin-bottom: .6rem; color: var(--muted); text-decoration: none; }
   .back:hover { color: var(--text); }
   .head { display: flex; gap: 1rem; align-items: center; margin-bottom: .6rem; }
   .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.9rem;
@@ -24,12 +37,14 @@
   .pg { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   .pg b { display: block; margin-bottom: .15rem; }
   .pg span { color: var(--muted); font-size: .92rem; }
+  .pg > a { display: block; margin: -.8rem -1rem; padding: .8rem 1rem; border-radius: 12px; text-decoration: none; }
+  .pg > a b { margin: 0; } .pg > a:hover b { text-decoration: underline; }
   .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
   .shots a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
   .shots img { display: block; width: 100%; height: auto; }
   .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
   .files { display: flex; gap: .6rem; flex-wrap: wrap; }
-  .files a { padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
+  .files a { display: inline-flex; align-items: center; min-height: 40px; padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
   .files a:hover { border-color: var(--c); }
   .files a.primary { background: var(--c); color: #0b0d12; border-color: transparent; font-weight: 600; }
   iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
@@ -37,9 +52,10 @@
 </style>
 </head>
 <body>
+<div class="page">
+<nav aria-label="Breadcrumb"><a class="back" href="../../#data">← All projects</a></nav>
 <main>
-<a class="back" href="../../#data">← All projects</a>
-<div class="head"><div class="ico">🛒</div><h1>Sales dashboard</h1></div>
+<div class="head"><div class="ico" aria-hidden="true">🛒</div><h1>Sales dashboard</h1></div>
 <p class="lead">A year of electronics orders: total sales, the best months and cities, the best-selling products and the hours people buy.</p>
 <div class="tags"><span>Power BI</span><span>DAX</span></div>
 <div class="files"><a class="primary" href="https://github.com/preempareva/Analyst/raw/main/Sales/sales%20dashboard.pbix">Download the Power BI file (.pbix)</a><a href="https://github.com/preempareva/Analyst/tree/main/Sales">Data and files on GitHub</a></div>
@@ -48,7 +64,8 @@
 <section><h2>Screens</h2><p class="noshot">No screenshots yet. Open the .pbix in Power BI Desktop (free) to explore the live report.</p></section>
 
 <section><h2>Data</h2><p>Twelve monthly order files combined into one sales table.</p></section>
-<footer>Part of <a href="../../">Preem's Projects</a>.</footer>
 </main>
+<footer>Part of <a href="../../">Preem's Projects</a>.</footer>
+</div>
 </body>
 </html>

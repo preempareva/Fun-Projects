@@ -4,11 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>T20 Cricket: picking the best 11 · Preem's Projects</title>
+<meta name="description" content="Scouting a T20 World Cup side from ball-by-ball data: every player scored for the role they would play, then a final 11.">
+<link rel="canonical" href="https://preem-projects.vercel.app/bi/cricket-best-11/">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="../../favicon.ico" sizes="48x48">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Preem's Projects">
+<meta property="og:url" content="https://preem-projects.vercel.app/bi/cricket-best-11/">
+<meta property="og:title" content="T20 Cricket: picking the best 11">
+<meta property="og:description" content="Scouting a T20 World Cup side from ball-by-ball data: every player scored for the role they would play, then a final 11.">
+<meta property="og:image" content="https://preem-projects.vercel.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../../shared/base.css">
 <style>:root { --c: #22c55e; }
   body { background: radial-gradient(1000px 500px at 0% -10%, color-mix(in srgb, var(--c) 18%, transparent) 0%, transparent 60%), var(--bg); }
-  main { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
-  .back { display: inline-block; margin-bottom: 1.2rem; color: var(--muted); text-decoration: none; }
+  .page { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
+  .back { display: inline-flex; align-items: center; min-height: 40px; margin-bottom: .6rem; color: var(--muted); text-decoration: none; }
   .back:hover { color: var(--text); }
   .head { display: flex; gap: 1rem; align-items: center; margin-bottom: .6rem; }
   .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.9rem;
@@ -24,12 +37,14 @@
   .pg { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   .pg b { display: block; margin-bottom: .15rem; }
   .pg span { color: var(--muted); font-size: .92rem; }
+  .pg > a { display: block; margin: -.8rem -1rem; padding: .8rem 1rem; border-radius: 12px; text-decoration: none; }
+  .pg > a b { margin: 0; } .pg > a:hover b { text-decoration: underline; }
   .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
   .shots a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
   .shots img { display: block; width: 100%; height: auto; }
   .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
   .files { display: flex; gap: .6rem; flex-wrap: wrap; }
-  .files a { padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
+  .files a { display: inline-flex; align-items: center; min-height: 40px; padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
   .files a:hover { border-color: var(--c); }
   .files a.primary { background: var(--c); color: #0b0d12; border-color: transparent; font-weight: 600; }
   iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
@@ -37,18 +52,20 @@
 </style>
 </head>
 <body>
+<div class="page">
+<nav aria-label="Breadcrumb"><a class="back" href="../../#data">← All projects</a></nav>
 <main>
-<a class="back" href="../../#data">← All projects</a>
-<div class="head"><div class="ico">🏏</div><h1>T20 Cricket: picking the best 11</h1></div>
+<div class="head"><div class="ico" aria-hidden="true">🏏</div><h1>T20 Cricket: picking the best 11</h1></div>
 <p class="lead">Scouting a T20 World Cup side from ball-by-ball data: every player scored for the role they would play, then a final 11.</p>
 <div class="tags"><span>Power BI</span><span>Python</span><span>pandas</span><span>DAX</span></div>
 <div class="files"><a class="primary" href="https://github.com/preempareva/Analyst/raw/main/Cricket%20top%2011/Data%20analysis%20project%20Cricket%20Best%2011.pbix">Download the Power BI file (.pbix)</a><a href="https://github.com/preempareva/Analyst/raw/main/Cricket%20top%2011/Stage-3.pbix">Stage 3 report (.pbix)</a><a href="parameter-scoping.pdf">Parameter scoping (PDF)</a><a href="preprocessing.html">Python preprocessing notebook</a><a href="https://github.com/preempareva/Analyst/tree/main/Cricket%20top%2011">Data and files on GitHub</a></div>
 <section><h2>Questions it answers</h2><ul class="q"><li>Who are the best power hitters to open?</li><li>Which anchors hold the middle order together?</li><li>Who finishes an innings, and which all-rounders add overs too?</li><li>Which fast bowlers take wickets and keep the economy down?</li></ul></section>
 <section><h2>Report pages</h2><div class="pages"><div class="pg"><b>Parameter scoping</b><span>Each role defined with its own measures and cut-offs (see the PDF)</span></div><div class="pg"><b>Power Hitters / Openers</b><span>Strike rate, batting average, boundary % and balls faced</span></div><div class="pg"><b>Anchors / Middle Order</b><span>Batting average and balls faced against strike rate</span></div><div class="pg"><b>Finisher / Lower Order Anchor</b><span>Strike rate at the death, innings batted and bowling style</span></div><div class="pg"><b>All Rounders / Lower Middle Order</b><span>Batting average and strike rate with economy and bowling strike rate</span></div><div class="pg"><b>Specialist Fast Bowlers</b><span>Wickets, bowling average, economy and dot-ball %</span></div><div class="pg"><b>Final 11</b><span>The chosen side, with per-match drill-downs for every player</span></div></div></section>
 <section><h2>Screens</h2><p class="noshot">No screenshots yet. Open the .pbix in Power BI Desktop (free) to explore the live report.</p></section>
-<section><h2>Parameter scoping</h2><iframe class="pdf" src="parameter-scoping.pdf" title="Parameter scoping PDF"></iframe></section>
+<section><h2>Parameter scoping</h2><iframe class="pdf" src="parameter-scoping.pdf" title="Parameter scoping PDF" loading="lazy"></iframe></section>
 <section><h2>Data</h2><p>T20 World Cup match JSON flattened to CSV in Python (notebook below), then modelled in Power BI in stages.</p></section>
-<footer>Part of <a href="../../">Preem's Projects</a>.</footer>
 </main>
+<footer>Part of <a href="../../">Preem's Projects</a>.</footer>
+</div>
 </body>
 </html>

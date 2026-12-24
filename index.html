@@ -3,20 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Preem Pareva's projects: browser apps, Power BI dashboards, work case studies and web builds.">
-<title>Preem's Projects</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%B0%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Preem Pareva's projects: 17 browser apps, 7 Power BI dashboards, work case studies and web builds. The apps run in your browser and keep your data on your device.">
+<title>Preem's Projects: apps, dashboards and case studies</title>
+<link rel="canonical" href="https://preem-projects.vercel.app/">
+<meta name="theme-color" content="#0f1115">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Preem's Projects">
+<meta property="og:url" content="https://preem-projects.vercel.app/">
+<meta property="og:title" content="Preem's Projects">
+<meta property="og:description" content="Browser apps, Power BI dashboards, work case studies and web builds, all in one place.">
+<meta property="og:image" content="https://preem-projects.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Preem's Projects: 17 apps, 7 dashboards, 6 case studies, 12 web builds">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Preem's Projects">
+<meta name="twitter:description" content="Browser apps, Power BI dashboards, work case studies and web builds, all in one place.">
+<meta name="twitter:image" content="https://preem-projects.vercel.app/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Preem's Projects","url":"https://preem-projects.vercel.app/","author":{"@type":"Person","name":"Preem Pareva","url":"https://preempareva.vercel.app","sameAs":["https://github.com/preempareva"]}}</script>
 <link rel="stylesheet" href="shared/base.css">
 <style>
   body { background: radial-gradient(1200px 600px at 10% -10%, #1b2340 0%, transparent 60%), radial-gradient(900px 500px at 110% 10%, #2a1630 0%, transparent 55%), var(--bg); }
-  main { max-width: 1080px; margin: 0 auto; padding: 3rem 1.2rem 4rem; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 3rem 1.2rem 2rem; }
+  .skip { position: absolute; left: 1rem; top: -3rem; z-index: 100; padding: .5em 1em; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+  .skip:focus { top: 1rem; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .hero h1 { font-size: clamp(2rem, 5vw, 3rem); margin-bottom: .3rem; letter-spacing: -.03em; }
   .hero p { max-width: 640px; font-size: 1.05rem; }
-  .bar { display: flex; gap: .75rem; align-items: center; margin: 1.6rem 0 1rem; flex-wrap: wrap; }
-  .bar input { max-width: 320px; }
+  .stats { display: flex; gap: .4rem 1.1rem; flex-wrap: wrap; margin: .2rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .92rem; }
+  .stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .links { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+  .links a { display: inline-flex; align-items: center; gap: .4em; min-height: 40px; padding: .45em 1em; border-radius: 99px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); text-decoration: none; font-size: .92rem; }
+  .links a:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+  .links a.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin: 1.4rem -1.2rem 0; padding: .7rem 1.2rem;
+    --bar-bg: color-mix(in srgb, var(--bg) 96%, transparent); transition: background .15s; }
+  /* once stuck to the top it gets a full-width band (the spread shadow) with a hairline under it */
+  .bar.stuck { background: var(--bar-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 0 0 100vmax var(--bar-bg), 0 1px 0 100vmax var(--line); clip-path: inset(0 -100vmax -1px); }
+  .bar input { max-width: 320px; flex: 1 1 220px; }
   .chips { display: flex; gap: .4rem; flex-wrap: wrap; }
-  .chips button { padding: .35em .8em; font-size: .85rem; border-radius: 99px; }
-  .chips button.on { background: var(--text); color: var(--bg); border-color: transparent; }
+  .chips button { padding: .35em .85em; min-height: 36px; font-size: .85rem; border-radius: 99px; }
+  .chips button[aria-pressed=true] { background: var(--text); color: var(--bg); border-color: transparent; }
+  .ext { font-size: .8rem; color: var(--muted); font-weight: 400; }
+  .empty button { margin-top: .6rem; }
   .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
   a.app { --c: var(--accent); position: relative; display: flex; gap: 1rem; padding: 1.1rem; color: inherit; text-decoration: none; background: color-mix(in srgb, var(--panel) 92%, transparent);
     border: 1px solid var(--line); border-radius: 16px; transition: transform .18s var(--ease), border-color .18s, box-shadow .18s; overflow: hidden; }
@@ -29,54 +63,67 @@
   .app p { margin: 0; color: var(--muted); font-size: .92rem; }
   .tags { display: flex; gap: .35rem; margin-top: .55rem; flex-wrap: wrap; }
   .tags span { font-size: .72rem; padding: .1em .55em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  .num { font: 600 .72rem var(--mono); color: color-mix(in srgb, var(--c) 80%, var(--text)); opacity: .8; }
-  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+  .num { font: 600 .72rem var(--mono); color: color-mix(in srgb, var(--c) 55%, var(--text)); }
+  footer { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; display: flex; gap: .6rem 1.2rem; flex-wrap: wrap; }
   .none { display: none !important; }
-  .jump { display: flex; gap: 1rem; margin-top: .4rem; }
-  .group { margin-top: 2.4rem; scroll-margin-top: 1rem; }
+  .group { margin-top: 2rem; scroll-margin-top: 4.5rem; }
+  @media (max-width: 600px) {
+    .page { padding-top: 2rem; }
+    .apps { grid-template-columns: 1fr; gap: .75rem; }
+    a.app { padding: .95rem; gap: .85rem; }
+    .ico { width: 44px; height: 44px; font-size: 1.35rem; border-radius: 12px; }
+    .bar { gap: .55rem; }
+    .bar input { max-width: none; flex-basis: 100%; }
+  }
+  @media (hover: none) { a.app:hover { transform: none; } }
   .group h2 { font-size: 1.35rem; display: flex; align-items: baseline; gap: .5rem; margin-bottom: .2rem; }
   .group .count { font: 600 .8rem var(--mono); color: var(--muted); }
   .group .sub { color: var(--muted); max-width: 720px; margin-bottom: 1rem; }
 </style>
 </head>
 <body>
-<main>
-  <section class="hero">
-    <h1>Preem's Projects</h1>
-    <p class="muted">Everything I have built in one place: browser apps, Power BI dashboards, work case studies and web builds. The apps run in your browser and keep your data on your device; each one shows a short "How it works" on your first visit.</p>
-    <nav class="jump"><a href="https://preempareva.vercel.app">Portfolio</a><a href="https://github.com/preempareva">GitHub</a></nav>
-  </section>
-  <div class="bar">
-    <input id="q" type="search" placeholder="Search everything  ( / )" aria-label="Search projects" autocomplete="off">
+<a class="skip" href="#projects">Skip to the projects</a>
+<div class="page">
+<header class="hero">
+  <h1>Preem's Projects</h1>
+  <p class="muted">Everything I have built in one place: browser apps, Power BI dashboards, work case studies and web builds. The apps run in your browser and keep your data on your device; each one shows a short "How it works" on your first visit.</p>
+  <ul class="stats" aria-label="What is here"><li><b>17</b> apps</li><li><b>7</b> dashboards</li><li><b>6</b> case studies</li><li><b>12</b> web builds</li></ul>
+  <nav class="links" aria-label="Elsewhere"><a class="primary" href="https://preempareva.vercel.app">Portfolio</a><a href="https://github.com/preempareva">GitHub</a><a href="https://github.com/preempareva/Fun-Projects">Source of this site</a></nav>
+</header>
+<main id="projects" tabindex="-1">
+  <div class="bar" role="search">
+    <label for="q" class="sr-only">Search projects</label>
+    <input id="q" type="search" placeholder="Search: try offline, 3D, Power BI or SQL" autocomplete="off" enterkeyhint="go" aria-describedby="status">
     <div class="chips" id="chips" role="group" aria-label="Show">
-      <button type="button" class="on" data-g="">All</button>
-      <button type="button" data-g="apps">Apps</button>
-      <button type="button" data-g="data">Data &amp; BI</button>
-      <button type="button" data-g="work">Work</button>
-      <button type="button" data-g="web">Web builds</button>
+      <button type="button" aria-pressed="true" data-g="">All</button>
+      <button type="button" aria-pressed="false" data-g="apps">Apps</button>
+      <button type="button" aria-pressed="false" data-g="data">Data &amp; BI</button>
+      <button type="button" aria-pressed="false" data-g="work">Work</button>
+      <button type="button" aria-pressed="false" data-g="web">Web builds</button>
     </div>
+    <p id="status" class="sr-only" role="status" aria-live="polite"></p>
   </div>
   <section class="group" id="fun" data-g="apps">
   <h2>Apps <span class="count"></span></h2>
   <p class="sub">Seventeen browser apps. Every app works without AI; turn it on for better writing and photo reading, inside Claude, with Ollama on your computer, or with your own Claude key.</p>
   <div class="apps">
-    <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth tools</span></div></div></a>
-    <a class="app" style="--c:#38bdf8" href="02-media-sorter/" data-t="tools offline"><div class="ico">🗂️</div><div><h3>Media Sorter <span class="num">02</span></h3><p>Sees what is in each photo, groups events, finds duplicates, and sorts the folder, with undo or a zip copy.</p><div class="tags"><span>files</span><span>vision</span><span>duplicates</span></div></div></a>
-    <a class="app" style="--c:#a3e635" href="03-notch-prompter/" data-t="tools offline"><div class="ico">🎙️</div><div><h3>NotchPrompter <span class="num">03</span></h3><p>Teleprompter next to your webcam that can follow your voice. The Windows version is hidden from screen shares.</p><div class="tags"><span>meetings</span><span>voice</span></div></div></a>
-    <a class="app" style="--c:#e07a4a" href="04-closetly/" data-t="tools offline"><div class="ico">👕</div><div><h3>Closetly <span class="num">04</span></h3><p>Wardrobe app: removes photo backgrounds, picks outfits for the weather, packs for trips, and checks new buys.</p><div class="tags"><span>ML cutout</span><span>PWA</span></div></div></a>
-    <a class="app" style="--c:#ff8fb8" href="05-bloom/" data-t="create offline"><div class="ico">🌸</div><div><h3>Bloom <span class="num">05</span></h3><p>A 3D flower grown from a name. Make a bouquet and send it as a link.</p><div class="tags"><span>3D</span><span>gift</span></div></div></a>
-    <a class="app" style="--c:#4fd1c5" href="06-puff-tracker/" data-t="tools offline"><div class="ico">💨</div><div><h3>Puff Tracker <span class="num">06</span></h3><p>Offline puff counter with a daily budget, taper mode, cravings log and charts.</p><div class="tags"><span>habits</span><span>PWA</span></div></div></a>
-    <a class="app" style="--c:#ffb347" href="07-chat-verdict/" data-t="play offline"><div class="ico">💬</div><div><h3>Chat Verdict <span class="num">07</span></h3><p>How balanced is your WhatsApp or iMessage chat? Scores are based on real counts.</p><div class="tags"><span>private</span><span>charts</span></div></div></a>
-    <a class="app" style="--c:#ffcc33" href="08-freebuy/" data-t="play offline"><div class="ico">🪙</div><div><h3>Freebuy <span class="num">08</span></h3><p>Pretend shop with prices that move with demand, a mini game, and a tamper-evident wallet.</p><div class="tags"><span>game</span><span>SHA-256</span></div></div></a>
-    <a class="app" style="--c:#f5a524" href="09-project-planner/" data-t="tools offline"><div class="ico">📐</div><div><h3>Project Planner <span class="num">09</span></h3><p>One line to a schedule: critical path, Gantt chart, team load and what-if slips.</p><div class="tags"><span>Gantt</span><span>export</span></div></div></a>
-    <a class="app" style="--c:#3ddc84" href="10-footed/" data-t="play"><div class="ico">🧾</div><div><h3>Footed <span class="num">10</span></h3><p>Joke app: swipe on people asking you to pay their bill, or pitch your own to the judges.</p><div class="tags"><span>satire</span><span>swipe</span></div></div></a>
-    <a class="app" style="--c:#ff6fae" href="11-lyric-lab/" data-t="create offline"><div class="ico">🎵</div><div><h3>Lyric Lab <span class="num">11</span></h3><p>Song lyrics in English, Hinglish or Hindi. Lock the lines you like and rewrite the rest.</p><div class="tags"><span>writing</span><span>chords</span></div></div></a>
-    <a class="app" style="--c:#ff7f50" href="12-reel-lab/" data-t="create offline"><div class="ico">🎬</div><div><h3>Reel Lab <span class="num">12</span></h3><p>Your content team: scripts, hooks, an editor that saves MP4s, trial-reel versions, carousels and a calendar.</p><div class="tags"><span>video</span><span>carousel</span></div></div></a>
-    <a class="app" style="--c:#7c7cf5" href="13-preem-os/" data-t="create offline"><div class="ico">🗓️</div><div><h3>Preem OS <span class="num">13</span></h3><p>Personal dashboard: calendar with office days and leave, gym and runs, CAT / CET / GMAT syllabus ticks, projects and a concert ticklist.</p><div class="tags"><span>dashboard</span><span>tracker</span></div></div></a>
-    <a class="app" style="--c:#e8002d" href="14-pit-wall/" data-t="play offline"><div class="ico">🏎️</div><div><h3>Ferrari Pit Wall <span class="num">14</span></h3><p>F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results.</p><div class="tags"><span>3D</span><span>F1</span></div></div></a>
-    <a class="app" style="--c:#4fb3a9" href="15-opspilot/" data-t="tools offline"><div class="ico">📦</div><div><h3>OpsPilot <span class="num">15</span></h3><p>Orders, stock and exceptions for a small manufacturer. Reads POs from PDFs, email and WhatsApp, and a person checks every field.</p><div class="tags"><span>operations</span><span>inventory</span></div></div></a>
-    <a class="app" style="--c:#338ced" href="16-marketlens/" data-t="tools offline"><div class="ico">📈</div><div><h3>MarketLens <span class="num">16</span></h3><p>Research Indian shares, track why you own them, backtest simple strategies and practise with paper trades. Sample data, never advice.</p><div class="tags"><span>investing</span><span>backtesting</span></div></div></a>
-    <a class="app" style="--c:#1f6f5c" href="17-tenderbridge/" data-t="tools offline"><div class="ico">📜</div><div><h3>TenderBridge <span class="num">17</span></h3><p>Tenders, bids and contracts for a small manufacturer. Reads each tender with page-cited clauses, checks eligibility against your documents, and tracks the bid, the contract and the payments.</p><div class="tags"><span>tenders</span><span>contracts</span></div></div></a>
+    <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico" aria-hidden="true">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth tools</span></div></div></a>
+    <a class="app" style="--c:#38bdf8" href="02-media-sorter/" data-t="tools offline"><div class="ico" aria-hidden="true">🗂️</div><div><h3>Media Sorter <span class="num">02</span></h3><p>Sees what is in each photo, groups events, finds duplicates, and sorts the folder, with undo or a zip copy.</p><div class="tags"><span>files</span><span>vision</span><span>duplicates</span></div></div></a>
+    <a class="app" style="--c:#a3e635" href="03-notch-prompter/" data-t="tools offline"><div class="ico" aria-hidden="true">🎙️</div><div><h3>NotchPrompter <span class="num">03</span></h3><p>Teleprompter next to your webcam that can follow your voice. The Windows version is hidden from screen shares.</p><div class="tags"><span>meetings</span><span>voice</span></div></div></a>
+    <a class="app" style="--c:#e07a4a" href="04-closetly/" data-t="tools offline"><div class="ico" aria-hidden="true">👕</div><div><h3>Closetly <span class="num">04</span></h3><p>Wardrobe app: removes photo backgrounds, picks outfits for the weather, packs for trips, and checks new buys.</p><div class="tags"><span>ML cutout</span><span>PWA</span></div></div></a>
+    <a class="app" style="--c:#ff8fb8" href="05-bloom/" data-t="create offline"><div class="ico" aria-hidden="true">🌸</div><div><h3>Bloom <span class="num">05</span></h3><p>A 3D flower grown from a name. Make a bouquet and send it as a link.</p><div class="tags"><span>3D</span><span>gift</span></div></div></a>
+    <a class="app" style="--c:#4fd1c5" href="06-puff-tracker/" data-t="tools offline"><div class="ico" aria-hidden="true">💨</div><div><h3>Puff Tracker <span class="num">06</span></h3><p>Offline puff counter with a daily budget, taper mode, cravings log and charts.</p><div class="tags"><span>habits</span><span>PWA</span></div></div></a>
+    <a class="app" style="--c:#ffb347" href="07-chat-verdict/" data-t="play offline"><div class="ico" aria-hidden="true">💬</div><div><h3>Chat Verdict <span class="num">07</span></h3><p>How balanced is your WhatsApp or iMessage chat? Scores are based on real counts.</p><div class="tags"><span>private</span><span>charts</span></div></div></a>
+    <a class="app" style="--c:#ffcc33" href="08-freebuy/" data-t="play offline"><div class="ico" aria-hidden="true">🪙</div><div><h3>Freebuy <span class="num">08</span></h3><p>Pretend shop with prices that move with demand, a mini game, and a tamper-evident wallet.</p><div class="tags"><span>game</span><span>SHA-256</span></div></div></a>
+    <a class="app" style="--c:#f5a524" href="09-project-planner/" data-t="tools offline"><div class="ico" aria-hidden="true">📐</div><div><h3>Project Planner <span class="num">09</span></h3><p>One line to a schedule: critical path, Gantt chart, team load and what-if slips.</p><div class="tags"><span>Gantt</span><span>export</span></div></div></a>
+    <a class="app" style="--c:#3ddc84" href="10-footed/" data-t="play"><div class="ico" aria-hidden="true">🧾</div><div><h3>Footed <span class="num">10</span></h3><p>Joke app: swipe on people asking you to pay their bill, or pitch your own to the judges.</p><div class="tags"><span>satire</span><span>swipe</span></div></div></a>
+    <a class="app" style="--c:#ff6fae" href="11-lyric-lab/" data-t="create offline"><div class="ico" aria-hidden="true">🎵</div><div><h3>Lyric Lab <span class="num">11</span></h3><p>Song lyrics in English, Hinglish or Hindi. Lock the lines you like and rewrite the rest.</p><div class="tags"><span>writing</span><span>chords</span></div></div></a>
+    <a class="app" style="--c:#ff7f50" href="12-reel-lab/" data-t="create offline"><div class="ico" aria-hidden="true">🎬</div><div><h3>Reel Lab <span class="num">12</span></h3><p>Your content team: scripts, hooks, an editor that saves MP4s, trial-reel versions, carousels and a calendar.</p><div class="tags"><span>video</span><span>carousel</span></div></div></a>
+    <a class="app" style="--c:#7c7cf5" href="13-preem-os/" data-t="create offline"><div class="ico" aria-hidden="true">🗓️</div><div><h3>Preem OS <span class="num">13</span></h3><p>Personal dashboard: calendar with office days and leave, gym and runs, CAT / CET / GMAT syllabus ticks, projects and a concert ticklist.</p><div class="tags"><span>dashboard</span><span>tracker</span></div></div></a>
+    <a class="app" style="--c:#e8002d" href="14-pit-wall/" data-t="play offline"><div class="ico" aria-hidden="true">🏎️</div><div><h3>Ferrari Pit Wall <span class="num">14</span></h3><p>F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results.</p><div class="tags"><span>3D</span><span>F1</span></div></div></a>
+    <a class="app" style="--c:#4fb3a9" href="15-opspilot/" data-t="tools offline"><div class="ico" aria-hidden="true">📦</div><div><h3>OpsPilot <span class="num">15</span></h3><p>Orders, stock and exceptions for a small manufacturer. Reads POs from PDFs, email and WhatsApp, and a person checks every field.</p><div class="tags"><span>operations</span><span>inventory</span></div></div></a>
+    <a class="app" style="--c:#338ced" href="16-marketlens/" data-t="tools offline"><div class="ico" aria-hidden="true">📈</div><div><h3>MarketLens <span class="num">16</span></h3><p>Research Indian shares, track why you own them, backtest simple strategies and practise with paper trades. Sample data, never advice.</p><div class="tags"><span>investing</span><span>backtesting</span></div></div></a>
+    <a class="app" style="--c:#1f6f5c" href="17-tenderbridge/" data-t="tools offline"><div class="ico" aria-hidden="true">📜</div><div><h3>TenderBridge <span class="num">17</span></h3><p>Tenders, bids and contracts for a small manufacturer. Reads each tender with page-cited clauses, checks eligibility against your documents, and tracks the bid, the contract and the payments.</p><div class="tags"><span>tenders</span><span>contracts</span></div></div></a>
   </div>
   </section>
 
@@ -84,13 +131,13 @@
   <h2>Data &amp; BI <span class="count"></span></h2>
   <p class="sub">Power BI dashboards, from the data cleaning to the final report. Each page lists the questions it answers, its report pages and measures, screenshots, and the .pbix to download.</p>
   <div class="apps">
-    <a class="app" style="--c:#f97316" href="bi/audit-risk/"><div class="ico">🛡️</div><div><h3>Enterprise Audit Risk Analytics</h3><p>Finance, procurement, HR and audit risk in one six-page report: spend vs budget, vendors, attrition and control risk by department.</p><div class="tags"><span>Power BI</span><span>DAX</span><span>data modelling</span></div></div></a>
-    <a class="app" style="--c:#22c55e" href="bi/cricket-best-11/"><div class="ico">🏏</div><div><h3>T20 Cricket: the best 11</h3><p>Scouting a T20 World Cup side from ball-by-ball data: every player scored for their role, then a final 11.</p><div class="tags"><span>Power BI</span><span>Python</span><span>pandas</span></div></div></a>
-    <a class="app" style="--c:#ef4444" href="bi/zomato-sentiment/"><div class="ico">🍽️</div><div><h3>Zomato sentiment analysis</h3><p>Tweets about Zomato cleaned, scored for sentiment and tracked against engagement over time.</p><div class="tags"><span>Power BI</span><span>Python</span><span>NLP</span></div></div></a>
-    <a class="app" style="--c:#a855f7" href="bi/customer-churn/"><div class="ico">📉</div><div><h3>Customer churn</h3><p>Telecom churn: customers at risk, support tickets, charges, contract type and demographics.</p><div class="tags"><span>Power BI</span><span>DAX</span></div></div></a>
-    <a class="app" style="--c:#0ea5e9" href="bi/hr-analytics/"><div class="ico">👥</div><div><h3>HR analytics</h3><p>Two reports: why people leave (role, overtime, income, travel), and FY20 promotions and leavers.</p><div class="tags"><span>Power BI</span><span>2 dashboards</span></div></div></a>
-    <a class="app" style="--c:#eab308" href="bi/sales/"><div class="ico">🛒</div><div><h3>Sales dashboard</h3><p>A year of electronics orders: best months, cities and products, and the hours people buy.</p><div class="tags"><span>Power BI</span><span>DAX</span></div></div></a>
-    <a class="app" style="--c:#14b8a6" href="bi/call-center/"><div class="ico">📞</div><div><h3>Call centre performance</h3><p>Calls answered and resolved, speed of answer and satisfaction, per agent and per month.</p><div class="tags"><span>Power BI</span><span>DAX</span></div></div></a>
+    <a class="app" style="--c:#f97316" href="bi/audit-risk/"><div class="ico" aria-hidden="true">🛡️</div><div><h3>Enterprise Audit Risk Analytics</h3><p>Finance, procurement, HR and audit risk in one six-page report: spend vs budget, vendors, attrition and control risk by department.</p><div class="tags"><span>Power BI</span><span>DAX</span><span>data modelling</span></div></div></a>
+    <a class="app" style="--c:#22c55e" href="bi/cricket-best-11/"><div class="ico" aria-hidden="true">🏏</div><div><h3>T20 Cricket: the best 11</h3><p>Scouting a T20 World Cup side from ball-by-ball data: every player scored for their role, then a final 11.</p><div class="tags"><span>Power BI</span><span>Python</span><span>pandas</span></div></div></a>
+    <a class="app" style="--c:#ef4444" href="bi/zomato-sentiment/"><div class="ico" aria-hidden="true">🍽️</div><div><h3>Zomato sentiment analysis</h3><p>Tweets about Zomato cleaned, scored for sentiment and tracked against engagement over time.</p><div class="tags"><span>Power BI</span><span>Python</span><span>NLP</span></div></div></a>
+    <a class="app" style="--c:#a855f7" href="bi/customer-churn/"><div class="ico" aria-hidden="true">📉</div><div><h3>Customer churn</h3><p>Telecom churn: customers at risk, support tickets, charges, contract type and demographics.</p><div class="tags"><span>Power BI</span><span>DAX</span></div></div></a>
+    <a class="app" style="--c:#0ea5e9" href="bi/hr-analytics/"><div class="ico" aria-hidden="true">👥</div><div><h3>HR analytics</h3><p>Two reports: why people leave (role, overtime, income, travel), and FY20 promotions and leavers.</p><div class="tags"><span>Power BI</span><span>2 dashboards</span></div></div></a>
+    <a class="app" style="--c:#eab308" href="bi/sales/"><div class="ico" aria-hidden="true">🛒</div><div><h3>Sales dashboard</h3><p>A year of electronics orders: best months, cities and products, and the hours people buy.</p><div class="tags"><span>Power BI</span><span>DAX</span></div></div></a>
+    <a class="app" style="--c:#14b8a6" href="bi/call-center/"><div class="ico" aria-hidden="true">📞</div><div><h3>Call centre performance</h3><p>Calls answered and resolved, speed of answer and satisfaction, per agent and per month.</p><div class="tags"><span>Power BI</span><span>DAX</span></div></div></a>
   </div>
   </section>
 
@@ -98,12 +145,12 @@
   <h2>Work <span class="count"></span></h2>
   <p class="sub">Problems I solved at RP Tech India and Media.net. The code belongs to those companies, so each card opens the case study on my portfolio.</p>
   <div class="apps">
-    <a class="app" style="--c:#8b5cf6" href="https://preempareva.vercel.app/work/apex-ai-platform" target="_blank" rel="noopener"><div class="ico">🤖</div><div><h3>Apex AI platform</h3><p>Turned a basic internal chatbot into a business platform with SAP reports, inventory and sales modules and email alerts. Live and handed over.</p><div class="tags"><span>Python</span><span>Flask</span><span>AI</span><span>SAP</span></div></div></a>
-    <a class="app" style="--c:#06b6d4" href="https://preempareva.vercel.app/work/daily-logistics-report" target="_blank" rel="noopener"><div class="ico">🚚</div><div><h3>Daily logistics report</h3><p>A 3 to 4 hour daily task across 60+ brands, now a Python dispatcher that runs with zero manual steps.</p><div class="tags"><span>Python</span><span>pandas</span><span>SMTP</span></div></div></a>
-    <a class="app" style="--c:#10b981" href="https://preempareva.vercel.app/work/invoice-inbox-automation" target="_blank" rel="noopener"><div class="ico">🧾</div><div><h3>Invoice inbox automation</h3><p>Invoices from 20+ companies across 24 mailboxes, sorted by per-company Power Automate flows.</p><div class="tags"><span>Power Automate</span><span>SharePoint</span></div></div></a>
-    <a class="app" style="--c:#3b82f6" href="https://preempareva.vercel.app/work/warehouse-observability" target="_blank" rel="noopener"><div class="ico">🔭</div><div><h3>Warehouse observability</h3><p>A query-performance dashboard showing who uses the warehouse, where time goes and when queries queue.</p><div class="tags"><span>SQL</span><span>Redshift</span><span>Tableau</span></div></div></a>
-    <a class="app" style="--c:#f43f5e" href="https://preempareva.vercel.app/work/bot-traffic-check" target="_blank" rel="noopener"><div class="ico">🕵️</div><div><h3>Bot traffic check</h3><p>Was flagged bot traffic costing money? A 99.7% match showed crawler re-hits, not a revenue leak.</p><div class="tags"><span>SQL</span><span>data quality</span></div></div></a>
-    <a class="app" style="--c:#f59e0b" href="https://preempareva.vercel.app/work/metric-investigations" target="_blank" rel="noopener"><div class="ico">🔎</div><div><h3>Metric investigations</h3><p>Funnel drops, reporting mismatches and experiment readouts turned into written causes and next steps.</p><div class="tags"><span>SQL</span><span>product analytics</span></div></div></a>
+    <a class="app" style="--c:#8b5cf6" href="https://preempareva.vercel.app/work/apex-ai-platform" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🤖</div><div><h3>Apex AI platform <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Turned a basic internal chatbot into a business platform with SAP reports, inventory and sales modules and email alerts. Live and handed over.</p><div class="tags"><span>Python</span><span>Flask</span><span>AI</span><span>SAP</span></div></div></a>
+    <a class="app" style="--c:#06b6d4" href="https://preempareva.vercel.app/work/daily-logistics-report" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🚚</div><div><h3>Daily logistics report <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>A 3 to 4 hour daily task across 60+ brands, now a Python dispatcher that runs with zero manual steps.</p><div class="tags"><span>Python</span><span>pandas</span><span>SMTP</span></div></div></a>
+    <a class="app" style="--c:#10b981" href="https://preempareva.vercel.app/work/invoice-inbox-automation" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🧾</div><div><h3>Invoice inbox automation <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Invoices from 20+ companies across 24 mailboxes, sorted by per-company Power Automate flows.</p><div class="tags"><span>Power Automate</span><span>SharePoint</span></div></div></a>
+    <a class="app" style="--c:#3b82f6" href="https://preempareva.vercel.app/work/warehouse-observability" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🔭</div><div><h3>Warehouse observability <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>A query-performance dashboard showing who uses the warehouse, where time goes and when queries queue.</p><div class="tags"><span>SQL</span><span>Redshift</span><span>Tableau</span></div></div></a>
+    <a class="app" style="--c:#f43f5e" href="https://preempareva.vercel.app/work/bot-traffic-check" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🕵️</div><div><h3>Bot traffic check <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Was flagged bot traffic costing money? A 99.7% match showed crawler re-hits, not a revenue leak.</p><div class="tags"><span>SQL</span><span>data quality</span></div></div></a>
+    <a class="app" style="--c:#f59e0b" href="https://preempareva.vercel.app/work/metric-investigations" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🔎</div><div><h3>Metric investigations <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Funnel drops, reporting mismatches and experiment readouts turned into written causes and next steps.</p><div class="tags"><span>SQL</span><span>product analytics</span></div></div></a>
   </div>
   </section>
 
@@ -111,43 +158,63 @@
   <h2>Web builds <span class="count"></span></h2>
   <p class="sub">Earlier web projects: a full-stack bus pass system, a hackathon site, landing pages and front-end exercises.</p>
   <div class="apps">
-    <a class="app" style="--c:#2563eb" href="web/bus-pass/"><div class="ico">🚌</div><div><h3>Cloud-Based Bus Pass System</h3><p>Book, renew and manage bus passes online, with billing and an admin side. Front-end preview here; the PHP and MySQL backend is on GitHub.</p><div class="tags"><span>PHP</span><span>MySQL</span><span>Docker</span><span>Bootstrap</span></div></div></a>
-    <a class="app" style="--c:#7c3aed" href="web/synergy/"><div class="ico">⚡</div><div><h3>Synergy hackathon site</h3><p>Website for a 24-hour tech hackathon: countdown timer, prizes, timeline, sponsors and FAQs.</p><div class="tags"><span>HTML</span><span>CSS</span><span>JavaScript</span></div></div></a>
-    <a class="app" style="--c:#0891b2" href="web/e-learning/"><div class="ico">📚</div><div><h3>E-learning website</h3><p>Course site with home, about, courses, contact and sign-in pages.</p><div class="tags"><span>HTML</span><span>CSS</span><span>JavaScript</span></div></div></a>
-    <a class="app" style="--c:#db2777" href="web/infinite-scroll/"><div class="ico">♾️</div><div><h3>Infinite scroll</h3><p>An endless scrolling skills marquee in pure CSS.</p><div class="tags"><span>CSS animation</span></div></div></a>
-    <a class="app" style="--c:#16a34a" href="web/quiz/"><div class="ico">❓</div><div><h3>Quiz web app</h3><p>A multiple-choice quiz with scoring.</p><div class="tags"><span>JavaScript</span></div></div></a>
-    <a class="app" style="--c:#4285f4" href="web/google-clone/"><div class="ico">🔍</div><div><h3>Google homepage clone</h3><p>A responsive copy of the Google search page.</p><div class="tags"><span>HTML</span><span>CSS</span></div></div></a>
-    <a class="app" style="--c:#9ca3af" href="web/airpods-landing/"><div class="ico">🎧</div><div><h3>AirPods landing page</h3><p>A product landing page with features, details and pricing (CodSoft internship).</p><div class="tags"><span>HTML</span><span>CSS</span></div></div></a>
-    <a class="app" style="--c:#ea580c" href="web/bicycle-product/"><div class="ico">🚲</div><div><h3>Mountain bike product page</h3><p>A product page built from a Figma design.</p><div class="tags"><span>Figma</span><span>HTML</span><span>CSS</span></div></div></a>
-    <a class="app" style="--c:#64748b" href="web/calculator/"><div class="ico">🧮</div><div><h3>Calculator</h3><p>A working calculator (CodSoft internship).</p><div class="tags"><span>JavaScript</span></div></div></a>
-    <a class="app" style="--c:#e11d48" href="web/signin-form/"><div class="ico">🔐</div><div><h3>Sign-in and sign-up form</h3><p>An animated sliding sign-in and sign-up panel.</p><div class="tags"><span>HTML</span><span>CSS</span><span>JavaScript</span></div></div></a>
-    <a class="app" style="--c:#0a7d3b" href="web/freecodecamp/"><div class="ico">🎓</div><div><h3>freeCodeCamp web design</h3><p>The 13 pages built for the Responsive Web Design certificate.</p><div class="tags"><span>HTML</span><span>CSS</span></div></div></a>
-    <a class="app" style="--c:#475569" href="https://github.com/preempareva/Experiments" target="_blank" rel="noopener"><div class="ico">💻</div><div><h3>C and Python exercises</h3><p>Data structures in C and Python exercises, including applied cryptography. Code on GitHub.</p><div class="tags"><span>C</span><span>Python</span></div></div></a>
+    <a class="app" style="--c:#2563eb" href="web/bus-pass/"><div class="ico" aria-hidden="true">🚌</div><div><h3>Cloud-Based Bus Pass System</h3><p>Book, renew and manage bus passes online, with billing and an admin side. Front-end preview here; the PHP and MySQL backend is on GitHub.</p><div class="tags"><span>PHP</span><span>MySQL</span><span>Docker</span><span>Bootstrap</span></div></div></a>
+    <a class="app" style="--c:#7c3aed" href="web/synergy/"><div class="ico" aria-hidden="true">⚡</div><div><h3>Synergy hackathon site</h3><p>Website for a 24-hour tech hackathon: countdown timer, prizes, timeline, sponsors and FAQs.</p><div class="tags"><span>HTML</span><span>CSS</span><span>JavaScript</span></div></div></a>
+    <a class="app" style="--c:#0891b2" href="web/e-learning/"><div class="ico" aria-hidden="true">📚</div><div><h3>E-learning website</h3><p>Course site with home, about, courses, contact and sign-in pages.</p><div class="tags"><span>HTML</span><span>CSS</span><span>JavaScript</span></div></div></a>
+    <a class="app" style="--c:#db2777" href="web/infinite-scroll/"><div class="ico" aria-hidden="true">♾️</div><div><h3>Infinite scroll</h3><p>An endless scrolling skills marquee in pure CSS.</p><div class="tags"><span>CSS animation</span></div></div></a>
+    <a class="app" style="--c:#16a34a" href="web/quiz/"><div class="ico" aria-hidden="true">❓</div><div><h3>Quiz web app</h3><p>A multiple-choice quiz with scoring.</p><div class="tags"><span>JavaScript</span></div></div></a>
+    <a class="app" style="--c:#4285f4" href="web/google-clone/"><div class="ico" aria-hidden="true">🔍</div><div><h3>Google homepage clone</h3><p>A responsive copy of the Google search page.</p><div class="tags"><span>HTML</span><span>CSS</span></div></div></a>
+    <a class="app" style="--c:#9ca3af" href="web/airpods-landing/"><div class="ico" aria-hidden="true">🎧</div><div><h3>AirPods landing page</h3><p>A product landing page with features, details and pricing (CodSoft internship).</p><div class="tags"><span>HTML</span><span>CSS</span></div></div></a>
+    <a class="app" style="--c:#ea580c" href="web/bicycle-product/"><div class="ico" aria-hidden="true">🚲</div><div><h3>Mountain bike product page</h3><p>A product page built from a Figma design.</p><div class="tags"><span>Figma</span><span>HTML</span><span>CSS</span></div></div></a>
+    <a class="app" style="--c:#64748b" href="web/calculator/"><div class="ico" aria-hidden="true">🧮</div><div><h3>Calculator</h3><p>A working calculator (CodSoft internship).</p><div class="tags"><span>JavaScript</span></div></div></a>
+    <a class="app" style="--c:#e11d48" href="web/signin-form/"><div class="ico" aria-hidden="true">🔐</div><div><h3>Sign-in and sign-up form</h3><p>An animated sliding sign-in and sign-up panel.</p><div class="tags"><span>HTML</span><span>CSS</span><span>JavaScript</span></div></div></a>
+    <a class="app" style="--c:#0a7d3b" href="web/freecodecamp/"><div class="ico" aria-hidden="true">🎓</div><div><h3>freeCodeCamp web design</h3><p>The 13 pages built for the Responsive Web Design certificate.</p><div class="tags"><span>HTML</span><span>CSS</span></div></div></a>
+    <a class="app" style="--c:#475569" href="https://github.com/preempareva/Experiments" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">💻</div><div><h3>C and Python exercises <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Data structures in C and Python exercises, including applied cryptography. Code on GitHub.</p><div class="tags"><span>C</span><span>Python</span></div></div></a>
   </div>
   </section>
 
-  <p id="none" class="empty none">Nothing matches that search.</p>
-  <footer><span>Each app's README lists the status of every feature (BUILT+TESTED, BUILT, SIMULATED, PLANNED).</span><a href="https://github.com/preempareva/Fun-Projects">Source on GitHub</a></footer>
+  <div id="none" class="empty none"><p>Nothing matches that search.</p><button type="button" id="clear">Show everything</button></div>
 </main>
+<footer><span>Each app's README lists the status of every feature (BUILT+TESTED, BUILT, SIMULATED, PLANNED).</span><a href="https://github.com/preempareva/Fun-Projects">Source on GitHub</a><a href="https://preempareva.vercel.app">Portfolio</a></footer>
+</div>
 <script>
   const q = document.getElementById('q'), apps = [...document.querySelectorAll('.app')], groups = [...document.querySelectorAll('.group')];
-  let grp = '';
+  const chips = [...document.querySelectorAll('#chips button')], status = document.getElementById('status'), bar = document.querySelector('.bar');
+  // search also matches each card's hidden kind words (data-t: tools, create, play, offline)
+  apps.forEach(a => { a.dataset.s = (a.textContent + ' ' + (a.dataset.t || '')).toLowerCase(); });
+  const params = new URLSearchParams(location.search);
+  let grp = chips.some(b => b.dataset.g === params.get('g')) ? params.get('g') : '';
+  q.value = params.get('q') || '';
   function filter() {
-    const s = q.value.trim().toLowerCase(); let shown = 0;
+    const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean); let shown = 0;
     groups.forEach(g => {
       let n = 0;
-      g.querySelectorAll('.app').forEach(a => { const ok = (!grp || g.dataset.g === grp) && (!s || a.textContent.toLowerCase().includes(s)); a.classList.toggle('none', !ok); n += ok; });
+      g.querySelectorAll('.app').forEach(a => { const ok = (!grp || g.dataset.g === grp) && words.every(w => a.dataset.s.includes(w)); a.classList.toggle('none', !ok); n += ok; });
       g.classList.toggle('none', n === 0); g.querySelector('.count').textContent = n; shown += n;
     });
+    chips.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === grp)));
     document.getElementById('none').classList.toggle('none', shown > 0);
+    status.textContent = words.length || grp ? (shown ? shown + (shown === 1 ? ' project' : ' projects') + ' shown' : 'No projects match') : '';
+    // keep the filter in the address bar so a filtered view can be shared or restored with Back
+    const p = new URLSearchParams(); if (q.value.trim()) p.set('q', q.value.trim()); if (grp) p.set('g', grp);
+    const url = location.pathname + (p.toString() ? '?' + p : '') + location.hash;
+    if (url !== location.pathname + location.search + location.hash) history.replaceState(null, '', url);
   }
-  q.oninput = filter;
-  document.getElementById('chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; grp = b.dataset.g; document.querySelectorAll('#chips button').forEach(x => x.classList.toggle('on', x === b)); filter(); };
+  q.addEventListener('input', filter);
+  document.getElementById('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; grp = b.dataset.g; filter(); });
+  document.getElementById('clear').addEventListener('click', () => { q.value = ''; grp = ''; filter(); q.focus(); });
   filter();
   addEventListener('keydown', e => {
-    if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
-    if (e.key === 'Enter' && document.activeElement === q) { const first = apps.find(a => !a.classList.contains('none')); if (first) location.href = first.href; }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q.focus(); q.select(); }
+    if (e.key === 'Escape' && document.activeElement === q && q.value) { q.value = ''; filter(); }
+    if (e.key === 'Enter' && document.activeElement === q) { const first = apps.find(a => !a.classList.contains('none')); if (first) first.target === '_blank' ? open(first.href, '_blank', 'noopener') : (location.href = first.href); }
   });
+  // a hairline under the search bar once it sticks to the top
+  if ('IntersectionObserver' in window) {
+    const s = document.createElement('div'); s.style.height = '1px'; bar.before(s);
+    new IntersectionObserver(([e]) => bar.classList.toggle('stuck', !e.isIntersecting)).observe(s);
+  }
 </script>
 </body>
 </html>

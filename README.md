@@ -7,7 +7,9 @@ The home page (live at https://preem-projects.vercel.app) is also the hub for th
 - `web/`: earlier web builds (from [Experiments](https://github.com/preempareva/Experiments) and the [Cloud-Based Bus Pass System](https://github.com/preempareva/Cloud-Based-Bus-Pass-System), shown as a front-end preview).
 - Work case studies link to my [portfolio](https://preempareva.vercel.app).
 
-`bi/` and `web/` are generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with those repos cloned next to this one (`../Repos/...`).
+`bi/` and `web/` are generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with those repos cloned next to this one (`../Repos/...`). Without them, `uv run --no-project python -I tools/build_showcase.py --patch-only` re-applies the fixes to the committed `web/` copies and rewrites `sitemap.xml`.
+
+Home page search: type any words (all must match, including kinds such as `offline`, `play` or `create`), press `/` to jump to the box, Enter to open the first result and Esc to clear. The search and the chosen section stay in the address bar (`?q=3d&g=apps`), so a filtered view can be shared.
 
 | # | App | What it does |
 |---|---|---|
@@ -63,7 +65,9 @@ No `npm install` is needed. Set `BROWSER=path\to\chrome.exe` if the browser is n
 Every app also runs inside Claude as an artifact: AI from the viewer's Claude, files saved through Claude's download prompt, and fallbacks for what the Claude frame blocks (maps, weather, printing, storage). [ARTIFACTS.md](ARTIFACTS.md) has the one prompt that publishes them all, the capabilities each app needs, and the known limits.
 
 ## Host it
-Turn on GitHub Pages (Settings > Pages > Deploy from branch `main`, folder `/`). The apps are then served over https, so GPS, offline install and Bloom gift links work for anyone.
+The site is on Vercel as plain static files: every push to `main` deploys it, with no build step (`vercel.json`). `.vercelignore` keeps tests, tools and the server versions of 15-17 out of the upload. `vercel.json` also adds trailing slashes (so `/05-bloom` loads its files correctly), a one-day browser cache for images, PDFs and other media, and two safe security headers. `404.html` is the not-found page; `favicon.ico`, `favicon.svg`, `apple-touch-icon.png` and `og.png` (the share card) sit at the root, with `robots.txt` and `sitemap.xml`.
+
+Any other static host works too, for example GitHub Pages (Settings > Pages > Deploy from branch `main`, folder `/`). Over https, GPS, offline install and Bloom gift links work for anyone.
 
 ## Structure
 - `shared/` holds `base.css` (the theme) and `ai.js` (AI providers, the settings dialog and small helpers).
