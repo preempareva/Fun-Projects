@@ -1,0 +1,158 @@
+"""Your real holdings (entered by hand or from CSV), trade plans and the journal."""
+from datetime import date
+
+from sqlalchemy import select
+
+from ..context import Ctx
+from ..core import analysis as A
+from ..core import costs as K
+from ..core.backtest import max_drawdown
+from ..core.csvio import CsvError, parse_transactions
+from ..errors import invalid, not_found
+from ..market import service as M
+from ..models import JournalEntry, Plan, Txn
+
+
+def _txn_dict(t: Txn) -> dict:
+    return {"id": t.id, "d": t.d, "symbol": t.symbol, "side": t.side, "qty": t.qty, "price": t.price, "fees": t.fees, "note": t.note}
+
+
+def txns(ctx: Ctx) -> list[dict]:
+    return [_txn_dict(t) for t in ctx.db.scalars(select(Txn).order_by(Txn.d, Txn.id)).all()]
+
+
+def _check(rows: list[dict]) -> None:
+    try:
+        A.positions_from(rows)
+    except ValueError as e:
+        raise invalid(str(e))
+
+
+def add_txn(ctx: Ctx, d: date, symbol: str, side: str, qty: int, price: float, fees: float | None = None, note: str = "") -> Txn:
+    inst = M.instrument(ctx, symbol)
+    if side not in ("buy", "sell"):
+        raise invalid("Side must be buy or sell")
+    if qty <= 0 or price <= 0:
+        raise invalid("Quantity and price must be above 0")
+    if d > date.today():
+        raise invalid("A transaction cannot be in the future")
+    if fees is None:  # estimate the usual charges when none are given
+        fees = K.trade_costs(side, qty * price, ctx.settings.get("costs"))["total"]
+    row = {"d": d, "symbol": inst.symbol, "side": side, "qty": qty, "price": price, "fees": fees}
+    _check([*txns(ctx), row])
+    t = Txn(user_id=ctx.user_id, d=d, symbol=inst.symbol, side=side, qty=qty, price=round(price, 2), fees=round(fees, 2), note=(note or "")[:200])
+    ctx.db.add(t)
+    ctx.db.flush()
+    ctx.audit("txn.add", "transaction", t.id, f"{side} {qty} {inst.symbol} @ {price:.2f} on {d}")
+    return t
+
+
+def delete_txn(ctx: Ctx, txn_id: int) -> None:
+    t = ctx.db.get(Txn, txn_id)
+    if not t:
+        raise not_found("Transaction")
+    _check([x for x in txns(ctx) if x["id"] != txn_id])
+    ctx.db.delete(t)
+    ctx.audit("txn.delete", "transaction", txn_id, f"{t.side} {t.qty} {t.symbol} on {t.d}")
+
+
+def import_txns(ctx: Ctx, text: str) -> int:
+    known = {i.symbol for i in M.instruments(ctx)}
+    try:
+        rows = parse_transactions(text, known)
+    except CsvError as e:
+        raise invalid(str(e))
+    _check([*txns(ctx), *rows])  # all or nothing
+    for r in rows:
+        ctx.db.add(Txn(user_id=ctx.user_id, **{**r, "price": round(r["price"], 2), "fees": round(r["fees"], 2)}))
+    ctx.audit("txn.import", "transaction", "", f"{len(rows)} transactions from CSV")
+    return len(rows)
+
+
+def summary(ctx: Ctx) -> dict:
+    s = ctx.settings
+    rows = txns(ctx)
+    sectors = {i.symbol: i.sector for i in M.instruments(ctx)}
+    out = A.portfolio_summary(rows, s["start_cash"], lambda sym: M.last_close(ctx, sym), sectors.get, s["stock_limit_pct"], s["sector_limit_pct"])
+    for h in out["holdings"]:
+        h["data"] = M.meta_of(M.series(ctx, h["symbol"]))
+    out["transactions"] = rows
+    out["any_sample"] = any(h["data"]["sample"] for h in out["holdings"])
+    return out
+
+
+def performance(ctx: Ctx) -> dict:
+    """Account value each day against the Nifty 50 from the first transaction, plus drawdown."""
+    rows = txns(ctx)
+    idx = M.series(ctx, "NIFTY50")
+    if not rows:
+        return {"points": [], "benchmark": M.meta_of(idx), "max_drawdown": 0, "note": "Add a transaction to see performance."}
+    first = min(r["d"] for r in rows)
+    days = [b["d"] for b in idx["bars"] if b["d"] >= first]
+    if not days:
+        return {"points": [], "benchmark": M.meta_of(idx), "max_drawdown": 0, "note": "No index prices after your first transaction."}
+    acct = A.account_series(rows, ctx.settings["start_cash"], lambda s: M.series(ctx, s)["bars"], days)
+    ib = {b["d"]: b["c"] for b in idx["bars"]}
+    base_a, base_i = acct[0]["v"], ib[days[0]]
+    peak, pts = 0.0, []
+    for p in acct:
+        peak = max(peak, p["v"])
+        pts.append({"d": p["d"].isoformat(), "account": p["v"] / base_a * 100, "index": ib[p["d"]] / base_i * 100,
+                    "drawdown": p["v"] / peak - 1 if peak > 0 else 0, "value": p["v"]})
+    return {"points": pts, "benchmark": M.meta_of(idx), "max_drawdown": max_drawdown([p["v"] for p in acct]),
+            "account_return": acct[-1]["v"] / base_a - 1, "index_return": ib[days[-1]] / base_i - 1,
+            "note": "Both start at 100 on your first transaction day. Deposits and withdrawals are not modelled."}
+
+
+# ---------- trade plans ----------
+
+def size(ctx: Ctx, symbol: str, entry: float, stop: float, target: float | None, capital: float | None, risk_pct: float | None) -> dict:
+    M.instrument(ctx, symbol)
+    s = ctx.settings
+    try:
+        r = K.position_size(capital or s["capital"], risk_pct or s["risk_pct"], entry, stop, target, s["stock_limit_pct"], s.get("costs"))
+    except ValueError as e:
+        raise invalid(str(e))
+    r["capital"], r["risk_pct"] = capital or s["capital"], risk_pct or s["risk_pct"]
+    return r
+
+
+def save_plan(ctx: Ctx, symbol: str, entry: float, stop: float, target: float | None, capital: float | None, risk_pct: float | None, notes: str = "") -> Plan:
+    r = size(ctx, symbol, entry, stop, target, capital, risk_pct)
+    p = Plan(user_id=ctx.user_id, symbol=symbol.upper(), entry=entry, stop=stop, target=target, capital=r["capital"], risk_pct=r["risk_pct"], qty=r["qty"], notes=(notes or "")[:2000])
+    ctx.db.add(p)
+    ctx.db.flush()
+    ctx.audit("plan.save", "plan", p.id, f"{p.symbol}: {p.qty} shares, entry {entry}, stop {stop}")
+    return p
+
+
+def plans(ctx: Ctx) -> list[dict]:
+    return [{"id": p.id, "symbol": p.symbol, "entry": p.entry, "stop": p.stop, "target": p.target, "capital": p.capital, "risk_pct": p.risk_pct,
+             "qty": p.qty, "notes": p.notes, "created_at": p.created_at.isoformat()} for p in ctx.db.scalars(select(Plan).order_by(Plan.id.desc())).all()]
+
+
+# ---------- journal ----------
+
+def journal(ctx: Ctx) -> list[dict]:
+    return [{"id": j.id, "d": j.d.isoformat(), "symbol": j.symbol, "title": j.title, "body": j.body, "lesson": j.lesson}
+            for j in ctx.db.scalars(select(JournalEntry).order_by(JournalEntry.d.desc(), JournalEntry.id.desc())).all()]
+
+
+def add_journal(ctx: Ctx, d: date, title: str, body: str = "", lesson: str = "", symbol: str = "") -> JournalEntry:
+    if not (title or "").strip():
+        raise invalid("Give the entry a title")
+    if symbol:
+        symbol = M.instrument(ctx, symbol).symbol
+    j = JournalEntry(user_id=ctx.user_id, d=d, symbol=symbol or "", title=title.strip()[:200], body=(body or "")[:5000], lesson=(lesson or "")[:2000])
+    ctx.db.add(j)
+    ctx.db.flush()
+    ctx.audit("journal.add", "journal", j.id, j.title)
+    return j
+
+
+def delete_journal(ctx: Ctx, jid: int) -> None:
+    j = ctx.db.get(JournalEntry, jid)
+    if not j:
+        raise not_found("Journal entry")
+    ctx.db.delete(j)
+    ctx.audit("journal.delete", "journal", jid, j.title)

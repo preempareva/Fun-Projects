@@ -1,0 +1,17 @@
+# Postgres for development when Docker is available (instead of scripts/devdb.py).
+# After `docker compose up -d db`, run from api/: uv run alembic upgrade head
+# The init script creates the app role that row-level security applies to.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: marketlens
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: marketlens
+    ports:
+      - "127.0.0.1:54330:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/docker-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+volumes:
+  pgdata:

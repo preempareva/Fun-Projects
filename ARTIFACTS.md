@@ -27,7 +27,7 @@ First, read before changing anything:
   - It provides FP.confirm, FP.print and FP.toast in place of native dialogs.
 - Each app folder NN-name/ and its README.
 
-For each app folder 01-tripper ... 15-opspilot:
+For each app folder 01-tripper ... 17-tenderbridge:
 
 1. Find its existing artifact. Call list_artifacts and match on title or content. If there are
    several copies, keep the newest and republish onto its slug.
@@ -61,6 +61,15 @@ For each app folder 01-tripper ... 15-opspilot:
      inside Claude that may be memory only, so tell the viewer to use Data > Save a backup.
      Publish only the prototype files in 15-opspilot/. Leave out 15-opspilot/app/: that is the
      server application, which does not run as an artifact.
+   - 16-marketlens: {sample: {images: true}, downloads: true}. Data in localStorage; tell the
+     viewer to use Data > Save a backup. Publish only the prototype files (index.html, style.css,
+     app.js, core.js, seed.js, plus shared/). Leave out 16-marketlens/app/, SMOKE_SNIPPET.js and
+     INTEGRATION.md. It uses SAMPLE prices or the viewer's CSV and makes no market-data calls.
+   - 17-tenderbridge: {sample: {images: true}, downloads: true}. Data in localStorage (key
+     tenderbridge.v1); tell the viewer to use Data > Save a backup. Publish only the prototype
+     files (index.html, style.css, app.js, core.js, seed.js, plus shared/). Leave out
+     17-tenderbridge/app/, SMOKE_SNIPPET.js and INTEGRATION.md. PDF reading loads pdf.js from
+     cdnjs; if that is blocked, pasting the tender text still works.
    For a new artifact: publish first, then declare. For an existing one that gains a
    capability: declare first, then publish.
 

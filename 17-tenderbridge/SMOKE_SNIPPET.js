@@ -1,0 +1,39 @@
+// Paste into the `tests` object in tests/smoke.html (after `async opspilot() { ... },`).
+// Uses the page's own helpers: frame, click, sleep, log, errs.
+    async tenderbridge() {
+      const w = await frame('../17-tenderbridge/'); await sleep(900);
+      const d = w.document, q = sel => d.querySelector(sel), btn = re => [...d.querySelectorAll('#main button')].find(b => re.test(b.textContent));
+      const st = () => w.__tb.state;
+      const needs = d.querySelectorAll('.need').length;
+      const pump = st().tenders.find(t => /Submersible/.test(t.title));
+      const amc = st().tenders.find(t => /AMC/.test(t.title));
+      // corrigendum: diff shown, EMD task reopened, then marked as read
+      w.__tb.go('tender', { id: pump.id, tab: 'changes' }); await sleep(200);
+      const diff = [...d.querySelectorAll('#main ins')].map(e => e.textContent).join(' | ');
+      const reopened = pump.tasks.find(k => k.reqKey === 'emd').status;
+      click(q('[data-act=ack]')); await sleep(200);
+      const acked = !!pump.amendments[0].acknowledged;
+      // eligibility: expired ISO / BIS block
+      w.__tb.go('tender', { id: pump.id, tab: 'eligibility' }); await sleep(200);
+      const expiredShown = d.querySelectorAll('.res.expired').length;
+      // requirements: source clause beside each, confirm the clear ones
+      w.__tb.go('tender', { id: amc.id, tab: 'requirements' }); await sleep(200);
+      const cites = d.querySelectorAll('.req .src').length, injection = !!q('.flag-bad');
+      const before = amc.requirements.filter(r => r.status === 'confirmed').length;
+      click(q('[data-act=confirm-high]')); await sleep(200);
+      const confirmed = amc.requirements.filter(r => r.status === 'confirmed').length - before;
+      // pricing: verbal price blocks approval
+      w.__tb.go('tender', { id: pump.id, tab: 'pricing' }); await sleep(200);
+      const noApprove = !q('[data-act=price-approve]') && /verbal/i.test(q('#main').textContent);
+      // consultant: only the shared tender, no pricing tab, no money
+      const sel = d.getElementById('as-user'); sel.value = st().users.find(u => u.role === 'consultant').id; sel.dispatchEvent(new w.Event('change')); await sleep(250);
+      w.__tb.go('tenders'); await sleep(150);
+      const consultantCards = d.querySelectorAll('#main .tcard').length;
+      const moneyHidden = q('#nav [data-v=money]').classList.contains('hidden');
+      sel.value = 'U-1'; sel.dispatchEvent(new w.Event('change')); await sleep(200);
+      // money: aging buckets
+      w.__tb.go('money'); await sleep(200);
+      const buckets = d.querySelectorAll('#main .kpi').length;
+      const ok = needs >= 8 && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && consultantCards === 1 && moneyHidden && buckets === 5;
+      log('tenderbridge', ok, `needs-you ${needs}; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging buckets ${buckets}`); errs(w, 'tenderbridge');
+    },

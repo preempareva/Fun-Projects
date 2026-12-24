@@ -1,0 +1,265 @@
+"""Pure domain logic: no database needed."""
+import math
+from datetime import date, timedelta
+
+import httpx
+import pytest
+
+from marketlens.core import analysis as A
+from marketlens.core import backtest as B
+from marketlens.core import costs as K
+from marketlens.core import indicators as ind
+from marketlens.core import paper as PR
+from marketlens.core import rules as R
+from marketlens.core.csvio import CsvError, parse_bars, parse_transactions
+from marketlens.core.sample import sample_bars, sample_fundamentals, fundamental_facts
+from marketlens.market.providers import ProviderError, YahooProvider
+
+ZERO = {k: 0 for k in K.DEFAULT_COSTS}
+
+
+def bars_from(closes, opens=None, highs=None, lows=None, start=date(2025, 1, 6)):
+    out, d = [], start
+    for i, c in enumerate(closes):
+        while d.weekday() >= 5:
+            d += timedelta(days=1)
+        o = opens[i] if opens else c
+        out.append({"d": d, "o": o, "h": highs[i] if highs else max(o, c), "l": lows[i] if lows else min(o, c), "c": c, "v": 1000})
+        d += timedelta(days=1)
+    return out
+
+
+# ---------- indicators and rules ----------
+
+def test_indicators_never_use_future_bars():
+    closes = [100 + math.sin(i / 3) * 5 + i * 0.1 for i in range(80)]
+    changed = closes[:50] + [c * 3 for c in closes[50:]]
+    for f in (lambda v: ind.sma(v, 10), lambda v: ind.ema(v, 10), lambda v: ind.rsi(v, 14), lambda v: ind.highest_prev(v, 20), lambda v: ind.change_pct(v, 5)):
+        a, b = f(closes), f(changed)
+        assert all((math.isnan(x) and math.isnan(y)) or x == y for x, y in zip(a[:50], b[:50]))
+
+
+def test_highest_excludes_today_so_breakouts_are_possible():
+    h = ind.highest_prev([1, 2, 3, 10], 3)
+    assert math.isnan(h[2]) and h[3] == 3
+
+
+def test_rule_parser_accepts_and_explains():
+    c = R.parse_condition("SMA(20)  crosses above sma(50)")
+    assert c.op == "crosses above" and c.left.n == 20 and c.right.n == 50
+    for bad, msg in (("foo(3) > 2", "Unknown indicator"), ("3 > 2", "two numbers"), ("close sma(5)", "Missing a comparison"), ("sma(0) > 1", "1 to 400")):
+        with pytest.raises(R.RuleError, match=msg):
+            R.parse_condition(bad)
+
+
+def test_validate_needs_entry_and_an_exit():
+    assert "Add at least one entry rule" in R.validate({"exit": ["close < 1"]})
+    assert "Add an exit rule, a stop loss or a target" in R.validate({"entry": ["close > 1"]})
+    assert R.validate({"entry": ["close > 1"], "stop_loss_pct": 5}) == []
+
+
+# ---------- backtest ----------
+
+def test_signal_on_close_fills_at_next_open_with_slippage():
+    closes = [10, 10, 10, 12, 13, 14, 14, 9, 9, 9]
+    opens = [10, 10, 10, 11, 12.5, 13.5, 14, 10, 9, 9]
+    bars = bars_from(closes, opens)
+    rules = {"entry": ["close > 11"], "exit": ["close < 10"]}
+    r = B.backtest(bars, rules, capital=10000, costs={**ZERO, "slippage_bps": 10})
+    t = r["trades"][0]
+    assert t["signal_date"] == bars[3]["d"].isoformat()
+    assert t["entry_date"] == bars[4]["d"].isoformat()
+    assert t["entry_price"] == pytest.approx(12.5 * 1.001, abs=0.01)  # next open, worse by 10 bps
+    assert t["exit_date"] == bars[8]["d"].isoformat() and t["exit_price"] == pytest.approx(9 * 0.999, abs=0.01)
+
+
+def test_backtest_has_no_look_ahead():
+    bars = sample_bars("INFY")[:400]
+    rules = R.from_template("ma_cross", {"fast": 10, "slow": 30})
+    full = B.backtest(bars, rules, costs=ZERO)
+    cut = B.backtest(bars[:300], rules, costs=ZERO)
+    # the first 298 days of account value cannot depend on days after day 300
+    assert [e["v"] for e in full["equity"][:298]] == [e["v"] for e in cut["equity"][:298]]
+
+
+def test_signal_on_last_bar_is_pending_not_traded():
+    bars = bars_from([10, 10, 10, 10, 15])
+    r = B.backtest(bars, {"entry": ["close > 12"], "exit": ["close < 5"]}, costs=ZERO)
+    assert r["trades"] == [] and r["pending_at_end"]["side"] == "buy"
+
+
+def test_charges_are_paid_and_lower_the_return():
+    bars = sample_bars("ICICIBANK")
+    rules = R.from_template("breakout")
+    free = B.backtest(bars, rules, costs=ZERO)["metrics"]
+    paid = B.backtest(bars, rules)["metrics"]
+    assert paid["costs_paid"] > 0 and free["costs_paid"] == 0
+    assert paid["end_value"] < free["end_value"]
+
+
+def test_indian_delivery_charges_for_one_lakh_buy():
+    c = K.trade_costs("buy", 100000)
+    assert c["brokerage"] == 20  # 0.03% would be 30, capped at 20
+    assert c["stt"] == pytest.approx(100) and c["stamp"] == pytest.approx(15)
+    assert c["total"] == pytest.approx(20 + 100 + 2.97 + 0.1 + 15 + 0.18 * (20 + 2.97 + 0.1), abs=0.01)
+    assert K.trade_costs("sell", 100000)["stamp"] == 0
+
+
+def test_stop_loss_gap_fills_at_the_open_and_stop_wins_ties():
+    closes = [10, 10, 11, 11, 11, 11]
+    opens = [10, 10, 10, 11, 8, 11]
+    highs = [10, 10, 11, 11, 8.5, 11]
+    lows = [10, 10, 10, 11, 7.5, 11]
+    bars = bars_from(closes, opens, highs, lows)
+    r = B.backtest(bars, {"entry": ["close > 10.5"], "stop_loss_pct": 10}, costs=ZERO)
+    t = r["trades"][0]
+    assert t["reason"] == "stop loss" and t["exit_price"] == 8  # gapped below the 9.9 stop: filled at the open
+    bars2 = bars_from([10, 10, 11, 11, 11], [10, 10, 10, 11, 11], [10, 10, 11, 11, 13], [10, 10, 10, 11, 9])
+    t2 = B.backtest(bars2, {"entry": ["close > 10.5"], "stop_loss_pct": 10, "take_profit_pct": 10}, costs=ZERO)["trades"][0]
+    assert t2["reason"] == "stop loss"
+
+
+def test_metrics_profit_factor_and_drawdown():
+    assert B.max_drawdown([100, 120, 90, 130]) == pytest.approx(-0.25)
+    eq = [{"d": date(2025, 1, 1), "v": 100}, {"d": date(2026, 1, 1), "v": 110}]
+    m = B.metrics(eq, [{"pnl": 10}], 2, 100)
+    assert m["profit_factor"] is None and m["no_losing_trades"] and m["cagr"] == pytest.approx(0.1, abs=0.002)
+
+
+def test_buy_and_hold_split_and_sensitivity():
+    bars = sample_bars("TCS")
+    h = B.buy_and_hold(bars)
+    assert h["metrics"]["exposure"] == 1
+    s = B.split_test(bars, R.from_template("rsi_revert"))
+    assert s["in_to"] < s["out_from"] and "out_of_sample" in s
+    grid = B.sensitivity(bars, "ma_cross", {"fast": 20, "slow": 50})
+    cells = [c for row in grid["rows"] for c in row["cells"]]
+    assert any(c.get("skip") for c in cells)  # fast 50 / slow 50 makes no sense and is skipped
+    assert grid["total"] == sum(1 for c in cells if not c.get("skip"))
+
+
+# ---------- sizing, portfolio, risk ----------
+
+def test_position_size_by_risk_and_cap():
+    r = K.position_size(100000, 1, 100, 95, 115, costs=ZERO)
+    assert r["qty"] == 200 and r["reward_to_risk"] == 3 and r["capped_by"] == "risk"
+    capped = K.position_size(100000, 1, 100, 95, max_position_pct=10)
+    assert capped["qty"] == 100 and capped["capped_by"] == "position cap"
+    with pytest.raises(ValueError):
+        K.position_size(100000, 1, 100, 105)
+
+
+def test_average_cost_and_realised_gain():
+    tx = [{"d": date(2025, 1, 1), "symbol": "X", "side": "buy", "qty": 10, "price": 100, "fees": 0},
+          {"d": date(2025, 2, 1), "symbol": "X", "side": "buy", "qty": 10, "price": 120, "fees": 0},
+          {"d": date(2025, 3, 1), "symbol": "X", "side": "sell", "qty": 5, "price": 130, "fees": 0}]
+    r = A.positions_from(tx)
+    p = r["positions"][0]
+    assert p["qty"] == 15 and p["cost"] == pytest.approx(1650) and r["realized"] == pytest.approx(100)
+    with pytest.raises(ValueError, match="only 15 held"):
+        A.positions_from(tx + [{"d": date(2025, 4, 1), "symbol": "X", "side": "sell", "qty": 16, "price": 1}])
+
+
+def test_portfolio_summary_flags_concentration():
+    tx = [{"d": date(2025, 1, 1), "symbol": "A", "side": "buy", "qty": 100, "price": 100, "fees": 0},
+          {"d": date(2025, 1, 1), "symbol": "B", "side": "buy", "qty": 10, "price": 100, "fees": 0}]
+    s = A.portfolio_summary(tx, 20000, lambda s: 110, {"A": "Banks", "B": "Banks"}.get)
+    assert s["cash"] == 9000 and s["total"] == 9000 + 110 * 110
+    codes = {w["code"] for w in s["warnings"]}
+    assert {"STOCK_CONCENTRATION", "SECTOR_CONCENTRATION"} <= codes
+
+
+def _checks(**kw):
+    base = dict(cash=100000, positions={}, price_of=lambda s: 100, risk={}, kill_switch=False, kill_reason="", side="buy", symbol="X", qty=10,
+                order_type="market", limit=None, price=100, data_day=date(2026, 12, 23), today=date(2026, 12, 24), day_start_equity=100000)
+    base.update(kw)
+    return {c["name"]: c for c in PR.pre_trade_checks(**base)}
+
+
+def test_risk_checks_kill_switch_stale_data_caps_and_daily_loss():
+    assert all(c["ok"] for c in _checks().values())
+    assert not _checks(kill_switch=True, kill_reason="cooling off")["Kill switch off"]["ok"]
+    assert not _checks(data_day=date(2026, 12, 1))["Price data is fresh"]["ok"]
+    assert not _checks(qty=300)["Position cap"]["ok"]
+    assert not _checks(day_start_equity=110000)["Daily loss limit"]["ok"]  # down 9% today, limit 3%
+    assert not _checks(side="sell")["Have the shares"]["ok"]
+
+
+# ---------- CSV ----------
+
+def test_price_csv_parses_day_first_dates_and_rejects_bad_rows():
+    bars = parse_bars("Date,Open,High,Low,Close,Volume\n02-01-2026,10,11,9,10.5,100\n01-01-2026,9,10,8,9.5,50\n")
+    assert [b["d"] for b in bars] == [date(2026, 1, 1), date(2026, 1, 2)]
+    with pytest.raises(CsvError, match="Line 2: high must be the highest"):
+        parse_bars("date,open,high,low,close\n2026-01-01,10,9,8,10\n")
+    with pytest.raises(CsvError, match="Missing column: close"):
+        parse_bars("date,open,high,low\n2026-01-01,1,1,1\n")
+
+
+def test_transaction_csv():
+    rows = parse_transactions("date,symbol,side,qty,price,fees\n1-Dec-2026,TCS.NS,BUY,5,3500,12\n", {"TCS"})
+    assert rows[0]["symbol"] == "TCS" and rows[0]["side"] == "buy" and rows[0]["d"] == date(2026, 12, 1)
+    with pytest.raises(CsvError, match="not in the list"):
+        parse_transactions("date,symbol,side,qty,price\n2026-12-01,ACME,buy,1,10\n", {"TCS"})
+    with pytest.raises(CsvError, match="whole number"):
+        parse_transactions("date,symbol,side,qty,price\n2026-12-01,TCS,buy,1.5,10\n", {"TCS"})
+
+
+# ---------- sample data, signals, theses, screener ----------
+
+def test_sample_data_is_repeatable_and_weekdays_only():
+    a, b = sample_bars("RELIANCE", date(2026, 6, 30)), sample_bars("RELIANCE", date(2026, 6, 30))
+    assert a == b and all(x["d"].weekday() < 5 for x in a) and all(x["l"] <= min(x["o"], x["c"]) for x in a)
+    f = sample_fundamentals("TCS", date(2026, 12, 23))
+    assert f["source"] == "SAMPLE" and f["quarters"][-1]["period"] == "Q2 FY27"
+
+
+def test_signals_are_structured_objects_not_bare_buy_sell():
+    found = []
+    for sym in ["RELIANCE", "TCS", "SBIN", "BHARTIARTL", "ICICIBANK", "ITC", "LT", "TITAN"]:
+        bars = sample_bars(sym)
+        for n in range(len(bars) - 60, len(bars)):
+            found += A.signals_for(sym, bars[:n], "SAMPLE")
+        if found:
+            break
+    assert found
+    s = found[0]
+    assert {"conditions", "contrary", "invalidation", "limitations", "risk", "rule_version", "data_time"} <= set(s)
+    assert "BUY" not in str(s) and "SELL" not in str(s)
+
+
+def test_thesis_check_flags_challenged_and_overdue():
+    facts = {"roe_pct": 9.0, "period": "Q2 FY27", "source": "SAMPLE"}
+    r = A.check_thesis([{"text": "ROE above 12", "metric": "roe_pct", "op": ">=", "value": 12}, {"text": "Good management"}],
+                       date(2026, 1, 1), facts, None, date(2026, 12, 24))
+    assert r["status"] == "Challenged by new data" and r["overdue"] and r["results"][1]["status"] == "manual"
+    assert "your line: at least 12%" in r["results"][0]["detail"]
+
+
+def test_screener_explains_each_check():
+    rows = [{"symbol": "A", "pe": 20, "roe_pct": 18}, {"symbol": "B", "pe": 60, "roe_pct": None}]
+    out = A.screen(rows, [{"field": "pe", "op": "<=", "value": 40}, {"field": "roe_pct", "op": ">=", "value": 15}], "roe_pct")
+    assert out[0]["symbol"] == "A" and out[0]["passed"]
+    assert "fails" in out[1]["checks"][0]["text"] and out[1]["checks"][1]["text"] == "ROE: no data"
+
+
+# ---------- Yahoo provider parsing (no network: a fake transport) ----------
+
+def _yahoo(handler):
+    return YahooProvider(url="https://example.test/{symbol}", delay=0, client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_yahoo_parser_skips_holiday_nulls():
+    ts = [1764561600, 1764648000, 1764734400]  # 1, 2, 3 Dec 2025 (04:00 UTC, IST mornings)
+    body = {"chart": {"result": [{"timestamp": ts, "indicators": {"quote": [{"open": [10, None, 11], "high": [11, None, 12], "low": [9, None, 10],
+                                                                             "close": [10.5, None, 11.5], "volume": [100, None, 200]}]}}]}}
+    p = _yahoo(lambda req: httpx.Response(200, json=body))
+    bars = p.daily_bars("TCS.NS", "TCS")
+    assert [b["c"] for b in bars] == [10.5, 11.5] and bars[0]["d"] == date(2025, 12, 1)
+
+
+def test_yahoo_errors_become_provider_errors():
+    with pytest.raises(ProviderError, match="429"):
+        _yahoo(lambda req: httpx.Response(429)).daily_bars("TCS.NS", "TCS")
+    with pytest.raises(ProviderError, match="unexpected shape"):
+        _yahoo(lambda req: httpx.Response(200, json={"chart": {"result": None}})).daily_bars("TCS.NS", "TCS")

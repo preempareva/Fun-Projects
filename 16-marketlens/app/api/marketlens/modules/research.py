@@ -1,0 +1,270 @@
+"""Watchlist, alerts, company research, signals, theses, the screener and the Today briefing."""
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from ..context import Ctx
+from ..core import analysis as A
+from ..core import indicators as ind
+from ..core.sample import fundamental_facts, sample_fundamentals, today_ist
+from ..errors import invalid, not_found
+from ..market import service as M
+from ..models import Alert, PaperAccount, PaperOrder, Strategy, Thesis, WatchItem
+
+FUNDAMENTALS_NOTE = "SAMPLE quarterly results (generated, not real). No free licensed source for Indian company results is connected."
+
+
+def quote(ctx: Ctx, symbol: str) -> dict:
+    s = M.series(ctx, symbol)
+    b = s["bars"]
+    last, prev = (b[-1] if b else None), (b[-2] if len(b) > 1 else None)
+    return {"symbol": s["symbol"], "name": s["name"], "sector": s["sector"], "close": last["c"] if last else None,
+            "change_pct": last["c"] / prev["c"] - 1 if last and prev else None, "day": last["d"].isoformat() if last else None, "data": M.meta_of(s)}
+
+
+# ---------- watchlist ----------
+
+def watchlist(ctx: Ctx) -> list[dict]:
+    return [{**quote(ctx, w.symbol), "note": w.note} for w in ctx.db.scalars(select(WatchItem).order_by(WatchItem.created_at)).all()]
+
+
+def watch(ctx: Ctx, symbol: str, note: str = "") -> None:
+    inst = M.instrument(ctx, symbol)
+    w = ctx.db.get(WatchItem, (ctx.user_id, inst.symbol))
+    if w:
+        w.note = (note or w.note)[:300]
+    else:
+        ctx.db.add(WatchItem(user_id=ctx.user_id, symbol=inst.symbol, note=(note or "")[:300]))
+        ctx.audit("watch.add", "symbol", inst.symbol)
+
+
+def unwatch(ctx: Ctx, symbol: str) -> None:
+    w = ctx.db.get(WatchItem, (ctx.user_id, symbol.upper()))
+    if not w:
+        raise not_found("Watchlist item")
+    ctx.db.delete(w)
+    ctx.audit("watch.remove", "symbol", symbol.upper())
+
+
+# ---------- alerts ----------
+
+def _alert_dict(a: Alert) -> dict:
+    label, unit = A.ALERT_KINDS[a.kind]
+    return {"id": a.id, "symbol": a.symbol, "kind": a.kind, "value": a.value, "active": a.active, "text": f"{label} {a.value:g}{unit}",
+            "last_bar": a.last_bar.isoformat() if a.last_bar else None, "last_message": a.last_message,
+            "triggered_at": a.triggered_at.isoformat() if a.triggered_at else None}
+
+
+def alerts(ctx: Ctx) -> list[dict]:
+    return [_alert_dict(a) for a in ctx.db.scalars(select(Alert).order_by(Alert.id)).all()]
+
+
+def add_alert(ctx: Ctx, symbol: str, kind: str, value: float) -> Alert:
+    inst = M.instrument(ctx, symbol)
+    if kind not in A.ALERT_KINDS:
+        raise invalid("Unknown alert type")
+    if kind in ("above", "below", "move") and value <= 0:
+        raise invalid("Value must be above 0")
+    if kind.startswith("rsi") and not 0 < value < 100:
+        raise invalid("RSI is between 0 and 100")
+    a = Alert(user_id=ctx.user_id, symbol=inst.symbol, kind=kind, value=value)
+    ctx.db.add(a)
+    ctx.db.flush()
+    ctx.audit("alert.add", "alert", a.id, _alert_dict(a)["text"] + " " + inst.symbol)
+    return a
+
+
+def delete_alert(ctx: Ctx, alert_id: int) -> None:
+    a = ctx.db.get(Alert, alert_id)
+    if not a:
+        raise not_found("Alert")
+    ctx.db.delete(a)
+    ctx.audit("alert.delete", "alert", alert_id)
+
+
+def check_alerts(ctx: Ctx) -> list[dict]:
+    """Fires each alert at most once per bar, so a refresh never repeats a notification."""
+    fired = []
+    for a in ctx.db.scalars(select(Alert).where(Alert.active.is_(True))).all():
+        s = M.series(ctx, a.symbol)
+        if not s["bars"] or a.last_bar == s["last_day"]:
+            continue
+        hit, detail = A.check_alert(a.kind, a.value, s["bars"])
+        if hit:
+            a.last_bar, a.triggered_at = s["last_day"], datetime.now(timezone.utc)
+            a.last_message = f"{a.symbol} {detail} on {s['last_day'].isoformat()} ({_alert_dict(a)['text'].lower()})" + (" [SAMPLE]" if s["sample"] else "")
+            fired.append(_alert_dict(a))
+            ctx.audit("alert.fired", "alert", a.id, a.last_message)
+    return fired
+
+
+# ---------- research ----------
+
+def facts(ctx: Ctx, symbol: str) -> dict | None:
+    return fundamental_facts(sample_fundamentals(symbol), M.last_close(ctx, symbol))
+
+
+def signals(ctx: Ctx, symbol: str) -> list[dict]:
+    s = M.series(ctx, symbol)
+    return A.signals_for(s["symbol"], s["bars"], M.label_of(s))
+
+
+def above_sma200(bars: list[dict]) -> float | None:
+    if len(bars) < 200:
+        return None
+    return bars[-1]["c"] / ind.sma([b["c"] for b in bars], 200)[-1] - 1
+
+
+def company(ctx: Ctx, symbol: str, days: int = 260) -> dict:
+    s = M.series(ctx, symbol)
+    closes = [b["c"] for b in s["bars"]]
+    s50, s200 = ind.sma(closes, 50), ind.sma(closes, 200)
+    tail = max(0, len(closes) - days)
+    chart = [{"d": b["d"].isoformat(), "c": b["c"], "sma50": s50[i] if ind.finite(s50[i]) else None, "sma200": s200[i] if ind.finite(s200[i]) else None}
+             for i, b in enumerate(s["bars"]) if i >= tail]
+    f = sample_fundamentals(s["symbol"])
+    th = [thesis_view(ctx, t) for t in ctx.db.scalars(select(Thesis).where(Thesis.symbol == s["symbol"])).all()]
+    b = s["bars"]
+    return {**quote(ctx, symbol), "chart": chart, "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": FUNDAMENTALS_NOTE if f else "",
+            "high_52w": max(x["h"] for x in b[-252:]) if b else None, "low_52w": min(x["l"] for x in b[-252:]) if b else None,
+            "signals": signals(ctx, symbol), "theses": th, "watching": ctx.db.get(WatchItem, (ctx.user_id, s["symbol"])) is not None}
+
+
+# ---------- theses ----------
+
+def thesis_view(ctx: Ctx, t: Thesis) -> dict:
+    s = M.series(ctx, t.symbol)
+    chk = A.check_thesis(t.assumptions, t.review_date, facts(ctx, t.symbol), above_sma200(s["bars"]), today_ist())
+    return {"id": t.id, "symbol": t.symbol, "title": t.title, "bull": t.bull, "bear": t.bear, "assumptions": t.assumptions, "evidence": t.evidence,
+            "review_date": t.review_date.isoformat() if t.review_date else None, "state": t.status, "check": chk, "data": M.meta_of(s)}
+
+
+def theses(ctx: Ctx) -> list[dict]:
+    return [thesis_view(ctx, t) for t in ctx.db.scalars(select(Thesis).order_by(Thesis.id)).all()]
+
+
+def _assumptions(items: list[dict]) -> list[dict]:
+    out = []
+    for a in items or []:
+        text = (a.get("text") or "").strip()[:300]
+        m = a.get("metric") or None
+        if m and m not in A.THESIS_METRICS:
+            raise invalid(f"Unknown measure {m}")
+        if m and (a.get("op") not in (">=", "<=") or a.get("value") is None):
+            raise invalid("A measurable assumption needs 'at least' or 'at most' and a number")
+        if not text and not m:
+            continue
+        out.append({"text": text or A.THESIS_METRICS[m]["label"], **({"metric": m, "op": a["op"], "value": float(a["value"])} if m else {})})
+    if len(out) > 10:
+        raise invalid("At most 10 assumptions")
+    return out
+
+
+def save_thesis(ctx: Ctx, symbol: str, title: str, bull: str, bear: str, assumptions: list[dict], review_date: date | None, thesis_id: int | None = None) -> Thesis:
+    inst = M.instrument(ctx, symbol)
+    if not (title or "").strip():
+        raise invalid("Give the thesis a one-line title")
+    t = ctx.db.get(Thesis, thesis_id) if thesis_id else None
+    if thesis_id and not t:
+        raise not_found("Thesis")
+    if not t:
+        t = Thesis(user_id=ctx.user_id, symbol=inst.symbol, evidence=[])
+        ctx.db.add(t)
+    t.title, t.bull, t.bear = title.strip()[:200], (bull or "")[:3000], (bear or "")[:3000]
+    t.assumptions, t.review_date = _assumptions(assumptions), review_date
+    ctx.db.flush()
+    ctx.audit("thesis.save", "thesis", t.id, f"{inst.symbol}: {t.title}")
+    return t
+
+
+def add_evidence(ctx: Ctx, thesis_id: int, text: str, stance: str) -> Thesis:
+    t = ctx.db.get(Thesis, thesis_id)
+    if not t:
+        raise not_found("Thesis")
+    if stance not in ("supports", "challenges", "neutral") or not (text or "").strip():
+        raise invalid("Evidence needs text and whether it supports or challenges the thesis")
+    t.evidence = [*t.evidence, {"d": today_ist().isoformat(), "text": text.strip()[:1000], "stance": stance}]
+    ctx.audit("thesis.evidence", "thesis", t.id, f"{stance}: {text[:200]}")
+    return t
+
+
+def review_thesis(ctx: Ctx, thesis_id: int, next_review: date | None, close: bool = False) -> Thesis:
+    t = ctx.db.get(Thesis, thesis_id)
+    if not t:
+        raise not_found("Thesis")
+    t.review_date = next_review
+    if close:
+        t.status = "closed"
+    ctx.audit("thesis.review", "thesis", t.id, "closed" if close else f"next review {next_review}")
+    return t
+
+
+# ---------- screener ----------
+
+def screen(ctx: Ctx, filters: list[dict], sort_by: str | None = None) -> dict:
+    rows = []
+    for i in M.instruments(ctx):
+        if i.kind != "stock":
+            continue
+        s = M.series(ctx, i.symbol)
+        r = A.screen_row(i.symbol, i.name, i.sector, s["bars"], facts(ctx, i.symbol))
+        r["data"] = M.meta_of(s)
+        rows.append(r)
+    try:
+        out = A.screen(rows, filters, sort_by)
+    except ValueError as e:
+        raise invalid(str(e))
+    return {"rows": out, "passed": sum(1 for r in out if r["passed"]), "fields": A.SCREEN_FIELDS, "presets": A.PRESET_SCREENS,
+            "note": "Price fields use each stock's own data source (shown per row). Results fields (P/E, growth, margin, ROE, debt) are SAMPLE."}
+
+
+# ---------- today ----------
+
+def sample_events(ctx: Ctx, symbols: list[str]) -> list[dict]:
+    """SAMPLE results dates: there is no free licensed corporate-calendar feed."""
+    today, out = today_ist(), []
+    for i, s in enumerate(sorted(set(symbols))):
+        d = today + timedelta(days=3 + (sum(map(ord, s)) % 25))
+        out.append({"symbol": s, "d": d.isoformat(), "what": "Quarterly results (SAMPLE date)", "sample": True})
+    return sorted(out, key=lambda e: e["d"])[:6]
+
+
+def today(ctx: Ctx) -> dict:
+    from . import paper as P
+    from . import portfolio as PF
+
+    wl = watchlist(ctx)
+    idx = quote(ctx, "NIFTY50")
+    pf = PF.summary(ctx)
+    th = theses(ctx)
+    fired = check_alerts(ctx)
+    needs = []
+    for a in fired:
+        needs.append({"kind": "alert", "text": a["last_message"], "link": f"/research/{a['symbol']}"})
+    for t in th:
+        if t["state"] == "open" and t["check"]["challenged"]:
+            needs.append({"kind": "thesis", "text": f"{t['symbol']}: thesis \"{t['title']}\" is challenged by new data", "link": f"/research/{t['symbol']}"})
+        elif t["state"] == "open" and t["check"]["overdue"]:
+            needs.append({"kind": "thesis", "text": f"{t['symbol']}: thesis review was due {t['review_date']}", "link": f"/research/{t['symbol']}"})
+    for w in pf["warnings"]:
+        needs.append({"kind": "portfolio", "text": w["text"], "link": "/portfolio"})
+    acct = ctx.db.get(PaperAccount, ctx.user_id)
+    if acct and acct.kill_switch:
+        needs.append({"kind": "paper", "text": "Paper trading kill switch is ON" + (f" ({acct.kill_reason})" if acct.kill_reason else ""), "link": "/paper"})
+    open_orders = ctx.db.scalars(select(PaperOrder).where(PaperOrder.status == "open")).all()
+    if open_orders:
+        needs.append({"kind": "paper", "text": f"{len(open_orders)} open paper order(s) waiting for their price", "link": "/paper"})
+    for st in ctx.db.scalars(select(Strategy).where(Strategy.status == "Paper")).all():
+        needs.append({"kind": "strategy", "text": f"Strategy \"{st.name}\" is paper trading: run today's check", "link": f"/strategies/{st.id}"})
+    syms = sorted({*(w["symbol"] for w in wl), *(h["symbol"] for h in pf["holdings"]), "NIFTY50"})
+    status = M.data_status(ctx, syms)
+    if status["stale"]:
+        needs.append({"kind": "data", "text": f"Prices are old for {', '.join(status['stale'][:5])}: get the latest prices or import a CSV", "link": "/settings"})
+    movers = sorted([w for w in wl if w["change_pct"] is not None], key=lambda w: -abs(w["change_pct"]))[:5]
+    sig = []
+    for s in syms:
+        if s != "NIFTY50":
+            sig.extend(signals(ctx, s))
+    return {"index": idx, "watchlist": wl, "movers": movers, "needs": needs, "signals": sig[:8],
+            "portfolio": {"total": pf["total"], "unrealized": pf["unrealized"], "cash": pf["cash"], "holdings": len(pf["holdings"])},
+            "paper": P.overview(ctx), "events": sample_events(ctx, [w["symbol"] for w in wl]), "data": status}

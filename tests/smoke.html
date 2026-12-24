@@ -424,6 +424,75 @@ async function run() {
       const ok = kpis === 6 && excToday === 5 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /open exceptions/.test(ans);
       log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"`); errs(w, 'opspilot');
     },
+    async marketlens() {
+      const w = await frame('../16-marketlens/'); await sleep(900);
+      const d = w.document, q = sel => d.querySelector(sel), text = sel => (q(sel) || {}).textContent || '';
+      const st = w.__ml.state;
+      const kpis = d.querySelectorAll('#v-today .kpi').length, needs = d.querySelectorAll('#t-needs .need').length;
+      const sampleLabel = /SAMPLE/.test(text('#data-line'));
+      click(q('#nav [data-v=research]')); await sleep(200);
+      const sel = $(w, 'r-sym'); sel.value = 'TCS'; sel.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(200);
+      const thesis = text('#r-thesis .status-pill');
+      click(q('#nav [data-v=plan]')); await sleep(200);
+      const shares = text('#pl-out .big');
+      click(q('#nav [data-v=paper]')); await sleep(200);
+      const before = st.paper.orders.length;
+      $(w, 'tk-qty').value = 5; click($(w, 'tk-go')); await sleep(200);
+      const placed = st.paper.orders.at(-1);
+      st.settings.risk.killSwitch = true; w.__ml.go('paper'); await sleep(150);
+      $(w, 'tk-qty').value = 5; click($(w, 'tk-go')); await sleep(200);
+      const blocked = st.paper.orders.at(-1);
+      st.settings.risk.killSwitch = false;
+      click(q('#nav [data-v=lab]')); await sleep(200);
+      click(q('[data-st="ST-2"]')); await sleep(200);
+      click($(w, 'st-run')); await sleep(400);
+      const v1 = st.strategies.find(x => x.id === 'ST-2').versions.at(-1);
+      click($(w, 'st-split')); await sleep(400);
+      const tested = !!(v1.results && v1.results.metrics && v1.results.split);
+      click(q('#nav [data-v=ask]')); await sleep(150); click(q('[data-q="Should I buy TCS?"]')); await sleep(200);
+      const ans = text('#answers .answer');
+      const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && /\d+ shares/.test(shares) &&
+        st.paper.orders.length === before + 2 && placed.status === 'filled' && placed.simulated === true && blocked.status === 'rejected' && /Kill switch/.test(blocked.reason) &&
+        tested && /does not tell you to buy or sell/.test(ans);
+      log('marketlens', ok, `kpis ${kpis}, needs ${needs}, sample label ${sampleLabel}; TCS thesis "${thesis}"; plan "${shares}"; order ${placed.status}/${placed.simulated}; with kill switch ${blocked.status}; backtest+split ${tested}; ask "${ans.slice(0, 60)}"`); errs(w, 'marketlens');
+    },
+    async tenderbridge() {
+      const w = await frame('../17-tenderbridge/'); await sleep(900);
+      const d = w.document, q = sel => d.querySelector(sel), btn = re => [...d.querySelectorAll('#main button')].find(b => re.test(b.textContent));
+      const st = () => w.__tb.state;
+      const needs = d.querySelectorAll('.need').length;
+      const pump = st().tenders.find(t => /Submersible/.test(t.title));
+      const amc = st().tenders.find(t => /AMC/.test(t.title));
+      // corrigendum: diff shown, EMD task reopened, then marked as read
+      w.__tb.go('tender', { id: pump.id, tab: 'changes' }); await sleep(200);
+      const diff = [...d.querySelectorAll('#main ins')].map(e => e.textContent).join(' | ');
+      const reopened = pump.tasks.find(k => k.reqKey === 'emd').status;
+      click(q('[data-act=ack]')); await sleep(200);
+      const acked = !!pump.amendments[0].acknowledged;
+      // eligibility: expired ISO / BIS block
+      w.__tb.go('tender', { id: pump.id, tab: 'eligibility' }); await sleep(200);
+      const expiredShown = d.querySelectorAll('.res.expired').length;
+      // requirements: source clause beside each, confirm the clear ones
+      w.__tb.go('tender', { id: amc.id, tab: 'requirements' }); await sleep(200);
+      const cites = d.querySelectorAll('.req .src').length, injection = !!q('.flag-bad');
+      const before = amc.requirements.filter(r => r.status === 'confirmed').length;
+      click(q('[data-act=confirm-high]')); await sleep(200);
+      const confirmed = amc.requirements.filter(r => r.status === 'confirmed').length - before;
+      // pricing: verbal price blocks approval
+      w.__tb.go('tender', { id: pump.id, tab: 'pricing' }); await sleep(200);
+      const noApprove = !q('[data-act=price-approve]') && /verbal/i.test(q('#main').textContent);
+      // consultant: only the shared tender, no pricing tab, no money
+      const sel = d.getElementById('as-user'); sel.value = st().users.find(u => u.role === 'consultant').id; sel.dispatchEvent(new w.Event('change')); await sleep(250);
+      w.__tb.go('tenders'); await sleep(150);
+      const consultantCards = d.querySelectorAll('#main .tcard').length;
+      const moneyHidden = q('#nav [data-v=money]').classList.contains('hidden');
+      sel.value = 'U-1'; sel.dispatchEvent(new w.Event('change')); await sleep(200);
+      // money: aging buckets
+      w.__tb.go('money'); await sleep(200);
+      const buckets = d.querySelectorAll('#main .kpi').length;
+      const ok = needs >= 8 && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && consultantCards === 1 && moneyHidden && buckets === 5;
+      log('tenderbridge', ok, `needs-you ${needs}; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging buckets ${buckets}`); errs(w, 'tenderbridge');
+    },
   };
   const only = new URLSearchParams(location.search).get('only');
   for (const [k, fn] of Object.entries(tests)) { if (only && !only.split(',').includes(k)) continue; try { await fn(); } catch (e) { log(k, false, 'harness exception: ' + e.message); } }

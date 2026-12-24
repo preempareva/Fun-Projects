@@ -1,0 +1,96 @@
+# MarketLens
+
+Research Indian shares, keep a written reason for every holding, and practise trades with paper money. MarketLens shows what the data says, where it came from and how old it is. It never tells you to buy or sell.
+
+> **Not investment advice.** Prices come from Yahoo Finance's unofficial chart endpoint (delayed, for personal use) or from SAMPLE data, and every screen says which. Fundamentals and events are SAMPLE. Paper trades are SIMULATED. There is no live broker.
+
+This is the working application. The clickable prototype it grew from is the parent folder, `16-marketlens/`.
+
+## What it does
+
+- **Today.** Portfolio value and day change, the things that need you now (a challenged thesis, a fired alert, stale prices, a paper order waiting), signals on your watchlist and upcoming SAMPLE events.
+- **Research.** Price chart with moving averages, a data line saying where each price came from and when it was fetched, SAMPLE fundamentals with period, source and unit, signals and your theses for that company.
+- **Theses.** A bull case, a bear case and measurable assumptions ("operating margin at least 24%"). Each assumption is checked against the latest data: On track, Challenged, or Overdue for review.
+- **Portfolio.** Transactions (typed in or CSV), average cost, realised and unrealised P&L, allocation by stock and sector with concentration warnings, value against NIFTY 50, drawdown.
+- **Screener** with presets; every pass and fail is explained per field. **Alerts** fire once per daily bar.
+- **Plan a trade.** Position size from your risk budget and stop loss, capped at your maximum position, with reward to risk. Plans and a journal are kept.
+- **Strategy lab.** Templates (moving-average cross, breakout, RSI reversion) written in a small rule language that is parsed into data, never run as code. Backtests with Indian delivery costs and slippage, no look-ahead, a buy-and-hold benchmark, a 70/30 out-of-sample split and a sensitivity table. Strategies move Draft, Tested, Paper, Paused, and every edit is a new, fixed version.
+- **Paper trading (SIMULATED).** Starts with ₹10,00,000 of paper money. Market and limit orders, a risk engine (position and exposure caps, daily loss limit, stale-price block, kill switch) and client order ids, so a double click places one order.
+- **Ask.** Rule answers from your own data (portfolio, concentration, signals, theses, glossary). Questions asking what to buy get a clear "MarketLens does not tell you to buy or sell". An AI analyst is optional and answers only from a snapshot of your data.
+- **Live broker: not available**, and Settings says why.
+
+## Run it locally (Windows, no Docker)
+
+Needs Python 3.12 with [uv](https://docs.astral.sh/uv/) and Node 20+. Ports: database 54330, API 8011, web 3011.
+
+```powershell
+cd tools/devdb; npm install; cd ../..                    # Postgres 17 binaries, once
+uv run --project api python scripts/devdb.py init         # create, start and migrate the dev database
+cd api; uv run python -m marketlens.sample; cd ..         # optional: a demo account on SAMPLE data
+cd api; uv run uvicorn marketlens.main:app --port 8011    # API (keep running)
+cd web; npm install; npm run dev                          # web app on http://localhost:3011
+```
+
+Demo sign-in: `demo@marketlens.example`, password `sample-pass-1` (SAMPLE prices, never calls out). Or create your own account at `/signup` and choose live (delayed Yahoo prices) or sample data.
+
+`scripts/devdb.py stop` stops the database; `wipe` deletes development data. With Docker, `docker compose up -d db` and `cd api; uv run alembic upgrade head` replace `devdb.py init`.
+
+### Settings
+
+Copy `.env.example` to `api/.env`. Every value has a working development default.
+- `MARKETLENS_MARKET_PROVIDER=yahoo` (default) or `sample` to never call out.
+- AI analyst (optional, off by default): `MARKETLENS_AI_PROVIDER=anthropic` with `MARKETLENS_ANTHROPIC_API_KEY`, or `ollama` with Ollama running. If the model is unreachable or refuses, Ask falls back to rule answers and says so.
+- `MARKETLENS_WORKER_INLINE=true` (default) runs price refreshes inside the API. Set it to `false` and run `uv run python -m marketlens.worker` for a separate worker.
+
+## Status
+
+| Feature | Status | Notes |
+|---|---|---|
+| Accounts, sessions, per-user data isolation | BUILT+TESTED | Row-level security in Postgres; tests run as the restricted app role and prove one user cannot see another's rows. |
+| Delayed prices from Yahoo, cached in Postgres | BUILT+TESTED | Checked live on 24 Dec 2026 for all 15 sample stocks plus NIFTY 50. Tests use an offline provider. |
+| SAMPLE prices and fundamentals, labelled everywhere | BUILT+TESTED | Same generator as the prototype. |
+| CSV import of prices and transactions | BUILT+TESTED | All or nothing; bad rows are listed with the reason. |
+| Today, research, watchlist, alerts, theses, screener | BUILT+TESTED | API tests and a live browser walkthrough. |
+| Portfolio, performance against NIFTY 50, drawdown | BUILT+TESTED | |
+| Trade planner, plans, journal | BUILT+TESTED | |
+| Strategy lab: rule language, backtester, out-of-sample split, sensitivity, lifecycle, versions | BUILT+TESTED | Unit tests include no look-ahead, pending signal on the last bar, gap fills on stops and the cost model. |
+| Paper trading and risk engine | SIMULATED | Idempotent orders, kill switch, caps, daily loss limit. Fills are recorded append-only. |
+| Signals as structured objects | BUILT+TESTED | Rule and version, data time, conditions met, evidence against, limitations. |
+| Ask (rule answers) | BUILT+TESTED | Including the no-advice answer. |
+| Ask (AI analyst via Anthropic or Ollama) | BUILT | Optional; not tried against a live model in this build. |
+| Audit log | BUILT+TESTED | Append-only at the database level. |
+| Live broker orders | PLANNED | Not available on purpose (see Settings, then Broker). |
+| News feed, intraday data, short selling | PLANNED | |
+
+## Honest limits
+
+- **Fundamentals and events are SAMPLE.** No free, licensed source for Indian company financials was available, so these are generated and labelled SAMPLE on every screen.
+- **Yahoo is unofficial.** The chart endpoint is not a supported API, is delayed, is for personal use, and can change or block requests at any time. When it fails, the symbol falls back to SAMPLE and the data line says so. MarketLens never scrapes NSE and never shows a SAMPLE price as real.
+- Sample prices skip weekends but not exchange holidays. Today's bar is ignored until 16:00 IST so a half-finished day is never used.
+- Paper market orders fill at the last close (plus slippage), not a live quote. Long positions only, daily bars only. There is no way to reset a paper account yet.
+- Cash deposits and withdrawals are not modelled: the portfolio starts from a cash figure in Settings.
+- No news feed, so "why did it move?" can only point to price, volume and your notes.
+- The login throttle (10 attempts per 15 minutes per address and per email) is held in memory, so it resets when the API restarts and is not shared between API processes.
+- The AI analyst is off by default and has only been tested with a fake model.
+
+## Tests
+
+```powershell
+cd api; uv run pytest        # 50 tests, against marketlens_test as the restricted app role
+cd web; npx tsc --noEmit; npm run build
+```
+
+`test_core.py` (26 tests) covers indicators, the rule language, the backtester (timing, no look-ahead, pending last-bar signals, gap fills on stops, costs, metrics, split, sensitivity), Indian delivery charges, position sizing, portfolio maths and concentration, signals, theses, the screener, CSV parsing, the risk engine, the sample data and the Yahoo response parser. `test_api.py` (24 tests) covers sign-up and sessions, login throttling, the CSRF header, user isolation under RLS, append-only tables and fixed strategy versions, idempotent paper orders, the kill switch and risk limits, limit orders, the strategy lifecycle, imports, live-mode fallback and caching when Yahoo fails, the background refresh job, the broker refusal, Ask, and the demo account.
+
+## Layout
+
+```
+api/        FastAPI service, SQLAlchemy models, Alembic migration, worker, tests
+  marketlens/core/     pure logic: indicators, rules, backtest, costs, analysis, paper risk, CSV, sample data
+  marketlens/market/   price providers (Yahoo, sample) and the cache
+  marketlens/modules/  auth, portfolio, research, paper, strategies, ask
+web/        Next.js app; /api is proxied to the service, so the session cookie is first-party
+scripts/    devdb.py (local Postgres), docker-init.sql
+tools/devdb Postgres binaries for development (npm package)
+docs/       ARCHITECTURE.md: the decisions and why
+```

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarketLens</title>
+<meta name="claude:search" content="Personal investing research and practice desk for Indian shares: daily briefing, watchlists, company research with a thesis tracker, portfolio with P&L, allocation and drawdown, an explainable screener, alerts, a trade planner with position sizing, a strategy lab with honest backtests, simulated paper trading with a kill switch, and a trade journal. Sample data, clearly labelled. Not investment advice.">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="app-header">
+  <h1 class="brand"><span class="logo" aria-hidden="true">◐</span> MarketLens</h1>
+  <span class="pill sample-pill hidden" id="sample-pill" title="Prices and results on screen are generated sample data, not real market prices">SAMPLE DATA</span>
+  <span class="spacer"></span>
+  <details class="menu" id="data-menu">
+    <summary class="btn">Data ▾</summary>
+    <div class="menu-list">
+      <label class="btn">Import daily prices (.csv)<input type="file" id="in-bars" accept=".csv,text/csv,text/plain" class="hidden"></label>
+      <label class="btn">Import transactions (.csv)<input type="file" id="in-tx" accept=".csv,text/csv,text/plain" class="hidden"></label>
+      <hr>
+      <button data-cmd="backup">Save a backup (.json)</button>
+      <label class="btn">Restore a backup<input type="file" id="in-backup" accept=".json,application/json" class="hidden"></label>
+      <button data-cmd="csv-tx">Transactions (.csv)</button>
+      <button data-cmd="csv-journal">Journal (.csv)</button>
+      <hr>
+      <button data-cmd="sample">Reload the sample investor</button>
+      <button data-cmd="empty" class="danger">Start fresh (empty)</button>
+    </div>
+  </details>
+</header>
+
+<div class="shell">
+  <nav class="side" id="nav" aria-label="Sections">
+    <span class="nav-group">Invest</span>
+    <button data-v="today">Today <b data-count="today"></b></button>
+    <button data-v="watchlist">Watchlist &amp; alerts</button>
+    <button data-v="research">Research</button>
+    <button data-v="portfolio">Portfolio <b data-count="portfolio"></b></button>
+    <button data-v="screener">Screener</button>
+    <span class="nav-group">Practise</span>
+    <button data-v="plan">Plan a trade</button>
+    <button data-v="lab">Strategy lab</button>
+    <button data-v="paper">Paper trading <b data-count="paper"></b></button>
+    <button data-v="journal">Journal</button>
+    <span class="nav-group">More</span>
+    <button data-v="ask">Ask</button>
+    <button data-v="settings">Settings &amp; data</button>
+  </nav>
+
+  <main class="main">
+    <p class="disclaimer" role="note"><b>Research and practice tool.</b> Not investment advice, no returns are promised, and practice trades are simulated. <span id="data-line"></span></p>
+    <section id="v-today" class="view"></section>
+    <section id="v-watchlist" class="view hidden"></section>
+    <section id="v-research" class="view hidden"></section>
+    <section id="v-portfolio" class="view hidden"></section>
+    <section id="v-screener" class="view hidden"></section>
+    <section id="v-plan" class="view hidden"></section>
+    <section id="v-lab" class="view hidden"></section>
+    <section id="v-paper" class="view hidden"></section>
+    <section id="v-journal" class="view hidden"></section>
+    <section id="v-ask" class="view hidden">
+      <div class="card">
+        <form id="ask-form" class="row" autocomplete="off"><input id="ask-q" placeholder="Ask about your portfolio, a stock, a word like drawdown..." style="flex:1"><button class="primary">Ask</button></form>
+        <div class="chips" id="ask-chips"></div>
+        <p class="muted small">Answers use only the data in this app and show the numbers they used. MarketLens does not tell you to buy or sell, and cannot know why a price moved: it has no news feed.</p>
+      </div>
+      <div id="answers"></div>
+    </section>
+    <section id="v-settings" class="view hidden"></section>
+  </main>
+</div>
+
+<dialog id="dlg-form"></dialog>
+<div id="tip" class="chart-tip hidden" role="tooltip"></div>
+
+<script src="../shared/ai.js"></script>
+<script src="core.js"></script>
+<script src="seed.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

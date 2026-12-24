@@ -33,7 +33,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'funprojects-shots-'));
 const dbgPort = 9800 + Math.floor(Math.random() * 150);
 const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--enable-unsafe-swiftshader', '--hide-scrollbars', `--user-data-dir=${profile}`, `--remote-debugging-port=${dbgPort}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const apps = ['', '01-tripper', '02-media-sorter', '03-notch-prompter', '04-closetly', '05-bloom', '06-puff-tracker', '07-chat-verdict', '08-freebuy', '09-project-planner', '10-footed', '11-lyric-lab', '12-reel-lab', '13-preem-os', '14-pit-wall', '15-opspilot']
+const apps = ['', '01-tripper', '02-media-sorter', '03-notch-prompter', '04-closetly', '05-bloom', '06-puff-tracker', '07-chat-verdict', '08-freebuy', '09-project-planner', '10-footed', '11-lyric-lab', '12-reel-lab', '13-preem-os', '14-pit-wall', '15-opspilot', '16-marketlens', '17-tenderbridge']
   .filter(a => !pick || pick.some(p => (a || 'index').includes(p)));
 try {
   let targets;

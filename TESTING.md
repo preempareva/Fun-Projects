@@ -15,7 +15,14 @@ node tests/run-smoke.mjs puff,chat   only some apps
 | `schedule.test.js` | Critical path, slack, milestones, weekends, holidays, part-time owners, leave, `startAfter`, cycles, slip simulation, overloads, working-day counts |
 | `chat.test.js` | WhatsApp Android (24-hour and 12-hour, day-first and month-first, 2- and 4-digit years, `U+202F`), iOS (brackets, seconds, LRM marks), dotted and year-first dates, ambiguous dates, system lines, multi-line messages, media and deleted flags; zip exports (deflated and stored); iMessage; sessions, initiations, replies, double texts, balance and score bounds, findings that quote numbers |
 | `freebuy.test.js` | Price formula, flash discount, cooling, sell-back, claim streak, game caps, SHA-256 ledger: edited amount, rehashed entry, deleted entry, reordering, wrong type, legacy migration |
+| `marketlens.test.js` | Backtest timing and no look-ahead, costs, metrics, out-of-sample split and sensitivity, the rule language, indicators, position sizing, portfolio P&L, SIMULATED paper fills with idempotent ids, the risk engine and kill switch, the strategy lifecycle, structured signals, theses, screener and alerts, CSV parsing, deterministic SAMPLE data |
+| `tenderbridge.test.js` | Clause citations, parsers, injection and ambiguity, expiry blocking, hard disqualifiers, corrigendum diff, pricing maths, approvals, submissions, payments and aging, consultant access |
 | `tripper.test.js` | Haversine, bearing, distance along a route, GPS projection, formatting, polyline decoding, OSRM / Valhalla / GraphHopper parsing, the Valhalla request, engine labels, error handling, and the Nominatim throttle, cache and de-duplication |
+
+The real server apps have their own tests, not part of `npm test` (each needs its dev database from `scripts/devdb.py init`):
+- `15-opspilot/app`: `cd api; uv run pytest` (45 tests).
+- `16-marketlens/app`: `cd api; uv run pytest` (50 tests), plus `npx tsc --noEmit` and `npm run build` in `web/`.
+- `17-tenderbridge/app`: `cd api; uv run pytest` (46 tests), plus `npx tsc --noEmit` and `npm run build` in `web/`.
 
 **Smoke tests** (`tests/smoke.html`, run by `tests/run-smoke.mjs`) drive each app's real UI in an iframe:
 - **Puff Tracker**: counting, undo and warnings.

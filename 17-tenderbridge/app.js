@@ -1,0 +1,567 @@
+/* TenderBridge page: renders the workspace and sends every change through TBCore. */
+(() => {
+  'use strict';
+  const C = window.TBCore, SEED = window.TBSeed, E = FP.esc, $ = id => document.getElementById(id);
+  const KEY = 'tenderbridge.v1';
+  const money = C.money;
+  let s = load();
+  let route = { view: 'today' };
+  let tenderFilter = 'live', auditQ = '';
+
+  /* ---------- storage ---------- */
+  function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && x.v === 1) return x; } catch (e) { /* fall through */ } return null; }
+  let warnedFull = false;
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); }
+    catch (e) { if (!warnedFull) { warnedFull = true; FP.toast('This browser will not keep more data. Save a backup from the Data menu.', 6000); } }
+  }
+  function fresh() { s = SEED.build(); save(); }
+  if (!s) { fresh(); setTimeout(() => FP.toast('Sample company loaded. Everything stays in this browser.', 4500), 400); }
+
+  /** Run a change, then save and redraw. Errors become a message, never a crash. */
+  function act(fn, ok) {
+    try { const r = fn(); save(); render(); if (ok) FP.toast(typeof ok === 'function' ? ok(r) : ok); return r; }
+    catch (e) { save(); render(); FP.toast(e.message || String(e), 6000); return null; }
+  }
+  const me = () => C.user(s);
+  const can = a => C.can(s, a);
+  const uname = id => C.user(s, id).name;
+
+  /* ---------- small view helpers ---------- */
+  const term = (word, label) => '<button type="button" class="term" data-act="term" data-term="' + E(word) + '">' + E(label || word) + '</button>';
+  const confChip = r => ['confirmed', 'corrected', 'added'].includes(r.status) ? '<span class="tag verified" title="Checked by a person">Checked by ' + E(r.reviewedBy || 'a person') + '</span>'
+    : '<span class="conf ' + (r.conf >= 0.85 ? 'ok' : r.conf >= s.policy.reviewConfidence ? 'mid' : 'low') + '" title="How sure the reader is">' + Math.round(r.conf * 100) + '% sure</span>';
+  const stClass = st => 'st st-' + st.toLowerCase().replace(/ /g, '-');
+  const riskPill = r => '<span class="risk ' + r.risk + '">' + ({ high: 'High risk', medium: 'Watch', low: 'On track' })[r.risk] + '</span>';
+  const when = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }); };
+  const dayText = iso => iso ? new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const deadlineText = t => {
+    if (!t.deadline) return { big: 'Not found', small: 'Add it on the requirement' };
+    const left = C.daysBetween(C.today(), t.deadline);
+    return { big: dayText(t.deadline) + (t.deadline.length > 10 ? ' ' + t.deadline.slice(11) : ''), small: left < 0 ? 'Closed ' + (-left) + ' days ago' : left === 0 ? 'Closes today' : left + ' day' + (left === 1 ? '' : 's') + ' left' };
+  };
+  const empty = (icon, text, btn) => '<div class="empty"><span class="big">' + icon + '</span>' + text + (btn ? '<div style="margin-top:.8rem">' + btn + '</div>' : '') + '</div>';
+  const DISCLAIMER = '<p class="disclaimer">TenderBridge helps you prepare and keep records. It does not guarantee a win, it is not legal or tax advice, and it never submits, signs or sends anything. You submit on the official portal and stay responsible for every declaration.</p>';
+  function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(file); }); }
+
+  /* ---------- form dialog ---------- */
+  function ask(title, fields, { ok = 'Save', danger = false, intro = '' } = {}) {
+    const d = $('dlg-form');
+    d.innerHTML = '<form method="dialog" autocomplete="off"><h2>' + E(title) + '</h2>' + (intro ? '<p class="muted">' + intro + '</p>' : '') +
+      fields.map(f => '<label for="f-' + f.id + '">' + E(f.label) + '</label>' + (f.type === 'select'
+        ? '<select id="f-' + f.id + '">' + f.options.map(o => '<option value="' + E(o[0]) + '"' + (String(o[0]) === String(f.value) ? ' selected' : '') + (o[2] ? ' disabled' : '') + '>' + E(o[1]) + '</option>').join('') + '</select>'
+        : f.type === 'textarea' ? '<textarea id="f-' + f.id + '" rows="' + (f.rows || 3) + '" placeholder="' + E(f.placeholder || '') + '">' + E(f.value || '') + '</textarea>'
+          : f.type === 'file' ? '<input id="f-' + f.id + '" type="file" accept="' + E(f.accept || '') + '">'
+            : '<input id="f-' + f.id + '" type="' + (f.type || 'text') + '" value="' + E(f.value == null ? '' : f.value) + '" placeholder="' + E(f.placeholder || '') + '"' + (f.step ? ' step="' + f.step + '"' : '') + '>') + (f.help ? '<small class="muted">' + f.help + '</small>' : '')).join('') +
+      '<div class="row end"><button value="" class="ghost" type="button" data-x>Cancel</button><button value="ok" class="' + (danger ? 'danger' : 'primary') + '">' + E(ok) + '</button></div></form>';
+    return new Promise(resolve => {
+      let result = null;
+      d.querySelector('[data-x]').onclick = () => d.close();
+      d.querySelector('form').onsubmit = ev => { ev.preventDefault(); result = Object.fromEntries(fields.map(f => [f.id, f.type === 'file' ? $('f-' + f.id).files[0] || null : $('f-' + f.id).value.trim()])); d.close(); };
+      d.onclose = () => resolve(result);
+      d.showModal(); const first = d.querySelector('input,select,textarea'); if (first) first.focus();
+    });
+  }
+
+  /* ---------- routing ---------- */
+  function go(view, extra) { route = Object.assign({ view }, extra || {}); const h = '#' + [view, route.id, route.tab].filter(Boolean).join('/'); if (location.hash !== h) history.replaceState(null, '', h); render(); window.scrollTo(0, 0); }
+  function fromHash() {
+    const [v, id, tab] = location.hash.slice(1).split('/');
+    if (v === 'tender' && id && C.tender(s, id)) return { view: 'tender', id, tab: tab || 'overview' };
+    if (v === 'contract' && id && C.contract(s, id)) return { view: 'contract', id };
+    return { view: ['today', 'tenders', 'company', 'contracts', 'money', 'insights', 'team'].includes(v) ? v : 'today' };
+  }
+  $('nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
+  $('as-user').onchange = e => { s.userId = e.target.value; save(); if (route.view === 'tender' && !C.canSeeTender(s, route.id)) route = { view: 'tenders' }; render(); FP.toast('Now acting as ' + me().name + ' (' + C.ROLES[me().role] + ')'); };
+
+  function renderHeader() {
+    $('company').textContent = s.company.name + (s.company.city ? ', ' + s.company.city : '');
+    $('as-user').innerHTML = s.users.map(u => '<option value="' + u.id + '"' + (u.id === s.userId ? ' selected' : '') + (u.revoked ? ' disabled' : '') + '>' + E(u.name + ' · ' + C.ROLES[u.role] + (u.revoked ? ' (removed)' : '')) + '</option>').join('');
+    const needs = C.needsYou(s);
+    const live = s.tenders.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage) && C.canSeeTender(s, t.id));
+    const vaultBad = s.vault.filter(d => ['expired', 'expiring'].includes(C.docStatus(s, d).code)).length;
+    const overdue = C.aging(s).rows.filter(r => r.daysLate > 0).length;
+    const counts = { today: needs.filter(n => n.sev === 'high').length, tenders: live.length, company: me().role === 'consultant' ? 0 : vaultBad, contracts: 0, money: me().role === 'consultant' ? 0 : overdue };
+    document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n && ['today', 'company', 'money'].includes(b.dataset.count) ? 'hot' : ''; });
+    const active = route.view === 'tender' ? 'tenders' : route.view === 'contract' ? 'contracts' : route.view;
+    document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('active', b.dataset.v === active); b.classList.toggle('hidden', me().role === 'consultant' && ['company', 'contracts', 'money', 'insights', 'team'].includes(b.dataset.v)); });
+  }
+  function render() {
+    if (me().role === 'consultant' && ['company', 'contracts', 'contract', 'money', 'insights', 'team'].includes(route.view)) route = { view: 'tenders' };
+    renderHeader();
+    const main = $('main');
+    main.innerHTML = ({ today: viewToday, tenders: viewTenders, tender: viewTender, company: viewCompany, contracts: viewContracts, contract: viewContract, money: viewMoney, insights: viewInsights, team: viewTeam })[route.view]();
+  }
+
+  /* ---------- Today ---------- */
+  function viewToday() {
+    const live = s.tenders.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage) && C.canSeeTender(s, t.id));
+    const soon = live.filter(t => t.deadline && C.daysBetween(C.today(), t.deadline) <= 7 && C.daysBetween(C.today(), t.deadline) >= 0);
+    const needs = C.needsYou(s), ag = C.aging(s);
+    const vaultBad = s.vault.filter(d => C.docStatus(s, d).code === 'expired').length;
+    const cons = me().role === 'consultant';
+    return (s.company.sample ? '<div class="note">This is a made-up company with four months of history. Try it as different people with <b>Acting as</b> (top right). <b>Data</b> starts your own company.</div>' : '') +
+      '<h2 class="page">Good to see you, ' + E(me().name.split(' ')[0]) + '</h2><p class="sub">' + (needs.length ? needs.length + ' thing' + (needs.length > 1 ? 's' : '') + ' need attention, most urgent first.' : 'Nothing needs you right now.') + '</p>' +
+      '<div class="kpi-row">' +
+      kpi(live.length, 'Live tenders', live.length ? live.filter(t => t.stage === 'Bidding').length + ' being prepared' : 'Add one from Tenders', 'tenders') +
+      kpi(soon.length, 'Closing within 7 days', soon.map(t => t.title.split(' - ')[0]).join(', ').slice(0, 40), 'tenders', soon.length > 0) +
+      (cons ? '' : kpi(vaultBad, 'Expired documents', vaultBad ? 'These block bids' : 'All in date', 'company', vaultBad > 0) +
+        kpi(money(ag.total), 'Waiting to be paid', ag.rows.filter(r => r.daysLate > 0).length + ' invoice(s) overdue', 'money', ag.rows.some(r => r.daysLate > 60))) +
+      '</div>' +
+      '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Needs you now</h3></div>' +
+      (needs.length ? needs.slice(0, 9).map(needRow).join('') + (needs.length > 9 ? '<p class="muted small">' + (needs.length - 9) + ' more lower-priority items.</p>' : '') : empty('✓', 'Nothing waiting. New deadlines, expiring documents and overdue payments appear here.')) + '</section>' +
+      '<section class="card"><div class="section-title"><h3>Live tenders</h3><span class="spacer"></span>' + (can('tender.create') ? '<button class="primary" data-act="add-tender">Add a tender</button>' : '') + '</div>' +
+      (live.length ? live.sort(byDeadline).map(tenderCard).join('') : empty('📄', 'No live tenders. Add one: paste the text, or upload the PDF the buyer sent.')) + '</section></div>' + DISCLAIMER;
+  }
+  const byDeadline = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
+  function kpi(v, label, sub, to, hot) { return '<button class="kpi' + (hot ? ' hot' : '') + '" data-act="nav" data-to="' + to + '"><b>' + E(v) + '</b><span>' + E(label) + '</span>' + (sub ? '<small>' + E(sub) + '</small>' : '') + '</button>'; }
+  function needRow(n) {
+    return '<div class="need sev-' + n.sev + '"><div><b>' + E(n.title) + '</b><p>' + E(n.detail) + '</p></div><button data-act="open-need" data-ref="' + E(n.ref) + '" data-tab="' + E(n.tab) + '">Open</button></div>';
+  }
+  function tenderCard(t) {
+    const na = C.nextAction(s, t), dl = deadlineText(t);
+    return '<button class="tcard risk-' + na.risk + '" data-act="open-tender" data-id="' + t.id + '"><span><span class="t-title">' + E(t.title) + '</span><br><span class="t-meta">' + E(t.buyer || 'Buyer not set') + ' · ' + E(C.CHANNELS[t.source.channel]) + ' · owner ' + E(uname(t.ownerId)) + '</span></span>' +
+      '<span class="t-right"><b>' + E(dl.small) + '</b><br><span class="muted">' + E(dl.big) + '</span></span>' +
+      '<span class="t-next">Next: <b>' + E(na.text) + '</b> <span class="muted">(' + E(na.who) + ')</span> ' + riskPill(na) + (na.why ? ' <span class="muted small">' + E(na.why) + '</span>' : '') + '</span></button>';
+  }
+
+  /* ---------- Tenders list ---------- */
+  function viewTenders() {
+    const vis = s.tenders.filter(t => C.canSeeTender(s, t.id));
+    const groups = { live: t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage), submitted: t => t.stage === 'Submitted', closed: t => ['Won', 'Lost', 'Disqualified', 'No bid', 'Cancelled'].includes(t.stage), all: () => true };
+    const list = vis.filter(groups[tenderFilter]).sort(byDeadline);
+    const samples = SEED.sampleTenders();
+    return '<h2 class="page">Tenders</h2><p class="sub">Every tender you are looking at, with its deadline, owner, next step and risk.</p>' +
+      '<div class="row toolbar">' + (can('tender.create') ? '<button class="primary" data-act="add-tender">Add a tender</button><details class="menu left"><summary class="btn">Try a sample ▾</summary><div class="menu-list">' + samples.map((x, i) => '<button data-act="add-sample" data-i="' + i + '">' + E(x.name) + '</button>').join('') + '</div></details>' : '') +
+      '<span class="spacer"></span><div class="tabs" style="margin:0;border:0">' + [['live', 'Live'], ['submitted', 'Submitted'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => '<button class="' + (tenderFilter === k ? 'active' : '') + '" data-act="tfilter" data-f="' + k + '">' + l + ' (' + vis.filter(groups[k]).length + ')</button>').join('') + '</div></div>' +
+      (me().role === 'consultant' ? '<div class="note">You are an external consultant: you see only the tenders shared with you, and you cannot see prices, contracts or money.</div>' : '') +
+      (list.length ? list.map(t => tenderCard(t).replace('</button>', '<span class="t-next"><span class="stage pill">' + E(t.stage) + '</span>' + (t.outcome ? ' <span class="muted small">' + E(C.OUTCOMES[t.outcome.result]) + ': ' + E(t.outcome.reason) + '</span>' : '') + '</span></button>')).join('') : empty('📄', tenderFilter === 'live' ? 'No live tenders. Add one with the button above.' : 'Nothing here yet.'));
+  }
+
+  /* ---------- Tender detail ---------- */
+  const TABS = [['overview', 'Overview'], ['requirements', 'Requirements'], ['eligibility', 'Eligibility & decision'], ['workspace', 'Tasks'], ['pricing', 'Pricing'], ['submit', 'Submit'], ['changes', 'Versions & changes']];
+  function viewTender() {
+    const t = C.tender(s, route.id); if (!t) return empty('?', 'That tender is gone.');
+    const tabs = TABS.filter(([k]) => !(k === 'pricing' && me().role === 'consultant'));
+    const tab = tabs.some(x => x[0] === route.tab) ? route.tab : 'overview';
+    const na = C.nextAction(s, t), dl = deadlineText(t);
+    const main = mainAction(t, na);
+    const v = C.latest(t);
+    return '<button class="link back" data-act="nav" data-to="tenders">← All tenders</button>' +
+      '<h2 class="page">' + E(t.title) + '</h2><p class="sub">' + E(t.buyer) + (t.ref ? ' · Ref ' + E(t.ref) : '') + ' · came by ' + E(C.CHANNELS[t.source.channel]) + ' on ' + E(dayText(t.source.receivedAt)) + ' · version ' + v.v + (v.kind === 'corrigendum' ? ' (after ' + term('Corrigendum', 'corrigendum') + ')' : '') + ' · <span class="pill stage">' + E(t.stage) + '</span></p>' +
+      '<div class="facts"><div class="fact"><span>Deadline</span><b>' + E(dl.small) + '</b><small class="muted">' + E(dl.big) + '</small></div>' +
+      '<div class="fact"><span>Owner</span><b>' + E(uname(t.ownerId)) + '</b><small class="muted">' + E(C.ROLES[C.user(s, t.ownerId).role]) + '</small></div>' +
+      '<div class="fact next risk-' + na.risk + '"><div><span>Next step · ' + riskPill(na) + '</span><b>' + E(na.text) + '</b><small class="muted">' + E(na.who) + (na.why ? ' · ' + E(na.why) : '') + '</small></div>' + (main ? '<button class="primary" data-act="tab" data-tab="' + main + '">' + E({ requirements: 'Check requirements', eligibility: 'Decide', workspace: 'Open tasks', pricing: 'Open pricing', submit: 'Open submission', changes: 'See changes', overview: 'Open' }[main]) + '</button>' : '') + '</div></div>' +
+      (t.flags.length ? '<div class="flag-bad"><b>Instruction-like text found in this document:</b> "' + E(t.flags[0].text) + '". TenderBridge reads documents as plain text, so it changed nothing. If it looks deliberate, ask the buyer.</div>' : '') +
+      '<div class="tabs" role="tablist">' + tabs.map(([k, l]) => '<button role="tab" class="' + (k === tab ? 'active' : '') + '" data-act="tab" data-tab="' + k + '">' + E(l) + tabBadge(t, k) + '</button>').join('') + '</div>' +
+      ({ overview: tabOverview, requirements: tabRequirements, eligibility: tabEligibility, workspace: tabTasks, pricing: tabPricing, submit: tabSubmit, changes: tabChanges })[tab](t);
+  }
+  function tabBadge(t, k) {
+    let n = 0;
+    if (k === 'requirements') n = C.activeReqs(t).filter(r => r.status === 'extracted' && r.mandatory).length;
+    if (k === 'workspace') n = t.tasks.filter(x => !['Approved', 'Submitted', 'Complete'].includes(x.status)).length;
+    if (k === 'changes') n = t.amendments.filter(a => !a.acknowledged && a.changes.length).length;
+    return n ? ' <span class="pill tiny">' + n + '</span>' : '';
+  }
+  function mainAction(t, na) {
+    const x = na.text;
+    if (/corrigendum/.test(x)) return 'changes';
+    if (/^Check \d+ requirement/.test(x)) return 'requirements';
+    if (/^Decide/.test(x)) return 'eligibility';
+    if (/supplier prices|price approved/.test(x)) return me().role === 'consultant' ? 'workspace' : 'pricing';
+    if (/^Finish/.test(x)) return 'workspace';
+    if (/readiness|Submit|Portal|result/.test(x)) return 'submit';
+    return null;
+  }
+
+  function tabOverview(t) {
+    const el = C.eligibility(s, t.id), reqs = C.activeReqs(t).filter(r => r.status !== 'removed');
+    const get = k => C.reqByKey(t, k);
+    const key = [['bid_due', 'Deadline'], ['emd', 'EMD'], ['turnover_min', 'Turnover needed'], ['experience_min', 'Experience needed'], ['delivery_period', 'Delivery'], ['payment_terms', 'Payment'], ['penalty_ld', 'Late penalty']].map(([k, l]) => { const r = get(k); return r ? '<span>' + (k === 'emd' ? term('EMD') : k === 'penalty_ld' ? 'Late penalty (' + term('LD') + ')' : E(l)) + '</span><span>' + E(r.display) + '</span>' : ''; }).join('');
+    const done = t.tasks.filter(k => ['Approved', 'Submitted', 'Complete'].includes(k.status)).length;
+    return '<div class="grid two-col"><section class="card"><h3>At a glance</h3><div class="calc">' + (key || '<span class="muted">No key terms read yet.</span><span></span>') + '</div>' +
+      '<p class="small muted" style="margin-top:.7rem">' + reqs.length + ' requirements read from the tender, ' + reqs.filter(r => ['confirmed', 'corrected', 'added'].includes(r.status)).length + ' checked by a person.</p></section>' +
+      '<section class="card"><h3>Where it stands</h3>' +
+      '<div class="banner ' + el.level + '"><b>Eligibility: ' + E(el.verdict) + '</b>' + (el.hard ? el.hard + ' rule not met. ' : '') + (el.gaps ? el.gaps + ' document gap(s). ' : '') + (el.review ? el.review + ' unclear clause(s).' : '') + '</div>' +
+      (t.decision ? '<p><b>Decision:</b> ' + (t.decision.choice === 'bid' ? 'Bid' : 'No bid') + ' · ' + E(t.decision.rationale) + ' <span class="muted small">(' + E(t.decision.by) + ', ' + E(dayText(t.decision.at)) + ')</span></p>' : '<p class="muted">No bid / no-bid decision yet.</p>') +
+      (t.tasks.length ? '<p class="small">Tasks: ' + done + ' of ' + t.tasks.length + ' approved</p><div class="progress"><i style="width:' + Math.round(done / t.tasks.length * 100) + '%"></i></div>' : '') +
+      (el.risks.length ? '<h3 style="margin-top:.8rem">Commercial risks</h3><ul class="feed">' + el.risks.map(r => '<li><b>' + E(r.label) + ':</b> ' + E(r.risk) + '</li>').join('') + '</ul>' : '') +
+      '</section></div>' + (t.outcome ? '<div class="card"><h3>Result: ' + E(C.OUTCOMES[t.outcome.result]) + '</h3><p>' + E(t.outcome.reason) + (t.outcome.ourRank ? ' · our rank ' + E(t.outcome.ourRank) : '') + (t.outcome.l1Price ? ' · ' + term('L1') + ' price ' + money(t.outcome.l1Price) : '') + '</p></div>' : '');
+  }
+
+  const CAT = { deadline: 'Dates', eligibility: 'Who can bid (eligibility)', emd: 'Money to put up', scope: 'What to supply', payment: 'Payment', penalty: 'Penalties', form: 'Forms to fill', submission: 'Submission rules' };
+  function tabRequirements(t) {
+    const reqs = C.activeReqs(t);
+    const edit = can('req.edit') && C.canSeeTender(s, t.id);
+    const unchecked = reqs.filter(r => r.status === 'extracted' && r.conf >= 0.85 && !r.ambiguous).length;
+    const order = ['deadline', 'eligibility', 'emd', 'scope', 'form', 'payment', 'penalty', 'submission'];
+    const groups = order.map(c => [c, reqs.filter(r => (r.cat || 'submission') === c)]).filter(([, l]) => l.length);
+    const v = C.latest(t);
+    return '<div class="row toolbar">' + (edit && unchecked ? '<button class="primary" data-act="confirm-high" data-id="' + t.id + '">Confirm ' + unchecked + ' clear, high-confidence items</button>' : '') +
+      (edit ? '<button data-act="add-req" data-id="' + t.id + '">Add a missed requirement</button>' : '') + (edit && AI.enabled ? '<button data-act="ai-read" data-id="' + t.id + '">Read again with AI</button>' : '') + '</div>' +
+      '<div class="legend"><span><span class="tag verified">Checked</span> a person confirmed it</span><span><span class="conf ok">92% sure</span> read by rules, not yet checked</span><span><span class="tag ai">AI draft</span> suggested by AI, check it</span><span><span class="tag assumed">Unclear</span> needs a person or the buyer</span></div>' +
+      (reqs.length ? groups.map(([c, list]) => '<div class="group-title">' + E(CAT[c] || c) + '</div>' + list.map(r => reqRow(t, r, edit)).join('')).join('') : empty('🔎', 'No requirements found. The text may be a scan. Add the key ones by hand with the clause they come from.')) +
+      '<details class="card" style="margin-top:1rem"><summary>Original text of version ' + v.v + ' · ' + E(v.fileName) + ' · checksum ' + E(v.checksum) + '</summary><p class="small muted">This text is stored as received and never changed. Corrections are kept beside it.</p><pre class="doctext">' + E(v.text) + '</pre></details>';
+  }
+  function reqRow(t, r, edit) {
+    const tags = (r.aiOnly ? '<span class="tag ai">AI draft</span>' : '') + (r.ambiguous && !r.ambiguousNote ? '<span class="tag assumed">Unclear</span>' : '') + (r.mandatory ? '' : '<span class="tag plain">Info</span>') + (r.status === 'removed' ? '<span class="tag plain">Not a requirement</span>' : '') + (r.risk ? '<span class="tag unverified">' + E(r.risk) + '</span>' : '');
+    return '<div class="req' + (r.status === 'removed' ? ' removed' : '') + '"><div><div class="r-head"><span class="r-label">' + labelWithTerms(r.label) + '</span>' + confChip(r) + tags + '</div>' +
+      '<div class="r-value">' + E(r.display) + '</div>' +
+      (r.original ? '<div class="small muted">Read as "' + E(r.original.display) + '", corrected by ' + E(r.reviewedBy) + (r.note ? ': ' + E(r.note) : '') + '</div>' : '') +
+      (r.note && !r.original ? '<div class="small muted">' + E(r.note) + '</div>' : '') +
+      (r.ambiguous ? '<div class="amb' + (r.ambiguousNote ? ' done' : '') + '">' + (r.ambiguousNote ? 'Was unclear. ' + E(r.ambiguousBy) + ' noted: ' + E(r.ambiguousNote) : '⚠ ' + E(r.ambiguous) + ' Ask at the ' + term('Pre-bid meeting', 'pre-bid meeting') + ' or get legal advice if it decides eligibility.') + '</div>' : '') +
+      (r.method !== 'rules' && r.method !== 'person' ? '<div class="tiny muted">' + E(r.method) + '</div>' : '') +
+      (edit && r.status !== 'removed' ? '<div class="row r-acts">' + (r.status === 'extracted' ? '<button data-act="req-confirm" data-id="' + t.id + '" data-r="' + r.id + '">Looks right</button>' : '') + '<button data-act="req-correct" data-id="' + t.id + '" data-r="' + r.id + '">Correct it</button>' + (r.ambiguous && !r.ambiguousNote ? '<button data-act="req-amb" data-id="' + t.id + '" data-r="' + r.id + '">Record our reading</button>' : '') + '<button class="ghost" data-act="req-remove" data-id="' + t.id + '" data-r="' + r.id + '">Not a requirement</button></div>' : '') +
+      '</div><blockquote class="src"><cite>Source · page ' + E(r.page || '?') + (r.section ? ' · ' + E(r.section) : '') + ' · v' + E(r.version) + '</cite>' + E(r.clause) + '</blockquote></div>';
+  }
+  const labelWithTerms = l => E(l).replace(/\bEMD\b/, term('EMD')).replace(/\(LD\)/, '(' + term('LD') + ')').replace(/\(PBG\)/, '(' + term('PBG') + ')');
+
+  function tabEligibility(t) {
+    const el = C.eligibility(s, t.id);
+    const canDecide = can('decision.make') && C.canSeeTender(s, t.id) && ['Reviewing', 'Bidding'].includes(t.stage);
+    return '<div class="banner ' + el.level + '"><b>' + E(el.verdict) + '</b>Checked against your company profile and the document vault on ' + dayText(C.today()) + '. ' + (el.level === 'ok' ? 'This is a checklist, not a guarantee: read the tender yourself before bidding.' : 'Fix what is red or amber, or decide not to bid.') + '</div>' +
+      '<div class="grid two-col"><section class="card"><h3>Each rule</h3>' + (el.items.length ? el.items.map(i => '<div class="elig"><span class="res ' + i.result + '">' + E(C.RESULT[i.result]) + '</span><div><b>' + labelWithTerms(i.label) + '</b><div class="small">' + E(i.why) + '</div>' +
+        (i.docId && me().role !== 'consultant' ? '<button class="link small" data-act="nav" data-to="company">Open ' + E((C.vdoc(s, i.docId) || {}).title || 'document') + '</button> ' : '') +
+        '<details class="small"><summary>Clause, page ' + E(i.page || '?') + '</summary><blockquote class="src">' + E(i.clause) + '</blockquote></details></div></div>').join('') : '<p class="muted">No eligibility clauses were read. Check the Requirements tab.</p>') + '</section>' +
+      '<section class="card"><h3>Bid or no bid?</h3>' + (t.decision ? decisionView(t) + (canDecide && t.stage === 'Reviewing' ? '' : '') : canDecide ? decisionForm(t, el) : '<p class="muted">The owner or the bid manager decides.</p>') +
+      (el.risks.length ? '<h3 style="margin-top:1rem">Risks to weigh</h3><ul class="feed">' + el.risks.map(r => '<li><b>' + E(r.label) + ':</b> ' + E(r.risk) + '</li>').join('') + '</ul>' : '') + '</section></div>';
+  }
+  function decisionView(t) {
+    const d = t.decision;
+    return '<div class="banner ' + (d.choice === 'bid' ? 'ok' : 'warn') + '"><b>' + (d.choice === 'bid' ? 'Decided to bid' : 'Decided not to bid') + '</b>' + E(d.rationale) + '</div><p class="small muted">By ' + E(d.by) + ' (' + E(C.ROLES[d.role] || d.role) + ') on ' + E(dayText(d.at)) + '. Eligibility at that time: ' + E(d.eligibility.verdict) + '. Effort estimate ' + E(d.effortHours) + ' hours.' + (d.override ? ' Override: ' + E(d.override) : '') + '</p>';
+  }
+  function decisionForm(t, el) {
+    return '<form data-form="decide" data-id="' + t.id + '"><div class="choice"><label><input type="radio" name="choice" value="bid" checked> Bid</label><label><input type="radio" name="choice" value="no_bid"> No bid</label></div>' +
+      '<label for="d-why">Why, in one line</label><input id="d-why" name="rationale" placeholder="Core product, eligible, buyer pays on time">' +
+      '<label for="d-hours">Effort estimate (hours, optional)</label><input id="d-hours" name="effortHours" type="number" min="0">' +
+      (el.hard ? '<div class="banner bad" style="margin-top:.8rem"><b>A hard rule is not met</b>' + E(el.items.filter(i => i.hard).map(i => i.label + ': ' + i.why).join(' ')) + (can('decision.override') ? ' To bid anyway, say why (for example, a consortium partner covers it).' : ' Only the owner can decide to bid anyway.') + '</div>' + (can('decision.override') ? '<label for="d-ov">Reason to bid anyway</label><input id="d-ov" name="override">' : '') : '') +
+      '<div class="row end"><button class="primary">Record decision</button></div><p class="tiny muted">Choosing Bid creates a task for every document, form and the EMD, owned by ' + E(uname(t.ownerId)) + '.</p></form>';
+  }
+
+  function tabTasks(t) {
+    if (!t.decision || t.decision.choice !== 'bid') return empty('🗂', t.decision ? 'This tender is marked No bid.' : 'Tasks appear once you decide to bid.', t.decision ? '' : '<button class="primary" data-act="tab" data-tab="eligibility">Go to the decision</button>');
+    const done = t.tasks.filter(k => ['Approved', 'Submitted', 'Complete'].includes(k.status)).length;
+    const mineOnly = me().role === 'consultant';
+    return '<p class="small">' + done + ' of ' + t.tasks.length + ' tasks approved. A task goes <span class="' + stClass('In progress') + '">In progress</span> → <span class="' + stClass('Review required') + '">Review required</span> → <span class="' + stClass('Approved') + '">Approved</span> (by someone else). Expired documents cannot be attached.</p><div class="progress"><i style="width:' + Math.round(done / Math.max(1, t.tasks.length) * 100) + '%"></i></div>' +
+      t.tasks.slice().sort((a, b) => TASK_ORDER.indexOf(a.status) - TASK_ORDER.indexOf(b.status) || (a.due || '9').localeCompare(b.due || '9')).map(k => taskRow(t, k, mineOnly)).join('');
+  }
+  const TASK_ORDER = ['Review required', 'Needs evidence', 'In progress', 'Not started', 'Approved', 'Submitted', 'Complete'];
+  const NEXT_LABEL = { 'In progress': 'Start', 'Needs evidence': 'Mark: needs a document', 'Review required': 'Send for review', 'Approved': 'Approve', 'Submitted': 'Mark submitted', 'Complete': 'Complete' };
+  function taskRow(t, k, mineOnly) {
+    const ev = k.evidence.map(e => { const d = C.vdoc(s, e.docId); const st = d ? C.docStatus(s, d) : { code: 'missing', label: '' }; return '<span class="tag ' + (st.code === 'expired' ? 'unverified' : 'verified') + '">' + E((d || {}).title || '?') + ' v' + e.v + (st.code === 'expired' ? ' · now expired: renew it' : '') + '</span>'; }).join(' ');
+    const nexts = (C.FLOW[k.status] || []).filter(x => !(x === 'Approved' && !can('task.approve')) && x !== 'Submitted');
+    const people = s.users.filter(u => !u.revoked);
+    const editable = can('task.edit') && C.canSeeTender(s, t.id);
+    return '<div class="task"><div class="k-head"><span class="k-title">' + labelWithTerms(k.title) + '</span><span class="' + stClass(k.status) + '">' + E(k.status) + '</span></div>' +
+      '<div class="k-meta"><span>Owner ' + (editable && !mineOnly ? '<select data-act-change="task-owner" data-id="' + t.id + '" data-k="' + k.id + '" aria-label="Owner">' + people.map(u => '<option value="' + u.id + '"' + (u.id === k.ownerId ? ' selected' : '') + '>' + E(u.name) + '</option>').join('') + '</select>' : '<b>' + E(uname(k.ownerId)) + '</b>') + '</span>' +
+      (k.due ? '<span>Due ' + E(dayText(k.due)) + '</span>' : '') + (k.needsEvidence ? '<span>Needs: ' + E(C.DOC_TYPES[k.docType] || 'a document') + '</span>' : '') + '</div>' +
+      (ev ? '<div class="k-meta">Evidence: ' + ev + '</div>' : '') +
+      (k.history.length && k.history[k.history.length - 1].note ? '<div class="tiny muted">' + E(k.history[k.history.length - 1].by) + ': ' + E(k.history[k.history.length - 1].note) + '</div>' : '') +
+      (editable ? '<div class="row k-acts">' + (k.needsEvidence && !['Approved', 'Submitted', 'Complete'].includes(k.status) ? '<button data-act="task-evidence" data-id="' + t.id + '" data-k="' + k.id + '">Attach document</button>' : '') +
+        nexts.map(x => '<button class="' + (x === 'Approved' || x === 'Review required' ? 'primary' : '') + '" data-act="task-move" data-id="' + t.id + '" data-k="' + k.id + '" data-to="' + E(x) + '">' + E(NEXT_LABEL[x] || x) + '</button>').join('') + '</div>' : '') + '</div>';
+  }
+
+  function tabPricing(t) {
+    const p = t.pricing, sh = C.priceSheet(p), edit = can('pricing.edit');
+    const needs = C.approvalNeeds(s, t);
+    const basisTag = l => l.basis === 'written' || l.basis === 'past' ? '<span class="tag verified">' + E(C.BASIS[l.basis]) + '</span>' : l.basis === 'verbal' ? '<span class="tag unverified">Verbal: unverified</span>' : '<span class="tag assumed">Our estimate</span>';
+    return '<p class="legend"><span><span class="tag verified">Written</span> backed by a document</span><span><span class="tag assumed">Our estimate</span> your assumption</span><span><span class="tag unverified">Verbal</span> said on a call: get it in writing</span></p>' +
+      (p.stale ? '<div class="banner warn"><b>Approve again</b>' + E(p.stale) + '</div>' : '') +
+      '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Costs</h3><span class="spacer"></span>' + (edit ? '<button data-act="price-line" data-id="' + t.id + '">Add cost line</button>' : '') + '</div>' +
+      (p.lines.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit cost</th><th class="num">Amount</th></tr></thead><tbody>' +
+        p.lines.map(l => '<tr><td>' + E(l.item) + '<br>' + basisTag(l) + (l.supplier ? ' <span class="tiny muted">' + E(l.supplier) + '</span>' : '') + (l.basis === 'verbal' && edit ? '<br><button class="link small" data-act="price-confirm" data-id="' + t.id + '" data-l="' + l.id + '">Supplier sent it in writing</button>' : '') + '</td><td class="num">' + E(l.qty) + '</td><td class="num">' + money(l.unitCost) + '</td><td class="num">' + money(l.qty * l.unitCost) + '</td></tr>').join('') +
+        '</tbody></table></div>' : empty('₹', 'No costs yet. Add what each item costs you, and say where the number comes from.')) +
+      '<details class="fold" ' + (p.lines.length ? '' : 'open') + '><summary>Assumptions <span class="muted">freight, GST, margin, EMD cost</span></summary>' +
+      '<form data-form="pricing" data-id="' + t.id + '"><div class="fields">' +
+      [['freight', 'Freight ₹'], ['otherCosts', 'Other costs ₹ (installation, overheads)'], ['gstPct', 'GST % (assumed)'], ['marginPct', 'Margin % on cost'], ['emdAmount', 'EMD amount ₹'], ['bgCommissionPct', 'Bank guarantee fee % a year'], ['interestPct', 'Interest on locked money % a year'], ['emdMonths', 'EMD held for (months)']].map(([k, l]) => '<div><label for="p-' + k + '">' + E(l) + '</label><input id="p-' + k + '" name="' + k + '" type="number" step="any" min="0" value="' + E(p[k]) + '"' + (edit ? '' : ' disabled') + '></div>').join('') +
+      '<div><label for="p-emdMode">EMD paid by</label><select id="p-emdMode" name="emdMode"' + (edit ? '' : ' disabled') + '>' + [['bg', 'Bank guarantee'], ['online', 'Online payment / DD'], ['exempt', 'Exempt (MSE)']].map(([v, l]) => '<option value="' + v + '"' + (p.emdMode === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div></div>' +
+      (edit ? '<div class="row end"><button>Save assumptions</button></div>' : '') + '<p class="tiny muted">GST is your assumption: confirm the rate with your accountant. TenderBridge never looks up or invents market prices.</p></form></details></section>' +
+      '<section class="card"><h3>Price</h3><div class="calc"><span>Materials</span><span>' + money(sh.material) + '</span><span>Freight</span><span>' + money(sh.freight) + '</span><span>Other costs</span><span>' + money(sh.otherCosts) + '</span><span>Cost of the ' + term('EMD') + ' (' + E(p.emdMode === 'bg' ? 'bank guarantee fee' : p.emdMode === 'online' ? 'money locked' : 'exempt') + ')</span><span>' + money(sh.emdCost) + '</span>' +
+      '<span class="sum">Total cost</span><span class="sum">' + money(sh.cost) + '</span><span>Margin ' + E(p.marginPct) + '%</span><span>' + money(sh.marginAmt) + '</span><span>Price before GST</span><span>' + money(sh.priceEx) + '</span><span>GST ' + E(p.gstPct) + '% (assumed)</span><span>' + money(sh.gst) + '</span></div>' +
+      '<p style="margin-top:.6rem">Quote <span class="quote">' + money(sh.quote) + '</span></p>' +
+      '<details class="fold"><summary>What if? <span class="muted">sensitivity</span></summary><table class="tbl"><tbody>' + sh.scenarios.map(x => '<tr><td>' + E(x.label) + '</td><td class="num">' + money(x.quote) + '</td><td class="num ' + (x.marginPct < 5 ? 'bad' : '') + '">' + x.marginPct + '% margin</td></tr>').join('') + '</tbody></table></details>' +
+      '<h3 style="margin-top:1rem">Approval</h3>' + approvalBlock(t, sh, needs) + '</section></div>';
+  }
+  function approvalBlock(t, sh, needs) {
+    const p = t.pricing, rows = t.approvals.slice().reverse();
+    const head = p.approval ? '<div class="banner ok"><b>Approved: ' + money(p.approval.quote) + '</b>by ' + E(p.approval.by) + ' in the app, ' + E(dayText(p.approval.at)) + '</div>'
+      : '<p class="small">Quotes above ' + money(s.policy.ownerApprovalAbove) + ' need the <b>owner</b>; below that the bid manager can approve. This one needs: <b>' + (needs === 'owner' ? 'the owner' : 'the bid manager or owner') + '</b>.</p>';
+    const canApprove = can(needs === 'owner' ? 'pricing.approve_high' : 'pricing.approve');
+    return head + (!p.approval && can('pricing.edit') ? '<div class="row">' + (sh.unverified.length ? '<span class="small warn">Get the verbal price in writing first, then approve.</span>' : canApprove ? '<button class="primary" data-act="price-approve" data-id="' + t.id + '">Approve ' + money(sh.quote) + '</button>' : '<span class="muted small">Switch to ' + (needs === 'owner' ? 'the owner' : 'the bid manager') + ' to approve.</span>') + '<button class="ghost" data-act="price-phone" data-id="' + t.id + '">Record a phone / in-person approval</button></div>' : '') +
+      (rows.length ? '<ul class="feed" style="margin-top:.6rem">' + rows.map(a => '<li>' + (a.formal ? '<span class="tag verified">Formal</span> ' : '<span class="tag unverified">Informal: not a signature</span> ') + money(a.quote) + ' by ' + E(a.by) + ' via ' + E(a.channel.replace('_', ' ')) + (a.recordedBy ? ', noted by ' + E(a.recordedBy) : '') + ' · ' + E(dayText(a.at)) + (a.note ? ' · ' + E(a.note) : '') + '</li>').join('') + '</ul>' : '');
+  }
+
+  function tabSubmit(t) {
+    const r = C.readiness(s, t.id);
+    const canRec = can('submission.record') && C.canSeeTender(s, t.id);
+    const subs = t.submissions.slice().reverse();
+    const signed = t.signoff && t.signoff.version === C.latest(t).v;
+    const live = ['Bidding', 'Ready'].includes(t.stage);
+    return '<div class="banner ' + (r.ready ? 'ok' : 'warn') + '"><b>' + (r.ready ? 'Ready to submit' : r.blocking + ' thing' + (r.blocking > 1 ? 's' : '') + ' to fix before submitting') + '</b>Checked just now. Submission happens on the official portal, by you.</div>' +
+      '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Readiness review</h3><span class="spacer"></span><button class="ghost noprint" data-act="print">Print</button><button class="ghost noprint" data-act="csv-check" data-id="' + t.id + '">Checklist .csv</button></div>' +
+      r.items.map(i => '<div class="check ' + (i.ok ? 'ok' : i.blocking ? 'no' : 'soft') + '"><i>' + (i.ok ? '✓' : i.blocking ? '✕' : '!') + '</i><div><b>' + E(i.label) + '</b><small class="muted">' + E(i.detail) + '</small></div></div>').join('') +
+      (live && !signed && can('signoff') ? '<form data-form="signoff" data-id="' + t.id + '" class="noprint" style="margin-top:.8rem"><label for="so">Sign-off: type "I confirm the declarations are true"</label><input id="so" name="statement" placeholder="I confirm the declarations are true"><div class="row end"><button class="primary"' + (r.items.filter(i => !i.ok && i.blocking && i.label !== 'Declarations signed off by a person').length ? ' disabled title="Fix the items above first"' : '') + '>Sign off</button></div></form>' : '') +
+      '</section><section class="card noprint"><h3>Submission log</h3>' +
+      (live && canRec ? '<p class="small">After you upload on the portal, record what happened. A failed upload is logged as failed: it never counts as submitted.</p><div class="row"><button class="primary" data-act="sub-ok" data-id="' + t.id + '"' + (r.ready ? '' : ' disabled title="Finish the readiness review first"') + '>It went through: add the reference</button><button class="danger" data-act="sub-fail" data-id="' + t.id + '">The upload failed</button></div>' : '') +
+      (subs.length ? '<ul class="feed" style="margin-top:.7rem">' + subs.map(x => '<li>' + (x.status === 'success' ? '<span class="tag verified">Submitted</span> ref <b>' + E(x.portalRef) + '</b>' : '<span class="tag unverified">Failed</span> ' + E(x.error)) + ' · ' + E(x.by) + ', ' + E(when(x.at)) + ' · v' + x.version + '</li>').join('') + '</ul>' : '<p class="muted small" style="margin-top:.6rem">No attempts recorded.</p>') +
+      (['Submitted', 'Won', 'Lost', 'Disqualified'].includes(t.stage) && can('decision.make') ? '<h3 style="margin-top:1rem">Result</h3>' + (t.outcome ? '<p>' + E(C.OUTCOMES[t.outcome.result]) + ': ' + E(t.outcome.reason) + '</p>' : '') + '<button data-act="outcome" data-id="' + t.id + '">' + (t.outcome ? 'Change the result' : 'Record the result') + '</button>' : '') +
+      '</section></div>' + DISCLAIMER;
+  }
+
+  function tabChanges(t) {
+    const canAdd = can('tender.create') && C.canSeeTender(s, t.id) && ['Reviewing', 'Bidding', 'Ready'].includes(t.stage);
+    return '<div class="row toolbar">' + (canAdd ? '<button class="primary" data-act="add-version" data-id="' + t.id + '">Add a corrigendum (new version)</button>' : '') + '<span class="muted small">A ' + term('Corrigendum', 'corrigendum') + ' is compared clause by clause. Changed items reopen their tasks.</span></div>' +
+      t.amendments.slice().reverse().map(a => '<section class="card"><div class="section-title"><h3>Version ' + a.v + ': ' + a.changes.length + ' change' + (a.changes.length === 1 ? '' : 's') + '</h3><span class="spacer"></span>' + (a.acknowledged ? '<span class="tag verified">Read by ' + E(a.acknowledged.by) + '</span>' : a.changes.length && can('req.edit') ? '<button class="primary" data-act="ack" data-id="' + t.id + '" data-v="' + a.v + '">I have read these changes</button>' : '') + '</div>' +
+        (a.reopened.length ? '<p class="small warn">Reopened ' + a.reopened.length + ' task(s): ' + E(a.reopened.map(id => (t.tasks.find(k => k.id === id) || {}).title).join(', ')) + '</p>' : '') +
+        (a.changes.length ? a.changes.map(c => '<div><b>' + E(c.label) + '</b> <span class="pill tiny">' + E(c.type) + '</span>' + (c.type === 'changed' ? ' <del>' + E(c.old) + '</del> → <ins>' + E(c.new) + '</ins>' : c.type === 'added' ? ' <ins>' + E(c.new) + '</ins>' : ' <del>' + E(c.old) + '</del>') + (c.hadCorrection ? ' <span class="tag assumed">You had corrected the old value</span>' : '') +
+          '<div class="diff"><blockquote class="src old"><cite>Before</cite>' + E(c.oldClause || '(not in the earlier version)') + '</blockquote><blockquote class="src new"><cite>Now · page ' + E(c.page || '?') + '</cite>' + E(c.newClause || '(removed)') + '</blockquote></div></div>').join('') : '<p class="muted">No requirement changed. The new file is kept as version ' + a.v + '.</p>') + '</section>').join('') +
+      '<section class="card"><h3>Versions</h3><ul class="feed">' + t.versions.slice().reverse().map(v => '<li><b>v' + v.v + '</b> ' + E(v.kind) + ' · ' + E(v.fileName) + ' · added by ' + E(v.by) + ', ' + E(when(v.at)) + ' · <span class="mono">checksum ' + E(v.checksum) + '</span></li>').join('') + '</ul><p class="tiny muted">Every version is kept exactly as received; nothing is overwritten.</p></section>';
+  }
+
+  /* ---------- Company & documents ---------- */
+  function viewCompany() {
+    const c = s.company, edit = can('profile.edit'), vedit = can('vault.edit');
+    const tv = C.avgTurnover(s, 3);
+    const docs = s.vault.slice().sort((a, b) => ({ expired: 0, expiring: 1, valid: 2, missing: 3 })[C.docStatus(s, a).code] - ({ expired: 0, expiring: 1, valid: 2, missing: 3 })[C.docStatus(s, b).code]);
+    return '<h2 class="page">Company &amp; documents</h2><p class="sub">What TenderBridge checks every tender against. Keep it current: an expired certificate blocks every bid that needs it.</p>' +
+      '<section class="card"><div class="section-title"><h3>Document vault</h3><span class="spacer"></span>' + (vedit ? '<button class="primary" data-act="vault-add">Add a document</button>' : '') + '</div>' +
+      (docs.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Document</th><th>Status</th><th>Version</th><th></th></tr></thead><tbody>' + docs.map(d => { const st = C.docStatus(s, d), v = C.current(d); return '<tr><td><b>' + E(d.title) + '</b><br><span class="tiny muted">' + E(C.DOC_TYPES[d.type]) + ' · ' + E(v.file) + '</span> ' + (d.verified ? '<span class="tag verified">Checked against original</span>' : '<span class="tag assumed">Not checked yet</span>') + '</td><td><span class="' + (st.code === 'expired' ? 'bad' : st.code === 'expiring' ? 'warn' : 'good') + '">' + E(st.label) + '</span></td><td>v' + v.v + (d.versions.length > 1 ? ' <span class="tiny muted">(' + d.versions.length + ' kept)</span>' : '') + '</td><td class="nowrap">' + (vedit ? '<button data-act="vault-renew" data-d="' + d.id + '"' + (st.code === 'expired' || st.code === 'expiring' ? ' class="primary"' : '') + '>Upload new version</button>' + (d.verified ? '' : ' <button class="ghost" data-act="vault-verify" data-d="' + d.id + '">Mark checked</button>') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : empty('🗄', 'No documents yet. Start with GST, PAN, Udyam and your turnover certificate.')) + '</section>' +
+      '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Profile</h3><span class="spacer"></span>' + (edit ? '<button data-act="profile-edit">Edit</button>' : '') + '</div><div class="calc"><span>Name</span><span>' + E(c.name) + '</span><span>City</span><span>' + E(c.city) + '</span><span>GSTIN</span><span class="mono">' + E(c.gstin || '-') + '</span><span>' + term('MSE', 'Udyam (MSE)') + '</span><span>' + E(c.udyam || '-') + '</span></div>' +
+      '<p class="small" style="margin-top:.6rem"><b>Products:</b> ' + E(c.products.join(', ') || '-') + '<br><b>Sectors:</b> ' + E(c.sectors.join(', ') || '-') + '<br><b>States served:</b> ' + E(c.states.join(', ') || '-') + '</p></section>' +
+      '<section class="card"><div class="section-title"><h3>Turnover</h3><span class="spacer"></span>' + (edit ? '<button data-act="turnover-add">Add a year</button>' : '') + '</div>' + (c.turnover.length ? '<table class="tbl"><tbody>' + c.turnover.map(x => '<tr><td>' + E(x.fy) + '</td><td class="num">' + money(x.amount) + '</td><td>' + (x.docId ? '<span class="tag verified">' + term('CA certificate', 'CA certificate') + '</span>' : '<span class="tag assumed">No proof linked</span>') + '</td></tr>').join('') + '<tr class="total"><td>Average of last ' + tv.n + '</td><td class="num">' + money(tv.avg) + '</td><td></td></tr></tbody></table>' : '<p class="muted">Add your last three years: most tenders ask for them.</p>') + '</section></div>' +
+      '<section class="card"><div class="section-title"><h3>Past work (experience)</h3><span class="spacer"></span>' + (edit ? '<button data-act="exp-add">Add past work</button>' : '') + '</div>' + (c.experience.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Work</th><th class="num">Order value</th><th>Completed</th><th>Proof</th></tr></thead><tbody>' + c.experience.map(x => '<tr><td>' + E(x.title) + '<br><span class="tiny muted">' + E(x.buyer) + '</span></td><td class="num">' + money(x.value) + '</td><td>' + E(x.completed || '-') + '</td><td>' + (x.docId ? '<span class="tag verified">' + E((C.vdoc(s, x.docId) || {}).title || 'linked') + '</span>' : '<span class="tag unverified">No proof: cannot be used</span>') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">List completed orders with their value and the work order or completion certificate.</p>') + '</section>';
+  }
+
+  /* ---------- Contracts ---------- */
+  function viewContracts() {
+    const won = s.tenders.filter(t => t.stage === 'Won' && !s.contracts.some(c => c.tenderId === t.id));
+    return '<h2 class="page">Contracts</h2><p class="sub">After a win: what was promised, what was shipped, what the buyer accepted.</p>' +
+      (won.length && can('contract.edit') ? '<div class="note">' + won.map(t => E(t.title) + ' was won. <button class="link" data-act="contract-new" data-t="' + t.id + '">Set up the contract</button>').join('<br>') + '</div>' : '') +
+      (s.contracts.length ? s.contracts.map(c => { const del = c.deliveries.reduce((a, d) => a + d.qty, 0); const late = c.milestones.filter(m => ['Overdue', 'At risk'].includes(C.milestoneState(m))).length; return '<button class="tcard risk-' + (c.differences.length && !c.diffAck ? 'high' : late ? 'medium' : 'low') + '" data-act="open-contract" data-id="' + c.id + '"><span><span class="t-title">' + E(c.number) + ' · ' + E(c.title) + '</span><br><span class="t-meta">' + E(c.buyer) + '</span></span><span class="t-right"><b>' + money(c.value) + '</b><br><span class="muted">' + del + ' delivered in ' + c.deliveries.length + ' shipment(s)</span></span><span class="t-next">' + (late ? late + ' milestone(s) late or at risk' : 'Milestones on track') + (c.deliveries.some(d => d.acceptance === 'verbal') ? ' · acceptance only verbal on some shipments' : '') + '</span></button>'; }).join('') : empty('📑', 'No contracts yet. When you record a win, set up the contract here.'));
+  }
+  function viewContract() {
+    const c = C.contract(s, route.id); if (!c) return empty('?', 'That contract is gone.');
+    const edit = can('contract.edit'), boss = can('contract.approve_change');
+    return '<button class="link back" data-act="nav" data-to="contracts">← All contracts</button><h2 class="page">' + E(c.number) + ' · ' + E(c.title) + '</h2><p class="sub">' + E(c.buyer) + ' · value now ' + money(c.value) + (c.value !== c.baseValue ? ' (signed at ' + money(c.baseValue) + ', changed by approved change orders)' : '') + ' · ' + E(dayText(c.start)) + ' to ' + E(dayText(c.end) || 'open') + '</p>' +
+      (c.differences.length ? '<div class="banner ' + (c.diffAck ? 'ok' : 'bad') + '"><b>' + (c.diffAck ? 'Difference reviewed' : 'The order differs from the tender') + '</b>' + E(c.differences.join(' ')) + (c.diffAck ? ' Noted by ' + E(c.diffAck.by) + ': ' + E(c.diffAck.note) : boss ? ' <button class="link" data-act="diff-ack" data-c="' + c.id + '">Record what was agreed</button>' : ' The owner reviews this.') + '</div>' : '') +
+      '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Milestones and obligations</h3><span class="spacer"></span>' + (edit ? '<button data-act="ms-add" data-c="' + c.id + '">Add</button>' : '') + '</div>' + (c.milestones.length ? c.milestones.map(m => { const st = C.milestoneState(m); return '<div class="check ' + (st === 'Done' ? 'ok' : st === 'Pending' ? 'soft' : 'no') + '"><i>' + (st === 'Done' ? '✓' : st === 'Pending' ? '·' : '!') + '</i><div><b>' + E(m.title) + '</b><small class="muted">' + E(st) + ' · due ' + E(dayText(m.due)) + (m.note ? ' · ' + E(m.note) : '') + '</small></div>' + (edit && st !== 'Done' ? '<button data-act="ms-done" data-c="' + c.id + '" data-m="' + m.id + '">Done</button>' : '') + '</div>'; }).join('') : '<p class="muted">Add delivery dates, inspections and the warranty end.</p>') + '</section>' +
+      '<section class="card"><div class="section-title"><h3>Change requests</h3><span class="spacer"></span>' + (edit ? '<button data-act="cr-add" data-c="' + c.id + '">Record a change</button>' : '') + '</div><p class="tiny muted">A change asked for on a call is recorded with who was there. Only an approved change order moves the contract value or dates.</p>' + (c.changes.length ? c.changes.map(x => '<div class="check ' + (x.status === 'Approved' ? 'ok' : x.status === 'Rejected' ? 'no' : 'soft') + '"><i>' + (x.status === 'Approved' ? '✓' : x.status === 'Rejected' ? '✕' : '?') + '</i><div><b>' + E(x.description) + '</b><small class="muted">' + E(x.status) + ' · via ' + E(x.via) + (x.participants ? ' (' + E(x.participants) + ')' : '') + ' · ' + (x.valueChange ? money(x.valueChange) : 'no value change') + (x.daysChange ? ', +' + x.daysChange + ' days' : '') + '</small></div>' + (boss && x.status === 'Pending approval' ? '<button class="primary" data-act="cr-yes" data-c="' + c.id + '" data-x="' + x.id + '">Approve</button><button class="ghost" data-act="cr-no" data-c="' + c.id + '" data-x="' + x.id + '">Reject</button>' : '') + '</div>').join('') : '<p class="muted small">None.</p>') + '</section></div>' +
+      '<section class="card"><div class="section-title"><h3>Shipments</h3><span class="spacer"></span>' + (edit ? '<button class="primary" data-act="del-add" data-c="' + c.id + '">Record a dispatch</button>' : '') + '</div>' + (c.deliveries.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>#</th><th class="num">Qty</th><th>Dispatched</th><th>Received</th><th>Acceptance</th><th></th></tr></thead><tbody>' + c.deliveries.map(d => '<tr><td>' + d.shipment + '</td><td class="num">' + d.qty + '</td><td>' + E(dayText(d.dispatched)) + '<br><span class="tiny muted">' + E(d.transportDoc) + '</span></td><td>' + (d.received ? E(dayText(d.received)) + '<br><span class="tiny muted">' + E(d.receivedBy) + '</span>' : '<span class="muted">Not yet</span>') + '</td><td>' + (d.acceptance === 'certified' ? '<span class="tag verified">In writing · ' + E(d.certificate) + '</span>' : d.acceptance === 'verbal' ? '<span class="tag unverified">Verbal: unverified</span><br><span class="tiny muted">' + E(d.followUp) + '</span>' : '<span class="tag plain">' + E(C.ACCEPT[d.acceptance]) + '</span>') + '</td><td class="nowrap">' + (edit ? (!d.received ? '<button data-act="del-recv" data-c="' + c.id + '" data-d="' + d.id + '">Received</button>' : '') + (d.acceptance !== 'certified' ? ' <button data-act="del-accept" data-c="' + c.id + '" data-d="' + d.id + '">Acceptance</button>' : '') : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Record each dispatch with its LR or e-way bill number.</p>') + '</section>' +
+      '<section class="card"><div class="section-title"><h3>Invoices for this contract</h3><span class="spacer"></span>' + (can('money.edit') ? '<button data-act="inv-add" data-c="' + c.id + '">Add an invoice</button>' : '') + '</div>' + invoiceTable(c.invoices.map(i => ({ c, i }))) + '</section>';
+  }
+
+  /* ---------- Money ---------- */
+  function invoiceTable(rows) {
+    if (!rows.length) return '<p class="muted">No invoices yet.</p>';
+    const edit = can('money.edit');
+    return '<div class="table-wrap"><table class="tbl stack"><thead><tr><th>Invoice</th><th class="num">Amount</th><th class="num">Received</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>' + rows.map(({ c, i }) => { const st = C.invoiceState(i); return '<tr><td><b>' + E(i.number) + '</b> <span class="tiny muted">' + E(c.number) + '</span><br><span class="tiny muted">' + E(dayText(i.date)) + ' · sent by ' + E(C.INV_CHANNELS[i.channel]) + (i.channelRef ? ' (' + E(i.channelRef) + ')' : '') + ' · due ' + E(dayText(i.due)) + '</span><br><span class="tiny ' + (/verbal|pending/i.test(i.evidence) ? 'warn' : 'muted') + '">' + E(i.evidence) + '</span>' +
+      (i.payments.length ? '<details class="tiny"><summary>' + i.payments.length + ' payment(s)</summary><ul class="feed">' + i.payments.map(p => '<li>' + E(dayText(p.date)) + ' · ' + money(p.amount) + ' ' + E(p.mode) + (p.utr ? ' · ' + term('UTR') + ' ' + E(p.utr) : '') + (p.tds ? ' · ' + term('TDS') + ' ' + money(p.tds) : '') + (p.other ? ' · other deduction ' + money(p.other) : '') + (p.note ? ' · ' + E(p.note) : '') + '</li>').join('') + '</ul></details>' : '') +
+      '</td><td class="num" data-l="Amount">' + money(i.amount) + '</td><td class="num" data-l="Received">' + money(st.paid + st.deducted) + '</td><td class="num" data-l="Balance"><b>' + money(st.balance) + '</b></td><td data-l="Status" class="' + (/overdue|Short/.test(st.status) ? 'bad' : st.status === 'Paid' ? 'good' : '') + '">' + E(st.status) + (st.overdueDays ? '<br><span class="tiny">' + st.overdueDays + ' days late</span>' : '') + '</td><td class="nowrap">' + (edit && st.balance > 0 && !i.closed ? '<button class="primary" data-act="pay-add" data-c="' + c.id + '" data-i="' + i.id + '">Record payment</button> <button class="ghost" data-act="inv-short" data-c="' + c.id + '" data-i="' + i.id + '">Close short</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function viewMoney() {
+    const ag = C.aging(s), all = s.contracts.flatMap(c => c.invoices.map(i => ({ c, i })));
+    return '<h2 class="page">Money</h2><p class="sub">Invoices, payments and who still owes you. A payment counts when it has a bank reference; deductions such as ' + term('TDS') + ' are recorded separately.</p>' +
+      '<div class="kpi-row">' + Object.entries(ag.buckets).map(([k, v]) => '<div class="kpi' + (/61|90/.test(k) && v ? ' hot' : '') + '"><b>' + money(v) + '</b><span>' + E(k) + (k === 'Not yet due' ? '' : ' late') + '</span></div>').join('') + '</div>' +
+      '<section class="card"><div class="section-title"><h3>All invoices</h3><span class="spacer"></span>' + (can('money.edit') && s.contracts.length ? '<button data-act="inv-add">Add an invoice</button>' : '') + '</div>' + (all.length ? invoiceTable(all) : empty('₹', 'No invoices yet. Add one from a contract once you have delivered.')) + '</section>';
+  }
+
+  /* ---------- Insights ---------- */
+  function viewInsights() {
+    const x = C.insights(s), max = Math.max(1, ...x.funnel.map(f => f.n));
+    const bars = obj => { const e = Object.entries(obj); const m = Math.max(1, ...e.map(([, n]) => n)); return e.length ? '<div class="bars">' + e.sort((a, b) => b[1] - a[1]).map(([k, n]) => '<div class="bar"><span>' + E(k) + '</span><i style="width:' + Math.round(n / m * 100) + '%"></i><b>' + n + '</b></div>').join('') + '</div>' : '<p class="muted small">Nothing yet.</p>'; };
+    return '<h2 class="page">Insights</h2><p class="sub">Learn from past bids. One result is not a rule: look for patterns over many tenders.</p>' +
+      '<div class="kpi-row"><div class="kpi"><b>' + (x.winRate == null ? '-' : x.winRate + '%') + '</b><span>Win rate of submitted bids</span></div><div class="kpi"><b>' + (x.avgDaysToDecision == null ? '-' : x.avgDaysToDecision + ' d') + '</b><span>Tender received to decision</span></div><div class="kpi"><b>' + (x.avgDaysToSubmit == null ? '-' : x.avgDaysToSubmit + ' d') + '</b><span>Received to submitted</span></div><div class="kpi"><b>' + x.effortHours + ' h</b><span>Effort estimated on decided tenders</span></div></div>' +
+      '<div class="grid two-col"><section class="card"><h3>Pipeline</h3><div class="bars">' + x.funnel.map(f => '<div class="bar"><span>' + E(f.label) + '</span><i style="width:' + Math.round(f.n / max * 100) + '%"></i><b>' + f.n + '</b></div>').join('') + '</div></section>' +
+      '<section class="card"><h3>Why we lost</h3>' + bars(x.reasons) + '<p class="tiny muted">"Unknown" is allowed: record the reason when the buyer publishes it, not a guess.</p></section>' +
+      '<section class="card"><h3>Disqualification and not-eligible causes</h3>' + bars(x.disq) + '</section>' +
+      '<section class="card"><h3>Why we did not bid</h3>' + bars(x.noBid) + '</section></div>';
+  }
+
+  /* ---------- Team & history ---------- */
+  function viewTeam() {
+    const boss = can('users.manage');
+    const rows = s.audit.filter(a => !auditQ || [a.user, a.role, a.action, a.id, a.detail].join(' ').toLowerCase().includes(auditQ)).slice().reverse();
+    return '<h2 class="page">Team &amp; history</h2><p class="sub">Who can do what, and everything that was done.</p>' +
+      '<section class="card"><div class="section-title"><h3>People</h3><span class="spacer"></span>' + (boss ? '<button data-act="user-add">Add a person</button>' : '') + '</div><div class="table-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Access</th><th></th></tr></thead><tbody>' +
+      s.users.map(u => '<tr><td>' + E(u.name) + '</td><td>' + E(C.ROLES[u.role]) + '</td><td class="small">' + (u.revoked ? '<span class="bad">Removed ' + E(dayText(u.revokedAt)) + (u.revokedReason ? ': ' + E(u.revokedReason) : '') + '</span>' : u.role === 'consultant' ? (u.access.length ? 'Only: ' + E(u.access.map(id => (C.tender(s, id) || {}).title).join(', ')) : 'No tenders shared') : 'Everything their role allows') + '</td><td class="nowrap">' + (boss && !u.revoked ? (u.role === 'consultant' ? '<button data-act="user-share" data-u="' + u.id + '">Share a tender</button> ' : '') + (u.id !== s.userId ? '<button class="danger" data-act="user-revoke" data-u="' + u.id + '">Remove access</button>' : '') : '') + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<details class="fold"><summary>What each role can do</summary><ul class="feed small"><li><b>Owner:</b> everything, including large price approvals, overrides and people.</li><li><b>Bid manager:</b> tenders, decisions, tasks, approvals below the limit, submission log.</li><li><b>Finance:</b> pricing, the vault, invoices and payments.</li><li><b>Operations:</b> contracts, shipments, acceptance, change requests.</li><li><b>External consultant:</b> only shared tenders; requirements and tasks; no prices, contracts or money. Removing them works at once; their past entries stay in the history.</li></ul></details></section>' +
+      '<section class="card"><div class="section-title"><h3>History</h3><span class="spacer"></span><input id="a-search" type="search" placeholder="Filter by person, action or text" value="' + E(auditQ) + '" style="max-width:300px"></div><p class="tiny muted">' + rows.length + ' of ' + s.audit.length + ' entries. Entries cannot be edited or deleted.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>' + rows.slice(0, 300).map(a => '<tr><td class="nowrap small">' + E(when(a.ts)) + '</td><td class="small">' + E(a.user) + '<br><span class="tiny muted">' + E(C.ROLES[a.role] || a.role) + '</span></td><td class="small"><span class="mono tiny muted">' + E(a.action) + ' ' + E(a.id) + '</span><br>' + E(a.detail) + '</td></tr>').join('') + '</tbody></table></div></section>';
+  }
+
+  /* ---------- actions ---------- */
+  const T = id => C.tender(s, id);
+  const A = {
+    term: d => FP.toast(d.term + ': ' + C.GLOSSARY[d.term], 9000),
+    nav: d => go(d.to),
+    tab: d => go('tender', { id: route.id, tab: d.tab }),
+    tfilter: d => { tenderFilter = d.f; render(); },
+    'open-tender': d => go('tender', { id: d.id, tab: 'overview' }),
+    'open-contract': d => go('contract', { id: d.id }),
+    'open-need': d => {
+      if (d.tab === 'vault') return go('company');
+      if (d.tab === 'contract') return go('contract', { id: d.ref });
+      if (d.tab === 'money') return go('money');
+      go('tender', { id: d.ref, tab: d.tab });
+    },
+    'add-tender': () => addTenderDialog(),
+    'add-sample': d => { const x = SEED.sampleTenders()[+d.i]; document.querySelectorAll('details.menu').forEach(m => { m.open = false; }); const t = act(() => C.createTender(s, x), 'Read ' + x.title); if (t) go('tender', { id: t.id, tab: 'requirements' }); },
+    'confirm-high': d => act(() => { const t = T(d.id); const list = C.activeReqs(t).filter(r => r.status === 'extracted' && r.conf >= 0.85 && !r.ambiguous); list.forEach(r => C.reviewRequirement(s, t.id, r.id, { action: 'confirm' })); return list.length; }, n => n + ' confirmed. Check the remaining ones one by one.'),
+    'req-confirm': d => act(() => C.reviewRequirement(s, d.id, d.r, { action: 'confirm' }), 'Confirmed'),
+    'req-correct': async d => {
+      const r = T(d.id).requirements.find(x => x.id === d.r);
+      const f = [{ id: 'display', label: 'Correct value, in plain words', value: r.display }, { id: 'note', label: 'Why (optional)', placeholder: 'Clause 4.1 says crore, the reader missed it' }];
+      if (r.key === 'bid_due') f.splice(1, 0, { id: 'date', label: 'Deadline date', type: 'date', value: String(r.value || '').slice(0, 10) }, { id: 'time', label: 'Time', type: 'time', value: String(r.value || '').slice(11, 16) });
+      if (r.key === 'turnover_min' || r.key === 'emd') f.splice(1, 0, { id: 'amount', label: 'Amount ₹ (used for the eligibility check)', type: 'number', value: r.key === 'emd' ? r.value : r.value && r.value.amount });
+      const x = await ask('Correct: ' + r.label, f, { intro: 'The original reading is kept next to your correction.' });
+      if (!x) return;
+      let value;
+      if (r.key === 'bid_due' && x.date) value = x.date + (x.time ? 'T' + x.time : '');
+      if (r.key === 'emd' && x.amount) value = +x.amount;
+      if (r.key === 'turnover_min' && x.amount) value = Object.assign({}, r.value, { amount: +x.amount });
+      act(() => C.reviewRequirement(s, d.id, d.r, { action: 'correct', display: x.display, value, note: x.note }), 'Corrected');
+    },
+    'req-amb': async d => { const r = T(d.id).requirements.find(x => x.id === d.r); const x = await ask('How should this be read?', [{ id: 'note', label: 'Our reading, and who confirmed it', type: 'textarea', placeholder: 'Buyer clarified at pre-bid: average of three years' }], { intro: E(r.ambiguous) + ' If it decides eligibility, get it in writing from the buyer or ask a lawyer.' }); if (x && x.note) act(() => C.reviewRequirement(s, d.id, d.r, { action: 'confirm', ambiguousResolved: x.note }), 'Reading recorded'); },
+    'req-remove': async d => { const x = await ask('Not a requirement?', [{ id: 'note', label: 'Why', placeholder: 'Applies only to works contracts' }], { ok: 'Remove', danger: true }); if (x) act(() => C.reviewRequirement(s, d.id, d.r, { action: 'remove', note: x.note }), 'Removed (kept in history)'); },
+    'add-req': async d => { const x = await ask('Add a requirement the reader missed', [{ id: 'label', label: 'Requirement', placeholder: 'Local service centre within 100 km' }, { id: 'cat', label: 'Kind', type: 'select', value: 'eligibility', options: Object.entries(CAT) }, { id: 'display', label: 'Value in plain words' }, { id: 'clause', label: 'Paste the clause (required)', type: 'textarea' }, { id: 'page', label: 'Page', type: 'number' }, { id: 'docType', label: 'Proof from the vault (optional)', type: 'select', value: '', options: [['', 'None']].concat(Object.entries(C.DOC_TYPES)) }]); if (x) act(() => C.addRequirement(s, d.id, x), 'Added'); },
+    'ai-read': d => readWithAi(d.id),
+    'task-move': async d => { let note = ''; if (d.to === 'Needs evidence') { const x = await ask('What is missing?', [{ id: 'note', label: 'Note', placeholder: 'Renewal applied, expected next week' }]); if (!x) return; note = x.note; } act(() => C.moveTask(s, d.id, d.k, d.to, note), k => k.title + ': ' + k.status); },
+    'task-evidence': async d => {
+      const k = T(d.id).tasks.find(x => x.id === d.k);
+      const docs = s.vault.filter(v => !k.docType || v.type === k.docType || v.type === 'other');
+      if (!docs.length) { FP.toast('No ' + (C.DOC_TYPES[k.docType] || 'document') + ' in the vault yet. Add it under Company & documents.', 6000); return; }
+      const x = await ask('Attach: ' + k.title, [{ id: 'doc', label: 'Document from the vault', type: 'select', options: docs.map(v => { const st = C.docStatus(s, v); return [v.id, v.title + ' · ' + st.label, st.code === 'expired']; }) }], { ok: 'Attach', intro: 'Expired documents are greyed out: upload the renewed version first.' });
+      if (x && x.doc) act(() => C.attachEvidence(s, d.id, d.k, x.doc), 'Attached');
+    },
+    'price-line': async d => { const x = await ask('Add a cost line', [{ id: 'item', label: 'Item' }, { id: 'qty', label: 'Quantity', type: 'number' }, { id: 'unitCost', label: 'Your cost per unit ₹', type: 'number', step: 'any' }, { id: 'basis', label: 'Where does this number come from?', type: 'select', value: 'written', options: Object.entries(C.BASIS) }, { id: 'supplier', label: 'Supplier' }, { id: 'quoteDate', label: 'Quote date', type: 'date' }], { intro: 'A price heard on the phone is fine to note, but it must be in writing before the price is approved.' }); if (x) act(() => C.addPriceLine(s, d.id, x), l => l.basis === 'verbal' ? 'Added as unverified. Ask ' + (l.supplier || 'the supplier') + ' for it in writing.' : 'Added'); },
+    'price-confirm': async d => { const l = T(d.id).pricing.lines.find(x => x.id === d.l); const x = await ask('Written quote for ' + l.item, [{ id: 'unitCost', label: 'Unit cost in the written quote ₹', type: 'number', value: l.unitCost }, { id: 'ref', label: 'Quote number or email date', placeholder: 'Email 23 Dec, quote Q-114' }]); if (x) act(() => C.confirmQuote(s, d.id, d.l, x), 'Now a written quote'); },
+    'price-approve': d => act(() => C.approvePricing(s, d.id, { channel: 'in_app' }), a => 'Approved ' + money(a.quote)),
+    'price-phone': async d => { const x = await ask('Record an approval given by phone or in person', [{ id: 'approverName', label: 'Who approved', placeholder: 'Anita Rao (owner)' }, { id: 'channel', label: 'How', type: 'select', value: 'phone', options: [['phone', 'Phone call'], ['in_person', 'In person']] }, { id: 'note', label: 'What was said' }], { intro: 'This is a note, not a signature. The price counts as approved only when the approver confirms in the app.' }); if (x) act(() => C.approvePricing(s, d.id, x), 'Noted as informal. Ask the approver to confirm in the app.'); },
+    'sub-ok': async d => { const x = await ask('Record the submission', [{ id: 'portalRef', label: 'Acknowledgement / bid number from the portal' }, { id: 'files', label: 'Files uploaded (optional)', placeholder: 'technical.zip, price.pdf' }], { ok: 'Record as submitted', intro: 'Only record this after the portal confirms. Keep the acknowledgement PDF.' }); if (x) act(() => C.recordSubmission(s, d.id, { status: 'success', portalRef: x.portalRef, files: x.files ? x.files.split(',').map(f => f.trim()) : [] }), 'Recorded as submitted'); },
+    'sub-fail': async d => { const x = await ask('Record a failed upload', [{ id: 'error', label: 'What went wrong', type: 'textarea', placeholder: 'DSC not detected at 14:40; portal timed out' }], { ok: 'Record failure', danger: true, intro: 'It stays "not submitted" and appears at the top of Today until a successful attempt is recorded.' }); if (x) act(() => C.recordSubmission(s, d.id, { status: 'failed', error: x.error }), 'Recorded as failed. Not submitted.'); },
+    outcome: async d => { const x = await ask('Record the result', [{ id: 'result', label: 'Result', type: 'select', value: 'won', options: Object.entries(C.OUTCOMES) }, { id: 'reason', label: 'Reason (leave blank if not known)', placeholder: 'L1 lower by 4%' }, { id: 'ourRank', label: 'Our rank (optional)', placeholder: 'L2' }, { id: 'l1Price', label: 'L1 price ₹ (optional)', type: 'number' }]); if (x) act(() => C.recordOutcome(s, d.id, x), 'Result recorded'); },
+    print: () => FP.print(),
+    'csv-check': d => FP.download('checklist-' + (T(d.id).ref || d.id).replace(/[^\w-]+/g, '_') + '.csv', C.toCsv(C.checklistRows(s, d.id)), 'text/csv'),
+    ack: d => act(() => C.acknowledgeAmendment(s, d.id, +d.v), 'Marked as read'),
+    'add-version': async d => { const x = await ask('Add a corrigendum or new version', [{ id: 'file', label: 'Text file or PDF', type: 'file', accept: '.txt,.pdf,text/plain,application/pdf' }, { id: 'text', label: 'Or paste the full new text', type: 'textarea', rows: 8 }], { ok: 'Compare', intro: 'Use the complete updated tender text if the buyer published one. The earlier version is kept unchanged.' }); if (!x) return; const text = x.file ? await fileText(x.file) : x.text; if (text) { const v = act(() => C.addVersion(s, d.id, { fileName: x.file ? x.file.name : 'Pasted corrigendum', text, kind: 'corrigendum' })); if (v) { go('tender', { id: d.id, tab: 'changes' }); FP.toast('Version ' + v.v + ' compared'); } } },
+    'vault-add': async () => { const x = await ask('Add a document', [{ id: 'type', label: 'Kind', type: 'select', value: 'gst', options: Object.entries(C.DOC_TYPES) }, { id: 'title', label: 'Name' }, { id: 'file', label: 'File name', placeholder: 'iso-certificate-2026.pdf' }, { id: 'issued', label: 'Issued on', type: 'date' }, { id: 'expires', label: 'Expires on (leave blank if never)', type: 'date' }], { intro: 'In this prototype only the details are stored, not the file itself.' }); if (x) act(() => C.addVaultDoc(s, x), 'Added'); },
+    'vault-renew': async d => { const v = C.vdoc(s, d.d); const x = await ask('New version of ' + v.title, [{ id: 'file', label: 'File name', value: '' }, { id: 'issued', label: 'Issued on', type: 'date' }, { id: 'expires', label: 'Expires on', type: 'date' }], { intro: 'The old version is kept, so earlier bids still show what was used.' }); if (x) act(() => C.renewVaultDoc(s, d.d, x), 'New version saved'); },
+    'vault-verify': d => act(() => C.verifyVaultDoc(s, d.d), 'Marked as checked'),
+    'profile-edit': async () => { const c = s.company; const x = await ask('Edit profile', [{ id: 'name', label: 'Company name', value: c.name }, { id: 'city', label: 'City', value: c.city }, { id: 'gstin', label: 'GSTIN', value: c.gstin }, { id: 'udyam', label: 'Udyam number', value: c.udyam }, { id: 'products', label: 'Products and services (comma separated)', value: c.products.join(', ') }, { id: 'sectors', label: 'Sectors', value: c.sectors.join(', ') }, { id: 'states', label: 'States served', value: c.states.join(', ') }]); if (x) act(() => C.updateProfile(s, Object.assign(x, { products: split(x.products), sectors: split(x.sectors), states: split(x.states) })), 'Saved'); },
+    'turnover-add': async () => { const x = await ask('Turnover for a year', [{ id: 'fy', label: 'Financial year', placeholder: '2025-26' }, { id: 'amount', label: 'Turnover ₹', type: 'number' }, { id: 'docId', label: 'Proof', type: 'select', value: '', options: [['', 'None yet']].concat(s.vault.filter(v => v.type === 'turnover_cert').map(v => [v.id, v.title])) }]); if (x) act(() => C.addTurnover(s, x), 'Saved'); },
+    'exp-add': async () => { const x = await ask('Past work', [{ id: 'title', label: 'What was supplied or done' }, { id: 'buyer', label: 'Buyer' }, { id: 'value', label: 'Order value ₹', type: 'number' }, { id: 'completed', label: 'Completed on', type: 'date' }, { id: 'docId', label: 'Work order or completion certificate', type: 'select', value: '', options: [['', 'None yet (cannot be used as proof)']].concat(s.vault.filter(v => v.type === 'experience').map(v => [v.id, v.title])) }]); if (x) act(() => C.addExperience(s, x), 'Saved'); },
+    'contract-new': async d => { const t = T(d.t); const q = t.pricing.approval ? t.pricing.approval.quote : C.priceSheet(t.pricing).quote; const x = await ask('Set up the contract', [{ id: 'number', label: 'PO / contract number' }, { id: 'value', label: 'Order value ₹', type: 'number', value: q }, { id: 'poQty', label: 'Quantity on the order', type: 'number' }, { id: 'start', label: 'Start', type: 'date', value: C.today() }, { id: 'end', label: 'End', type: 'date' }], { intro: 'If the order differs from what you bid, the owner is asked to review it.' }); if (x) { const c = act(() => C.createContract(s, Object.assign(x, { tenderId: t.id })), 'Contract created'); if (c) go('contract', { id: c.id }); } },
+    'diff-ack': async d => { const x = await ask('What was agreed about the difference?', [{ id: 'note', label: 'Note', type: 'textarea' }]); if (x) act(() => C.ackDifferences(s, d.c, x.note), 'Saved'); },
+    'ms-add': async d => { const x = await ask('Add a milestone or obligation', [{ id: 'title', label: 'What' }, { id: 'due', label: 'By when', type: 'date' }, { id: 'kind', label: 'Kind', type: 'select', value: 'milestone', options: [['milestone', 'Milestone'], ['obligation', 'Obligation (warranty, report, renewal)']] }]); if (x) act(() => C.addMilestone(s, d.c, x), 'Added'); },
+    'ms-done': async d => { const x = await ask('Mark done', [{ id: 'note', label: 'Proof or note', placeholder: 'Inspection certificate number' }]); if (x) act(() => C.completeMilestone(s, d.c, d.m, x.note), 'Done'); },
+    'del-add': async d => { const c = C.contract(s, d.c); const x = await ask('Record a dispatch', [{ id: 'qty', label: 'Quantity', type: 'number' }, { id: 'dispatched', label: 'Dispatched on', type: 'date', value: C.today() }, { id: 'transportDoc', label: 'LR, e-way bill or courier number' }, { id: 'milestoneId', label: 'For milestone', type: 'select', value: '', options: [['', 'None']].concat(c.milestones.map(m => [m.id, m.title])) }]); if (x) act(() => C.addDelivery(s, d.c, x), 'Dispatch recorded'); },
+    'del-recv': async d => { const x = await ask('Received by the buyer', [{ id: 'received', label: 'Received on', type: 'date', value: C.today() }, { id: 'receivedBy', label: 'Received by' }]); if (x) act(() => C.recordReceipt(s, d.c, d.d, x), 'Saved'); },
+    'del-accept': async d => { const x = await ask('Acceptance', [{ id: 'status', label: 'What happened', type: 'select', value: 'certified', options: [['certified', 'Accepted in writing (certificate)'], ['verbal', 'Told verbally (unverified)'], ['rejected', 'Rejected'], ['pending', 'Still waiting']] }, { id: 'certificate', label: 'Certificate number (if in writing)' }, { id: 'who', label: 'Who said it (if verbal)' }, { id: 'note', label: 'Note' }], { intro: 'Verbal acceptance is logged as unverified with a follow-up until the certificate arrives.' }); if (x) act(() => C.setAcceptance(s, d.c, d.d, x), 'Saved'); },
+    'cr-add': async d => { const x = await ask('Record a change request', [{ id: 'description', label: 'What changed' }, { id: 'via', label: 'How it came', type: 'select', value: 'phone', options: [['phone', 'Phone call'], ['meeting', 'Meeting'], ['email', 'Email'], ['letter', 'Letter']] }, { id: 'participants', label: 'Who was there' }, { id: 'date', label: 'When', type: 'date', value: C.today() }, { id: 'valueChange', label: 'Value change ₹ (+ or -)', type: 'number' }, { id: 'daysChange', label: 'Extra days', type: 'number' }], { intro: 'The contract stays as signed until the owner approves this as a change order.' }); if (x) act(() => C.raiseChange(s, d.c, x), 'Recorded, waiting for approval'); },
+    'cr-yes': d => act(() => C.decideChange(s, d.c, d.x, true), 'Approved: contract updated'),
+    'cr-no': d => act(() => C.decideChange(s, d.c, d.x, false), 'Rejected'),
+    'inv-add': async d => { const cs = d.c ? [C.contract(s, d.c)] : s.contracts; const c0 = cs[0]; const x = await ask('Add an invoice', [{ id: 'c', label: 'Contract', type: 'select', value: c0.id, options: cs.map(c => [c.id, c.number + ' · ' + c.buyer]) }, { id: 'number', label: 'Invoice number' }, { id: 'date', label: 'Invoice date', type: 'date', value: C.today() }, { id: 'amount', label: 'Amount incl. GST ₹', type: 'number' }, { id: 'channel', label: 'Sent by', type: 'select', value: 'portal', options: Object.entries(C.INV_CHANNELS) }, { id: 'channelRef', label: 'Portal number / email date / receipt stamp' }, { id: 'creditDays', label: 'Payment due in (days)', type: 'number', value: 30 }]); if (x) act(() => C.addInvoice(s, x.c, x), 'Invoice added'); },
+    'pay-add': async d => { const c = C.contract(s, d.c), i = c.invoices.find(x => x.id === d.i), st = C.invoiceState(i); const x = await ask('Payment against ' + i.number, [{ id: 'amount', label: 'Amount received in the bank ₹', type: 'number', value: st.balance }, { id: 'mode', label: 'Mode', type: 'select', value: 'NEFT', options: C.PAY_MODES.map(m => [m, m]) }, { id: 'utr', label: 'UTR / cheque number' }, { id: 'date', label: 'Date', type: 'date', value: C.today() }, { id: 'tds', label: 'TDS deducted ₹', type: 'number' }, { id: 'other', label: 'Other deduction ₹ (penalty, retention)', type: 'number' }, { id: 'note', label: 'Note' }], { intro: 'Balance now ' + money(st.balance) + '. A part payment is fine: the rest stays outstanding.' }); if (x) act(() => C.addPayment(s, d.c, d.i, x), p => 'Recorded. Balance ' + money(C.invoiceState(i).balance)); },
+    'inv-short': async d => { const x = await ask('Close as short paid', [{ id: 'reason', label: 'Why', placeholder: 'Buyer deducted LD for 2 weeks' }], { ok: 'Close short', danger: true, intro: 'The shortfall stays visible as disputed.' }); if (x) act(() => C.closeShort(s, d.c, d.i, x.reason), 'Closed as short'); },
+    'user-add': async () => { const x = await ask('Add a person', [{ id: 'name', label: 'Name' }, { id: 'role', label: 'Role', type: 'select', value: 'bid_manager', options: Object.entries(C.ROLES).filter(([k]) => k !== 'auto') }]); if (x) act(() => C.addUser(s, x), u => u.name + ' added'); },
+    'user-share': async d => { const x = await ask('Share a tender', [{ id: 't', label: 'Tender', type: 'select', options: s.tenders.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage)).map(t => [t.id, t.title]) }]); if (x && x.t) act(() => C.shareTender(s, d.u, x.t), 'Shared'); },
+    'user-revoke': async d => { const u = s.users.find(x => x.id === d.u); const x = await ask('Remove ' + u.name + '\'s access', [{ id: 'reason', label: 'Reason (kept in the history)', placeholder: 'Engagement ended' }], { ok: 'Remove now', danger: true, intro: 'Takes effect immediately. Their tasks go back to each tender\'s owner. Everything they did stays in the history.' }); if (x) act(() => C.revokeUser(s, d.u, x.reason), 'Access removed'); },
+  };
+  const split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+
+  $('main').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; e.preventDefault(); const fn = A[b.dataset.act]; if (fn) fn(b.dataset, b); });
+  $('main').addEventListener('change', e => { const el = e.target.closest('[data-act-change]'); if (el && el.dataset.actChange === 'task-owner') act(() => C.assignTask(s, el.dataset.id, el.dataset.k, { ownerId: el.value }), k => 'Now owned by ' + uname(k.ownerId)); });
+  $('main').addEventListener('input', e => { if (e.target.id === 'a-search') { auditQ = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; render(); const el = $('a-search'); el.focus(); el.setSelectionRange(pos, pos); } });
+  $('main').addEventListener('submit', e => {
+    const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
+    const data = Object.fromEntries(new FormData(f).entries()); const id = f.dataset.id;
+    if (f.dataset.form === 'decide') { const d = act(() => C.decide(s, id, data), d => d.choice === 'bid' ? 'Decided to bid. Tasks created.' : 'Marked No bid.'); if (d && d.choice === 'bid') go('tender', { id, tab: 'workspace' }); }
+    if (f.dataset.form === 'pricing') act(() => C.setPricing(s, id, data), 'Assumptions saved');
+    if (f.dataset.form === 'signoff') act(() => C.signOff(s, id, data.statement), 'Signed off. Submit on the portal, then record the reference.');
+  });
+
+  /* ---------- adding tenders ---------- */
+  async function fileText(f) { if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return pdfText(f); return readFile(f); }
+  let pdfLib = null;
+  async function pdfText(f) {
+    try {
+      if (!pdfLib) {
+        await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('the PDF reader did not load (offline?). Copy the text and paste it instead')); document.head.appendChild(sc); });
+        pdfLib = window.pdfjsLib; pdfLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+      const pdf = await pdfLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; const out = [];
+      for (let p = 1; p <= Math.min(pdf.numPages, 60); p++) {
+        out.push('--- Page ' + p + ' ---');
+        const items = (await (await pdf.getPage(p)).getTextContent()).items; let lastY = null, line = '';
+        for (const it of items) { const y = Math.round(it.transform[5]); if (lastY !== null && Math.abs(y - lastY) > 3) { out.push(line); line = ''; } line += (line ? ' ' : '') + it.str; lastY = y; }
+        out.push(line);
+      }
+      const text = out.join('\n');
+      if (!text.replace(/--- Page \d+ ---/g, '').trim()) throw new Error('this PDF is a scan with no text inside. TenderBridge cannot read scans (no OCR here): paste the text, or type the key clauses');
+      return text;
+    } catch (e) { FP.toast('Could not read ' + f.name + ': ' + e.message, 8000); return ''; }
+  }
+  async function addTenderDialog() {
+    const x = await ask('Add a tender', [
+      { id: 'title', label: 'Short name', placeholder: 'Pump sets - Water Board' },
+      { id: 'buyer', label: 'Buyer' },
+      { id: 'file', label: 'Tender file (PDF with text, or .txt)', type: 'file', accept: '.txt,.pdf,text/plain,application/pdf' },
+      { id: 'text', label: 'Or paste the tender text', type: 'textarea', rows: 6 },
+      { id: 'channel', label: 'Where did it come from?', type: 'select', value: 'portal', options: Object.entries(C.CHANNELS) },
+      { id: 'ref', label: 'Tender reference (optional)' },
+      { id: 'url', label: 'Link (optional)' },
+    ], { ok: 'Read it', intro: 'The file is kept exactly as received with a checksum. Scanned PDFs need the text pasted (there is no OCR in this prototype).' });
+    if (!x) return;
+    const text = x.file ? await fileText(x.file) : x.text;
+    if (!text) { if (!x.file) FP.toast('Paste the text or choose a file.'); return; }
+    const t = act(() => C.createTender(s, { title: x.title || (x.file ? x.file.name.replace(/\.\w+$/, '') : ''), buyer: x.buyer, ref: x.ref, url: x.url, channel: x.channel, fileName: x.file ? x.file.name : 'Pasted text', text }), t => C.activeReqs(t).length + ' requirements read. Check them against the source.');
+    if (t) { go('tender', { id: t.id, tab: 'requirements' }); if (AI.enabled) readWithAi(t.id); }
+  }
+  let aiBusy = false;
+  async function readWithAi(id) {
+    if (aiBusy) return; aiBusy = true; FP.toast('Reading with ' + AI.providerLabel + '...');
+    try {
+      const t = T(id), p = C.aiPrompt(C.latest(t).text, { requirements: C.activeReqs(t) });
+      const ai = await AI.json({ system: p.system, prompt: p.prompt, temperature: 0, maxTokens: 3000 });
+      act(() => C.applyAi(s, id, ai, AI.providerLabel), r => 'AI read it: ' + r.changed + ' confidence change(s), ' + r.added + ' AI draft(s) to check');
+    } catch (e) { FP.toast('AI did not read it (' + e.message + '). The rules reading stays.', 6000); }
+    aiBusy = false;
+  }
+
+  /* ---------- data menu ---------- */
+  document.querySelector('#data-menu .menu-list').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-cmd]'); if (!b) return; $('data-menu').open = false;
+    const name = n => 'tenderbridge-' + n + '-' + C.today() + '.' + (n === 'backup' ? 'json' : 'csv');
+    const cmd = b.dataset.cmd;
+    if (cmd === 'backup') FP.download(name('backup'), JSON.stringify(s, null, 1), 'application/json');
+    if (cmd === 'csv-tenders') FP.download(name('tenders'), C.toCsv(s.tenders.map(t => { const na = C.nextAction(s, t); return { id: t.id, title: t.title, buyer: t.buyer, ref: t.ref, source: t.source.channel, stage: t.stage, deadline: t.deadline, owner: uname(t.ownerId), next_action: na.text, risk: na.risk, decision: t.decision ? t.decision.choice : '', outcome: t.outcome ? t.outcome.result : '', outcome_reason: t.outcome ? t.outcome.reason : '' }; })), 'text/csv');
+    if (cmd === 'csv-audit') FP.download(name('audit'), C.toCsv(s.audit.map(a => Object.assign({}, a))), 'text/csv');
+    if (cmd === 'sample') { if (await FP.confirm('Replace everything in this browser with the sample company?', { ok: 'Reload sample', danger: true })) { fresh(); go('today'); FP.toast('Sample company reloaded'); } }
+    if (cmd === 'empty') {
+      const r = await ask('Start your own company', [{ id: 'name', label: 'Company name' }, { id: 'city', label: 'City' }, { id: 'owner', label: 'Your name' }], { ok: 'Start empty', danger: true, intro: 'This replaces the sample. Save a backup first if you changed anything you want to keep.' });
+      if (r && r.name) {
+        s = C.blank(); s.company.name = r.name; s.company.city = r.city;
+        s.users = [{ id: 'U-1', name: r.owner || 'Owner', role: 'owner' }]; s.userId = 'U-1';
+        C.audit(s, 'company.create', 'company', '', r.name); save(); go('company'); FP.toast('Start with your documents and turnover, then add a tender.', 6000);
+      }
+    }
+  });
+  $('in-backup').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; $('data-menu').open = false; if (!f) return;
+    try {
+      const x = JSON.parse(await readFile(f));
+      if (!x || x.v !== 1 || !Array.isArray(x.tenders) || !Array.isArray(x.vault)) throw new Error('not a TenderBridge backup');
+      if (!await FP.confirm('Replace everything here with ' + f.name + '?', { ok: 'Restore', danger: true })) return;
+      s = x; save(); go('today'); FP.toast('Backup restored');
+    } catch (err) { FP.toast('Could not restore: ' + err.message, 5000); }
+  };
+
+  AI.mountSettings(() => render());
+  FP.help({ key: 'tenderbridge', title: 'How TenderBridge works', steps: [
+    'Add a tender (paste it or upload the PDF). It is read into requirements, each shown next to the clause and page it came from. Tick the ones that look right.',
+    'Eligibility checks them against your company and documents. Expired certificates block. Then decide: bid or no bid.',
+    'Bidding creates tasks with owners. Fill in pricing, get it approved, run the readiness review, submit on the portal, and record the reference here.'],
+    note: 'Sample company. "Acting as" (top right) lets you try it as the owner, finance, operations or an outside consultant. Tap any dotted word, such as EMD, for a plain explanation.' });
+  window.__tb = { get state() { return s; }, go };
+  route = fromHash();
+  render();
+})();

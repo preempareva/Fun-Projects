@@ -1,0 +1,826 @@
+/*
+ * MarketLens core: the rules, with no DOM. Loaded by the page (window.MarketCore) and by the
+ * unit tests (require). Nothing here places a real order or fetches a real price.
+ *
+ * Main ideas (from the product blueprint):
+ *   - Every number carries where it came from and how old it is. Sample data says SAMPLE.
+ *   - Signals are inspectable objects (rule, version, trigger time, data time, conditions,
+ *     contrary evidence, invalidation, risk, limitations), never a bare BUY or SELL.
+ *   - Strategies are written in a tiny rule language that is parsed, never executed as code.
+ *   - Backtests decide on a bar's close and fill at the next bar's open, so they cannot peek.
+ *   - Paper trading is SIMULATED, goes through risk checks, and a kill switch stops new orders.
+ */
+(function (root, factory) {
+  const m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.MarketCore = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ---------- clock, dates, formatting ---------- */
+  let clock = () => new Date();
+  function setClock(fn) { clock = fn || (() => new Date()); }
+  const now = () => clock().toISOString();
+  const pad = n => String(n).padStart(2, '0');
+  const localDay = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const today = () => localDay(clock());
+  const dayMs = 864e5;
+  const toUtc = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  const fromUtc = t => { const d = new Date(t); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); };
+  const addDays = (iso, n) => fromUtc(toUtc(iso) + n * dayMs);
+  const daysBetween = (a, b) => Math.round((toUtc(b) - toUtc(a)) / dayMs);
+  const isWeekday = iso => { const w = new Date(toUtc(iso)).getUTCDay(); return w !== 0 && w !== 6; };
+  /** Last weekday strictly before the given day: daily bars are complete only after the close. */
+  function lastCompleteDay(iso) { let d = addDays(iso, -1); while (!isWeekday(d)) d = addDays(d, -1); return d; }
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const niceDate = iso => iso ? (+iso.slice(8, 10)) + ' ' + MONTHS[+iso.slice(5, 7) - 1] + ' ' + iso.slice(0, 4) : '';
+  const num = (v, dp = 2) => v == null || !isFinite(v) ? '-' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const money = (v, dp = 2) => v == null || !isFinite(v) ? '-' : (v < 0 ? '-₹' : '₹') + num(Math.abs(v), dp);
+  const pct = (v, dp = 1, sign = true) => v == null || !isFinite(v) ? '-' : (sign && v > 0 ? '+' : '') + num(v * 100, dp) + '%';
+  const round = (v, dp = 2) => Math.round(v * 10 ** dp) / 10 ** dp;
+
+  /* ---------- plain-English glossary (tooltips and the Ask box use it) ---------- */
+  const GLOSSARY = {
+    'drawdown': 'Drawdown: how far the value fell from its previous high, in %. A 20% drawdown means it dropped to 80% of its best value.',
+    'max drawdown': 'Max drawdown: the worst fall from a high to a later low over the whole period.',
+    'sharpe': 'Sharpe ratio: return per unit of ups and downs (daily returns, yearly scale, no risk-free rate). Above 1 is good, below 0 lost money.',
+    'cagr': 'CAGR: the steady yearly growth rate that turns the starting value into the ending value.',
+    'win rate': 'Win rate: the share of closed trades that made money after costs.',
+    'profit factor': 'Profit factor: money made on winning trades divided by money lost on losing trades. Above 1 means winners outweighed losers.',
+    'exposure': 'Exposure: the share of days the strategy held a position. The rest of the time the money sat in cash.',
+    'stop loss': 'Stop loss: the price where you accept you were wrong and exit, decided before you enter.',
+    'position size': 'Position size: how many shares to buy so that hitting your stop loses only the amount you chose to risk.',
+    'risk per trade': 'Risk per trade: the most you are willing to lose on one trade, as a % of your capital. 1% is a common starting point.',
+    'reward to risk': 'Reward to risk: distance to target divided by distance to stop. 2 means you aim to make twice what you risk.',
+    'rsi': 'RSI (14): a 0 to 100 gauge of recent up days against down days. Below 30 is often called oversold, above 70 overbought.',
+    'moving average': 'Moving average: the average closing price of the last N days. sma(50) is the 50-day simple average.',
+    'pe': 'P/E: price divided by the last four quarters of earnings per share. Higher means the market pays more for each rupee of profit.',
+    'roe': 'ROE: yearly profit as a % of shareholders\' money.',
+    'debt to equity': 'Debt to equity: borrowings divided by shareholders\' money. Above 1 means more debt than equity.',
+    'slippage': 'Slippage: the difference between the price you expected and the price you would really get.',
+    'stt': 'STT: Securities Transaction Tax, charged by the government on share trades in India.',
+    'out of sample': 'Out-of-sample: a stretch of data the rules were not tuned on. A strategy that only works on the tuned stretch is probably overfitted.',
+    'paper trading': 'Paper trading: practice orders with pretend money. Nothing is sent to a broker.',
+    'kill switch': 'Kill switch: one button that blocks every new order until you turn it off.',
+    'benchmark': 'Benchmark: what you would have got by simply holding the index (or the stock) over the same days.',
+  };
+
+  /* ---------- sample universe (made-up prices, real well-known names) ---------- */
+  const UNIVERSE = [
+    { symbol: 'RELIANCE', name: 'Reliance Industries', sector: 'Energy', base: 1280, drift: 0.06, vol: 0.22 },
+    { symbol: 'TCS', name: 'Tata Consultancy Services', sector: 'IT', base: 3900, drift: 0.04, vol: 0.20 },
+    { symbol: 'HDFCBANK', name: 'HDFC Bank', sector: 'Banks', base: 1650, drift: 0.08, vol: 0.18 },
+    { symbol: 'INFY', name: 'Infosys', sector: 'IT', base: 1550, drift: 0.05, vol: 0.24 },
+    { symbol: 'ICICIBANK', name: 'ICICI Bank', sector: 'Banks', base: 1000, drift: 0.12, vol: 0.20 },
+    { symbol: 'HINDUNILVR', name: 'Hindustan Unilever', sector: 'FMCG', base: 2500, drift: 0.02, vol: 0.17 },
+    { symbol: 'ITC', name: 'ITC', sector: 'FMCG', base: 430, drift: 0.07, vol: 0.18 },
+    { symbol: 'SBIN', name: 'State Bank of India', sector: 'Banks', base: 620, drift: 0.13, vol: 0.27 },
+    { symbol: 'BHARTIARTL', name: 'Bharti Airtel', sector: 'Telecom', base: 1050, drift: 0.18, vol: 0.22 },
+    { symbol: 'LT', name: 'Larsen & Toubro', sector: 'Construction', base: 3300, drift: 0.10, vol: 0.23 },
+    { symbol: 'KOTAKBANK', name: 'Kotak Mahindra Bank', sector: 'Banks', base: 1800, drift: 0.03, vol: 0.21 },
+    { symbol: 'AXISBANK', name: 'Axis Bank', sector: 'Banks', base: 1050, drift: 0.06, vol: 0.24 },
+    { symbol: 'MARUTI', name: 'Maruti Suzuki', sector: 'Auto', base: 10200, drift: 0.09, vol: 0.22 },
+    { symbol: 'SUNPHARMA', name: 'Sun Pharmaceutical', sector: 'Pharma', base: 1250, drift: 0.14, vol: 0.20 },
+    { symbol: 'TITAN', name: 'Titan Company', sector: 'Consumer', base: 3400, drift: 0.05, vol: 0.25 },
+  ];
+  const INDEX = { symbol: 'NIFTY50', name: 'Nifty 50 (sample index)', sector: 'Index', base: 21500, drift: 0.09, vol: 0.14 };
+  const SAMPLE_START = '2024-01-01';
+  const meta = sym => UNIVERSE.find(u => u.symbol === sym) || (sym === INDEX.symbol ? INDEX : null);
+
+  /* ---------- deterministic random numbers ---------- */
+  function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function gauss(rnd) { let u = 0, v = 0; while (u === 0) u = rnd(); while (v === 0) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  /**
+   * SAMPLE daily bars: a random walk with a few regime changes, the same every time for a symbol.
+   * Weekdays only; exchange holidays are not modelled. Not real prices.
+   */
+  function sampleBars(symbol, endDay) {
+    const m = meta(symbol); if (!m) throw new Error('No sample data for ' + symbol);
+    const rnd = mulberry32(hashStr('ml:' + symbol));
+    const out = []; let close = m.base, regime = 0, regimeLeft = 0;
+    for (let d = SAMPLE_START; d <= endDay; d = addDays(d, 1)) {
+      if (!isWeekday(d)) continue;
+      if (regimeLeft <= 0) { regime = (rnd() - 0.45) * 0.9; regimeLeft = 40 + Math.floor(rnd() * 80); }
+      regimeLeft--;
+      const dailyVol = m.vol / Math.sqrt(252), mu = (m.drift + regime * m.vol) / 252;
+      const r = mu + dailyVol * gauss(rnd);
+      const open = close * (1 + dailyVol * 0.35 * gauss(rnd));
+      const c = Math.max(1, close * Math.exp(r));
+      const hi = Math.max(open, c) * (1 + Math.abs(gauss(rnd)) * dailyVol * 0.5);
+      const lo = Math.min(open, c) * (1 - Math.abs(gauss(rnd)) * dailyVol * 0.5);
+      const vol = Math.round((2e6 + rnd() * 3e6) * (1 + Math.abs(r) * 40) * (m.symbol === 'NIFTY50' ? 0 : 1));
+      out.push({ d, o: round(open), h: round(hi), l: round(lo), c: round(c), v: vol });
+      close = c;
+    }
+    return out;
+  }
+
+  /* SAMPLE quarterly results, ₹ crore. Indian financial year: Q1 = Apr-Jun. */
+  function quarterLabels(endDay, n) {
+    // the latest reported quarter is the one that ended at least 45 days ago
+    const d = new Date(toUtc(addDays(endDay, -45)));
+    let y = d.getUTCFullYear(), q = Math.floor(d.getUTCMonth() / 3); // calendar quarter 0..3
+    q -= 1; if (q < 0) { q = 3; y -= 1; } // the quarter before the one we are in
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const fyQ = ((q + 3) % 4) + 1; // Apr-Jun (cal q=1) is FY Q1
+      const fy = q >= 1 ? y + 1 : y;
+      const endMonth = q * 3 + 3;
+      out.unshift({ label: 'Q' + fyQ + ' FY' + String(fy).slice(2), periodEnd: fromUtc(Date.UTC(y, endMonth, 0)) });
+      q -= 1; if (q < 0) { q = 3; y -= 1; }
+    }
+    return out;
+  }
+  function sampleFundamentals(symbol, endDay) {
+    const m = meta(symbol); if (!m || m.sector === 'Index') return null;
+    const rnd = mulberry32(hashStr('fund:' + symbol));
+    const qs = quarterLabels(endDay, 8);
+    let rev = 2000 + rnd() * 60000; const growth = 0.02 + rnd() * 0.04 - (symbol === 'HINDUNILVR' ? 0.03 : 0);
+    const margin = m.sector === 'Banks' ? 0.30 + rnd() * 0.1 : 0.12 + rnd() * 0.18;
+    const shares = (rev * 4 * margin / (40 + rnd() * 60)); // crore shares, chosen so EPS lands in a believable range
+    const de = m.sector === 'Banks' ? 0 : round(rnd() * 1.4, 2);
+    const rows = qs.map(q => {
+      rev = rev * (1 + growth + (rnd() - 0.5) * 0.05);
+      const opm = margin + (rnd() - 0.5) * 0.04;
+      const profit = rev * opm * 0.72;
+      return { period: q.label, periodEnd: q.periodEnd, revenue: round(rev, 0), netProfit: round(profit, 0), opMarginPct: round(opm * 100, 1), eps: round(profit / shares, 2) };
+    });
+    return { symbol, source: 'SAMPLE', unit: '₹ crore (EPS in ₹)', quarters: rows, debtToEquity: de, roePct: round(10 + rnd() * 18, 1) };
+  }
+  /** Latest-quarter facts, each with its period, for the research page, screener and theses. */
+  function fundamentalFacts(f, price) {
+    if (!f || !f.quarters.length) return null;
+    const q = f.quarters, last = q[q.length - 1], yearAgo = q.length >= 5 ? q[q.length - 5] : null;
+    const ttmEps = q.length >= 4 ? q.slice(-4).reduce((a, r) => a + r.eps, 0) : null;
+    return {
+      period: last.period, periodEnd: last.periodEnd, source: f.source, unit: f.unit,
+      revenue: last.revenue, netProfit: last.netProfit, opMarginPct: last.opMarginPct,
+      revenueGrowthYoY: yearAgo ? last.revenue / yearAgo.revenue - 1 : null,
+      profitGrowthYoY: yearAgo ? last.netProfit / yearAgo.netProfit - 1 : null,
+      ttmEps, pe: ttmEps && ttmEps > 0 && price ? price / ttmEps : null,
+      debtToEquity: f.debtToEquity, roePct: f.roePct,
+    };
+  }
+
+  /* ---------- indicators (each value uses only that bar and earlier ones) ---------- */
+  function sma(vals, n) { const out = new Array(vals.length).fill(NaN); let s = 0; for (let i = 0; i < vals.length; i++) { s += vals[i]; if (i >= n) s -= vals[i - n]; if (i >= n - 1) out[i] = s / n; } return out; }
+  function ema(vals, n) { const out = new Array(vals.length).fill(NaN); const k = 2 / (n + 1); let e = NaN; for (let i = 0; i < vals.length; i++) { if (i === n - 1) { e = vals.slice(0, n).reduce((a, b) => a + b, 0) / n; } else if (i >= n) e = vals[i] * k + e * (1 - k); if (i >= n - 1) out[i] = e; } return out; }
+  function rsi(vals, n = 14) {
+    const out = new Array(vals.length).fill(NaN); let g = 0, l = 0;
+    for (let i = 1; i < vals.length; i++) {
+      const ch = vals[i] - vals[i - 1], up = Math.max(ch, 0), dn = Math.max(-ch, 0);
+      if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } }
+      else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); }
+    }
+    return out;
+  }
+  // highest high / lowest low of the n bars BEFORE this one, so "close > highest(20)" is a real breakout
+  function highestPrev(vals, n) { const out = new Array(vals.length).fill(NaN); for (let i = n; i < vals.length; i++) { let m = -Infinity; for (let j = i - n; j < i; j++) m = Math.max(m, vals[j]); out[i] = m; } return out; }
+  function lowestPrev(vals, n) { const out = new Array(vals.length).fill(NaN); for (let i = n; i < vals.length; i++) { let m = Infinity; for (let j = i - n; j < i; j++) m = Math.min(m, vals[j]); out[i] = m; } return out; }
+  function changePct(vals, n) { return vals.map((v, i) => i >= n ? v / vals[i - n] - 1 : NaN); }
+  function atr(bars, n = 14) {
+    const tr = bars.map((b, i) => i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c)));
+    const out = new Array(bars.length).fill(NaN); let a = NaN;
+    for (let i = 0; i < bars.length; i++) { if (i === n - 1) a = tr.slice(0, n).reduce((x, y) => x + y, 0) / n; else if (i >= n) a = (a * (n - 1) + tr[i]) / n; if (i >= n - 1) out[i] = a; }
+    return out;
+  }
+
+  /* ---------- CSV ---------- */
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    const t = String(text || '').replace(/^\uFEFF/, '');
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (q) { if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.map(r => r.map(c => c.trim())).filter(r => r.some(c => c !== ''));
+  }
+  const header = h => h.toLowerCase().replace(/[^a-z]/g, '');
+  /** Accepts 2026-12-01, 01-12-2026, 01/12/2026 (day first, as written in India) and 1-Dec-2026. */
+  function parseDay(s) {
+    const t = String(s || '').trim(); let m;
+    if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return check(+m[1], +m[2], +m[3]);
+    if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/))) return check(+m[3], +m[2], +m[1]);
+    if ((m = t.match(/^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\d{4})$/))) { const mo = MONTHS.findIndex(x => x.toLowerCase() === m[2].toLowerCase()); return mo < 0 ? null : check(+m[3], mo + 1, +m[1]); }
+    return null;
+    function check(y, mo, d) { const dt = new Date(Date.UTC(y, mo - 1, d)); return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? fromUtc(dt.getTime()) : null; }
+  }
+  const toNum = s => { const v = Number(String(s == null ? '' : s).replace(/[₹,\s]/g, '')); return String(s).trim() === '' ? NaN : v; };
+
+  /** Daily bars: date, open, high, low, close[, volume]. Bad rows are reported, never guessed. */
+  function parseBarsCsv(text) {
+    const rows = parseCsv(text); const errors = [];
+    if (!rows.length) return { bars: [], errors: ['The file is empty.'] };
+    const h = rows[0].map(header);
+    const col = names => h.findIndex(x => names.includes(x));
+    const ix = { d: col(['date', 'day', 'timestamp']), o: col(['open']), hi: col(['high']), l: col(['low']), c: col(['close', 'closeprice', 'adjclose', 'last']), v: col(['volume', 'vol', 'qty']) };
+    const missing = ['d', 'o', 'hi', 'l', 'c'].filter(k => ix[k] < 0);
+    if (missing.length) return { bars: [], errors: ['Columns needed: date, open, high, low, close (volume optional). Found: ' + rows[0].join(', ')] };
+    const seen = new Map();
+    rows.slice(1).forEach((r, i) => {
+      const line = i + 2, d = parseDay(r[ix.d]);
+      const o = toNum(r[ix.o]), hi = toNum(r[ix.hi]), l = toNum(r[ix.l]), c = toNum(r[ix.c]), v = ix.v >= 0 ? toNum(r[ix.v]) : 0;
+      if (!d) { errors.push('Line ' + line + ': date "' + r[ix.d] + '" not understood'); return; }
+      if (![o, hi, l, c].every(x => isFinite(x) && x > 0)) { errors.push('Line ' + line + ': prices must be positive numbers'); return; }
+      if (hi < Math.max(o, c, l) || l > Math.min(o, c, hi)) { errors.push('Line ' + line + ': high/low do not contain open and close'); return; }
+      if (seen.has(d)) errors.push('Line ' + line + ': ' + d + ' appears twice; the later row is used');
+      seen.set(d, { d, o, h: hi, l, c, v: isFinite(v) ? v : 0 });
+    });
+    return { bars: [...seen.values()].sort((a, b) => a.d < b.d ? -1 : 1), errors };
+  }
+
+  /** Transactions: date, symbol, side (buy/sell), qty, price[, fees]. */
+  function parseTransactionsCsv(text) {
+    const rows = parseCsv(text); const errors = [], out = [];
+    if (!rows.length) return { rows: [], errors: ['The file is empty.'] };
+    const h = rows[0].map(header);
+    const col = names => h.findIndex(x => names.includes(x));
+    const ix = { d: col(['date', 'tradedate']), s: col(['symbol', 'stock', 'ticker', 'scrip']), side: col(['side', 'type', 'action', 'buysell']), q: col(['qty', 'quantity', 'shares']), p: col(['price', 'rate', 'avgprice']), f: col(['fees', 'charges', 'brokerage']) };
+    const missing = ['d', 's', 'side', 'q', 'p'].filter(k => ix[k] < 0);
+    if (missing.length) return { rows: [], errors: ['Columns needed: date, symbol, side, qty, price (fees optional). Found: ' + rows[0].join(', ')] };
+    rows.slice(1).forEach((r, i) => {
+      const line = i + 2, d = parseDay(r[ix.d]), side = String(r[ix.side] || '').toLowerCase().startsWith('b') ? 'buy' : String(r[ix.side] || '').toLowerCase().startsWith('s') ? 'sell' : null;
+      const qty = toNum(r[ix.q]), price = toNum(r[ix.p]), fees = ix.f >= 0 && r[ix.f] !== '' ? toNum(r[ix.f]) : 0;
+      const symbol = String(r[ix.s] || '').toUpperCase().replace(/\.(NS|BO)$/, '').trim();
+      if (!d) return errors.push('Line ' + line + ': date not understood');
+      if (!symbol) return errors.push('Line ' + line + ': symbol missing');
+      if (!side) return errors.push('Line ' + line + ': side must be buy or sell');
+      if (!(qty > 0) || !Number.isInteger(qty)) return errors.push('Line ' + line + ': quantity must be a whole number above 0');
+      if (!(price > 0)) return errors.push('Line ' + line + ': price must be above 0');
+      if (!(fees >= 0)) return errors.push('Line ' + line + ': fees cannot be negative');
+      out.push({ date: d, symbol, side, qty, price, fees });
+    });
+    return { rows: out, errors };
+  }
+  function toCsv(rows) { if (!rows.length) return ''; const h = Object.keys(rows[0]); const q = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }; return [h.join(',')].concat(rows.map(r => h.map(k => q(r[k])).join(','))).join('\n'); }
+
+  /* ---------- costs (approximate, delivery equity in India) ---------- */
+  const DEFAULT_COSTS = {
+    brokeragePct: 0.03, brokerageMax: 20, // % of value, capped per order (a typical discount broker)
+    sttPct: 0.1,                          // delivery: both buy and sell
+    exchangePct: 0.00297,                 // exchange transaction charge
+    sebiPerCrore: 10,
+    stampBuyPct: 0.015,                   // buy side only
+    gstPct: 18,                           // on brokerage + exchange + SEBI fees
+    slippageBps: 5,                       // 0.05% worse than the reference price
+  };
+  function tradeCosts(side, value, cfg = DEFAULT_COSTS) {
+    const brokerage = Math.min(value * cfg.brokeragePct / 100, cfg.brokerageMax);
+    const stt = value * cfg.sttPct / 100;
+    const exchange = value * cfg.exchangePct / 100;
+    const sebi = value * cfg.sebiPerCrore / 1e7;
+    const stamp = side === 'buy' ? value * cfg.stampBuyPct / 100 : 0;
+    const gst = (brokerage + exchange + sebi) * cfg.gstPct / 100;
+    const total = brokerage + stt + exchange + sebi + stamp + gst;
+    return { brokerage, stt, exchange, sebi, stamp, gst, total: round(total, 2) };
+  }
+  const slipped = (price, side, cfg = DEFAULT_COSTS) => price * (1 + (side === 'buy' ? 1 : -1) * cfg.slippageBps / 1e4);
+
+  /* ---------- position sizing ---------- */
+  /** Long only: shares so that a stop-out loses about riskPct of capital, capped by maxPositionPct. */
+  function positionSize({ capital, riskPct, entry, stop, target, maxPositionPct = 100, costs = DEFAULT_COSTS }) {
+    if (!(capital > 0)) throw new Error('Capital must be above 0');
+    if (!(entry > 0)) throw new Error('Entry price must be above 0');
+    if (!(stop > 0) || stop >= entry) throw new Error('For a buy, the stop loss must be below the entry price');
+    if (!(riskPct > 0) || riskPct > 10) throw new Error('Risk per trade must be between 0 and 10% of capital');
+    const riskBudget = capital * riskPct / 100, perShare = entry - stop;
+    const byRisk = Math.floor(riskBudget / perShare);
+    const byCap = Math.floor(capital * maxPositionPct / 100 / entry);
+    const qty = Math.max(0, Math.min(byRisk, byCap));
+    const value = qty * entry;
+    const costIn = qty ? tradeCosts('buy', value, costs).total : 0, costOut = qty ? tradeCosts('sell', qty * stop, costs).total : 0;
+    const out = {
+      qty, value, cappedBy: byCap < byRisk ? 'position cap' : 'risk', riskBudget,
+      lossAtStop: qty * perShare + costIn + costOut, lossAtStopPct: capital ? (qty * perShare + costIn + costOut) / capital : 0,
+      // a gap down can open below the stop: show what twice the stop distance would cost
+      lossIfGap: qty * perShare * 2 + costIn + costOut, positionPct: value / capital,
+      stopPct: perShare / entry,
+    };
+    if (target != null && target !== '') {
+      if (!(target > entry)) throw new Error('For a buy, the target must be above the entry price');
+      out.rewardToRisk = (target - entry) / perShare;
+      out.gainAtTarget = qty * (target - entry) - costIn - (qty ? tradeCosts('sell', qty * target, costs).total : 0);
+    }
+    return out;
+  }
+
+  /* ---------- portfolio (average cost) ---------- */
+  function sortTx(txns) { return txns.map((t, i) => [t, i]).sort((a, b) => a[0].date < b[0].date ? -1 : a[0].date > b[0].date ? 1 : a[1] - b[1]).map(x => x[0]); }
+  /** Positions after applying transactions in date order. Selling more than you hold is refused. */
+  function positionsFrom(txns) {
+    const pos = new Map(); let realized = 0, cashFlow = 0, fees = 0;
+    for (const t of sortTx(txns)) {
+      const p = pos.get(t.symbol) || { symbol: t.symbol, qty: 0, cost: 0, realized: 0 };
+      const f = +t.fees || 0; fees += f;
+      if (t.side === 'buy') { p.qty += t.qty; p.cost += t.qty * t.price + f; cashFlow -= t.qty * t.price + f; }
+      else {
+        if (t.qty > p.qty + 1e-9) throw new Error('Cannot sell ' + t.qty + ' ' + t.symbol + ' on ' + t.date + ': only ' + p.qty + ' held');
+        const avg = p.cost / p.qty, gain = t.qty * t.price - f - avg * t.qty;
+        p.realized += gain; realized += gain; p.cost -= avg * t.qty; p.qty -= t.qty; cashFlow += t.qty * t.price - f;
+        if (p.qty === 0) p.cost = 0;
+      }
+      pos.set(t.symbol, p);
+    }
+    return { positions: [...pos.values()], realized, cashFlow, fees };
+  }
+  /**
+   * Holdings valued at the latest close. startCash is the money the account started with;
+   * deposits and withdrawals are not modelled, so all buys come out of it.
+   */
+  function portfolioSummary(txns, startCash, priceOf, sectorOf, limits = { stockPct: 25, sectorPct: 40 }) {
+    const { positions, realized, cashFlow, fees } = positionsFrom(txns);
+    const cash = startCash + cashFlow;
+    const holdings = positions.filter(p => p.qty > 0).map(p => {
+      const px = priceOf(p.symbol); const value = px == null ? null : px * p.qty;
+      return { symbol: p.symbol, qty: p.qty, avgCost: p.cost / p.qty, cost: p.cost, price: px, value, unrealized: value == null ? null : value - p.cost, unrealizedPct: value == null ? null : value / p.cost - 1, realized: p.realized, sector: sectorOf(p.symbol) || 'Unknown' };
+    });
+    const invested = holdings.reduce((a, h) => a + (h.value || 0), 0);
+    const total = invested + cash;
+    holdings.forEach(h => { h.weight = total > 0 && h.value != null ? h.value / total : null; });
+    const sectors = {};
+    holdings.forEach(h => { sectors[h.sector] = (sectors[h.sector] || 0) + (h.value || 0); });
+    const sectorRows = Object.entries(sectors).map(([sector, value]) => ({ sector, value, weight: total ? value / total : 0 })).sort((a, b) => b.value - a.value);
+    const warnings = [];
+    holdings.forEach(h => { if (h.weight > limits.stockPct / 100) warnings.push({ code: 'STOCK_CONCENTRATION', text: h.symbol + ' is ' + pct(h.weight, 0, false) + ' of the account (your limit ' + limits.stockPct + '%)' }); if (h.price == null) warnings.push({ code: 'NO_PRICE', text: 'No price for ' + h.symbol + ': import its daily prices (CSV) to value it' }); });
+    sectorRows.forEach(s => { if (s.weight > limits.sectorPct / 100) warnings.push({ code: 'SECTOR_CONCENTRATION', text: s.sector + ' is ' + pct(s.weight, 0, false) + ' of the account (your limit ' + limits.sectorPct + '%)' }); });
+    if (cash < -0.005) warnings.push({ code: 'NEGATIVE_CASH', text: 'Cash is below zero (' + money(cash) + '): raise the starting cash in Settings so it covers your buys' });
+    const unrealized = holdings.reduce((a, h) => a + (h.unrealized || 0), 0);
+    return { holdings: holdings.sort((a, b) => (b.value || 0) - (a.value || 0)), cash, invested, total, realized, unrealized, fees, sectors: sectorRows, warnings, startCash };
+  }
+  /** Account value each trading day (cash + holdings at that day's close), for drawdown and benchmark. */
+  function accountSeries(txns, startCash, barsOf, days) {
+    const sorted = sortTx(txns); let k = 0; const qty = {}; let cash = startCash;
+    const lastPx = {}; const idx = {};
+    return days.map(d => {
+      while (k < sorted.length && sorted[k].date <= d) { const t = sorted[k++]; const sgn = t.side === 'buy' ? 1 : -1; qty[t.symbol] = (qty[t.symbol] || 0) + sgn * t.qty; cash -= sgn * t.qty * t.price + (+t.fees || 0); }
+      let v = cash;
+      for (const s of Object.keys(qty)) {
+        if (!qty[s]) continue;
+        const bars = barsOf(s) || []; let i = idx[s] || 0;
+        while (i < bars.length && bars[i].d <= d) { lastPx[s] = bars[i].c; i++; }
+        idx[s] = i; v += qty[s] * (lastPx[s] || 0);
+      }
+      return { d, v };
+    });
+  }
+  function drawdownSeries(vals) { let peak = -Infinity; return vals.map(v => { peak = Math.max(peak, v); return peak > 0 ? v / peak - 1 : 0; }); }
+  function maxDrawdown(vals) { let peak = -Infinity, worst = 0, pi = 0, pk = 0, ti = 0; vals.forEach((v, i) => { if (v > peak) { peak = v; pk = i; } const dd = v / peak - 1; if (dd < worst) { worst = dd; pi = pk; ti = i; } }); return { maxDd: worst, peakIndex: pi, troughIndex: ti }; }
+
+  /* ---------- the rule language ---------- */
+  // Grammar (one condition): operand OP operand
+  //   operand = number | close | open | high | low | volume | NAME(n)
+  //   NAME = sma | ema | rsi | highest | lowest | change | avgvolume
+  //   OP = > | < | >= | <= | crosses above | crosses below
+  // It is parsed into data and evaluated by the functions above. Nothing is ever run as code.
+  const FUNCS = { sma: 'Simple moving average of closes', ema: 'Exponential moving average of closes', rsi: 'Relative strength index', highest: 'Highest high of the previous n days', lowest: 'Lowest low of the previous n days', change: 'Change in % over n days', avgvolume: 'Average volume of n days' };
+  const FIELDS = ['close', 'open', 'high', 'low', 'volume'];
+  const OPS = ['crosses above', 'crosses below', '>=', '<=', '>', '<'];
+  function parseOperand(s) {
+    const t = s.trim().toLowerCase(); let m;
+    if (/^-?\d+(\.\d+)?$/.test(t)) return { kind: 'num', value: +t };
+    if (FIELDS.includes(t)) return { kind: 'field', name: t };
+    if ((m = t.match(/^([a-z]+)\s*\(\s*(\d+)\s*\)$/))) {
+      if (!FUNCS[m[1]]) throw new Error('Unknown indicator "' + m[1] + '". Use one of: ' + Object.keys(FUNCS).join(', '));
+      const n = +m[2]; if (n < 1 || n > 400) throw new Error(m[1] + '(' + n + '): the period must be 1 to 400 days');
+      return { kind: 'fn', name: m[1], n };
+    }
+    throw new Error('Not understood: "' + s.trim() + '". Examples: close, sma(50), rsi(14), 30');
+  }
+  function parseCondition(text) {
+    const t = String(text || '').trim().replace(/\s+/g, ' ');
+    if (!t) throw new Error('Empty rule');
+    if (t.length > 120) throw new Error('Rule too long');
+    const low = t.toLowerCase();
+    for (const op of OPS) {
+      const i = low.indexOf(op);
+      if (i > 0) {
+        const left = parseOperand(t.slice(0, i)), right = parseOperand(t.slice(i + op.length));
+        if (left.kind === 'num' && right.kind === 'num') throw new Error('Compare a price or indicator, not two numbers');
+        return { left, op, right, text: opText(left) + ' ' + op + ' ' + opText(right) };
+      }
+    }
+    throw new Error('Missing a comparison in "' + t + '". Use >, <, >=, <=, crosses above or crosses below');
+  }
+  const opText = o => o.kind === 'num' ? String(o.value) : o.kind === 'field' ? o.name : o.name + '(' + o.n + ')';
+  /** Build the series a rule needs, once, so evaluation is a lookup. */
+  function seriesFor(bars, operand, cache) {
+    if (operand.kind === 'num') return null;
+    const key = opText(operand); if (cache[key]) return cache[key];
+    const closes = cache._c || (cache._c = bars.map(b => b.c));
+    let s;
+    if (operand.kind === 'field') s = bars.map(b => ({ close: b.c, open: b.o, high: b.h, low: b.l, volume: b.v })[operand.name]);
+    else switch (operand.name) {
+      case 'sma': s = sma(closes, operand.n); break;
+      case 'ema': s = ema(closes, operand.n); break;
+      case 'rsi': s = rsi(closes, operand.n); break;
+      case 'highest': s = highestPrev(bars.map(b => b.h), operand.n); break;
+      case 'lowest': s = lowestPrev(bars.map(b => b.l), operand.n); break;
+      case 'change': s = changePct(closes, operand.n).map(v => v * 100); break;
+      case 'avgvolume': s = sma(bars.map(b => b.v), operand.n); break;
+    }
+    return (cache[key] = s);
+  }
+  function compileConditions(bars, texts, cache = {}) {
+    return texts.map(t => {
+      const c = typeof t === 'string' ? parseCondition(t) : t;
+      const L = seriesFor(bars, c.left, cache), R = seriesFor(bars, c.right, cache);
+      const at = (o, S, i) => o.kind === 'num' ? o.value : S[i];
+      const test = i => {
+        const a = at(c.left, L, i), b = at(c.right, R, i);
+        if (!isFinite(a) || !isFinite(b)) return false;
+        switch (c.op) {
+          case '>': return a > b; case '<': return a < b; case '>=': return a >= b; case '<=': return a <= b;
+          case 'crosses above': { if (i < 1) return false; const pa = at(c.left, L, i - 1), pb = at(c.right, R, i - 1); return isFinite(pa) && isFinite(pb) && pa <= pb && a > b; }
+          case 'crosses below': { if (i < 1) return false; const pa = at(c.left, L, i - 1), pb = at(c.right, R, i - 1); return isFinite(pa) && isFinite(pb) && pa >= pb && a < b; }
+        }
+        return false;
+      };
+      return { cond: c, test, values: i => ({ left: at(c.left, L, i), right: at(c.right, R, i) }) };
+    });
+  }
+  function validateStrategy(st) {
+    const errors = [];
+    if (!st.entry || !st.entry.length) errors.push('Add at least one entry rule');
+    if (!st.exit || !st.exit.length) { if (!(st.stopLossPct > 0) && !(st.takeProfitPct > 0)) errors.push('Add an exit rule, a stop loss or a target'); }
+    if ((st.entry || []).length + (st.exit || []).length > 8) errors.push('At most 8 rules in total');
+    [...(st.entry || []), ...(st.exit || [])].forEach(t => { try { parseCondition(t); } catch (e) { errors.push(e.message); } });
+    if (st.stopLossPct != null && st.stopLossPct !== '' && !(st.stopLossPct > 0 && st.stopLossPct < 50)) errors.push('Stop loss must be between 0 and 50%');
+    if (st.takeProfitPct != null && st.takeProfitPct !== '' && !(st.takeProfitPct > 0 && st.takeProfitPct <= 500)) errors.push('Target must be between 0 and 500%');
+    if (st.positionPct != null && !(st.positionPct > 0 && st.positionPct <= 100)) errors.push('Position size must be 1 to 100% of the money');
+    return errors;
+  }
+
+  const TEMPLATES = {
+    ma_cross: {
+      name: 'Moving-average crossover', plain: 'Buy when the short average crosses above the long average; sell when it crosses back below.',
+      params: { fast: 20, slow: 50 }, grid: { fast: [10, 20, 30, 50], slow: [50, 100, 150, 200] },
+      build: p => ({ entry: ['sma(' + p.fast + ') crosses above sma(' + p.slow + ')'], exit: ['sma(' + p.fast + ') crosses below sma(' + p.slow + ')'] }),
+      valid: p => p.fast < p.slow,
+    },
+    breakout: {
+      name: 'Breakout', plain: 'Buy when the close beats the highest high of the last N days; sell when it drops below the lowest low of the last M days.',
+      params: { entryDays: 20, exitDays: 10 }, grid: { entryDays: [10, 20, 40, 55], exitDays: [5, 10, 20] },
+      build: p => ({ entry: ['close > highest(' + p.entryDays + ')'], exit: ['close < lowest(' + p.exitDays + ')'] }),
+      valid: () => true,
+    },
+    rsi_revert: {
+      name: 'RSI mean reversion', plain: 'Buy when RSI(14) falls below a low level (sold off); sell when it recovers above a higher level.',
+      params: { buyBelow: 30, sellAbove: 55 }, grid: { buyBelow: [20, 25, 30, 35], sellAbove: [50, 55, 60, 70] },
+      build: p => ({ entry: ['rsi(14) < ' + p.buyBelow], exit: ['rsi(14) > ' + p.sellAbove] }),
+      valid: p => p.buyBelow < p.sellAbove,
+    },
+  };
+  function fromTemplate(key, params, extra = {}) {
+    const t = TEMPLATES[key]; const p = Object.assign({}, t.params, params);
+    return Object.assign({ template: key, params: p, stopLossPct: 8, takeProfitPct: null, positionPct: 100 }, t.build(p), extra);
+  }
+
+  /* ---------- backtest ---------- */
+  /**
+   * One symbol, long only, daily bars.
+   *   - Rules are checked on a bar's close; the order fills at the NEXT bar's open, worse by slippage.
+   *   - A signal on the last bar cannot fill, so it is reported as pending, not traded.
+   *   - Stop loss and target are checked against each bar's low and high from the fill bar on.
+   *     If the bar opens beyond the stop, the fill is the open (a gap). If both could trigger in
+   *     one bar, the stop is assumed first (the cautious choice).
+   *   - Costs (brokerage, STT, exchange, SEBI, stamp duty, GST) are paid on both sides.
+   *   - An open position at the end is closed at the last close and marked "end of test".
+   */
+  function backtest(bars, st, opts = {}) {
+    const errs = validateStrategy(st); if (errs.length) throw new Error(errs[0]);
+    const capital = opts.capital || 100000, costs = opts.costs || DEFAULT_COSTS;
+    const start = Math.max(0, opts.startIndex || 0), end = Math.min(bars.length - 1, opts.endIndex == null ? bars.length - 1 : opts.endIndex);
+    if (end - start < 2) throw new Error('Not enough bars to test (need at least 3)');
+    const cache = {};
+    const entry = compileConditions(bars, st.entry || [], cache), exit = compileConditions(bars, st.exit || [], cache);
+    const sizePct = (st.positionPct || 100) / 100;
+    let cash = capital, pos = null, pending = null; const trades = [], equity = []; let inMarket = 0, costsPaid = 0, pendingAtEnd = null;
+    const closeTrade = (i, px, reason) => {
+      const value = pos.qty * px, c = tradeCosts('sell', value, costs).total; costsPaid += c;
+      cash += value - c;
+      const pnl = value - c - pos.outlay;
+      trades.push({ entryDate: pos.date, entryPrice: round(pos.price), exitDate: bars[i].d, exitPrice: round(px), qty: pos.qty, pnl: round(pnl), returnPct: pnl / pos.outlay, reason, signalDate: pos.signalDate, exitSignalDate: reason === 'rule' ? bars[i - 1].d : null, bars: i - pos.index });
+      pos = null;
+    };
+    for (let i = start; i <= end; i++) {
+      const b = bars[i];
+      if (pending) {
+        if (pending.side === 'buy') {
+          const px = slipped(b.o, 'buy', costs); let q = Math.floor(cash * sizePct / px);
+          while (q > 0 && q * px + tradeCosts('buy', q * px, costs).total > cash) q--;
+          if (q > 0) { const c = tradeCosts('buy', q * px, costs).total; costsPaid += c; cash -= q * px + c; pos = { qty: q, price: px, outlay: q * px + c, date: b.d, index: i, signalDate: bars[pending.index].d }; }
+        } else if (pos) closeTrade(i, slipped(b.o, 'sell', costs), 'rule');
+        pending = null;
+      }
+      if (pos) {
+        const stop = st.stopLossPct > 0 ? pos.price * (1 - st.stopLossPct / 100) : null;
+        const tp = st.takeProfitPct > 0 ? pos.price * (1 + st.takeProfitPct / 100) : null;
+        if (stop != null && b.l <= stop) closeTrade(i, slipped(Math.min(b.o, stop), 'sell', costs), 'stop loss');
+        else if (tp != null && b.h >= tp) closeTrade(i, slipped(Math.max(b.o, tp), 'sell', costs), 'target');
+      }
+      if (pos) inMarket++;
+      if (!pending) {
+        const wantIn = !pos && entry.length && entry.every(c => c.test(i));
+        const wantOut = pos && exit.length && exit.some(c => c.test(i));
+        if (wantIn || wantOut) { if (i < end) pending = { side: wantIn ? 'buy' : 'sell', index: i }; else pendingAtEnd = { side: wantIn ? 'buy' : 'sell', date: b.d }; }
+      }
+      equity.push({ d: b.d, v: cash + (pos ? pos.qty * b.c : 0) });
+    }
+    if (pos) { closeTrade(end, bars[end].c, 'end of test'); equity[equity.length - 1].v = cash; }
+    const m = metrics(equity, trades, inMarket, capital);
+    m.costsPaid = costsPaid;
+    return { trades, equity, metrics: m, pendingAtEnd, capital, from: bars[start].d, to: bars[end].d, bars: end - start + 1, startIndex: start, endIndex: end };
+  }
+  function metrics(equity, trades, inMarketBars, capital) {
+    const vals = equity.map(e => e.v), first = capital, last = vals[vals.length - 1];
+    const years = daysBetween(equity[0].d, equity[equity.length - 1].d) / 365.25;
+    const rets = []; for (let i = 1; i < vals.length; i++) rets.push(vals[i] / vals[i - 1] - 1);
+    const mean = rets.reduce((a, b) => a + b, 0) / (rets.length || 1);
+    const sd = Math.sqrt(rets.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, rets.length - 1));
+    const wins = trades.filter(t => t.pnl > 0), losses = trades.filter(t => t.pnl <= 0);
+    const gw = wins.reduce((a, t) => a + t.pnl, 0), gl = -losses.reduce((a, t) => a + t.pnl, 0);
+    return {
+      totalReturn: last / first - 1, cagr: years > 0 && last > 0 ? Math.pow(last / first, 1 / years) - 1 : null, years,
+      maxDrawdown: maxDrawdown(vals).maxDd, sharpe: sd > 0 ? mean / sd * Math.sqrt(252) : 0, volatility: sd * Math.sqrt(252),
+      trades: trades.length, winRate: trades.length ? wins.length / trades.length : null,
+      profitFactor: gl > 0 ? gw / gl : (gw > 0 ? Infinity : null), avgWin: wins.length ? gw / wins.length : null, avgLoss: losses.length ? -gl / losses.length : null,
+      expectancy: trades.length ? (gw - gl) / trades.length : null, exposure: vals.length ? inMarketBars / vals.length : 0, endValue: last,
+    };
+  }
+  /** Buy at the first day's open, hold to the last close, costs included. */
+  function buyAndHold(bars, opts = {}) {
+    const capital = opts.capital || 100000, costs = opts.costs || DEFAULT_COSTS;
+    const start = Math.max(0, opts.startIndex || 0), end = Math.min(bars.length - 1, opts.endIndex == null ? bars.length - 1 : opts.endIndex);
+    const px = slipped(bars[start].o, 'buy', costs); let q = Math.floor(capital / px);
+    while (q > 0 && q * px + tradeCosts('buy', q * px, costs).total > capital) q--;
+    const c = tradeCosts('buy', q * px, costs).total, cash = capital - q * px - c;
+    const equity = []; for (let i = start; i <= end; i++) equity.push({ d: bars[i].d, v: cash + q * bars[i].c });
+    const exitC = tradeCosts('sell', q * bars[end].c, costs).total; equity[equity.length - 1].v -= exitC;
+    const pnl = equity[equity.length - 1].v - capital;
+    return { equity, metrics: metrics(equity, [{ pnl }], equity.length, capital) };
+  }
+  /** In-sample (first part) and out-of-sample (the rest) runs of the same rules. */
+  function splitTest(bars, st, opts = {}) {
+    const frac = opts.split || 0.7; const s = opts.startIndex || 0, e = bars.length - 1;
+    const cut = s + Math.floor((e - s + 1) * frac);
+    if (cut - s < 30 || e - cut < 30) throw new Error('Need at least 30 days on each side of the split');
+    const a = backtest(bars, st, Object.assign({}, opts, { startIndex: s, endIndex: cut - 1 }));
+    const b = backtest(bars, st, Object.assign({}, opts, { startIndex: cut, endIndex: e }));
+    return { inSample: a, outOfSample: b, splitDate: bars[cut].d, holdIn: buyAndHold(bars, Object.assign({}, opts, { startIndex: s, endIndex: cut - 1 })).metrics, holdOut: buyAndHold(bars, Object.assign({}, opts, { startIndex: cut, endIndex: e })).metrics };
+  }
+  /** Re-run a template across a grid of its two parameters: a good idea should not hinge on one exact setting. */
+  function sensitivity(bars, templateKey, baseParams, opts = {}, extra = {}) {
+    const t = TEMPLATES[templateKey]; const [a, b] = Object.keys(t.grid);
+    const rows = t.grid[a].map(va => ({ [a]: va, cells: t.grid[b].map(vb => {
+      const p = Object.assign({}, baseParams, { [a]: va, [b]: vb });
+      if (!t.valid(p)) return { [b]: vb, skip: true };
+      const r = backtest(bars, fromTemplate(templateKey, p, extra), opts);
+      return { [b]: vb, cagr: r.metrics.cagr, totalReturn: r.metrics.totalReturn, maxDrawdown: r.metrics.maxDrawdown, trades: r.metrics.trades };
+    }) }));
+    const flat = rows.flatMap(r => r.cells.filter(c => !c.skip));
+    const positive = flat.filter(c => c.totalReturn > 0).length;
+    return { rowParam: a, colParam: b, cols: t.grid[b], rows, positive, total: flat.length };
+  }
+
+  /* ---------- signals: inspectable objects, never bare BUY/SELL ---------- */
+  const SIGNAL_RULES = [
+    { id: 'breakout-20', version: 2, name: 'New 20-day high', kind: 'setup', when: ['close > highest(20)'],
+      contrary: [['rsi(14) > 75', 'RSI above 75: the move is already stretched'], ['close < sma(200)', 'Still below the 200-day average: the long trend is down'], ['volume < avgvolume(20)', 'Volume below its 20-day average: weak participation']],
+      invalidation: b => 'A close back below the old 20-day high (' + money(b.level) + ') would undo the breakout.' },
+    { id: 'trend-cross', version: 1, name: 'Price crossed above its 50-day average', kind: 'setup', when: ['close crosses above sma(50)'],
+      contrary: [['sma(50) < sma(200)', '50-day average is below the 200-day: the bigger trend is still down'], ['rsi(14) > 70', 'RSI above 70: overbought in the short term']],
+      invalidation: b => 'A close back below the 50-day average (' + money(b.level) + ').' },
+    { id: 'rsi-oversold', version: 1, name: 'RSI below 30 (sold off)', kind: 'setup', when: ['rsi(14) < 30'],
+      contrary: [['close < sma(200)', 'Below the 200-day average: falling stocks can keep falling'], ['change(5) < -8', 'Down more than 8% in 5 days: something may have changed']],
+      invalidation: b => 'A close below the recent 10-day low (' + money(b.level) + ').' },
+    { id: 'trend-break', version: 1, name: 'Price fell below its 50-day average', kind: 'warning', when: ['close crosses below sma(50)'],
+      contrary: [['close > sma(200)', 'Still above the 200-day average: the long trend is intact']],
+      invalidation: b => 'A close back above the 50-day average (' + money(b.level) + ') cancels the warning.' },
+  ];
+  /** Evaluate every rule on the latest complete bar. Each signal records exactly what it saw. */
+  function signalsFor(symbol, bars, dataLabel) {
+    if (!bars || bars.length < 210) return [];
+    const i = bars.length - 1, cache = {}, b = bars[i], out = [];
+    const a = atr(bars, 14)[i];
+    for (const rule of SIGNAL_RULES) {
+      const conds = compileConditions(bars, rule.when, cache);
+      if (!conds.every(c => c.test(i))) continue;
+      const shown = c => { const v = c.values(i); return c.cond.text + ': ' + fmtOperand(c.cond.left, v.left) + ' vs ' + fmtOperand(c.cond.right, v.right); };
+      const contrary = rule.contrary.map(([t, why]) => { const c = compileConditions(bars, [t], cache)[0]; return c.test(i) ? { rule: t, text: why, detail: shown(c) } : null; }).filter(Boolean);
+      const level = rule.id === 'breakout-20' ? seriesFor(bars, { kind: 'fn', name: 'highest', n: 20 }, cache)[i]
+        : rule.id === 'rsi-oversold' ? seriesFor(bars, { kind: 'fn', name: 'lowest', n: 10 }, cache)[i] : seriesFor(bars, { kind: 'fn', name: 'sma', n: 50 }, cache)[i];
+      const stop = rule.kind === 'setup' ? Math.min(b.c - 2 * a, rule.id === 'rsi-oversold' ? level : b.c - 2 * a) : null;
+      out.push({
+        id: symbol + ':' + rule.id + ':' + b.d, symbol, ruleId: rule.id, ruleVersion: rule.version, name: rule.name, kind: rule.kind,
+        triggeredAt: now(), dataTime: b.d, close: b.c,
+        conditions: conds.map(c => ({ text: shown(c), met: true })),
+        contrary, invalidation: rule.invalidation({ level }),
+        risk: stop ? { stop: round(stop), stopPct: (b.c - stop) / b.c, atr: a, note: 'Example stop two average daily ranges (ATR 14) below the close. Size the position in Plan a trade.' } : { note: 'A warning, not a setup: review your reason for holding.' },
+        limitations: ['Daily bars only; nothing about today\'s live price.', 'No news, results or announcements are checked by this rule.', dataLabel],
+        evidenceScore: { supporting: conds.length, contrary: contrary.length },
+      });
+    }
+    return out;
+  }
+  const fmtOperand = (o, v) => o.kind === 'num' ? String(o.value) : (o.name === 'rsi' ? num(v, 1) : o.name === 'change' ? num(v, 1) + '%' : (o.name === 'volume' || o.name === 'avgvolume') ? num(v, 0) : money(v));
+
+  /* ---------- thesis tracker ---------- */
+  const THESIS_METRICS = {
+    revenueGrowthYoY: { label: 'Revenue growth vs a year ago', unit: '%', scale: 100 },
+    profitGrowthYoY: { label: 'Profit growth vs a year ago', unit: '%', scale: 100 },
+    opMarginPct: { label: 'Operating margin', unit: '%', scale: 1 },
+    roePct: { label: 'Return on equity', unit: '%', scale: 1 },
+    debtToEquity: { label: 'Debt to equity', unit: 'x', scale: 1 },
+    pe: { label: 'P/E', unit: 'x', scale: 1 },
+    aboveSma200: { label: 'Price vs 200-day average (% above)', unit: '%', scale: 100 },
+  };
+  /** Checks each measurable assumption against the latest data. Free-text assumptions stay for you to judge. */
+  function checkThesis(thesis, facts, extra = {}) {
+    const results = (thesis.assumptions || []).map(a => {
+      if (!a.metric) return { text: a.text, status: 'manual', detail: 'Not measurable here: review it yourself' };
+      const m = THESIS_METRICS[a.metric];
+      const raw = a.metric === 'aboveSma200' ? extra.aboveSma200 : facts ? facts[a.metric] : null;
+      if (raw == null || !isFinite(raw)) return { text: a.text, status: 'no data', detail: 'No data for ' + m.label };
+      const v = raw * m.scale; const ok = a.op === '>=' ? v >= a.value : v <= a.value;
+      return { text: a.text, status: ok ? 'holds' : 'challenged', value: v, detail: m.label + ' is ' + num(v, 1) + m.unit + ' (' + (facts && a.metric !== 'aboveSma200' ? facts.period + ', ' + facts.source : 'latest close') + '); your line: ' + (a.op === '>=' ? 'at least ' : 'at most ') + a.value + m.unit };
+    });
+    const overdue = thesis.reviewDate && thesis.reviewDate < today();
+    const challenged = results.filter(r => r.status === 'challenged');
+    return { results, challenged: challenged.length, overdue, status: challenged.length ? 'Challenged by new data' : overdue ? 'Review overdue' : 'On track' };
+  }
+
+  /* ---------- screener ---------- */
+  const SCREEN_FIELDS = {
+    price: { label: 'Price', unit: '₹', fmt: v => money(v) },
+    chg1d: { label: 'Change, 1 day', unit: '%', scale: 100, fmt: v => pct(v) },
+    chg1m: { label: 'Change, 1 month (21 days)', unit: '%', scale: 100, fmt: v => pct(v) },
+    aboveSma200: { label: 'Above 200-day average', unit: '%', scale: 100, fmt: v => pct(v) },
+    rsi14: { label: 'RSI (14)', unit: '', fmt: v => num(v, 1) },
+    pe: { label: 'P/E', unit: 'x', fmt: v => num(v, 1) },
+    revenueGrowthYoY: { label: 'Revenue growth vs a year ago', unit: '%', scale: 100, fmt: v => pct(v) },
+    opMarginPct: { label: 'Operating margin', unit: '%', fmt: v => num(v, 1) + '%' },
+    roePct: { label: 'ROE', unit: '%', fmt: v => num(v, 1) + '%' },
+    debtToEquity: { label: 'Debt to equity', unit: 'x', fmt: v => num(v, 2) },
+  };
+  /** Each row says which filters it passed, with the value it was judged on. */
+  function screen(rows, filters, sortBy) {
+    const out = rows.map(r => {
+      const checks = filters.map(f => {
+        const def = SCREEN_FIELDS[f.field]; const raw = r[f.field];
+        if (raw == null || !isFinite(raw)) return { field: f.field, ok: false, text: def.label + ': no data' };
+        const v = raw * (def.scale || 1);
+        const ok = f.op === '>=' ? v >= f.value : f.op === '<=' ? v <= f.value : f.op === '>' ? v > f.value : v < f.value;
+        return { field: f.field, ok, text: def.label + ' ' + def.fmt(raw) + (ok ? ' passes ' : ' fails ') + f.op + ' ' + f.value + (def.unit === '₹' ? '' : def.unit) };
+      });
+      return Object.assign({}, r, { checks, passed: checks.every(c => c.ok) });
+    });
+    const key = sortBy || 'chg1m';
+    return out.sort((a, b) => (b.passed - a.passed) || ((b[key] == null ? -Infinity : b[key]) - (a[key] == null ? -Infinity : a[key])));
+  }
+  const PRESET_SCREENS = [
+    { id: 'quality', name: 'Quality at a fair price', filters: [{ field: 'roePct', op: '>=', value: 15 }, { field: 'debtToEquity', op: '<=', value: 1 }, { field: 'pe', op: '<=', value: 40 }], sortBy: 'roePct' },
+    { id: 'uptrend', name: 'In an uptrend', filters: [{ field: 'aboveSma200', op: '>', value: 0 }, { field: 'chg1m', op: '>', value: 0 }], sortBy: 'chg1m' },
+    { id: 'oversold', name: 'Sold off recently', filters: [{ field: 'rsi14', op: '<', value: 40 }], sortBy: 'rsi14' },
+  ];
+
+  /* ---------- alerts ---------- */
+  const ALERT_KINDS = {
+    above: { label: 'Price closes above', unit: '₹' }, below: { label: 'Price closes below', unit: '₹' },
+    move: { label: 'Moves more than (1 day, either way)', unit: '%' }, rsi_below: { label: 'RSI (14) falls below', unit: '' }, rsi_above: { label: 'RSI (14) rises above', unit: '' },
+  };
+  /** Fires each alert at most once per bar, so a refresh never repeats a notification. */
+  function checkAlerts(alerts, barsOf) {
+    const fired = [];
+    for (const a of alerts) {
+      if (!a.active) continue;
+      const bars = barsOf(a.symbol); if (!bars || bars.length < 2) continue;
+      const i = bars.length - 1, b = bars[i]; if (a.lastBar === b.d) continue;
+      let hit = false, detail = '';
+      if (a.kind === 'above') { hit = b.c > a.value; detail = 'closed at ' + money(b.c); }
+      if (a.kind === 'below') { hit = b.c < a.value; detail = 'closed at ' + money(b.c); }
+      if (a.kind === 'move') { const ch = b.c / bars[i - 1].c - 1; hit = Math.abs(ch) * 100 >= a.value; detail = 'moved ' + pct(ch); }
+      if (a.kind === 'rsi_below' || a.kind === 'rsi_above') { const r = rsi(bars.map(x => x.c), 14)[i]; hit = a.kind === 'rsi_below' ? r < a.value : r > a.value; detail = 'RSI ' + num(r, 1); }
+      if (hit) { a.lastBar = b.d; fired.push({ id: a.id + ':' + b.d, alertId: a.id, symbol: a.symbol, text: a.symbol + ' ' + detail + ' (' + ALERT_KINDS[a.kind].label.toLowerCase() + ' ' + a.value + ALERT_KINDS[a.kind].unit + ')', dataTime: b.d, at: now() }); }
+    }
+    return fired;
+  }
+
+  /* ---------- paper trading (SIMULATED) and the risk engine ---------- */
+  const DEFAULT_RISK = { maxPositionPct: 20, maxExposurePct: 90, dailyLossPct: 3, staleDays: 4, killSwitch: false, killReason: '' };
+  function newPaper(cash = 1000000) { return { cash, startCash: cash, orders: [], fills: [], dayStart: null, seq: 1 }; }
+  function paperPositions(p) { const r = positionsFrom(p.fills.map(f => ({ date: f.date, symbol: f.symbol, side: f.side, qty: f.qty, price: f.price, fees: f.costs }))); return r.positions.filter(x => x.qty > 0); }
+  function paperEquity(p, priceOf) { return p.cash + paperPositions(p).reduce((a, x) => a + x.qty * (priceOf(x.symbol) || 0), 0); }
+  /** Remember the account value at the start of each market day; the daily loss limit is measured from it. */
+  function rollDay(p, dataDay, equity) { if (!p.dayStart || p.dayStart.date !== dataDay) p.dayStart = { date: dataDay, equity }; return p.dayStart; }
+  /**
+   * Pre-trade checks. Every check is recorded on the order, passed or not.
+   * mkt = { price, dataDay, today, priceOf }
+   */
+  function preTradeChecks(p, risk, req, mkt) {
+    const checks = []; const add = (name, ok, detail) => checks.push({ name, ok, detail });
+    add('Kill switch off', !risk.killSwitch, risk.killSwitch ? 'Kill switch is ON' + (risk.killReason ? ' (' + risk.killReason + ')' : '') + ': no new orders' : 'new orders allowed');
+    const age = mkt.dataDay ? daysBetween(mkt.dataDay, mkt.today) : Infinity;
+    add('Price data is fresh', age <= risk.staleDays, 'last price from ' + niceDate(mkt.dataDay) + ' (' + age + (age === 1 ? ' day' : ' days') + ' old, limit ' + risk.staleDays + ')');
+    add('Whole number of shares', Number.isInteger(req.qty) && req.qty > 0, 'qty ' + req.qty);
+    const px = req.type === 'limit' ? Math.min(req.limit, mkt.price) : mkt.price;
+    const held = (paperPositions(p).find(x => x.symbol === req.symbol) || { qty: 0 }).qty;
+    const equity = paperEquity(p, mkt.priceOf);
+    if (req.side === 'buy') {
+      const value = req.qty * slipped(px, 'buy'), need = value + tradeCosts('buy', value).total;
+      add('Enough cash', need <= p.cash + 1e-6, 'needs ' + money(need) + ', cash ' + money(p.cash));
+      const after = (held + req.qty) * px;
+      add('Position cap', after <= equity * risk.maxPositionPct / 100 + 1e-6, req.symbol + ' would be ' + pct(after / equity, 1, false) + ' of the account (cap ' + risk.maxPositionPct + '%)');
+      const exposure = paperPositions(p).reduce((a, x) => a + x.qty * (mkt.priceOf(x.symbol) || 0), 0) + req.qty * px;
+      add('Total exposure cap', exposure <= equity * risk.maxExposurePct / 100 + 1e-6, 'invested would be ' + pct(exposure / equity, 1, false) + ' (cap ' + risk.maxExposurePct + '%)');
+      const ds = p.dayStart && p.dayStart.date === mkt.dataDay ? p.dayStart.equity : equity;
+      const dayPnl = (equity - ds) / ds;
+      add('Daily loss limit', dayPnl > -risk.dailyLossPct / 100, 'today ' + pct(dayPnl, 2) + ' (limit -' + risk.dailyLossPct + '%)');
+    } else add('Have the shares', req.qty <= held, 'holding ' + held);
+    return checks;
+  }
+  /**
+   * Place a SIMULATED order. The same client order id always returns the same order, so a retry or
+   * a double click never makes two. Market orders fill at the last close, worse by slippage.
+   */
+  function placePaperOrder(p, risk, req, mkt) {
+    if (!req.clientOrderId) throw new Error('Every order needs a client order id');
+    const existing = p.orders.find(o => o.clientOrderId === req.clientOrderId);
+    if (existing) {
+      if (existing.symbol !== req.symbol || existing.side !== req.side || existing.qty !== req.qty) throw new Error('Client order id ' + req.clientOrderId + ' was already used for a different order');
+      return { order: existing, duplicate: true };
+    }
+    if (!['buy', 'sell'].includes(req.side)) throw new Error('Side must be buy or sell');
+    if (req.type === 'limit' && !(req.limit > 0)) throw new Error('A limit order needs a limit price above 0');
+    rollDay(p, mkt.dataDay, paperEquity(p, mkt.priceOf));
+    const checks = preTradeChecks(p, risk, req, mkt);
+    const failed = checks.filter(c => !c.ok);
+    const order = { id: 'PO-' + String(p.seq++).padStart(4, '0'), clientOrderId: req.clientOrderId, symbol: req.symbol, side: req.side, qty: req.qty, type: req.type || 'market', limit: req.limit || null,
+      status: failed.length ? 'rejected' : 'open', reason: failed.map(c => c.name + ': ' + c.detail).join('; '), checks, createdAt: now(), dataDay: mkt.dataDay, simulated: true, source: req.source || 'manual', strategyId: req.strategyId || null, planId: req.planId || null, note: req.note || '' };
+    p.orders.push(order);
+    if (order.status === 'open') tryFill(p, order, mkt.price, mkt.dataDay);
+    return { order, duplicate: false };
+  }
+  function tryFill(p, o, price, dataDay) {
+    if (o.status !== 'open') return null;
+    if (o.type === 'limit' && (o.side === 'buy' ? price > o.limit : price < o.limit)) return null;
+    const px = slipped(price, o.side), value = o.qty * px, c = tradeCosts(o.side, value).total;
+    if (o.side === 'buy' && value + c > p.cash + 1e-6) { o.status = 'rejected'; o.reason = 'Not enough cash at fill time'; return null; }
+    p.cash += o.side === 'buy' ? -(value + c) : value - c;
+    const fill = { id: 'PF-' + String(p.fills.length + 1).padStart(4, '0'), orderId: o.id, symbol: o.symbol, side: o.side, qty: o.qty, price: round(px, 2), costs: c, date: dataDay, at: now(), simulated: true, basis: 'last close ' + money(price) + ' ± ' + DEFAULT_COSTS.slippageBps + ' bps slippage' };
+    p.fills.push(fill); o.status = 'filled'; o.filledAt = fill.at; o.fillId = fill.id;
+    return fill;
+  }
+  /** Re-check open limit orders against new prices. The kill switch freezes them for review. */
+  function processOpenOrders(p, risk, priceOf, dataDay) {
+    if (risk.killSwitch) return [];
+    return p.orders.filter(o => o.status === 'open').map(o => tryFill(p, o, priceOf(o.symbol), dataDay)).filter(Boolean);
+  }
+  function cancelPaperOrder(p, id) { const o = p.orders.find(x => x.id === id); if (!o) throw new Error('No such order'); if (o.status !== 'open') throw new Error('Only open orders can be cancelled'); o.status = 'cancelled'; o.cancelledAt = now(); return o; }
+
+  /* ---------- strategy lifecycle ---------- */
+  const LIFECYCLE = { Draft: ['Tested'], Tested: ['Paper', 'Draft'], Paper: ['Paused'], Paused: ['Paper', 'Draft'] };
+  function moveStrategy(s, to) {
+    if (!(LIFECYCLE[s.status] || []).includes(to)) throw new Error('A ' + s.status + ' strategy cannot move to ' + to);
+    const v = s.versions[s.versions.length - 1];
+    if (to === 'Tested' && !v.results) throw new Error('Run a backtest on this version first');
+    if (to === 'Paper' && !(v.results && v.results.split)) throw new Error('Run the out-of-sample check on this version before paper trading');
+    s.status = to; s.history = (s.history || []).concat({ to, at: now(), version: v.v });
+    return s;
+  }
+  /** Editing rules never overwrites: it adds a version and sends the strategy back to Draft. */
+  function newVersion(s, rules) {
+    const errs = validateStrategy(rules); if (errs.length) throw new Error(errs[0]);
+    const v = { v: s.versions.length + 1, rules: JSON.parse(JSON.stringify(rules)), createdAt: now(), results: null };
+    s.versions.push(v); s.status = 'Draft'; s.history = (s.history || []).concat({ to: 'Draft', at: now(), version: v.v, note: 'new version' });
+    return v;
+  }
+
+  /* ---------- freshness labels ---------- */
+  function freshness(series, todayIso) {
+    if (!series || !series.bars || !series.bars.length) return { text: 'No prices', stale: true, sample: false };
+    const last = series.bars[series.bars.length - 1].d, age = daysBetween(last, todayIso);
+    const stale = age > 4;
+    const src = series.source === 'sample' ? 'SAMPLE prices (generated, not real)' : series.source === 'csv' ? 'Your CSV import' : series.source;
+    return { text: src + ' · last close ' + niceDate(last) + (stale ? ' · ' + age + ' days old' : ''), stale, sample: series.source === 'sample', last, age };
+  }
+
+  return {
+    setClock, now, today, localDay, addDays, daysBetween, isWeekday, lastCompleteDay, niceDate, num, money, pct, round,
+    GLOSSARY, UNIVERSE, INDEX, SAMPLE_START, meta, hashStr, mulberry32, sampleBars, quarterLabels, sampleFundamentals, fundamentalFacts,
+    sma, ema, rsi, highestPrev, lowestPrev, changePct, atr,
+    parseCsv, parseDay, parseBarsCsv, parseTransactionsCsv, toCsv,
+    DEFAULT_COSTS, tradeCosts, slipped, positionSize,
+    positionsFrom, portfolioSummary, accountSeries, drawdownSeries, maxDrawdown,
+    FUNCS, parseCondition, compileConditions, validateStrategy, TEMPLATES, fromTemplate,
+    backtest, metrics, buyAndHold, splitTest, sensitivity,
+    SIGNAL_RULES, signalsFor, THESIS_METRICS, checkThesis, SCREEN_FIELDS, screen, PRESET_SCREENS, ALERT_KINDS, checkAlerts,
+    DEFAULT_RISK, newPaper, paperPositions, paperEquity, rollDay, preTradeChecks, placePaperOrder, processOpenOrders, cancelPaperOrder,
+    LIFECYCLE, moveStrategy, newVersion, freshness,
+  };
+});
