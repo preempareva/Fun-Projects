@@ -345,3 +345,16 @@ def test_demo_sample_account_loads():
     assert t["portfolio"]["holdings"] == 8 and len(t["watchlist"]) == 9 and uid
     assert any(s["status"] == "Paper" for s in c.get("/api/strategies").json())
     assert c.get("/api/paper").json()["positions"][0]["symbol"] == "LT"
+
+
+def test_research_snapshot_peers_and_checklist(api):
+    api.post("/api/watchlist", json={"symbol": "INFY"})
+    r = api.get("/api/research/TCS").json()
+    assert [x["key"] for x in r["perf"]["rows"]] == ["1M", "3M", "1Y"] and "Nifty 50" in r["perf"]["text"]
+    assert 0 <= r["range"]["pos"] <= 1 and r["range"]["high"] == r["high_52w"] and r["range"]["low"] == r["low_52w"]
+    assert r["peers"]["group"] == "sector" and [p["symbol"] for p in r["peers"]["peers"]] == ["TCS", "INFY"]
+    assert r["checklist"]["text"].endswith("to check.") and "INFY" in r["watchlist"]
+    lone = api.get("/api/research/RELIANCE").json()["peers"]
+    assert lone["group"] == "all" and len(lone["others"]) == 14
+    idx = api.get("/api/research/NIFTY50").json()
+    assert idx["perf"] is None and idx["peers"] is None and idx["checklist"] is None

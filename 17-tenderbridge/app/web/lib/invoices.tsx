@@ -13,7 +13,7 @@ export function InvoiceTable({ rows, onDone }: { rows: Invoice[]; onDone: () => 
         <thead><tr><th>Invoice</th><th>Due</th><th className="num">Amount</th><th className="num">Received</th><th className="num">Balance</th><th>Status</th><th></th></tr></thead>
         <tbody>{rows.map((i) => (
           <tr key={i.id}>
-            <td data-l="Invoice"><b>{i.number}</b>{i.contract ? <div className="small muted">{i.contract} · {i.buyer}</div> : null}<div className="small muted">{i.channel_label}{i.channel_ref ? `: ${i.channel_ref}` : ""} · {i.evidence}</div></td>
+            <td data-l="Invoice"><b>{i.number}</b>{i.contract ? <div className="small muted">{i.contract} · {i.buyer}</div> : null}<div className="small muted">{i.channel_label}{i.channel_ref ? `: ${i.channel_ref}` : ""} · {i.evidence}{i.shipments?.length ? ` · for shipment ${i.shipments.join(", ")}` : ""}</div></td>
             <td data-l="Due">{dayText(i.due)}</td>
             <td data-l="Amount" className="num">{inr(i.amount)}</td>
             <td data-l="Received" className="num">{inr(i.paid)}{i.deducted ? <div className="small muted">+{inr(i.deducted)} TDS/deductions</div> : null}</td>

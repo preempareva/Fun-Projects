@@ -304,18 +304,40 @@
 
   /* ---------- logs + GPX ---------- */
   const getLogs = () => JSON.parse(localStorage.getItem(LOGS) || '[]');
+  // First run only: a few made-up Pune rides so Ride logs has something to show. Marked sample, cleared in one tap,
+  // and the flag stops them coming back after you delete them.
+  const SEEDED = 'tripper.sampleSeeded';
+  if (!localStorage.getItem(SEEDED)) {
+    localStorage.setItem(SEEDED, '1');
+    if (!getLogs().length) {
+      const day = 864e5, now = Date.now();
+      const mk = (daysAgo, hour, to, a, b, avgKmh, maxKmh) => {
+        const n = 24, at = now - daysAgo * day - (now % day) + hour * 36e5, track = [];
+        for (let i = 0; i <= n; i++) { const f = i / n, w = Math.sin(f * Math.PI * 3) * 0.0012; track.push([+(a[0] + (b[0] - a[0]) * f + w).toFixed(6), +(a[1] + (b[1] - a[1]) * f - w).toFixed(6), 0]); }
+        let dist = 0; for (let i = 1; i < track.length; i++) dist += G.haversine(track[i - 1], track[i]);
+        const secs = dist / (avgKmh / 3.6); track.forEach((t, i) => { t[2] = Math.round(at + secs * 1000 * i / n); });
+        return { id: at, at, to, dist, secs, max: maxKmh, avg: avgKmh, track, sim: false, sample: true };
+      };
+      const logs = [mk(1, 8, 'Hinjewadi Phase 1', [18.5204, 73.8567], [18.5913, 73.7389], 31, 58), mk(4, 18, 'Koregaon Park', [18.5204, 73.8567], [18.5362, 73.8940], 22, 41),
+        mk(9, 7, 'Sinhagad Road', [18.5204, 73.8567], [18.4721, 73.8166], 27, 52), mk(16, 17, 'Aundh', [18.5308, 73.8475], [18.5590, 73.8077], 24, 46)];
+      localStorage.setItem(LOGS, JSON.stringify(logs));
+      if (!recent().length) { localStorage.setItem(RECENT, JSON.stringify(['Shaniwar Wada, Pune', 'Koregaon Park, Pune', 'Hinjewadi Phase 1, Pune'])); fillRecent(); }
+    }
+  }
   let logMap = null, logLine = null;
   function renderLogs() {
     const logs = getLogs();
     const km = logs.reduce((a, l) => a + l.dist, 0) / 1000, secs = logs.reduce((a, l) => a + l.secs, 0);
     const top = logs.reduce((a, l) => Math.max(a, l.max || 0), 0);
     $('log-totals').innerHTML = logs.length ? `<div class="kpi"><b>${logs.length}</b><span>rides</span></div><div class="kpi"><b>${km.toFixed(1)}</b><span>km in total</span></div><div class="kpi"><b>${fmtMin(secs)}</b><span>riding time</span></div><div class="kpi"><b>${top.toFixed(0)}</b><span>top km/h</span></div>` : '';
-    $('logs').innerHTML = logs.length ? logs.map(l => `<div class="log-row"><div style="flex:1"><b>${esc(l.to)}</b>${l.sim ? ' <span class="pill">simulated</span>' : ''}<br><small class="muted">${new Date(l.at).toLocaleString()} · ${(l.dist / 1000).toFixed(1)} km · ${Math.round(l.secs / 60)} min · avg ${l.avg.toFixed(0)} / max ${l.max.toFixed(0)} km/h</small></div><div class="acts"><button data-show="${l.id}" ${l.track.length < 2 ? 'disabled' : ''}>Map</button><button data-gpx="${l.id}">GPX</button><button data-del="${l.id}" class="ghost" title="Delete" aria-label="Delete ride">&#10005;</button></div></div>`).join('') : '<div class="empty"><span class="big">&#127949;</span>No rides yet. Plan a route and press Start ride.</div>';
+    const sampleNote = logs.some(l => l.sample) ? '<div class="log-row"><small class="muted" style="flex:1">Sample rides are shown so you can look around.</small><button data-clear-sample="1">Clear sample data</button></div>' : '';
+    $('logs').innerHTML = logs.length ? sampleNote + logs.map(l => `<div class="log-row"><div style="flex:1"><b>${esc(l.to)}</b>${l.sim ? ' <span class="pill">simulated</span>' : ''}${l.sample ? ' <span class="pill">sample</span>' : ''}<br><small class="muted">${new Date(l.at).toLocaleString()} · ${(l.dist / 1000).toFixed(1)} km · ${Math.round(l.secs / 60)} min · avg ${l.avg.toFixed(0)} / max ${l.max.toFixed(0)} km/h</small></div><div class="acts"><button data-show="${l.id}" ${l.track.length < 2 ? 'disabled' : ''}>Map</button><button data-gpx="${l.id}">GPX</button><button data-del="${l.id}" class="ghost" title="Delete" aria-label="Delete ride">&#10005;</button></div></div>`).join('') : '<div class="empty"><span class="big">&#127949;</span>No rides yet. Plan a route and press Start ride.</div>';
   }
   $('btn-logs').onclick = () => { $('log-map').classList.add('hidden'); renderLogs(); $('dlg-logs').showModal(); };
   $('logs').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const logs = getLogs();
+    if (b.dataset.clearSample) { localStorage.setItem(LOGS, JSON.stringify(logs.filter(l => !l.sample))); renderLogs(); return toast('Sample rides cleared'); }
     if (b.dataset.del) {
       const i = logs.findIndex(x => String(x.id) === b.dataset.del); if (i < 0) return;
       const [gone] = logs.splice(i, 1); localStorage.setItem(LOGS, JSON.stringify(logs)); renderLogs();

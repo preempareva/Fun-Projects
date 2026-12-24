@@ -9,10 +9,11 @@ This is the working application. The clickable prototype it grew from is the par
 ## What it does
 
 - **Today.** Portfolio value and day change, the things that need you now (a challenged thesis, a fired alert, stale prices, a paper order waiting), signals on your watchlist and upcoming SAMPLE events.
-- **Research.** Price chart with moving averages, a data line saying where each price came from and when it was fetched, SAMPLE fundamentals with period, source and unit, signals and your theses for that company.
+- **Research.** Price chart with moving averages and a 52-week range bar, a data line saying where each price came from and when it was fetched, the stock against the Nifty 50 over 1 month, 3 months and 1 year, a "strengths and things to check" list where every line names its rule, a peer table (sector peers, sector median, median of all stocks, Watch buttons), SAMPLE fundamentals with period, source and unit, signals, your theses, and one-tap alert presets ("moves more than 5% in a day", "closes below the 52-week low").
 - **Theses.** A bull case, a bear case and measurable assumptions ("operating margin at least 24%"). Each assumption is checked against the latest data: On track, Challenged, or Overdue for review.
 - **Portfolio.** Transactions (typed in or CSV), average cost, realised and unrealised P&L, allocation by stock and sector with concentration warnings, value against NIFTY 50, drawdown.
-- **Screener** with presets; every pass and fail is explained per field. **Alerts** fire once per daily bar.
+- **Screener** with presets; every pass and fail is explained per field, and passing stocks go to your watchlist with one button. **Alerts** fire once per daily bar.
+- **Phones.** Holdings and watchlist tables turn into one card per stock; wide comparison tables keep the stock column fixed while the numbers scroll.
 - **Plan a trade.** Position size from your risk budget and stop loss, capped at your maximum position, with reward to risk. Plans and a journal are kept.
 - **Strategy lab.** Templates (moving-average cross, breakout, RSI reversion) written in a small rule language that is parsed into data, never run as code. Backtests with Indian delivery costs and slippage, no look-ahead, a buy-and-hold benchmark, a 70/30 out-of-sample split and a sensitivity table. Strategies move Draft, Tested, Paper, Paused, and every edit is a new, fixed version.
 - **Paper trading (SIMULATED).** Starts with ₹10,00,000 of paper money. Market and limit orders, a risk engine (position and exposure caps, daily loss limit, stale-price block, kill switch) and client order ids, so a double click places one order.
@@ -51,6 +52,8 @@ Copy `.env.example` to `api/.env`. Every value has a working development default
 | SAMPLE prices and fundamentals, labelled everywhere | BUILT+TESTED | Same generator as the prototype. |
 | CSV import of prices and transactions | BUILT+TESTED | All or nothing; bad rows are listed with the reason. |
 | Today, research, watchlist, alerts, theses, screener | BUILT+TESTED | API tests and a live browser walkthrough. |
+| Research snapshot: vs Nifty 50, 52-week range, peer table, strengths and things to check | BUILT+TESTED | Same rules as the prototype; unit and API tests; browser walkthrough at phone and desktop widths on 24 Dec 2026. |
+| Screener to watchlist, alert presets on Research, phone card tables | BUILT | Checked in a headless browser walkthrough, not by automated web tests. |
 | Portfolio, performance against NIFTY 50, drawdown | BUILT+TESTED | |
 | Trade planner, plans, journal | BUILT+TESTED | |
 | Strategy lab: rule language, backtester, out-of-sample split, sensitivity, lifecycle, versions | BUILT+TESTED | Unit tests include no look-ahead, pending signal on the last bar, gap fills on stops and the cost model. |
@@ -72,15 +75,17 @@ Copy `.env.example` to `api/.env`. Every value has a working development default
 - No news feed, so "why did it move?" can only point to price, volume and your notes.
 - The login throttle (10 attempts per 15 minutes per address and per email) is held in memory, so it resets when the API restarts and is not shared between API processes.
 - The AI analyst is off by default and has only been tested with a fake model.
+- Every change (POST, PUT, DELETE) needs the header `X-MarketLens: 1`. The web app sends it; a script or curl call without it gets 403 by design (it blocks cross-site form posts). Sign-in through the web app was rechecked on 24 Dec 2026 with both `next dev` and `next start`.
+- Peer comparison and the checklist only use the 15 stocks in MarketLens and SAMPLE results, so "the median of the IT stocks" can mean two companies.
 
 ## Tests
 
 ```powershell
-cd api; uv run pytest        # 56 tests, against marketlens_test as the restricted app role
+cd api; uv run pytest        # 60 tests, against marketlens_test as the restricted app role
 cd web; npx tsc --noEmit; npm run build
 ```
 
-`test_core.py` (26 tests) covers indicators, the rule language, the backtester (timing, no look-ahead, pending last-bar signals, gap fills on stops, costs, metrics, split, sensitivity), Indian delivery charges, position sizing, portfolio maths and concentration, signals, theses, the screener, CSV parsing, the risk engine, the sample data and the Yahoo response parser. `test_api.py` (24 tests) covers sign-up and sessions, login throttling, the CSRF header, user isolation under RLS, append-only tables and fixed strategy versions, idempotent paper orders, the kill switch and risk limits, limit orders, the strategy lifecycle, imports, live-mode fallback and caching when Yahoo fails, the background refresh job, the broker refusal, Ask, and the demo account.
+`test_core.py` (33 tests) covers the research snapshot (performance against the index, 52-week range, peer comparison, the checklist rules), indicators, the rule language, the backtester (timing, no look-ahead, pending last-bar signals, gap fills on stops, costs, metrics, split, sensitivity), Indian delivery charges, position sizing, portfolio maths and concentration, signals, theses, the screener, CSV parsing, the risk engine, the sample data and the Yahoo response parser. `test_api.py` (27 tests) covers the research snapshot response, sign-up and sessions, login throttling, the CSRF header, user isolation under RLS, append-only tables and fixed strategy versions, idempotent paper orders, the kill switch and risk limits, limit orders, the strategy lifecycle, imports, live-mode fallback and caching when Yahoo fails, the background refresh job, the broker refusal, Ask, and the demo account.
 
 ## Layout
 

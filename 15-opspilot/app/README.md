@@ -12,6 +12,9 @@ This is the working application (phase 1). The clickable prototype it grew from 
 - **Stock.** A ledger of movements; available to promise = on hand − reserved − blocked. Reservations lock product rows, so two people allocating the last units at the same moment cannot both get them. A stock count import never overwrites the ledger: differences become exceptions.
 - **Roles.** Owner, manager, operator. Operators enter and move orders; managers also approve, cancel and adjust stock; owners manage people and rules.
 - **Audit log.** Every change, append-only at the database level.
+- **Today in plain words.** The Today page lists what needs you, most urgent first: late orders, orders waiting for approval, each backordered order with what it is short of (or a note that stock is free again), orders due in 2 days, documents to check. Each line and each tile opens its screen already filtered (`/orders?due=late`, `/stock?buy=1`). A new company gets a "Get started" checklist. Open orders are listed late first.
+- **Buy list.** Stock shows what to buy: projected = available − what backordered orders need; below the reorder level means a suggested purchase that tops up to twice the level. There is no purchasing module here yet, so stock already on order is not counted (the prototype does count it).
+- **Quick find.** `/` or `Ctrl+K` anywhere searches orders (number, PO, customer), customers, products and documents; `N` opens a new order. The Orders search also matches customer names, and Exceptions can be filtered by severity.
 
 ## Run it locally (Windows, no Docker)
 
@@ -43,7 +46,7 @@ If the provider is unreachable or refuses, the document is read by rules alone a
 cd api; uv run pytest
 ```
 
-The tests run against `opspilot_test` as the restricted app role, so row-level security is active in every test. They cover tenant isolation, the append-only ledgers, the database guard against negative stock, two transactions racing for the last stock, the order rules, document reading and its merge with AI output, the job queue with retries, and the HTTP layer (sessions, header check, error shape, cross-company 404s, sign-out on deactivation).
+The tests run against `opspilot_test` as the restricted app role, so row-level security is active in every test. They cover tenant isolation, the append-only ledgers, the database guard against negative stock, two transactions racing for the last stock, the order rules, document reading and its merge with AI output, the job queue with retries, the buy list, brief, filters and quick find, and the HTTP layer (sessions, header check, error shape, cross-company 404s, sign-out on deactivation).
 
 ## Layout
 

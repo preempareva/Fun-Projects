@@ -161,8 +161,17 @@
     if (items.some(i => i.sample)) return toast('The sample closet is already loaded.');
     toast('Drawing the sample closet...');
     for (const it of await window.ClosetSample.build()) await putItem(it);
-    await reload(); toast(`Added ${window.ClosetSample.count} sample pieces. Delete them any time from the Closet tab.`, 5000);
+    // two saved outfits made from the sample pieces, so the Outfits tab is not empty either
+    if (!outfits().length) localStorage.setItem(outfitsKey, JSON.stringify([
+      { ids: ['sample-navy-oxford-shirt', 'sample-beige-chinos', 'sample-brown-boots'], at: Date.now() - 3 * 864e5, sample: true },
+      { ids: ['sample-white-tee', 'sample-blue-jeans', 'sample-white-sneakers', 'sample-black-cap'], at: Date.now() - 9 * 864e5, sample: true }]));
+    await reload(); toast(`Added ${window.ClosetSample.count} sample pieces. "Clear sample data" in the Closet tab removes them.`, 5000);
   }
+  $('btn-clear-sample').onclick = async () => {
+    for (const it of items.filter(i => i.sample)) await delItem(it.id);
+    localStorage.setItem(outfitsKey, JSON.stringify(outfits().filter(o => !o.sample)));
+    await reload(); toast('Sample clothes and outfits removed.');
+  };
   document.addEventListener('click', e => { if (e.target.closest('[data-sample]')) loadSample(); });
   const sampleBtn = '<button class="primary" data-sample style="margin-top:.6rem">Load a sample closet</button>';
 
@@ -251,6 +260,7 @@
     if (s === 'never') list.sort((a, b) => a.wears.length - b.wears.length);
     if (s === 'color') list.sort((a, b) => V.hsl(a.colors[0] || '#888888')[0] - V.hsl(b.colors[0] || '#888888')[0]);
     $('count').textContent = `${list.length} of ${items.length} items`;
+    $('btn-clear-sample').classList.toggle('hidden', !items.some(i => i.sample));
     $('closet').innerHTML = list.map(it => `<div class="card tile${it.laundry ? ' dirty' : ''}" data-id="${it.id}"><img src="${img(it)}" alt="">${it.laundry ? '<span class="wash" title="In the laundry">&#129530;</span>' : ''}
       <div class="nm">${esc(it.name)}</div><div class="dots">${it.colors.map(c => `<span style="background:${c}"></span>`).join('')}</div>
       <div class="meta"><span>${it.wears.length ? 'worn ' + it.wears.length + 'x' : '<span class="badge">never worn</span>'}</span><span>${cpw(it) != null ? cpw(it).toFixed(0) + '/wear' : ''}</span></div>
@@ -417,7 +427,10 @@
 
   (async () => {
     db = await open(); await reload(); drawAvatar($('shop-avatar'), {}); loadWeather();
-    if (new URLSearchParams(location.search).has('demo') && !items.length) await loadSample();
+    // first run (and ?demo=1): the sample closet loads by itself; the flag stops it coming back once cleared
+    const SEEDED = 'closetly.sampleSeeded', first = !localStorage.getItem(SEEDED);
+    if (first) localStorage.setItem(SEEDED, '1');
+    if ((first || new URLSearchParams(location.search).has('demo')) && !items.length) await loadSample();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   })();
 })();

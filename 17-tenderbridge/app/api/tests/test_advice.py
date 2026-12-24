@@ -2,10 +2,12 @@
 aging strip, the MSME 45-day flag, biggest blocker, the 30-day timeline, contract header and insights."""
 from datetime import date, timedelta
 
+import pytest
 from conftest import TENDER, iso
 from test_tenders import good_profile, new_tender
 
-from tenderbridge.models import Contract
+from tenderbridge.errors import AppError
+from tenderbridge.models import Contract, Submission
 from tenderbridge.modules import advice as AD
 from tenderbridge.modules import contracts as K
 from tenderbridge.modules import insights as I
@@ -166,3 +168,103 @@ def test_insights_conversion_values_and_sample(company):
     assert f[0]["pct"] is None and f[1]["pct"] == 100
     assert out["sample"]["enough"] is False and "too few" in out["sample"]["note"]
     assert out["values"]["bid"] == 0 and out["scale"] == 1
+
+
+def test_msme_interest_compounds_monthly_at_three_times_bank_rate():
+    assert AD.msme_interest(100000, 0, 5.5) == 0 and AD.msme_interest(0, 40, 5.5) == 0
+    monthly = 3 * 5.5 / 100 / 12
+    assert AD.msme_interest(100000, 365, 5.5) == round(100000 * ((1 + monthly) ** 12 - 1))  # 17,815 a year, not simple 16,500
+    assert AD.msme_interest(200000, 365 / 24, 5.5) == 1375  # half a month is simple: 2,00,000 x 1.375% / 2
+
+
+def test_msme_rows_carry_interest_and_flag_guessed_links(company):
+    contract_with_invoices(company)
+    ms = company.run(AD.msme_status, "finance")
+    a = next(r for r in ms["rows"] if r["invoice"] == "INV-A")
+    assert a["inferred"] and a["interest"] == AD.msme_interest(60000, 25, 5.5) and a["interest"] > 0
+    assert ms["interest"] == sum(r["interest"] for r in ms["rows"]) and ms["bank_rate_pct"] == 5.5
+    assert "shipment guessed" in a["basis"]
+
+
+def test_invoice_names_its_shipments(company):
+    ct = company.run(lambda c: K.create(c, "PO/3 (sample)", 100000, title="Pumps", buyer="Sample Board").id, "operations")
+    other = company.run(lambda c: K.create(c, "PO/4 (sample)", 100000, title="Other", buyer="Sample Board").id, "operations")
+
+    def ship(c):
+        d = K.add_delivery(c, ct, 5, iso(-20), "LR 9")
+        K.record_receipt(c, d.id, iso(-15))
+        K.set_acceptance(c, d.id, "certified", certificate="IC/9")
+        return d.id, K.add_delivery(c, other, 5, iso(-20), "LR 10").id
+    mine, theirs = company.run(ship, "operations")
+    with pytest.raises(AppError, match="this contract only"):
+        company.run(lambda c: K.add_invoice(c, ct, "INV-X", iso(-14), 50000, "portal", "", 30, [theirs]), "finance")
+    inv = company.run(lambda c: K.add_invoice(c, ct, "INV-Y", iso(-14), 50000, "portal", "", 30, [mine]), "finance")
+    assert inv.delivery_ids == [mine] and inv.evidence == "Acceptance certificates on file"
+    ms = company.run(AD.msme_status, "finance")
+    assert ms["applies"] is False or all(not r["inferred"] for r in ms["rows"])
+
+
+def test_order_quantity_recorded_later_flags_a_mismatch(company):
+    tid = bidding(company)
+
+    def won(c):
+        T.get(c, tid).stage = "Won"  # the submission path is covered elsewhere
+    company.run(won)
+    ct = company.run(lambda c: K.create(c, "PO/5 (sample)", 200000, tender_id=tid, title="Pumps", buyer="Sample Board").id, "operations")
+    with pytest.raises(AppError):
+        company.run(lambda c: K.set_po_qty(c, ct, 0), "operations")
+    c1 = company.run(lambda c: K.set_po_qty(c, ct, 18, "from the PO copy"), "operations")
+    assert float(c1.po_qty) == 18 and any(d.startswith("Order quantity 18 differs from the tender quantity 20") for d in c1.differences)
+    assert c1.diff_ack is None
+    c2 = company.run(lambda c: K.set_po_qty(c, ct, 20), "operations")
+    assert not any(d.startswith("Order quantity ") for d in c2.differences)
+
+
+def test_deposits_refund_due_after_a_loss_and_mark_returned(company):
+    tid = bidding(company)
+    priced(company, tid)
+
+    def submit(c):
+        c.db.add(Submission(company_id=c.company_id, tender_id=tid, status="success", portal_ref="ACK-1", error="", version=1, by_name=c.user_name))
+        T.get(c, tid).stage = "Submitted"
+    company.run(submit, "bid_manager")
+    dp = company.run(AD.deposits, "finance")
+    assert dp["locked"] == 50000 and dp["refund_due"] == 0 and dp["rows"][0]["state"].startswith("With the buyer")
+    set_today(date.today() - timedelta(days=40))
+    company.run(lambda c: W.record_outcome(c, tid, "lost", "L2"), "owner")
+    set_today(None)
+    dp = company.run(AD.deposits, "finance")
+    r = dp["rows"][0]
+    assert dp["refund_due"] == 50000 and r["state"] == "Refund due: bid lost 40 days ago" and r["overdue"] and dp["chase"] == 1
+    assert "bank guarantee" in r["action"]
+    assert any(n["title"].startswith("EMD refund due") for n in company.run(I.needs_you, "finance"))
+    assert company.run(AD.deposits, "operations")["rows"] == []
+    with pytest.raises(AppError):
+        company.run(lambda c: K.record_deposit_return(c, "emd", tid, iso(0)), "operations")
+    company.run(lambda c: K.record_deposit_return(c, "emd", tid, iso(0), "BG returned"), "finance")
+    dp = company.run(AD.deposits, "finance")
+    assert dp["locked"] == 0 and dp["rows"][0]["returned"] and dp["rows"][0]["state"] == f"Returned on {iso(0)} (BG returned)"
+    with pytest.raises(AppError, match="Already recorded"):
+        company.run(lambda c: K.record_deposit_return(c, "emd", tid, iso(0)), "finance")
+
+
+def test_bid_score_six_factors_and_consultant_gets_none(company):
+    tid = bidding(company)
+    s = company.run(lambda c: AD.bid_score(c, T.get(c, tid)), "bid_manager")
+    assert [f["key"] for f in s["factors"]] == ["eligibility", "fit", "time", "margin", "buyer", "money"]
+    assert sum(f["max"] for f in s["factors"]) == 100 and s["score"] == sum(f["points"] for f in s["factors"])
+    assert s["factors"][2]["points"] == 15 and s["factors"][3]["note"] == "Not priced yet, so neutral"
+    assert s["summary"].startswith(s["label"])
+    t_ = company.run(lambda c: T.get(c, tid))
+    assert company.run(lambda c: AD.bid_score(c, t_), "consultant") is None  # no vault view: no score rather than a misleading one
+
+
+def test_calendar_export_folds_and_escapes():
+    ev = [{"kind": "bid", "ref": 1, "date": "2026-12-30", "time": "15:00", "label": "Bid due: Pumps, valves; ₹" + "x" * 80, "detail": "line1\nline2"},
+          {"kind": "milestone", "ref": 2, "date": "2026-12-31", "label": "Deliver"}]
+    out = AD.to_ics(ev, "TenderBridge", "20261224T000000Z")
+    assert out.startswith("BEGIN:VCALENDAR\r\n") and out.endswith("END:VCALENDAR\r\n") and out.count("BEGIN:VEVENT") == 2
+    assert all(len(x.encode("utf-8")) <= 75 for x in out.split("\r\n"))
+    assert "SUMMARY:Bid due: Pumps\\, valves\\; ₹" in out and "line1\\nline2" in out
+    assert "DTSTART:20261230T150000" in out and "DTSTART;VALUE=DATE:20261231" in out and "DTEND;VALUE=DATE:20270101" in out
+    assert "TRIGGER:-P2D" in out and "TRIGGER:-P1D" in out

@@ -136,6 +136,7 @@
     $('setup').classList.toggle('hidden', hasDevice);
     $('main').classList.toggle('hidden', !hasDevice);
     if (!hasDevice) return;
+    $('sample-note').classList.toggle('hidden', !S.sample);
 
     const d = device(), left = leftOnDevice();
     $('left').textContent = left.toLocaleString();
@@ -312,8 +313,12 @@
 
   // home-screen shortcut: index.html?action=puff
   const params = new URLSearchParams(location.search);
-  // ?demo=1 on an empty tracker: three weeks of sample data that taper down, for a first look
-  if (params.has('demo') && !S.puffs.length) {
+  // First run (or ?demo=1) on an empty tracker: three weeks of sample data that taper down, for a first look.
+  // The flag stops it coming back once cleared; "Clear sample data" starts the tracker fresh.
+  const SEEDED = KEY + '.sampleSeeded', first = !localStorage.getItem(SEEDED);
+  if (first) localStorage.setItem(SEEDED, '1');
+  $('btn-clear-sample').onclick = () => { S = blank(); save(); render(); toast('Sample data cleared. Set up your own device to start.'); };
+  if (!S.puffs.length && (params.has('demo') || (first && !S.devices.length))) {
     const now = Date.now(); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const S2 = blank(); S2.devices = [{ start: dayKeyOffset(21), count: 6000 }]; S2.budget = 120; S2.price = 1500;
     for (let d = 21; d >= 0; d--) {
@@ -325,7 +330,7 @@
       for (let i = 0; i < 2; i++) if (rnd() < .6) { const t = ds + (9 + rnd() * 12) * 3600000; if (t < now) S2.resisted.push({ t: Math.floor(t) }); }
     }
     S2.puffs.sort((a, b) => a - b); S2.resisted.sort((a, b) => a.t - b.t);
-    S = S2; save();
+    S2.sample = true; S = S2; save();
   }
   const b0 = budgetFor(dayKeyOffset(0)); const u0 = countDay(dayKeyOffset(0));
   lastWarnLevel = b0 ? (u0 >= b0 ? 2 : u0 >= 0.8 * b0 ? 1 : 0) : 0;

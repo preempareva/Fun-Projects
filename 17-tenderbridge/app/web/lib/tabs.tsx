@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, confClass, dayText, inr, Me, pct, PricingRisks, ReadyCheck, Requirement, Task, TenderDetail, User, VaultDoc, when } from "./api";
+import { ScoreCard } from "./opp";
 import { Empty, Help, useAction } from "./shell";
 
 type P = { t: TenderDetail; set: (t: TenderDetail) => void; reload: () => void; can: (a: string) => boolean; me: Me; go: (tab: string) => void };
@@ -46,6 +47,7 @@ export function Overview({ t, set, can, go }: P) {
             <h2>Bid or no bid?</h2>
             {toCheck > 0 && <p className="flag-warn">{toCheck} requirement(s) not checked yet. <button type="button" className="small" onClick={() => go("requirements")}>Check them</button></p>}
             {el && <p>Eligibility: <b>{el.verdict}</b> <button type="button" className="small" onClick={() => go("eligibility")}>See why</button></p>}
+            {t.bid_score ? <ScoreCard s={t.bid_score} /> : null}
             <div className="row">
               <label className="row"><input type="radio" name="c" style={{ width: "auto" }} checked={d.choice === "bid"} onChange={() => setD({ ...d, choice: "bid" })} /> Bid</label>
               <label className="row"><input type="radio" name="c" style={{ width: "auto" }} checked={d.choice === "no_bid"} onChange={() => setD({ ...d, choice: "no_bid" })} /> No bid</label>
@@ -247,6 +249,7 @@ export function Eligibility({ t }: P) {
         <b>{el.verdict}</b>.{el.summary ? <> <span className="elig-sum">{el.summary}.</span></> : <> {el.hard} hard rule(s) failed, {el.gaps} evidence gap(s), {el.review} to review.</>}
         {" "}This is a check against your profile and documents, not legal advice.
       </div>
+      {t.bid_score ? <div className="card"><h2>Bid score</h2><ScoreCard s={t.bid_score} /></div> : null}
       <div className="card table-wrap">
         <table className="tbl stack">
           <thead><tr><th>Rule</th><th>Result</th><th>Why</th><th>Source</th></tr></thead>

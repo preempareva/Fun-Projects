@@ -34,7 +34,30 @@
     return s;
   }
   let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } })();
-  if (!S || !Array.isArray(S.ledger)) { S = fresh(); await E.append(S.ledger, 'welcome', 500, 'Welcome bonus'); }
+  const SEEDED = KEY + '.sampleSeeded', firstRun = !localStorage.getItem(SEEDED);
+  localStorage.setItem(SEEDED, '1');
+  if (!S || !Array.isArray(S.ledger)) {
+    S = fresh();
+    if (firstRun) {
+      // First run only: a short made-up week of play (claims, a game run, a few buys and one sell), all on a valid
+      // chain, so the Ledger and My stuff tabs have something in them. "Reset game" wipes it.
+      const d = 864e5, now = Date.now(), at = (days, h) => now - days * d + h * 36e5;
+      const owned = [['mango', 150, at(6, 2)], ['mug', 300, at(4, 3)], ['plant', 180, at(2, 4)]];
+      await E.append(S.ledger, 'welcome', 500, 'Welcome bonus', at(6, 1));
+      await E.append(S.ledger, 'buy', -150, 'Bought The Perfect Mango', at(6, 2));
+      await E.append(S.ledger, 'claim', 100, 'Daily claim (day 1 streak)', at(5, 1));
+      await E.append(S.ledger, 'game', 84, 'Coin Runner: 84 coins, 612 m', at(5, 2));
+      await E.append(S.ledger, 'buy', -300, 'Bought Mug That Stays Hot Forever', at(4, 3));
+      await E.append(S.ledger, 'buy', -60, 'Bought Donut Of Regret', at(3, 1));
+      await E.append(S.ledger, 'sell', 42, 'Sold back Donut Of Regret', at(3, 5));
+      await E.append(S.ledger, 'claim', 100, 'Daily claim (day 1 streak)', at(2, 1));
+      await E.append(S.ledger, 'buy', -180, 'Bought Plant You Will Definitely Water', at(2, 4));
+      S.owned = owned.map(([id, paid, t], k) => ({ uid: 'sample' + k, id, paid, at: t, sample: true }));
+      S.streak = { count: 1, lastDay: dayKey(at(2, 1)) };
+      S.stats = { buys: 4, sells: 1, profitSells: 0, flashBuys: 0, bestRun: 84, bigCart: 0 };
+      S.sample = true;
+    } else await E.append(S.ledger, 'welcome', 500, 'Welcome bonus');
+  }
   upgrade(S);
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
@@ -197,6 +220,7 @@
     $('balance').textContent = balance().toLocaleString();
     $('flash-bar').textContent = flashText(); $('flash-bar').dataset.id = flashItem();
     renderCartCount();
+    $('sample-note').classList.toggle('hidden', !S.sample);
     ({ shop: renderShop, earn: renderEarn, owned: renderOwned, ledger: renderLedger })[tab]();
   }
   function card(it, extra = '') {

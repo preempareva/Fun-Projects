@@ -226,6 +226,25 @@ Return JSON: {"line": string}`;
 
   /* ---------- history ---------- */
   const hist = () => { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch { return []; } };
+  // First run only: three saved songs (written by the offline writer) so History is not empty. Each title says
+  // "(sample)"; Delete removes them and the flag keeps them from coming back.
+  if (!localStorage.getItem(HKEY + '.sampleSeeded')) {
+    localStorage.setItem(HKEY + '.sampleSeeded', '1');
+    if (!hist().length) {
+      const d = 864e5, now = Date.now();
+      const seeds = [
+        { genre: 'Indie folk', vibe: 'Nostalgic', lang: 'en', scheme: 'AABB', structure: 'vc', syllables: 9, story: 'we missed the last train and walked home in the rain, singing badly', details: 'Ria, FC Road, chai at 2am', ago: 1 },
+        { genre: 'Bollywood', vibe: 'Romantic', lang: 'hinglish', scheme: 'ABAB', structure: 'full', syllables: 10, story: 'first monsoon in a new city, sharing one umbrella on Marine Drive', details: 'Marine Drive, cutting chai', ago: 4 },
+        { genre: 'Pop', vibe: 'Happy', lang: 'en', scheme: 'XAXA', structure: 'short', syllables: 8, story: 'my best friend finally passed her driving test after three tries', details: 'Anu, the little red car', ago: 11 }];
+      try {
+        localStorage.setItem(HKEY, JSON.stringify(seeds.map((s, i) => {
+          const { ago, ...o } = s, sg = L.generate(o, null);
+          sg.suno = sg.suno || L.sunoPrompt(o); sg.title = (sg.title || 'Untitled') + ' (sample)'; sg.id = now - ago * d + i;
+          return { id: sg.id, title: sg.title, opts: o, song: sg, savedAt: now - ago * d, sample: true };
+        })));
+      } catch (e) { /* the writer failed: leave History empty rather than break the page */ }
+    }
+  }
   $('btn-save').onclick = () => {
     const h = hist(); const o = opts();
     const id = song.id || Date.now();

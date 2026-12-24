@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, Me } from "./api";
+import { QuickFind } from "./find";
 
 type Shared = { me: Me; can: (a: string) => boolean; refresh: () => void; counts: Record<string, number> };
 const Ctx = createContext<Shared | null>(null);
@@ -13,7 +14,7 @@ const NAV = [
   ["/inbox", "Inbox", "documents_waiting"],
   ["/orders", "Orders", "needs_review"],
   ["/exceptions", "Exceptions", "high"],
-  ["/stock", "Stock", "low_stock"],
+  ["/stock", "Stock", "to_buy"],
   ["/customers", "Customers", ""],
   ["/audit", "Audit log", ""],
   ["/settings", "Settings", ""],
@@ -42,6 +43,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="top">
         <div className="brand"><span>◆</span> OpsPilot <span className="muted small">· {me.company.name}</span></div>
         <div className="row">
+          <QuickFind />
           <span className="who small muted">{me.user.name} ({me.user.role})</span>
           <button onClick={logout}>Sign out</button>
         </div>

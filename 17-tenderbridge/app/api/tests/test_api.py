@@ -101,7 +101,7 @@ def test_sample_company_loads_and_tells_a_consistent_story():
     assert c.post("/api/auth/login", json={"email": out["logins"]["anita"], "password": out["password"]}, headers=H).status_code == 200
     ts = {t["number"]: t for t in c.get("/api/tenders").json()}
     stages = sorted(t["stage"] for t in ts.values())
-    assert stages == ["Bidding", "No bid", "Reviewing", "Won"]
+    assert stages == ["Bidding", "Lost", "No bid", "Reviewing", "Won"]
     pump = next(t for t in ts.values() if t["stage"] == "Bidding")
     d = c.get(f"/api/tenders/{pump['id']}").json()
     assert d["amendments"][0]["changes"] and not d["amendments"][0]["acknowledged_by"]
@@ -115,11 +115,21 @@ def test_sample_company_loads_and_tells_a_consistent_story():
     today = c.get("/api/today").json()
     assert len(today["needs_you"]) >= 8
     ins = c.get("/api/insights").json()
-    assert ins["win_rate"] == 100 and ins["funnel"][0]["n"] == 4
+    assert ins["win_rate"] == 50 and ins["funnel"][0]["n"] == 5
+    # research round: deposits, MSME interest, invoices that name their shipment, a bid score per live tender, the calendar file
+    dep = money["deposits"]
+    lost = next(r for r in dep["rows"] if r["kind"] == "emd" and r["title"].startswith("Sluice"))
+    assert lost["amount"] == 40000 and lost["overdue"] and lost["state"] == "Refund due: bid lost 50 days ago"
+    assert dep["refund_due"] == 40000 and any(n["title"].startswith("EMD refund due: Sluice") for n in today["needs_you"])
+    assert all(r["inferred"] is False for r in money["msme"]["rows"]) and money["msme"]["bank_rate_pct"] == 5.5
+    assert all(i["shipments"] for i in money["invoices"])
+    assert pump["score"]["score"] > amc["score"]["score"] and d["bid_score"]["factors"][1]["key"] == "fit"
+    ics = c.get("/api/calendar.ics")
+    assert ics.status_code == 200 and ics.text.startswith("BEGIN:VCALENDAR\r\n") and ics.text.count("BEGIN:VEVENT") >= 3
     k = TestClient(app)
     k.post("/api/auth/login", json={"email": out["logins"]["kulkarni"], "password": out["password"]}, headers=H)
     seen = k.get("/api/tenders").json()
     assert [t["id"] for t in seen] == [pump["id"]]
     kd = k.get(f"/api/tenders/{pump['id']}").json()
-    assert "pricing" not in kd and kd["eligibility"] is None
+    assert "pricing" not in kd and kd["eligibility"] is None and kd["bid_score"] is None and seen[0]["score"] is None
     assert k.get("/api/money").status_code == 403

@@ -257,9 +257,18 @@ def aging_strip(ctx: Ctx) -> dict:
     return {"total": round(total, 2), "overdue": round(sum(r["balance"] for r in ag["rows"] if r["days_late"] > 0), 2), "count": len(ag["rows"]), "segs": segs}
 
 
+def invoice_inferred(i: Invoice) -> bool:
+    """True for older invoices saved before they named their shipments: their link is a guess."""
+    return not (i.delivery_ids or [])
+
+
 def invoice_deliveries(dels: list[Delivery], i: Invoice) -> list[Delivery]:
-    """Invoices are not linked to shipments in this app. Approximation: an invoice is for the latest shipment
-    received on or before its date (or, failing that, the latest dispatched on or before it)."""
+    """The shipments an invoice bills, as picked when it was added. Older invoices have no list; for them the
+    approximation stays: the latest shipment received on or before the invoice date (or, failing that, the
+    latest dispatched on or before it)."""
+    if i.delivery_ids:
+        ids = set(i.delivery_ids)
+        return [d for d in dels if d.id in ids]
     rec = [d for d in dels if d.received_on and d.received_on <= i.invoice_date]
     if rec:
         return [max(rec, key=lambda d: (d.received_on, d.shipment))]
@@ -272,7 +281,14 @@ def invoice_acceptance(dels: list[Delivery], i: Invoice) -> dict:
     (received, no written objection within 15 days)."""
     linked = invoice_deliveries(dels, i)
     if not linked:
-        return {"start": i.invoice_date, "basis": "invoice date (no shipment found)", "written": False}
+        return {"start": i.invoice_date, "basis": "invoice date (no shipment linked)", "written": False}
+    out = _acceptance(linked, i)
+    if invoice_inferred(i) and out["basis"]:
+        out["basis"] += " (shipment guessed: older invoice with no shipment named)"
+    return out
+
+
+def _acceptance(linked: list[Delivery], i: Invoice) -> dict:
     start: date | None = None
     basis, written = "", True
     for d in linked:
@@ -300,6 +316,7 @@ def msme_status(ctx: Ctx) -> dict:
         return {"applies": False, "why": "Needs a valid Udyam registration in the profile and the vault.", "rows": [], "past": 0}
     if re.search(r"medium", f"{udyam} {d.title}", re.I):
         return {"applies": False, "why": "The 45-day rule covers micro and small enterprises, not medium ones.", "rows": [], "past": 0}
+    rate = float(ctx.company.bank_rate_pct or 5.5)
     rows = []
     for c in ctx.db.scalars(select(Contract).order_by(Contract.id)).all():
         dels = list(ctx.db.scalars(select(Delivery).where(Delivery.contract_id == c.id)).all())
@@ -314,9 +331,22 @@ def msme_status(ctx: Ctx) -> dict:
             late = (today() - limit).days
             rows.append({"contract_id": c.id, "contract": c.number, "buyer": c.buyer, "invoice": i.number, "invoice_id": i.id, "balance": st["balance"],
                          "start": acc["start"].isoformat(), "basis": acc["basis"], "written": acc["written"], "limit": limit.isoformat(),
-                         "past": late > 0, "days_past": max(0, late), "days_to": max(0, -late)})
+                         "past": late > 0, "days_past": max(0, late), "days_to": max(0, -late),
+                         "interest": msme_interest(st["balance"], late, rate), "inferred": invoice_inferred(i)})
     rows.sort(key=lambda r: r["limit"])
-    return {"applies": True, "why": "", "rows": rows, "past": sum(1 for r in rows if r["past"])}
+    return {"applies": True, "why": "", "rows": rows, "past": sum(1 for r in rows if r["past"]),
+            "interest": sum(r["interest"] for r in rows), "bank_rate_pct": rate}
+
+
+def msme_interest(balance: float, days_past: float, bank_rate_pct: float) -> int:
+    """MSMED Act s.16: compound interest with monthly rests at three times the RBI bank rate. Counted from the
+    45-day limit, so it is the floor of what is owed, not the claim."""
+    if not days_past or days_past <= 0 or balance <= 0:
+        return 0
+    monthly = 3 * bank_rate_pct / 100 / 12
+    months = days_past / (365 / 12)
+    whole = int(months)
+    return round(balance * ((1 + monthly) ** whole * (1 + monthly * (months - whole)) - 1))
 
 
 def biggest_blocker(ctx: Ctx) -> dict | None:
@@ -348,7 +378,7 @@ def biggest_blocker(ctx: Ctx) -> dict | None:
 
 # ---------- Today: the next 30 days ----------
 
-RANK = {"bid": 0, "meeting": 1, "expiry": 2, "milestone": 3, "invoice": 4, "msme": 5}
+RANK = {"bid": 0, "meeting": 1, "expiry": 2, "milestone": 3, "invoice": 4, "msme": 5, "deposit": 6}
 
 
 def timeline(ctx: Ctx, days: int = 30) -> list[dict]:
@@ -393,6 +423,10 @@ def timeline(ctx: Ctx, days: int = 30) -> list[dict]:
                         add(i.due.isoformat(), "invoice", f"Invoice {i.number} due", f"{money(st['balance'])} from {c.buyer}", "contract", c.id, "money")
         for r in msme_status(ctx)["rows"]:
             add(r["limit"], "msme", f"45-day MSME limit: {r['invoice']}", f"{money(r['balance'])} from {r['buyer']}", "contract", r["contract_id"], "money")
+        if can(ctx.role, "money.view"):
+            for r in deposits(ctx)["rows"]:
+                if r["kind"] == "pbg" and not r["returned"]:
+                    add(r["release"], "deposit", f"Guarantee can be released: {r['title'].split(' · ')[0]}", f"{money(r['amount'])} from {r['buyer']}", "contract", r["ref"], "money")
     return sorted(out, key=lambda x: (x["date"], x["time"], RANK[x["kind"]]))
 
 
@@ -431,3 +465,199 @@ def contract_summary(ctx: Ctx, c: Contract) -> dict:
         out.update({"invoiced": round(invoiced, 2), "received": round(received, 2), "deducted": round(deducted, 2), "outstanding": round(outstanding, 2),
                     "shortfall": round(shortfall, 2), "not_invoiced": round(max(0, value - invoiced), 2), "collected_pct": round(received / value * 100) if value else 0})
     return out
+
+
+# ---------- bid score: a weighted bid / no-bid check (a decision aid, never a prediction of winning) ----------
+
+FIT_STOP = {"with", "from", "that", "this", "supply", "sets", "other", "items", "item", "traded", "sample", "works", "work", "services", "service", "and", "for", "the"}
+
+
+def _fit_words(txt: str) -> list[str]:
+    txt = re.sub(r"\([^)]*\)", " ", (txt or "").lower())
+    return [re.sub(r"s$", "", w) for w in re.split(r"[^a-z0-9]+", txt) if len(w) >= 4 and w not in FIT_STOP]
+
+
+def fit_with(ctx: Ctx, t: Tender) -> dict:
+    """Which of your products and sectors the tender talks about (title, scope lines, the first pages of text)."""
+    vs = T.versions(ctx, t)
+    text = vs[-1].text[:4000] if vs else ""
+    scope = " ".join(f"{r.label} {r.display}" for r in T.active_reqs(ctx, t) if r.category == "scope")
+    hay = set(_fit_words(f"{t.title} {scope} {text}"))
+    hit = lambda items: [p for p in (items or []) if any(w in hay for w in _fit_words(p))]  # noqa: E731
+    return {"products": hit(ctx.company.products), "sectors": hit(ctx.company.sectors)}
+
+
+def buyer_record(ctx: Ctx, buyer: str) -> dict | None:
+    """How late this buyer has paid you before: average days past the due date over its invoices."""
+    key = (buyer or "").strip().lower()
+    if not key or not can(ctx.role, "money.view"):
+        return None
+    lates = []
+    for c in ctx.db.scalars(select(Contract)).all():
+        if (c.buyer or "").strip().lower() != key:
+            continue
+        for i in ctx.db.scalars(select(Invoice).where(Invoice.contract_id == c.id)).all():
+            st = K.invoice_state(ctx, i)
+            ps = K.payments(ctx, i.id)
+            if st["balance"] > 0 and not i.closed_reason:
+                lates.append(max(0, (today() - i.due).days))
+            elif ps:
+                lates.append(max(0, (max(p.paid_on for p in ps) - i.due).days))
+    return {"invoices": len(lates), "avg_late": round(sum(lates) / len(lates))} if lates else None
+
+
+def bid_score(ctx: Ctx, t: Tender) -> dict | None:
+    """Six checks out of 100. Needs the vault (eligibility); a consultant gets none rather than a misleading one."""
+    if not can(ctx.role, "vault.view"):
+        return None
+    el = T.eligibility(ctx, t)
+    f: list[dict] = []
+
+    def add(key, label, mx, pts, note):
+        f.append({"key": key, "label": label, "max": mx, "points": max(0, min(mx, round(pts))), "note": note})
+
+    hard, gaps, review = el["hard"], el["gaps"], el["review"]
+    add("eligibility", "Eligibility", 30, 0 if hard else 15 if gaps else 22 if review else 30 if el["items"] else 12,
+        f"{_plural(hard, 'hard rule')} not met" if hard else f"{_plural(gaps, 'document gap')} to close" if gaps else
+        f"{_plural(review, 'unclear clause')} to read" if review else "Every rule met on the data you entered" if el["items"] else "No eligibility clauses read yet")
+    fit = fit_with(ctx, t)
+    add("fit", "Fit with what you make", 20, 20 if fit["products"] else 12 if fit["sectors"] else 4,
+        f"Matches {', '.join(fit['products'])}" if fit["products"] else
+        f"Your sector ({', '.join(fit['sectors'])}), but none of your products is named" if fit["sectors"] else "Nothing in it matches your products or sectors")
+    dl = T.deadline_day(t)
+    left = (dl - today()).days if dl else None
+    add("time", "Time to prepare", 15, 7 if left is None else 0 if left < 0 else 2 if left <= 2 else 6 if left <= 6 else 11 if left <= 13 else 15,
+        "Deadline not read" if left is None else "Deadline passed" if left < 0 else "Closes today" if left == 0 else f"{_plural(left, 'day')} to the deadline")
+    priced = can(ctx.role, "pricing.view") and W.lines(ctx, t)
+    if not priced:
+        add("margin", "Margin", 15, 8, "Not priced yet, so neutral")
+    else:
+        sheet = W.tender_sheet(ctx, t)
+        m = sheet["scenarios"][0]["margin_pct"]
+        ld = ld_risk(ctx, t, sheet)
+        wipe = bool(ld and ld["margin_left"] is not None and ld["margin_left"] < 0)
+        pts = 15 if m >= 10 else 11 if m >= 7 else 6 if m >= 4 else 2
+        add("margin", "Margin", 15, min(pts, 4) if wipe else pts,
+            f"{r1(m):g}% of the price before GST" + (f"; the worst-case late-delivery penalty ({money(ld['worst'])}) would wipe it out" if wipe else ""))
+    br = buyer_record(ctx, t.buyer)
+    add("buyer", "Buyer pays on time", 10, 6 if not br else 10 if br["avg_late"] <= 0 else 7 if br["avg_late"] <= 30 else 4 if br["avg_late"] <= 60 else 1,
+        "No payment history with this buyer yet" if not br else f"Paid on time on {_plural(br['invoices'], 'invoice')}" if br["avg_late"] <= 0
+        else f"On average {br['avg_late']} days late over {_plural(br['invoices'], 'invoice')}")
+    er, pb, lr, ex = (T.req_by_key(ctx, t, k) for k in ("emd", "pbg", "penalty_ld", "emd_exemption"))
+    exempt = bool(ex and T._evidence(ctx, "udyam")["status"] == "valid")
+    lock, why = 10, []
+    if er and isinstance(er.value, (int, float)) and er.value > 0 and not exempt:
+        lock -= 3
+        why.append(f"EMD {short_money(er.value)}")
+    if pb and isinstance(pb.value, (int, float)) and pb.value >= 5:
+        lock -= 3
+        why.append(f"performance guarantee {float(pb.value):g}%")
+    if lr and isinstance(lr.value, dict) and (lr.value.get("cap_pct") or 0) >= 10:
+        lock -= 2
+        why.append(f"penalty cap {float(lr.value['cap_pct']):g}%")
+    add("money", "Money tied up, penalties", 10, lock, ", ".join(why) if why else "EMD likely exempt (MSE); light guarantees" if exempt else "Light guarantees and penalties")
+    score = sum(x["points"] for x in f)
+    weak = [x["label"].lower() for x in f if x["points"] / x["max"] < 0.5]
+    band = "bad" if hard else "good" if score >= 70 else "warn" if score >= 50 else "bad"
+    label = ("No bid, unless a partner covers the hard rule" if hard else "Worth bidding" if score >= 70 else "Bid with care" if score >= 50 else "Leans towards no bid")
+    return {"score": score, "band": band, "label": label, "factors": f, "weak": weak,
+            "summary": f"{label} ({score}/100)" + (f": weak on {', '.join(weak)}" if weak else "")}
+
+
+# ---------- deposits: EMD and performance guarantees still with buyers ----------
+
+DEPOSIT_CHASE_DAYS = 30
+
+
+def deposits(ctx: Ctx) -> dict:
+    """EMD from each submitted bid's pricing, and each won contract's performance guarantee (the tender's %),
+    with what to ask back. Money view only."""
+    rows: list[dict] = []
+    if not can(ctx.role, "money.view"):
+        return {"rows": rows, "locked": 0, "refund_due": 0, "chase": 0}
+    for t in ctx.db.scalars(select(Tender).order_by(Tender.id)).all():
+        p = t.pricing or {}
+        sub = next((x for x in W.submissions(ctx, t) if x.status == "success"), None)
+        amount = float(p.get("emd_amount") or 0)
+        if not sub or p.get("emd_mode") == "exempt" or amount <= 0:
+            continue
+        bg, returned = p.get("emd_mode", "bg") == "bg", bool(t.emd_refund)
+        state, action, days = "", "", 0
+        closed = t.stage in ("Lost", "Disqualified", "Cancelled")
+        if returned:
+            state = f"Returned on {t.emd_refund['date']}" + (f" ({t.emd_refund['ref']})" if t.emd_refund.get("ref") else "")
+        elif t.stage == "Submitted":
+            days = (today() - sub.created_at.date()).days
+            state = f"With the buyer while the bid is evaluated ({days} days)"
+        elif closed:
+            o = t.outcome or {}
+            since = date.fromisoformat((o.get("on") or o["at"])[:10]) if (o.get("on") or o.get("at")) else sub.created_at.date()
+            days = (today() - since).days
+            state = f"Refund due: bid {t.stage.lower()} {_plural(days, 'day')} ago"
+            action = "Ask the buyer to return the bank guarantee" if bg else "Ask the buyer to refund it to your bank account"
+        elif t.stage == "Won":
+            state = "Held until you give the performance guarantee"
+            action = "Once the performance guarantee is in, ask for the EMD back or for it to be adjusted"
+        else:
+            continue
+        rows.append({"kind": "emd", "ref": t.id, "title": t.title, "buyer": t.buyer, "label": "EMD (bank guarantee)" if bg else "EMD (paid online)",
+                     "amount": amount, "state": state, "action": action, "days": days, "returned": returned, "release": None,
+                     "overdue": not returned and closed and days > DEPOSIT_CHASE_DAYS})
+    for c in ctx.db.scalars(select(Contract).order_by(Contract.id)).all():
+        t = ctx.db.get(Tender, c.tender_id) if c.tender_id else None
+        pr = T.req_by_key(ctx, t, "pbg") if t else None
+        if not pr or not isinstance(pr.value, (int, float)) or pr.value <= 0:
+            continue
+        wr = T.req_by_key(ctx, t, "warranty")
+        months = int(wr.value) if wr and isinstance(wr.value, (int, float)) and wr.value else 12
+        # usual rule: the guarantee stays valid 60 days past the warranty, which runs from the end of supply
+        release = add_days(c.ends_on or c.starts_on, round(months * 30.4) + 60)
+        left = (release - today()).days
+        returned = bool(c.pbg_return)
+        state = (f"Returned on {c.pbg_return['date']}" + (f" ({c.pbg_return['ref']})" if c.pbg_return.get("ref") else "") if returned else
+                 f"Release due since {release.isoformat()}" if left < 0 else f"Held until about {release.isoformat()} (warranty {months} months + 60 days)")
+        rows.append({"kind": "pbg", "ref": c.id, "title": f"{c.number} · {c.title}", "buyer": c.buyer, "label": f"Performance guarantee {float(pr.value):g}%",
+                     "amount": round(float(c.value) * float(pr.value) / 100), "state": state, "release": release.isoformat(),
+                     "action": "Ask the buyer to release the guarantee" if not returned and left < 0 else "", "days": max(0, -left), "returned": returned,
+                     "overdue": not returned and left < 0})
+    open_ = [r for r in rows if not r["returned"]]
+    return {"rows": rows, "locked": sum(r["amount"] for r in open_),
+            "refund_due": sum(r["amount"] for r in open_ if r["kind"] == "emd" and r["state"].startswith("Refund")), "chase": sum(1 for r in rows if r["overdue"])}
+
+
+# ---------- calendar export: the dates on Today as an .ics file for a phone calendar ----------
+
+def _ics_text(v: object) -> str:
+    return str(v or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n")
+
+
+def _ics_fold(line: str) -> str:
+    """Lines longer than 75 bytes are folded (RFC 5545); a ₹ counts as 3 bytes."""
+    out, cur, n = [], "", 0
+    for ch in line:
+        b = len(ch.encode("utf-8"))
+        if n + b > 74:
+            out.append(cur)
+            cur, n = " ", 1
+        cur += ch
+        n += b
+    out.append(cur)
+    return "\r\n".join(out)
+
+
+def to_ics(events: list[dict], name: str, stamp: str) -> str:
+    """stamp: UTC time as 20261224T101500Z."""
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TenderBridge//Deadlines//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", f"X-WR-CALNAME:{_ics_text(name)}"]
+    for e in events:
+        d = e["date"].replace("-", "")
+        lines += ["BEGIN:VEVENT", f"UID:{e['kind']}-{e.get('ref_kind', '')}{e['ref']}-{d}@tenderbridge.local", f"DTSTAMP:{stamp}"]
+        if e.get("time"):
+            lines += [f"DTSTART:{d}T{e['time'].replace(':', '')}00", "DURATION:PT1H"]
+        else:
+            lines += [f"DTSTART;VALUE=DATE:{d}", f"DTEND;VALUE=DATE:{add_days(date.fromisoformat(e['date']), 1).isoformat().replace('-', '')}"]
+        lines.append(f"SUMMARY:{_ics_text(e['label'])}")
+        if e.get("detail"):
+            lines.append(f"DESCRIPTION:{_ics_text(e['detail'])}")
+        lines += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_ics_text(e['label'])}", f"TRIGGER:{'-P2D' if e['kind'] == 'bid' else '-P1D'}", "END:VALARM", "END:VEVENT"]
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(_ics_fold(x) for x in lines) + "\r\n"

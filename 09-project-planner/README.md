@@ -16,6 +16,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Calendar export (.ics): milestones and deadline, or every task, as all-day events | BUILT+TESTED (unit and smoke; not yet opened in Google Calendar or Outlook by a test) |
 | Markdown summary: status, milestones table, task checklist per phase, risks; download or copy | BUILT+TESTED (unit and smoke) |
 | Delete with undo | BUILT |
+| Sample data on first run: the checkout sample plus a smaller "Community meetup (sample)" event plan load by themselves; delete them like any project and they do not come back | BUILT+TESTED (smoke: seeds) |
 
 ## Features
 - **Generate a plan**: from templates (software, marketing, event, general) sized S to XL, or with AI. Tasks go to the least-loaded person on the matching team.

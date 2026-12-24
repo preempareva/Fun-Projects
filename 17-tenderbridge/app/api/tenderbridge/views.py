@@ -50,8 +50,12 @@ def task(ctx: Ctx, k: Task, vault: bool) -> dict:
 
 
 def tender_summary(ctx: Ctx, t: Tender) -> dict:
-    return {"id": t.id, "number": t.number, "title": t.title, "buyer": t.buyer, "channel": t.channel, "stage": t.stage, "deadline": t.deadline,
-            "owner": T.owner_name(ctx, t.owner_id), "next": W.next_action(ctx, t), "flags": len(t.flags or [])}
+    out = {"id": t.id, "number": t.number, "title": t.title, "buyer": t.buyer, "channel": t.channel, "stage": t.stage, "deadline": t.deadline,
+           "owner": T.owner_name(ctx, t.owner_id), "next": W.next_action(ctx, t), "flags": len(t.flags or [])}
+    if t.stage in T.LIVE:
+        sc = AD.bid_score(ctx, t)
+        out["score"] = {"score": sc["score"], "band": sc["band"], "summary": sc["summary"]} if sc else None
+    return out
 
 
 def tender_detail(ctx: Ctx, t: Tender) -> dict:
@@ -70,6 +74,7 @@ def tender_detail(ctx: Ctx, t: Tender) -> dict:
     })
     if out["eligibility"]:
         out["eligibility"].update(AD.eligibility_extras(ctx, out["eligibility"]))
+    out["bid_score"] = AD.bid_score(ctx, t)
     if can(ctx.role, "pricing.view"):
         appr = W.approvals(ctx, t)
         out["pricing"] = {
@@ -117,7 +122,7 @@ def contract_detail(ctx: Ctx, c: Contract) -> dict:
         "changes": [{"id": x.id, "description": x.description, "via": x.via, "participants": x.participants, "value_change": f(x.value_change),
                      "days_change": x.days_change, "status": x.status, "decided_by": x.decided_by, "decided_at": iso(x.decided_at)}
                     for x in ctx.db.scalars(select(ChangeRequest).where(ChangeRequest.contract_id == c.id).order_by(ChangeRequest.id)).all()],
-        "summary": AD.contract_summary(ctx, c), "po_qty": f(c.po_qty),
+        "summary": AD.contract_summary(ctx, c), "po_qty": f(c.po_qty), "pbg_return": c.pbg_return,
     })
     if can(ctx.role, "money.view"):
         out["invoices"] = [invoice(ctx, i) for i in ctx.db.scalars(select(Invoice).where(Invoice.contract_id == c.id).order_by(Invoice.id)).all()]
@@ -125,8 +130,10 @@ def contract_detail(ctx: Ctx, c: Contract) -> dict:
 
 
 def invoice(ctx: Ctx, i: Invoice) -> dict:
+    nums = {d.id: d.shipment for d in ctx.db.scalars(select(Delivery).where(Delivery.id.in_(i.delivery_ids or []))).all()} if i.delivery_ids else {}
     return {"id": i.id, "number": i.number, "invoice_date": iso(i.invoice_date), "due": iso(i.due), "amount": f(i.amount), "channel": i.channel,
             "channel_label": K.INV_CHANNELS[i.channel], "channel_ref": i.channel_ref, "evidence": i.evidence, "closed_reason": i.closed_reason,
+            "delivery_ids": list(i.delivery_ids or []), "shipments": sorted(nums.values()),
             "shortfall": f(i.shortfall), **K.invoice_state(ctx, i),
             "payments": [{"id": p.id, "amount": f(p.amount), "tds": f(p.tds), "other": f(p.other), "paid_on": iso(p.paid_on), "mode": p.mode, "utr": p.utr,
                           "note": p.note, "by": p.by_name} for p in K.payments(ctx, i.id)]}

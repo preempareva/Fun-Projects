@@ -816,6 +816,94 @@
     return t.trim();
   }
 
+  /* ---------- research snapshot: performance vs the index, 52-week range, peers, checklist ---------- */
+  const PERF_PERIODS = [{ key: '1M', label: '1 month', n: 21 }, { key: '3M', label: '3 months', n: 63 }, { key: '1Y', label: '1 year', n: 252 }];
+  /**
+   * Stock against the index over the same dates. For each period the start is the stock's close n
+   * bars ago; the index return uses its own close on that same date (or the last one before it).
+   */
+  function relativePerformance(bars, idxBars, symbol, indexName = 'the index') {
+    const idx = (idxBars || []).filter(b => fin(b.c));
+    const idxAt = d => { let v = null; for (const b of idx) { if (b.d <= d) v = b.c; else break; } return v; };
+    const last = bars && bars.length ? bars[bars.length - 1] : null, idxLast = idx.length ? idx[idx.length - 1].c : null;
+    const rows = PERF_PERIODS.map(p => {
+      if (!last || bars.length <= p.n) return { key: p.key, label: p.label, stock: null, index: null, gap: null };
+      const start = bars[bars.length - 1 - p.n], st = last.c / start.c - 1, i0 = idxAt(start.d);
+      const ix = i0 && idxLast ? idxLast / i0 - 1 : null;
+      return { key: p.key, label: p.label, from: start.d, stock: st, index: ix, gap: ix == null ? null : st - ix };
+    });
+    const best = rows.slice().reverse().find(r => fin(r.stock) && fin(r.index));
+    let text = 'Not enough price history to compare with ' + indexName + '.';
+    if (best) {
+      const verb = v => (signOf(v * 100, 1) >= 0 ? 'up ' : 'down ') + pct(Math.abs(v), 1, false), g = best.gap * 100, sg = signOf(g, 1);
+      text = 'Over ' + best.label + ' ' + symbol + ' is ' + verb(best.stock) + '; ' + indexName + ' is ' + verb(best.index) + ' over the same days. ' +
+        (sg === 0 ? 'That is level with the index.' : symbol + ' ' + (sg > 0 ? 'beat' : 'trailed') + ' it by ' + num(Math.abs(g), 1) + ' percentage points.');
+    }
+    return { rows, text, basis: best ? best.key : null };
+  }
+  /** Where the last close sits between the 52-week low (0) and high (1), from the last 252 daily bars. */
+  function rangePosition(bars) {
+    const b = (bars || []).slice(-252); if (!b.length) return null;
+    const hi = Math.max(...b.map(x => fin(x.h) ? x.h : x.c)), lo = Math.min(...b.map(x => fin(x.l) ? x.l : x.c)), price = b[b.length - 1].c;
+    const pos = hi === lo ? 0.5 : Math.max(0, Math.min(1, (price - lo) / (hi - lo)));
+    const fromHigh = price / hi - 1, fromLow = price / lo - 1;
+    const where = pos >= 0.8 ? 'near the top of' : pos <= 0.2 ? 'near the bottom of' : 'in the middle of';
+    return { low: lo, high: hi, price, pos, fromHigh, fromLow, days: b.length,
+      text: 'The last close is ' + where + ' its ' + (b.length >= 250 ? '52-week' : b.length + '-day') + ' range: ' + pct(Math.abs(fromHigh), 1, false) + ' below the high and ' + pct(fromLow, 1, false) + ' above the low.' };
+  }
+  const PEER_FIELDS = [
+    { key: 'ret1y', label: '1-year return', fmt: v => pct(v), higher: 'higher 1-year return', lower: 'lower 1-year return' },
+    { key: 'pe', label: 'P/E', fmt: v => num(v, 1) + 'x', higher: 'higher P/E', lower: 'lower P/E' },
+    { key: 'roePct', label: 'ROE', fmt: v => num(v, 1) + '%', higher: 'higher ROE', lower: 'lower ROE' },
+    { key: 'opMarginPct', label: 'Op. margin', fmt: v => num(v, 1) + '%', higher: 'wider operating margin', lower: 'narrower operating margin' },
+    { key: 'revenueGrowthYoY', label: 'Revenue growth', fmt: v => pct(v), higher: 'faster revenue growth', lower: 'slower revenue growth' },
+    { key: 'debtToEquity', label: 'Debt/equity', fmt: v => num(v, 2) + 'x', higher: 'more debt', lower: 'less debt' },
+  ];
+  /**
+   * Side-by-side numbers for a stock and the others in its sector, with the sector median and the
+   * median of every stock here. rows: [{ symbol, name, sector, ret1y, pe, roePct, opMarginPct, revenueGrowthYoY, debtToEquity }].
+   * Each field is compared with the sector median when the sector has 2+ stocks, else the whole list.
+   */
+  function peerCompare(symbol, rows) {
+    const self = rows.find(r => r.symbol === symbol); if (!self) return null;
+    const sector = rows.filter(r => r.sector === self.sector);
+    const med = list => Object.fromEntries(PEER_FIELDS.map(f => [f.key, median(list.map(r => r[f.key]))]));
+    const sectorMedian = sector.length >= 2 ? med(sector) : null, allMedian = med(rows);
+    const base = sectorMedian || allMedian, baseName = sectorMedian ? 'the ' + sector.length + ' ' + self.sector + ' stocks here' : 'all ' + rows.length + ' stocks here';
+    const fields = PEER_FIELDS.map(f => {
+      const v = self[f.key], m = base[f.key];
+      let vs = null;
+      if (fin(v) && fin(m)) { const scale = Math.max(Math.abs(m), f.key === 'debtToEquity' ? 0.1 : f.key === 'ret1y' || f.key === 'revenueGrowthYoY' ? 0.02 : 1e-9); vs = Math.abs(v - m) / scale < 0.1 ? 'close' : v > m ? 'above' : 'below'; }
+      return { key: f.key, label: f.label, value: v, median: m, vs };
+    });
+    const ab = fields.filter(f => f.vs === 'above').map(f => PEER_FIELDS.find(p => p.key === f.key).higher);
+    const be = fields.filter(f => f.vs === 'below').map(f => PEER_FIELDS.find(p => p.key === f.key).lower);
+    const list = xs => xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+    const text = !ab.length && !be.length ? symbol + ' is close to the median of ' + baseName + ' on every number shown.'
+      : 'Against the median of ' + baseName + ', ' + symbol + ' has ' + list(ab.concat(be)) + '.' + (sectorMedian ? '' : ' ' + self.sector + ' has no other stock in this list, so the whole list is used.');
+    return { symbol, sector: self.sector, peers: sector.slice().sort((a, b) => (b.symbol === symbol) - (a.symbol === symbol) || a.symbol.localeCompare(b.symbol)), sectorMedian, allMedian, fields, text, group: sectorMedian ? 'sector' : 'all', groupSize: sectorMedian ? sector.length : rows.length, FIELDS: PEER_FIELDS };
+  }
+  /**
+   * Strengths and things to check, each from a fixed, stated rule on the latest data. A checklist to
+   * start reading from, not a score and not advice.
+   * f: { sector, roePct, debtToEquity, revenueGrowthYoY, profitGrowthYoY, opMargins (oldest first), pe, peMedian, peGroup, fromHigh }
+   */
+  function checklist(f) {
+    const good = [], check = [], notes = [];
+    const add = (list, key, text, rule) => list.push({ key, text, rule });
+    if (fin(f.roePct)) { if (f.roePct >= 15) add(good, 'roe', 'Return on equity is ' + num(f.roePct, 1) + '%', 'ROE of 15% or more'); else if (f.roePct < 10) add(check, 'roe', 'Return on equity is only ' + num(f.roePct, 1) + '%', 'ROE under 10%'); }
+    if (f.sector === 'Banks') notes.push('Debt to equity is not used for banks: borrowing and lending is their business.');
+    else if (fin(f.debtToEquity)) { if (f.debtToEquity < 0.5) add(good, 'debt', 'Low debt: ' + num(f.debtToEquity, 2) + 'x equity', 'debt to equity under 0.5'); else if (f.debtToEquity > 1) add(check, 'debt', 'Owes more than shareholders own: debt ' + num(f.debtToEquity, 2) + 'x equity', 'debt to equity above 1'); }
+    if (fin(f.revenueGrowthYoY)) { if (f.revenueGrowthYoY >= 0.10) add(good, 'rev', 'Revenue grew ' + pct(f.revenueGrowthYoY, 1, false) + ' on a year ago', 'revenue growth of 10% or more'); else if (f.revenueGrowthYoY < 0) add(check, 'rev', 'Revenue fell ' + pct(-f.revenueGrowthYoY, 1, false) + ' on a year ago', 'revenue lower than a year ago'); }
+    if (fin(f.profitGrowthYoY)) { if (f.profitGrowthYoY >= 0.10) add(good, 'profit', 'Profit grew ' + pct(f.profitGrowthYoY, 1, false) + ' on a year ago', 'profit growth of 10% or more'); else if (f.profitGrowthYoY < 0) add(check, 'profit', 'Profit fell ' + pct(-f.profitGrowthYoY, 1, false) + ' on a year ago', 'profit lower than a year ago'); }
+    const m = (f.opMargins || []).filter(fin);
+    if (m.length >= 5) { const d = m[m.length - 1] - m[m.length - 5]; if (d >= 1) add(good, 'margin', 'Operating margin widened ' + num(d, 1) + ' points on the same quarter a year ago', 'margin up 1 point or more'); else if (d <= -1) add(check, 'margin', 'Operating margin narrowed ' + num(-d, 1) + ' points on the same quarter a year ago', 'margin down 1 point or more'); }
+    if (fin(f.pe) && fin(f.peMedian) && f.pe > 1.5 * f.peMedian) add(check, 'pe', 'P/E ' + num(f.pe, 1) + 'x is more than 1.5 times the median of ' + (f.peGroup || 'its peers') + ' (' + num(f.peMedian, 1) + 'x): the price already expects a lot', 'P/E above 1.5x the peer median');
+    if (fin(f.fromHigh) && f.fromHigh <= -0.20) add(check, 'drawdown', 'Price is ' + pct(-f.fromHigh, 1, false) + ' below its 52-week high', 'more than 20% below the 52-week high');
+    const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+    return { strengths: good, checks: check, notes, text: n(good.length, 'strength') + ', ' + n(check.length, 'thing') + ' to check.' };
+  }
+
   /* ---------- alerts ---------- */
   const ALERT_KINDS = {
     above: { label: 'Price closes above', unit: '₹' }, below: { label: 'Price closes below', unit: '₹' },
@@ -940,6 +1028,7 @@
   return {
     setClock, now, today, localDay, addDays, daysBetween, isWeekday, lastCompleteDay, niceDate, num, money, pct, round, signOf,
     median, trendWord, recentCross, rsiBand, plainRead, watchSummary, movers, vsIndex, backtestVerdict, screenSummary,
+    PERF_PERIODS, relativePerformance, rangePosition, PEER_FIELDS, peerCompare, checklist,
     GLOSSARY, UNIVERSE, INDEX, SAMPLE_START, meta, hashStr, mulberry32, sampleBars, quarterLabels, sampleFundamentals, fundamentalFacts,
     sma, ema, rsi, highestPrev, lowestPrev, changePct, atr,
     parseCsv, parseDay, parseBarsCsv, parseTransactionsCsv, toCsv,

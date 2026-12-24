@@ -8,7 +8,7 @@ import { Empty, Help, useMe } from "@/lib/shell";
 type Today = { kpis: Record<string, number>; needs_you: NeedsYou[]; tenders: TenderSummary[]; timeline?: TimelineItem[] };
 
 const KIND: Record<TimelineItem["kind"], string> = {
-  bid: "Bid deadline", meeting: "Meeting", expiry: "Document", milestone: "Contract", invoice: "Payment due", msme: "MSME limit",
+  bid: "Bid deadline", meeting: "Meeting", expiry: "Document", milestone: "Contract", invoice: "Payment due", msme: "MSME limit", deposit: "Guarantee",
 };
 
 function timelineHref(x: TimelineItem) {
@@ -21,7 +21,11 @@ function timelineHref(x: TimelineItem) {
 function Timeline({ items }: { items: TimelineItem[] }) {
   return (
     <div className="card">
-      <h2>Next 30 days</h2>
+      <div className="row spread">
+        <h2>Next 30 days</h2>
+        {/* a one-off .ics file of the next 90 days, with reminders, for a phone calendar */}
+        <a className="btn small" href="/api/calendar.ics" download>Add to my calendar</a>
+      </div>
       {items.length ? (
         <ol className="tl">
           {items.map((x, i) => (

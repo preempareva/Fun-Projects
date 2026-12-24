@@ -148,9 +148,46 @@ def company(ctx: Ctx, symbol: str, days: int = 260) -> dict:
     f = sample_fundamentals(s["symbol"])
     th = [thesis_view(ctx, t) for t in ctx.db.scalars(select(Thesis).where(Thesis.symbol == s["symbol"])).all()]
     b = s["bars"]
+    rng = A.range_position(b)
+    snap = snapshot(ctx, s, rng)
     return {**_quote_of(s), "chart": chart, "read": plain_read(ctx, s, closes, s50, s200), "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": FUNDAMENTALS_NOTE if f else "",
-            "high_52w": max(x["h"] for x in b[-252:]) if b else None, "low_52w": min(x["l"] for x in b[-252:]) if b else None,
-            "signals": signals(ctx, symbol), "theses": th, "watching": ctx.db.get(WatchItem, (ctx.user_id, s["symbol"])) is not None}
+            "high_52w": max(x["h"] for x in b[-252:]) if b else None, "low_52w": min(x["l"] for x in b[-252:]) if b else None, "range": rng, **snap,
+            "signals": signals(ctx, symbol), "theses": th, "watching": ctx.db.get(WatchItem, (ctx.user_id, s["symbol"])) is not None,
+            "watchlist": sorted(w.symbol for w in ctx.db.scalars(select(WatchItem)).all())}
+
+
+def peer_rows(ctx: Ctx) -> list[dict]:
+    """Every stock with results: 1-year price return plus the latest-quarter numbers, for the peer table."""
+    rows = []
+    for i in M.instruments(ctx):
+        if i.kind != "stock":
+            continue
+        pf = facts(ctx, i.symbol)
+        if not pf:
+            continue
+        cl = [x["c"] for x in M.series(ctx, i.symbol)["bars"]]
+        rows.append({"symbol": i.symbol, "name": i.name, "sector": i.sector, "ret1y": cl[-1] / cl[-253] - 1 if len(cl) > 252 else None,
+                     **{k: pf.get(k) for k in ("pe", "roe_pct", "op_margin_pct", "revenue_growth_yoy", "debt_to_equity")}})
+    return rows
+
+
+def snapshot(ctx: Ctx, s: dict, rng: dict | None) -> dict:
+    """Performance against the Nifty 50 over 1M / 3M / 1Y, the peer table and the strengths / things-to-check list."""
+    if s["symbol"] == "NIFTY50":
+        return {"perf": None, "peers": None, "checklist": None}
+    idx = M.series(ctx, "NIFTY50")
+    perf = A.relative_performance(s["bars"], idx["bars"], s["symbol"], "the Nifty 50" + (" (SAMPLE)" if idx["sample"] else ""))
+    perf["index_data"] = M.meta_of(idx)
+    f, fu = facts(ctx, s["symbol"]), sample_fundamentals(s["symbol"])
+    if not f or not fu:
+        return {"perf": perf, "peers": None, "checklist": None}
+    pc = A.peer_compare(s["symbol"], peer_rows(ctx))
+    pe_f = next((x for x in pc["fields"] if x["key"] == "pe"), None) if pc else None
+    group = (f"the {pc['group_size']} {s['sector']} stocks here" if pc["group"] == "sector" else f"all {pc['group_size']} stocks here") if pc else None
+    ck = A.checklist({"sector": s["sector"], "roe_pct": f.get("roe_pct"), "debt_to_equity": f.get("debt_to_equity"), "revenue_growth_yoy": f.get("revenue_growth_yoy"),
+                      "profit_growth_yoy": f.get("profit_growth_yoy"), "op_margins": [q["op_margin_pct"] for q in fu["quarters"]], "pe": f.get("pe"),
+                      "pe_median": pe_f["median"] if pe_f else None, "pe_group": group, "from_high": rng["from_high"] if rng else None})
+    return {"perf": perf, "peers": pc, "checklist": ck}
 
 
 def plain_read(ctx: Ctx, s: dict, closes: list[float], s50: list[float], s200: list[float]) -> list[dict]:

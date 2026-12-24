@@ -14,6 +14,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | AI auto-tagging | BUILT (needs Ollama or Claude) |
 | Insights, wear log, cost per wear, export/import, offline PWA | BUILT |
 | Sample closet: 13 drawn garments with 60 days of wear history, one click from an empty closet | BUILT+TESTED (smoke) |
+| Sample data on first run: the sample closet and two saved outfits load by themselves; "Clear sample data" in the Closet tab removes both, and they do not come back | BUILT+TESTED (smoke: seeds) |
 | Trip packing: per-day outfits from the Open-Meteo forecast (up to 16 days ahead, or an assumed temperature), re-wears bottoms and shoes, adds a layer on cold or rainy days, checklist and copy | BUILT+TESTED (unit: planner; smoke: assumed temperature. The live forecast path needs a destination and network) |
 | Laundry: worn tops and dresses go to a laundry basket and drop out of daily picks until marked clean | BUILT+TESTED (smoke) |
 | Wear calendar, last 5 weeks | BUILT+TESTED (smoke) |

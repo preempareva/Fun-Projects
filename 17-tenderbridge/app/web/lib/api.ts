@@ -45,7 +45,17 @@ export type Me = {
 export type Next = { text: string; who: string; risk: "low" | "medium" | "high"; why: string; days_left: number | null };
 export type TenderSummary = {
   id: number; number: string; title: string; buyer: string; channel: string; stage: string; deadline: string; owner: string; next: Next; flags: number;
+  score?: { score: number; band: "good" | "warn" | "bad"; summary: string } | null;
 };
+export type BidScore = {
+  score: number; band: "good" | "warn" | "bad"; label: string; summary: string; weak: string[];
+  factors: { key: string; label: string; max: number; points: number; note: string }[];
+};
+export type Deposit = {
+  kind: "emd" | "pbg"; ref: number; title: string; buyer: string; label: string; amount: number; state: string; action: string; days: number;
+  returned: boolean; overdue: boolean; release: string | null;
+};
+export type Deposits = { rows: Deposit[]; locked: number; refund_due: number; chase: number };
 export type Requirement = {
   id: number; key: string; category: string; label: string; value: unknown; display: string; clause: string; page: number | null; section: string;
   confidence: number; method: string; status: string; mandatory: boolean; ambiguous: string; ambiguous_note: string; risk: string; doc_type: string;
@@ -98,17 +108,18 @@ export type TenderDetail = Omit<TenderSummary, "flags"> & {
   ready_check?: ReadyCheck | null;
   submissions?: { id: number; status: string; portal_ref: string; error: string; by: string; at: string }[];
   shared_with?: { user_id: number; name: string; granted_at: string; revoked_at: string | null }[];
+  bid_score?: BidScore | null;
 };
 export type User = { id: number; name: string; email: string; role: string; role_label: string; active: boolean; revoked_at: string | null; revoked_reason: string };
 export type NeedsYou = { severity: "high" | "medium" | "low"; title: string; detail: string; kind: string; ref: number; tab: string; why?: string };
-export type TimelineItem = { date: string; time: string; kind: "bid" | "meeting" | "expiry" | "milestone" | "invoice" | "msme"; label: string; detail: string;
+export type TimelineItem = { date: string; time: string; kind: "bid" | "meeting" | "expiry" | "milestone" | "invoice" | "msme" | "deposit"; label: string; detail: string;
   ref_kind: string; ref: number; tab: string; days: number };
 export type AgingStrip = { total: number; overdue: number; count: number; segs: { label: string; amount: number; pct: number; count: number; late: boolean }[] };
 export type Blocker = { contract_id: number; invoice_id: number; invoice: string; balance: number; overdue_days: number; buyer: string; title: string; action: string };
 export type Msme = {
-  applies: boolean; why: string; past: number;
+  applies: boolean; why: string; past: number; interest?: number; bank_rate_pct?: number;
   rows: { contract_id: number; contract: string; buyer: string; invoice: string; invoice_id: number; balance: number; start: string; basis: string; written: boolean;
-    limit: string; past: boolean; days_past: number; days_to: number }[];
+    limit: string; past: boolean; days_past: number; days_to: number; interest: number; inferred: boolean }[];
 };
 export type VaultDoc = {
   id: number; type: string; type_label: string; title: string; verified: boolean; status: { code: string; label: string }; versions: number;
@@ -118,11 +129,11 @@ export type Invoice = {
   id: number; number: string; invoice_date: string; due: string; amount: number; channel: string; channel_label: string; channel_ref: string; evidence: string;
   closed_reason: string | null; paid: number; deducted: number; balance: number; status: string; overdue_days: number;
   payments: { id: number; amount: number; tds: number; other: number; paid_on: string; mode: string; utr: string; note: string; by: string }[];
-  contract?: string; buyer?: string; contract_id?: number;
+  contract?: string; buyer?: string; contract_id?: number; delivery_ids?: number[]; shipments?: number[];
 };
 export type ContractSummary = { id: number; number: string; title: string; buyer: string; value: number; base_value: number; starts_on: string; ends_on: string | null; tender_id: number | null; needs_review: boolean };
 export type ContractDetail = ContractSummary & {
-  differences: string[]; diff_ack: { by: string; note: string } | null;
+  differences: string[]; diff_ack: { by: string; note: string } | null; pbg_return?: { date: string; ref: string } | null;
   milestones: { id: number; title: string; kind: string; due: string; done_at: string | null; note: string; state: string }[];
   deliveries: { id: number; shipment: number; qty: number; dispatched_on: string; transport_doc: string; received_on: string | null; received_by: string; acceptance: string; acceptance_label: string; accepted_on: string | null; certificate: string; acceptance_note: string; follow_up: string }[];
   changes: { id: number; description: string; via: string; participants: string; value_change: number; days_change: number; status: string; decided_by: string | null }[];

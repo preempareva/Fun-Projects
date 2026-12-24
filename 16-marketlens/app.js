@@ -263,8 +263,8 @@
     const rows = s.watchlist.map(facts), wsum = C.watchSummary(rows);
     v.innerHTML = '<h2 class="view-title">Watchlist &amp; alerts</h2><p class="view-sub">The stocks you follow, and the price moves you want to hear about.</p>' +
       '<div class="card"><div class="row"><h3 style="margin:0">Watchlist</h3>' + cardSample(s.watchlist) + '<span class="spacer"></span><select id="w-add" style="width:auto;max-width:240px"><option value="">Pick a stock…</option>' + symOptions('', symbols().filter(x => !s.watchlist.includes(x))) + '</select><button class="primary" id="w-add-btn">Add to watchlist</button></div>' +
-      (rows.length ? '<p class="insight" id="w-summary">' + E(wsum.text) + '</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th class="num">Close ₹</th><th class="num">1 day</th><th class="hide-m">Last month</th><th>Trend' + tip('trend') + '</th><th class="num hide-m">RSI 14' + tip('rsi') + '</th><th class="num hide-m">vs 200-day avg' + tip('moving average') + '</th><th></th></tr></thead><tbody>' +
-        rows.map(f => { const sg = sig.filter(x => x.symbol === f.symbol); return '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num">' + money(f.price) + '</td><td class="num">' + sigPct(f.chg1d, 2) + '</td><td class="hide-m nowrap">' + spark(f.symbol) + ' <small class="muted">' + pct(f.chg1m) + '</small></td><td>' + trendTag(f) + (sg.length ? '<br>' + sg.map(x => '<span class="pill' + (x.kind === 'warning' ? ' warn' : '') + '">' + E(x.name) + '</span>').join(' ') : '') + '</td><td class="num hide-m">' + num(f.rsi14, 0) + '</td><td class="num hide-m">' + sigPct(f.aboveSma200) + '</td><td class="nowrap"><button data-alert="' + E(f.symbol) + '">Alert</button> <button class="ghost" data-unwatch="' + E(f.symbol) + '" title="Remove from watchlist" aria-label="Remove ' + E(f.symbol) + '">✕</button></td></tr>'; }).join('') + '</tbody></table></div>'
+      (rows.length ? '<p class="insight" id="w-summary">' + E(wsum.text) + '</p><div class="table-wrap"><table class="tbl stack" id="w-table"><thead><tr><th>Stock</th><th class="num">Close ₹</th><th class="num">1 day</th><th class="hide-m">Last month</th><th>Trend' + tip('trend') + '</th><th class="num hide-m">RSI 14' + tip('rsi') + '</th><th class="num hide-m">vs 200-day avg' + tip('moving average') + '</th><th></th></tr></thead><tbody>' +
+        rows.map(f => { const sg = sig.filter(x => x.symbol === f.symbol); return '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num" data-label="Last close">' + money(f.price) + '</td><td class="num" data-label="1 day">' + sigPct(f.chg1d, 2) + '</td><td class="hide-m nowrap">' + spark(f.symbol) + ' <small class="muted">' + pct(f.chg1m) + '</small></td><td class="wide" data-label="Trend"><span>' + trendTag(f) + (sg.length ? '<br>' + sg.map(x => '<span class="pill' + (x.kind === 'warning' ? ' warn' : '') + '">' + E(x.name) + '</span>').join(' ') : '') + '</span></td><td class="num hide-m">' + num(f.rsi14, 0) + '</td><td class="num hide-m">' + sigPct(f.aboveSma200) + '</td><td class="nowrap"><button data-alert="' + E(f.symbol) + '">Alert</button> <button class="ghost" data-unwatch="' + E(f.symbol) + '" title="Remove from watchlist" aria-label="Remove ' + E(f.symbol) + '">✕</button></td></tr>'; }).join('') + '</tbody></table></div>'
         : '<div class="empty" style="margin-top:.6rem">No stocks yet. Pick one above and press Add to watchlist.</div>') + '</div>' +
       '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Your alerts</h3><span class="spacer"></span><button id="al-new">New alert</button></div><p class="small muted">Checked on each daily close. Each alert tells you once per close, never twice.</p>' +
       (s.alerts.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>When</th><th></th></tr></thead><tbody>' + s.alerts.map(a => '<tr><td><b>' + E(a.symbol) + '</b></td><td>' + E(C.ALERT_KINDS[a.kind].label) + ' ' + E(a.kind === 'above' || a.kind === 'below' ? money(a.value) : a.value + C.ALERT_KINDS[a.kind].unit) + (a.lastBar ? '<br><small class="muted">last told you: close of ' + E(niceDate(a.lastBar)) + '</small>' : '') + '</td><td class="nowrap"><label class="small" style="display:inline-flex"><input type="checkbox" data-al-on="' + a.id + '"' + (a.active ? ' checked' : '') + '> on</label> <button class="ghost" data-al-del="' + a.id + '" aria-label="Delete alert">✕</button></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No alerts. Press New alert, or Alert next to a stock.</div>') + '</div>' +
@@ -313,7 +313,9 @@
       '<div class="card"><div class="row"><div><h2 class="view-title" style="margin:0">' + E(nameOf(sym)) + ' <span class="muted" style="font-weight:400">' + E(sym) + '</span></h2><span class="muted small">' + E(f.sector) + ' · NSE</span></div><span class="spacer"></span>' +
       '<div style="text-align:right"><b style="font-size:1.4rem">' + money(f.price) + '</b> ' + sigPct(f.chg1d, 2) + '<br><small class="muted">' + E(dataLabel(sym)) + '</small></div></div>' +
       '<div class="row" style="margin:.6rem 0 .2rem"><span class="ranges">' + ['3M', '1Y', 'All'].map(r => '<button data-range="' + r + '" class="' + (r === range ? 'on' : '') + '">' + r + '</button>').join('') + '</span><span class="spacer"></span><small class="muted">Daily closes, ₹</small></div>' +
-      lineChart([{ name: 'Close', color: 'var(--s1)', points: pts(closes) }, { name: '50-day average', color: 'var(--s2)', points: pts(s50) }, { name: '200-day average', color: 'var(--s3)', points: pts(s200) }], { h: 240, fmt: v => num(v, 0), tipFmt: v => money(v) }) + '</div>' +
+      lineChart([{ name: 'Close', color: 'var(--s1)', points: pts(closes) }, { name: '50-day average', color: 'var(--s2)', points: pts(s50) }, { name: '200-day average', color: 'var(--s3)', points: pts(s200) }], { h: 240, fmt: v => num(v, 0), tipFmt: v => money(v) }) +
+      rangeBar(C.rangePosition(b)) + '</div>' +
+      snapshotCard(sym, f, b) +
       plainReadCard(sym, f, closes) +
       '<div class="card"><div class="row"><h3 style="margin:0">Key numbers</h3><span class="spacer"></span>' + (ff ? '<span class="tag-sample">SAMPLE</span>' : '') + '</div>' +
       (ff ? '<p class="small muted">Latest quarter ' + E(ff.period) + ' (ended ' + E(niceDate(ff.periodEnd)) + '). Amounts in ' + E(ff.unit) + '. Sample results are generated, not the company\'s real figures.</p><div class="facts">' +
@@ -323,6 +325,7 @@
         '<details class="more"><summary>Last 8 quarters</summary><div class="table-wrap"><table class="tbl"><thead><tr><th>Quarter</th><th class="num">Revenue ₹ cr</th><th class="num">Net profit ₹ cr</th><th class="num">Op. margin</th><th class="num">EPS ₹</th></tr></thead><tbody>' +
         f.fund.quarters.slice().reverse().map(q => '<tr><td>' + E(q.period) + '</td><td class="num">' + num(q.revenue, 0) + '</td><td class="num">' + num(q.netProfit, 0) + '</td><td class="num">' + num(q.opMarginPct, 1) + '%</td><td class="num">' + num(q.eps, 2) + '</td></tr>').join('') + '</tbody></table></div></details>'
         : '<div class="empty">No company results for this stock. Prices come from your CSV; results import is not built yet.</div>') + '</div>' +
+      peerCard(sym) +
       '<div class="grid two-col"><div class="card"><h3>Signals on the last close</h3>' + (sig.length ? sig.map(signalCard).join('') : '<div class="empty">No rule matched on the close of ' + E(niceDate(f.date)) + '. ' + (b.length < 210 ? 'Rules need at least 210 days of prices.' : 'That is normal: most days nothing happens.') + '</div>') + '</div>' +
       '<div class="card" id="r-thesis"></div></div>';
     renderThesis(sym, th);
@@ -331,6 +334,57 @@
     $('r-watch').onclick = () => act(() => { const i = s.watchlist.indexOf(sym); if (i >= 0) s.watchlist.splice(i, 1); else s.watchlist.push(sym); }, s.watchlist.includes(sym) ? 'Removed' : 'Added to watchlist');
     $('r-alert').onclick = () => alertDialog(sym);
   }
+  /** 52-week low to high with a marker at the last close. */
+  function rangeBar(rp) {
+    if (!rp) return '';
+    return '<div class="range52" id="r-range"><div class="row small"><span>52-week low ' + money(rp.low) + '</span><span class="spacer"></span><span>high ' + money(rp.high) + '</span></div>' +
+      '<div class="range-track" role="img" aria-label="Last close ' + E(money(rp.price)) + ', ' + E(num(rp.pos * 100, 0)) + '% of the way from the 52-week low to the high"><span class="range-mark" style="left:' + (rp.pos * 100).toFixed(1) + '%"></span></div>' +
+      '<p class="small muted" style="margin:.3rem 0 0">' + E(rp.text) + '</p></div>';
+  }
+  /** Every stock with results, as rows for the peer table: 1-year return plus the latest-quarter numbers. */
+  function peerRows() {
+    return symbols().map(facts).filter(x => x.ff).map(x => { const b = barsOf(x.symbol) || []; return { symbol: x.symbol, name: nameOf(x.symbol), sector: x.sector, ret1y: b.length > 252 ? b[b.length - 1].c / b[b.length - 253].c - 1 : null,
+      pe: x.ff.pe, roePct: x.ff.roePct, opMarginPct: x.ff.opMarginPct, revenueGrowthYoY: x.ff.revenueGrowthYoY, debtToEquity: x.ff.debtToEquity }; });
+  }
+  /** Performance against the index over 1M / 3M / 1Y, and a strengths / things-to-check list from stated rules. */
+  function snapshotCard(sym, f, b) {
+    const idxName = 'the Nifty 50 (sample)';
+    const rp = C.rangePosition(b), perf = sym === C.INDEX.symbol ? null : C.relativePerformance(b, barsOf(C.INDEX.symbol), sym, idxName);
+    let ck = null;
+    if (f.ff) {
+      const pc = C.peerCompare(sym, peerRows()), peF = pc && pc.fields.find(x => x.key === 'pe');
+      ck = C.checklist({ sector: f.sector, roePct: f.ff.roePct, debtToEquity: f.ff.debtToEquity, revenueGrowthYoY: f.ff.revenueGrowthYoY, profitGrowthYoY: f.ff.profitGrowthYoY,
+        opMargins: f.fund.quarters.map(q => q.opMarginPct), pe: f.ff.pe, peMedian: peF && peF.median, peGroup: pc && (pc.group === 'sector' ? 'the ' + pc.groupSize + ' ' + f.sector + ' stocks here' : 'all ' + pc.groupSize + ' stocks here'), fromHigh: rp && rp.fromHigh });
+    }
+    const item = (x, cls, mark) => '<li class="' + cls + '"><span aria-hidden="true">' + mark + '</span> ' + E(x.text) + ' <small class="muted">(rule: ' + E(x.rule) + ')</small></li>';
+    return '<div class="grid two-col" id="r-snapshot">' +
+      (perf ? '<div class="card"><div class="row"><h3 style="margin:0">Against the index</h3><span class="spacer"></span>' + cardSample([sym]) + '</div><p class="insight" id="r-perf">' + E(perf.text) + '</p>' +
+        '<table class="tbl"><thead><tr><th>Period</th><th class="num">' + E(sym) + '</th><th class="num">Nifty 50</th><th class="num">Difference</th></tr></thead><tbody>' +
+        perf.rows.map(r => '<tr><td>' + E(r.label) + '</td><td class="num">' + (r.stock == null ? '-' : sigPct(r.stock)) + '</td><td class="num">' + (r.index == null ? '-' : sigPct(r.index)) + '</td><td class="num">' + (r.gap == null ? '-' : '<span class="' + updown(C.signOf(r.gap * 100, 1)) + '">' + (C.signOf(r.gap * 100, 1) > 0 ? '+' : '') + num(r.gap * 100, 1) + ' pts</span>') + '</td></tr>').join('') + '</tbody></table>' +
+        '<p class="small muted" style="margin:.4rem 0 0">Price change only; dividends are not included. Past moves say nothing certain about future ones.</p></div>' : '') +
+      (ck ? '<div class="card" id="r-check"><div class="row"><h3 style="margin:0">Strengths and things to check</h3><span class="spacer"></span><span class="tag-sample">SAMPLE</span></div><p class="small muted" style="margin:.2rem 0 .4rem">' + E(ck.text) + ' Each line comes from a fixed rule on the latest data. A place to start reading, not a score or a verdict.</p>' +
+        (ck.strengths.length ? '<ul class="checklist">' + ck.strengths.map(x => item(x, 'good', '✓')).join('') + '</ul>' : '') +
+        (ck.checks.length ? '<ul class="checklist">' + ck.checks.map(x => item(x, 'check', '!')).join('') + '</ul>' : '') +
+        (!ck.strengths.length && !ck.checks.length ? '<p class="small">No rule fired: every number sits between the usual "strong" and "weak" lines.</p>' : '') +
+        ck.notes.map(n => '<p class="small muted" style="margin:.3rem 0 0">' + E(n) + '</p>').join('') + '</div>' : '') + '</div>';
+  }
+  /** The stock next to the others in its sector, with the sector median and the median of every stock here. */
+  function peerCard(sym) {
+    if (!facts(sym).ff) return '';
+    const pc = C.peerCompare(sym, peerRows()); if (!pc) return '';
+    const cell = (f, v) => '<td class="num">' + (v == null || !isFinite(v) ? '-' : E(f.fmt(v))) + '</td>';
+    const medRow = (label, m) => m ? '<tr class="median"><td><i>' + E(label) + '</i></td>' + pc.FIELDS.map(f => cell(f, m[f.key])).join('') + '<td></td></tr>' : '';
+    const head = '<thead><tr><th>Stock</th>' + pc.FIELDS.map(f => '<th class="num">' + E(f.label) + (f.key === 'pe' ? tip('pe') : f.key === 'roePct' ? tip('roe') : '') + '</th>').join('') + '<th></th></tr></thead>';
+    const row = r => '<tr class="' + (r.symbol === sym ? 'self' : 'click') + '"' + (r.symbol === sym ? '' : ' data-sym="' + E(r.symbol) + '"') + '>' + symCell(r.symbol) + pc.FIELDS.map(f => cell(f, r[f.key])).join('') +
+      '<td>' + (r.symbol === sym ? '<span class="pill">this stock</span>' : s.watchlist.includes(r.symbol) ? '<span class="pill">watching</span>' : '<button data-watch-peer="' + E(r.symbol) + '">Watch</button>') + '</td></tr>';
+    const others = pc.group === 'all' ? peerRows().filter(r => r.symbol !== sym).sort((a, b) => a.sector.localeCompare(b.sector) || a.symbol.localeCompare(b.symbol)) : [];
+    return '<div class="card" id="r-peers"><div class="row"><h3 style="margin:0">Compared with peers</h3><span class="spacer"></span><span class="tag-sample">SAMPLE</span></div>' +
+      '<p class="insight">' + E(pc.text) + '</p><div class="table-wrap"><table class="tbl sticky1">' + head + '<tbody>' +
+      pc.peers.map(row).join('') + medRow('Median, ' + pc.sector + ' here', pc.sectorMedian) + medRow('Median, all stocks here', pc.allMedian) + '</tbody></table></div>' +
+      (others.length ? '<details class="more"><summary>See the other ' + others.length + ' stocks</summary><div class="table-wrap"><table class="tbl sticky1">' + head + '<tbody>' + others.map(row).join('') + '</tbody></table></div></details>' : '') +
+      '<p class="small muted" style="margin:.4rem 0 0">1-year return is the price change over the last 252 trading days. Results are the latest SAMPLE quarter. Only the 15 sample stocks are compared.</p></div>';
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-watch-peer]'); if (b) { const x = b.dataset.watchPeer; act(() => { if (!s.watchlist.includes(x)) { s.watchlist.push(x); log('watch.add', x); } }, x + ' added to your watchlist'); } });
   /** Trend, momentum, valuation against sector peers here, quality: what each number says and why it matters. */
   function plainReadCard(sym, f, closes) {
     const peers = symbols().map(facts).filter(x => x.ff).map(x => ({ symbol: x.symbol, sector: x.sector, pe: x.ff.pe }));
@@ -406,8 +460,8 @@
       kpi(sigMoney(pf.unrealized, 0), 'Unrealised', 'shares you still hold') + '</div><div class="kpi-row k3">' + kpi(sigMoney(pf.realized, 0), 'Realised', 'from sales, after fees') +
       kpi(vs ? sigPct(vs.mine) : '-', 'Since first buy', vs ? 'index: ' + pct(vs.bench) + ' · ' + tip('benchmark') : '') + kpi(dd ? '<span class="down">' + pct(dd.maxDd, 1) + '</span>' : '-', 'Worst drop', 'max drawdown ' + tip('max drawdown')) + '</div>' +
       (otherWarn.length ? '<div class="card"><h3>Worth a look</h3>' + otherWarn.map(w => '<p class="warn" style="margin:.2rem 0">' + E(w.text) + '</p>').join('') + '</div>' : '') +
-      '<div class="card"><div class="row"><h3 style="margin:0">Holdings</h3><span class="spacer"></span><button class="primary" id="tx-add">Add a transaction</button></div><div class="table-wrap"><table class="tbl" style="margin-top:.5rem"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num hide-m">Avg cost ₹</th><th class="num">Close ₹</th><th class="num">Value ₹</th><th class="num">Gain/loss</th><th class="num hide-m">Weight</th></tr></thead><tbody>' +
-      (pf.holdings.map(h => '<tr class="click" data-sym="' + E(h.symbol) + '">' + symCell(h.symbol) + '<td class="num">' + h.qty + '</td><td class="num hide-m">' + money(h.avgCost) + '</td><td class="num">' + money(h.price) + '</td><td class="num">' + money(h.value, 0) + '</td><td class="num">' + sigMoney(h.unrealized, 0) + '<br><small>' + sigPct(h.unrealizedPct) + '</small></td><td class="num hide-m">' + pct(h.weight, 1, false) + '</td></tr>').join('') || '<tr><td colspan="7"><div class="empty">No holdings. Add a transaction or import a CSV from the Data menu.</div></td></tr>') +
+      '<div class="card"><div class="row"><h3 style="margin:0">Holdings</h3><span class="spacer"></span><button class="primary" id="tx-add">Add a transaction</button></div><div class="table-wrap"><table class="tbl stack" id="p-holdings" style="margin-top:.5rem"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num hide-t">Avg cost ₹</th><th class="num">Close ₹</th><th class="num">Value ₹</th><th class="num">Gain/loss</th><th class="num hide-t">Weight</th></tr></thead><tbody>' +
+      (pf.holdings.map(h => '<tr class="click" data-sym="' + E(h.symbol) + '">' + symCell(h.symbol) + '<td class="num" data-label="Shares">' + h.qty + '</td><td class="num hide-t" data-label="Average cost">' + money(h.avgCost) + '</td><td class="num" data-label="Last close">' + money(h.price) + '</td><td class="num" data-label="Value">' + money(h.value, 0) + '</td><td class="num wide" data-label="Gain or loss"><span>' + sigMoney(h.unrealized, 0) + ' <small>' + sigPct(h.unrealizedPct) + '</small></span></td><td class="num hide-t" data-label="Share of account">' + pct(h.weight, 1, false) + '</td></tr>').join('') || '<tr><td colspan="7"><div class="empty">No holdings. Add a transaction or import a CSV from the Data menu.</div></td></tr>') +
       '</tbody></table></div><p class="small muted">Gain/loss uses the average cost method, including fees. Prices: ' + (pf.holdings.some(h => isSample(h.symbol)) ? '<span class="tag-sample">SAMPLE</span> generated, not real' : 'your CSV') + ', close of ' + E(niceDate(lastDay())) + '.</p></div>' +
       movedCard(pf) +
       '<div class="grid two-col"><div class="card"><h3>Account vs the index</h3>' + (vsLine ? '<p class="insight" id="p-vs">' + E(vsLine.text) + '</p>' : '') + chartHtml + '</div>' +
@@ -436,7 +490,7 @@
   }
   function txTable() {
     const rows = s.transactions.map((t, i) => [t, i]).sort((a, b) => a[0].date < b[0].date ? 1 : -1);
-    return '<div class="card"><details class="more" ' + (s.transactions.length < 12 ? 'open' : '') + '><summary>Transactions (' + s.transactions.length + ')</summary><div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Stock</th><th>Side</th><th class="num">Qty</th><th class="num">Price ₹</th><th class="num">Fees ₹</th><th></th></tr></thead><tbody>' +
+    return '<div class="card"><details class="more" ' + (s.transactions.length < 12 ? 'open' : '') + '><summary>Transactions (' + s.transactions.length + ')</summary><div class="table-wrap"><table class="tbl sticky1"><thead><tr><th>Date</th><th>Stock</th><th>Side</th><th class="num">Qty</th><th class="num">Price ₹</th><th class="num">Fees ₹</th><th></th></tr></thead><tbody>' +
       rows.map(([t, i]) => '<tr><td class="nowrap">' + E(niceDate(t.date)) + '</td><td>' + E(t.symbol) + '</td><td class="' + (t.side === 'buy' ? '' : 'warn') + '">' + E(t.side) + '</td><td class="num">' + t.qty + '</td><td class="num">' + money(t.price) + '</td><td class="num">' + money(t.fees) + '</td><td><button class="ghost" data-tx-del="' + i + '" aria-label="Delete transaction">✕</button></td></tr>').join('') +
       '</tbody></table></div><p class="small muted">Import from your broker\'s statement: Data ▾ → Import transactions. Columns: date, symbol, side, qty, price, fees.</p></details></div>';
   }
@@ -463,6 +517,7 @@
   function renderScreener() {
     const v = $('v-screener'), rows = symbols().map(facts);
     const res = C.screen(rows, scr.filters, scr.sortBy), passed = res.filter(r => r.passed), sum = C.screenSummary(res, scr.filters);
+    const newPass = passed.map(r => r.symbol).filter(x => !s.watchlist.includes(x));
     const fieldOpts = sel => Object.entries(C.SCREEN_FIELDS).map(([k, d]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + E(d.label + (d.unit ? ' (' + d.unit + ')' : '')) + '</option>').join('');
     const cols = [...new Set(scr.filters.map(f => f.field).concat(['chg1m']))].slice(0, 4);
     v.innerHTML = '<h2 class="view-title">Screener</h2><p class="view-sub">Filter stocks by rules you can read. Every result shows the number it was judged on.</p>' +
@@ -470,8 +525,10 @@
       '<div id="filters" style="margin-top:.6rem">' + scr.filters.map((f, i) => '<div class="row" style="margin-bottom:.35rem"><select data-ff="' + i + '" style="flex:2;min-width:180px">' + fieldOpts(f.field) + '</select><select data-fo="' + i + '" style="width:auto">' + ['>=', '<=', '>', '<'].map(o => '<option' + (o === f.op ? ' selected' : '') + '>' + o + '</option>').join('') + '</select><input data-fv="' + i + '" type="number" step="any" value="' + E(f.value) + '" style="width:7rem"><button class="ghost" data-fdel="' + i + '" aria-label="Remove filter">✕</button></div>').join('') + '</div>' +
       '<div class="row"><button id="f-add">Add a filter</button><label class="small" style="display:inline-flex;margin:0">Sort by <select id="f-sort" style="width:auto;margin-left:.4rem">' + fieldOpts(scr.sortBy) + '</select></label><span class="spacer"></span><button id="f-save" class="ghost">Save this screen</button></div>' +
       '<p class="small muted" style="margin:.5rem 0 0">Percent values are written as numbers: 15 means 15%. Fundamentals are <span class="tag-sample">SAMPLE</span> results for the latest quarter.</p></div>' +
-      '<div class="card"><h3>' + passed.length + ' of ' + res.length + ' stocks pass</h3>' + (sum ? '<p class="insight" id="s-summary">' + E(sum.text) + '</p>' : '') + '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>Result</th>' + cols.map(c => '<th class="num hide-m">' + E(C.SCREEN_FIELDS[c].label) + '</th>').join('') + '<th>Why</th></tr></thead><tbody>' +
-      res.map(r => '<tr class="click" data-sym="' + E(r.symbol) + '">' + symCell(r.symbol) + '<td>' + (r.passed ? '<span class="up">passes</span>' : '<span class="muted">fails ' + r.checks.filter(c => !c.ok).length + '</span>') + '</td>' + cols.map(c => '<td class="num hide-m">' + (r[c] == null ? '-' : C.SCREEN_FIELDS[c].fmt(r[c])) + '</td>').join('') + '<td class="small">' + (r.passed ? '<span class="up">✓</span> ' + (r.checks.length === 1 ? 'The rule passes' : 'All ' + r.checks.length + ' rules pass') : r.checks.filter(c => !c.ok).map(c => '<div><span class="down">✕</span> ' + E(c.text) + '</div>').join('')) + '</td></tr>').join('') + '</tbody></table></div></div>';
+      '<div class="card"><div class="row"><h3 style="margin:0">' + passed.length + ' of ' + res.length + ' stocks pass</h3><span class="spacer"></span>' + (newPass.length ? '<button id="s-watch-all">Watch the ' + newPass.length + ' passing stock' + (newPass.length > 1 ? 's' : '') + ' you do not follow yet</button>' : passed.length ? '<small class="muted">You already watch every stock that passes.</small>' : '') + '</div>' + (sum ? '<p class="insight" id="s-summary">' + E(sum.text) + '</p>' : '') + '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>Result</th>' + cols.map(c => '<th class="num hide-m">' + E(C.SCREEN_FIELDS[c].label) + '</th>').join('') + '<th>Why</th><th></th></tr></thead><tbody>' +
+      res.map(r => '<tr class="click" data-sym="' + E(r.symbol) + '">' + symCell(r.symbol) + '<td>' + (r.passed ? '<span class="up">passes</span>' : '<span class="muted">fails ' + r.checks.filter(c => !c.ok).length + '</span>') + '</td>' + cols.map(c => '<td class="num hide-m">' + (r[c] == null ? '-' : C.SCREEN_FIELDS[c].fmt(r[c])) + '</td>').join('') + '<td class="small">' + (r.passed ? '<span class="up">✓</span> ' + (r.checks.length === 1 ? 'The rule passes' : 'All ' + r.checks.length + ' rules pass') : r.checks.filter(c => !c.ok).map(c => '<div><span class="down">✕</span> ' + E(c.text) + '</div>').join('')) + '</td>' +
+        '<td>' + (s.watchlist.includes(r.symbol) ? '<span class="pill">watching</span>' : '<button data-watch-peer="' + E(r.symbol) + '">Watch</button>') + '</td></tr>').join('') + '</tbody></table></div></div>';
+    if (newPass.length) $('s-watch-all').onclick = () => act(() => { newPass.forEach(x => s.watchlist.push(x)); log('watch.add', newPass.join(', ')); }, newPass.length + ' added to your watchlist');
     v.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { const p = C.PRESET_SCREENS.find(x => x.id === b.dataset.preset); scr = { filters: JSON.parse(JSON.stringify(p.filters)), sortBy: p.sortBy, preset: p.id }; render(); });
     v.querySelectorAll('[data-saved]').forEach(b => b.onclick = () => { const p = s.screens.find(x => x.id === b.dataset.saved); scr = { filters: JSON.parse(JSON.stringify(p.filters)), sortBy: p.sortBy, preset: null }; render(); });
     v.querySelectorAll('[data-ff]').forEach(x => x.onchange = () => { scr.filters[+x.dataset.ff].field = x.value; scr.preset = null; render(); });

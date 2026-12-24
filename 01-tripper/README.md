@@ -22,6 +22,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | `ble/` decode, scan, log and replay scripts | BUILT (decoder checked once on a synthetic log; nothing tried on the real pod yet) |
 | Web app sending data to the real pod over Bluetooth | PLANNED |
 | Offline maps | PLANNED (you need a data connection) |
+| Sample data on first run: four made-up Pune rides in Ride logs (tagged "sample", "Clear sample data" removes them) and three recent places; loaded once, never again after you clear them | BUILT+TESTED (smoke: seeds) |
 
 ## Routing: be honest about the servers
 The **Routing** button picks the engine. The phone screen always shows which one is active.

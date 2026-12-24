@@ -85,13 +85,13 @@ export default function PortfolioPage() {
       <section className="card">
         <div className="row spread"><h2 style={{ margin: 0 }}>Holdings</h2><DataTag data={src} /></div>
         {d.holdings.length ? (
-          <div className="table-wrap"><table className="tbl">
-            <thead><tr><th>Stock</th><th className="num">Shares</th><th className="num">Avg cost ₹</th><th className="num">Last close ₹</th><th className="num">Value ₹</th><th className="num">Gain</th><th className="num">Of account</th></tr></thead>
+          <div className="table-wrap"><table className="tbl stack">
+            <thead><tr><th>Stock</th><th className="num">Shares</th><th className="num hide-t">Avg cost ₹</th><th className="num">Last close ₹</th><th className="num">Value ₹</th><th className="num">Gain</th><th className="num hide-t">Of account</th></tr></thead>
             <tbody>{d.holdings.map((h) => (
-              <tr key={h.symbol}><td><Link href={`/research/${h.symbol}`}>{h.symbol}</Link> <RowTag data={h.data} common={src} /> <span className="small muted">{h.sector}</span></td>
-                <td className="num">{num(h.qty)}</td><td className="num">{num(h.avg_cost, 2)}</td><td className="num">{num(h.price, 2)}</td><td className="num">{num(h.value)}</td>
-                <td className="num"><Gain v={h.unrealized} /> <Change v={h.unrealized_pct} dp={1} /></td>
-                <td className="num">{pct(h.weight, 1, false)}</td></tr>
+              <tr key={h.symbol}><td className="sym"><Link href={`/research/${h.symbol}`}>{h.symbol}</Link> <RowTag data={h.data} common={src} /> <span className="small muted">{h.sector}</span></td>
+                <td className="num" data-label="Shares">{num(h.qty)}</td><td className="num hide-t" data-label="Average cost">{num(h.avg_cost, 2)}</td><td className="num" data-label="Last close">{num(h.price, 2)}</td><td className="num" data-label="Value">{num(h.value)}</td>
+                <td className="num wide" data-label="Gain or loss"><span><Gain v={h.unrealized} /> <Change v={h.unrealized_pct} dp={1} /></span></td>
+                <td className="num hide-t" data-label="Share of account">{pct(h.weight, 1, false)}</td></tr>
             ))}</tbody>
           </table></div>
         ) : <Empty title="No holdings yet">Add a transaction, or import your broker&apos;s tradebook as CSV.</Empty>}
@@ -137,7 +137,7 @@ export default function PortfolioPage() {
       </div>
       <section className="card" style={{ marginTop: "1rem" }}>
         <details><summary>Transactions ({d.transactions.length})</summary>
-          <div className="table-wrap"><table className="tbl">
+          <div className="table-wrap"><table className="tbl sticky1">
             <thead><tr><th>Date</th><th>Stock</th><th>Side</th><th className="num">Shares</th><th className="num">Price ₹</th><th className="num">Charges ₹</th><th></th></tr></thead>
             <tbody>{[...d.transactions].reverse().map((x) => (
               <tr key={x.id}><td>{day(x.d)}</td><td>{x.symbol}</td><td>{x.side}</td><td className="num">{num(x.qty)}</td><td className="num">{num(x.price, 2)}</td><td className="num">{num(x.fees, 2)}</td>

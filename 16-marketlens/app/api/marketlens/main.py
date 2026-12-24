@@ -90,7 +90,7 @@ async def request_id(request: Request, call_next):
     request.state.request_id = request.headers.get("x-request-id", "")[:40] or uuid.uuid4().hex[:16]
     # state-changing calls must come from our own web app (a plain cross-site form cannot set this header)
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path.startswith("/api/") and request.headers.get(HEADER) != "1":
-        return _err(request, 403, "FORBIDDEN", "Missing X-MarketLens header")
+        return _err(request, 403, "FORBIDDEN", "Missing the 'X-MarketLens: 1' header. The web app sends it on every change; scripts and curl must add it too.")
     response = await call_next(request)
     response.headers["x-request-id"] = request.state.request_id
     response.headers["cache-control"] = "no-store"

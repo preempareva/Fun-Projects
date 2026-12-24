@@ -418,6 +418,19 @@ Thanks. Let's open it up for questions.`;
 
   /* ---------- saved scripts ---------- */
   const scripts = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || []; } catch { return []; } };
+  // First run only: three sample scripts in "Saved scripts", so the list is not empty. Delete removes them; the flag
+  // keeps them from coming back.
+  if (!localStorage.getItem(SKEY + '.sampleSeeded')) {
+    localStorage.setItem(SKEY + '.sampleSeeded', '1');
+    if (!scripts().length) {
+      const d = 864e5, now = Date.now();
+      localStorage.setItem(SKEY, JSON.stringify([
+        { title: 'Sample: Monday standup', at: now - 2 * d, sample: true, text: `# Yesterday\nI finished the signup form and fixed the date picker bug on mobile.\n\n# Today\nI am pairing with design on the *empty states*, then writing tests for checkout. [pause]\n\n# Blockers\nOne blocker: I still need API access for the payments sandbox. Can someone help after the call?` },
+        { title: 'Sample: Product demo (2 min)', at: now - 6 * d, sample: true, text: `# Hook\nWhat if your notes could follow you into every meeting?\n\n# Demo\nHere is the board. I drag a card, and the *whole team* sees it at once. [pause]\n\nNow watch: one click turns this list into a weekly summary.\n\n# Close\nThat is the demo. Try it free this week, and tell me what breaks.` },
+        { title: 'Sample: YouTube intro', at: now - 13 * d, sample: true, text: `# Open\nHey, welcome back to the channel!\n\nToday we are cooking a *ten minute* dal that tastes like it took an hour. [pause]\n\n# Why\nIt is cheap, it is filling, and you only need one pot.\n\n# Start\nLet's get the onions going.` }
+      ]));
+    }
+  }
   function renderSaved(sel) { $('saved').innerHTML = '<option value="">Saved scripts...</option>' + scripts().map((s, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(s.title)}</option>`).join(''); }
   $('btn-save').onclick = () => {
     const title = $('title').value.trim() || $('text').value.trim().split(/\s+/).slice(0, 5).join(' ') || 'Untitled';

@@ -158,3 +158,32 @@ details summary { cursor: pointer; color: var(--muted); margin-top: .8rem; }
 .chip { padding: .3em .75em; border-radius: 99px; font-size: .83rem; }
 .answer { margin-top: .8rem; }
 .ans { white-space: pre-wrap; font: inherit; margin: 0 0 .4rem; }
+
+/* plain-words brief, first-run checklist */
+.brief { margin-bottom: 1rem; }
+.brief-list { list-style: none; margin: 0; padding: 0; }
+.brief-list li { padding: .35rem 0 .35rem .7rem; border-left: 3px solid var(--line); margin: .25rem 0; font-size: .92rem; }
+.brief-list li.b-high { border-left-color: var(--bad); }
+.brief-list li.b-medium { border-left-color: var(--warn); }
+.brief-list li.b-low { border-left-color: #7b8794; }
+.brief-list li.b-ok { border-left-color: var(--good); }
+.brief-list button.link { color: var(--text); text-decoration-color: var(--line); text-align: left; font: inherit; }
+.brief-list button.link:hover { text-decoration-color: var(--accent); }
+.setup { margin-bottom: 1rem; }
+.checklist { list-style: none; margin: 0; padding: 0; }
+.checklist li { padding: .25rem 0; }
+.checklist li.done { color: var(--muted); text-decoration: line-through; }
+.checklist li span { display: inline-block; width: 1.2em; color: var(--accent); }
+.ok-pill { border-color: color-mix(in srgb, var(--good) 50%, var(--line)); color: var(--good); }
+
+/* quick find */
+kbd { font-family: var(--mono); font-size: .75em; padding: .05em .35em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel-2); color: var(--muted); }
+.find-btn { color: var(--muted); gap: .5rem; }
+dialog.find { width: min(620px, 94vw); max-width: none; padding: .8rem; position: fixed; top: 12vh; margin: 0 auto; }
+dialog.find input { width: 100%; font-size: 1.05rem; }
+.find-results { list-style: none; margin: .6rem 0; padding: 0; max-height: 52vh; overflow: auto; }
+.find-results li { display: grid; grid-template-columns: 90px 1fr; gap: .6rem; padding: .45rem .5rem; border-radius: var(--radius-sm); cursor: pointer; }
+.find-results li.muted { display: block; cursor: default; }
+.find-results li.sel, .find-results li[data-i]:hover { background: var(--panel-2); }
+.find-results .tk { font-size: .72rem; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; padding-top: .2rem; }
+@media (max-width: 860px) { .find-btn kbd { display: none; } }

@@ -9,6 +9,7 @@ import time
 import uuid
 from collections import defaultdict, deque
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from typing import Annotated, Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Request, Response, UploadFile
@@ -256,13 +257,15 @@ class ProfileIn(BaseModel):
     owner_approval_above: str | None = None
     review_confidence: str | None = None
     expiring_days: int | None = Field(None, ge=1, le=365)
+    bank_rate_pct: str | None = None
 
 
 @app.get("/api/company")
 def company(ctx: C):
     c = ctx.company
     out = {"name": c.name, "city": c.city, "gstin": c.gstin, "udyam": c.udyam, "products": c.products, "sectors": c.sectors, "states": c.states,
-           "owner_approval_above": float(c.owner_approval_above), "review_confidence": float(c.review_confidence), "expiring_days": c.expiring_days}
+           "owner_approval_above": float(c.owner_approval_above), "review_confidence": float(c.review_confidence), "expiring_days": c.expiring_days,
+           "bank_rate_pct": float(c.bank_rate_pct)}
     if can(ctx.role, "vault.view"):
         out["turnover"] = [{"fy": t.fy, "amount": float(t.amount), "document_id": t.document_id} for t in P.turnover(ctx)]
         out["experience"] = [{"id": e.id, "title": e.title, "buyer": e.buyer, "value": float(e.value), "completed_on": V.iso(e.completed_on),
@@ -273,6 +276,14 @@ def company(ctx: C):
 @app.patch("/api/company")
 def update_company(body: ProfileIn, ctx: C):
     P.update_profile(ctx, body.model_dump(include={"name", "city", "gstin", "udyam", "products", "sectors", "states"}))
+    if body.bank_rate_pct is not None:
+        ctx.require("settings")
+        v = dec(body.bank_rate_pct, "Bank rate")
+        if not 0 < v <= 20:
+            raise invalid("Bank rate is a percentage between 0 and 20, for example 5.5")
+        before = ctx.company.bank_rate_pct
+        ctx.company.bank_rate_pct = v
+        ctx.audit("settings.bank_rate", "company", ctx.company.id, f"RBI bank rate for MSME interest {before}% to {v}%")
     if body.owner_approval_above is not None or body.review_confidence is not None or body.expiring_days is not None:
         ctx.require("settings")
         c = ctx.company
@@ -793,12 +804,45 @@ class InvoiceIn(BaseModel):
     channel: str
     channel_ref: str = Field("", max_length=200)
     credit_days: int = Field(30, ge=0, le=365)
+    delivery_ids: list[int] = Field(default_factory=list, max_length=200)
 
 
 @app.post("/api/contracts/{contract_id}/invoices")
 def invoice_add(contract_id: int, body: InvoiceIn, ctx: C):
-    K.add_invoice(ctx, contract_id, body.number, body.invoice_date, body.amount, body.channel, body.channel_ref, body.credit_days)
+    K.add_invoice(ctx, contract_id, body.number, body.invoice_date, body.amount, body.channel, body.channel_ref, body.credit_days, body.delivery_ids)
     return V.contract_detail(ctx, K.get(ctx, contract_id))
+
+
+class PoQtyIn(BaseModel):
+    qty: str
+    note: str = Field("", max_length=300)
+
+
+@app.post("/api/contracts/{contract_id}/po-qty")
+def contract_po_qty(contract_id: int, body: PoQtyIn, ctx: C):
+    return V.contract_detail(ctx, K.set_po_qty(ctx, contract_id, body.qty, body.note))
+
+
+class DepositReturnIn(BaseModel):
+    kind: str
+    ref: int
+    returned_on: str
+    note: str = Field("", max_length=200)
+
+
+@app.post("/api/deposits/return")
+def deposit_return(body: DepositReturnIn, ctx: C):
+    K.record_deposit_return(ctx, body.kind, body.ref, body.returned_on, body.note)
+    return AD.deposits(ctx)
+
+
+@app.get("/api/calendar.ics")
+def calendar(ctx: C):
+    """Every dated item of the next 90 days, for a phone calendar. A one-off file, not a live feed."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    body = AD.to_ics(AD.timeline(ctx, 90), f"{ctx.company.name} (TenderBridge)", stamp)
+    return Response(body, media_type="text/calendar; charset=utf-8",
+                    headers={"content-disposition": f'attachment; filename="tenderbridge-dates-{business_today().isoformat()}.ics"'})
 
 
 class PaymentIn(BaseModel):
@@ -832,7 +876,8 @@ def money(ctx: C):
     names = {c.id: (c.number, c.buyer) for c in ctx.db.scalars(select(Contract)).all()}
     inv = [{**V.invoice(ctx, i), "contract_id": i.contract_id, "contract": names[i.contract_id][0], "buyer": names[i.contract_id][1]}
            for i in ctx.db.scalars(select(Invoice).order_by(Invoice.due)).all()]
-    return {"aging": K.aging(ctx), "strip": AD.aging_strip(ctx), "blocker": AD.biggest_blocker(ctx), "msme": AD.msme_status(ctx), "invoices": inv}
+    return {"aging": K.aging(ctx), "strip": AD.aging_strip(ctx), "blocker": AD.biggest_blocker(ctx), "msme": AD.msme_status(ctx), "deposits": AD.deposits(ctx),
+            "invoices": inv}
 
 
 # ---------- insights and audit ----------

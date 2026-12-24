@@ -15,6 +15,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | 30-day trend with 7-day average line | BUILT+TESTED (unit) |
 | 12 milestones with progress rings | BUILT+TESTED (unit + smoke) |
 | `?demo=1` sample data (only when the tracker is empty) | BUILT |
+| Sample data on first run: three weeks of made-up puffs that taper down, with tags and resisted cravings, under a "Sample data" note; "Clear sample data" starts the tracker fresh and it does not come back | BUILT+TESTED (smoke: seeds) |
 | Vibration and system notifications | BUILT (needs permission on a real phone) |
 | Export / import, offline PWA, "Log a puff" app shortcut | BUILT |
 

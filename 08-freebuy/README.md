@@ -17,6 +17,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Cart with an estimated total that accounts for demand rising as you buy | BUILT+TESTED (unit and smoke) |
 | Price alerts ("tell me when it drops to X"), with a Buy button in the alert | BUILT+TESTED (smoke sets one; the trigger is not driven by a test) |
 | 11 achievements, each paying coins once through the ledger | BUILT+TESTED (unit and smoke) |
+| Sample data on first run: a made-up week of play (two claims, a game run, four buys, one sell, three items owned) on a valid SHA-256 chain, with a "Sample data" note; "Reset game" clears it and it does not come back | BUILT+TESTED (smoke: seeds) |
 
 ## About the ledger: tamper-evident, not tamper-proof
 Every coin movement is appended to a ledger. Each entry's SHA-256 hash (via `crypto.subtle`) includes the previous entry's hash. If someone edits, deletes or reorders saved entries, the check fails on the next load and the wallet freezes.

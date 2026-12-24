@@ -298,3 +298,54 @@ test('sample data is deterministic, labelled SAMPLE, and the seed adds up', () =
   assert.ok(sum.holdings.length >= 4 && sum.cash > 0);
   assert.equal(SEED.barsFor('TCS').at(-1).d, '2026-12-23');
 });
+
+test('relativePerformance: stock against the index on the same start dates, in words', () => {
+  const st = bars(Array.from({ length: 300 }, (_, i) => 100 + i * 0.2)), ix = bars(Array.from({ length: 300 }, () => 1000));
+  const r = C.relativePerformance(st, ix, 'XYZ', 'the index');
+  assert.deepEqual(r.rows.map(x => x.key), ['1M', '3M', '1Y']);
+  const y = r.rows[2]; near(y.stock, st.at(-1).c / st.at(-253).c - 1); near(y.index, 0); near(y.gap, y.stock);
+  assert.equal(r.basis, '1Y');
+  assert.match(r.text, /^Over 1 year XYZ is up [\d.]+%; the index is up 0\.0% over the same days\. XYZ beat it by [\d.]+ percentage points\.$/);
+  const short = C.relativePerformance(st.slice(0, 40), ix, 'XYZ');
+  assert.equal(short.rows[2].stock, null); assert.equal(short.basis, '1M');
+  assert.match(C.relativePerformance([], ix, 'XYZ', 'the index').text, /^Not enough price history/);
+});
+
+test('rangePosition: where the close sits between the 52-week low and high', () => {
+  const b = bars([...Array.from({ length: 260 }, (_, i) => 100 + i), 150]);
+  const r = C.rangePosition(b);
+  near(r.high, 359 * 1.01); near(r.low, 109 * 0.99); // last 252 bars start at close 109 assert.ok(r.pos > 0.1 && r.pos < 0.3);
+  near(r.fromHigh, 150 / (359 * 1.01) - 1);
+  assert.match(r.text, /in the middle of its 52-week range|near the bottom of its 52-week range/);
+  assert.equal(C.rangePosition([]), null);
+});
+
+test('peerCompare: sector peers, both medians, and a plain sentence; falls back to all stocks for a lone sector', () => {
+  const rows = [
+    { symbol: 'A', sector: 'IT', ret1y: 0.10, pe: 30, roePct: 25, opMarginPct: 28, revenueGrowthYoY: 0.08, debtToEquity: 0.1 },
+    { symbol: 'B', sector: 'IT', ret1y: -0.05, pe: 20, roePct: 18, opMarginPct: 20, revenueGrowthYoY: 0.08, debtToEquity: 0.3 },
+    { symbol: 'C', sector: 'Banks', ret1y: 0.2, pe: 15, roePct: 14, opMarginPct: 35, revenueGrowthYoY: 0.15, debtToEquity: 0 },
+  ];
+  const p = C.peerCompare('A', rows);
+  assert.equal(p.group, 'sector'); assert.equal(p.groupSize, 2); assert.deepEqual(p.peers.map(r => r.symbol), ['A', 'B']);
+  near(p.sectorMedian.pe, 25); near(p.allMedian.pe, 20);
+  const f = Object.fromEntries(p.fields.map(x => [x.key, x.vs]));
+  assert.equal(f.pe, 'above'); assert.equal(f.revenueGrowthYoY, 'close'); assert.equal(f.debtToEquity, 'below');
+  assert.match(p.text, /^Against the median of the 2 IT stocks here, A has higher 1-year return, higher P\/E, higher ROE, wider operating margin and less debt\.$/);
+  const lone = C.peerCompare('C', rows);
+  assert.equal(lone.group, 'all'); assert.equal(lone.sectorMedian, null); assert.match(lone.text, /Banks has no other stock in this list/);
+  assert.equal(C.peerCompare('Z', rows), null);
+});
+
+test('checklist: strengths and things to check, each from a stated rule; debt skipped for banks', () => {
+  const c = C.checklist({ sector: 'IT', roePct: 22, debtToEquity: 1.4, revenueGrowthYoY: 0.12, profitGrowthYoY: -0.03, opMargins: [20, 21, 20, 22, 18.5], pe: 60, peMedian: 30, peGroup: 'the 2 IT stocks here', fromHigh: -0.25 });
+  assert.deepEqual(c.strengths.map(x => x.key), ['roe', 'rev']);
+  assert.deepEqual(c.checks.map(x => x.key), ['debt', 'profit', 'margin', 'pe', 'drawdown']);
+  assert.equal(c.text, '2 strengths, 5 things to check.');
+  assert.match(c.checks.find(x => x.key === 'margin').text, /narrowed 1\.5 points/);
+  assert.ok(c.strengths.concat(c.checks).every(x => x.rule && x.text));
+  const bank = C.checklist({ sector: 'Banks', roePct: 12, debtToEquity: 0, revenueGrowthYoY: 0.05 });
+  assert.equal(bank.strengths.length + bank.checks.length, 0); assert.equal(bank.text, '0 strengths, 0 things to check.');
+  assert.match(bank.notes[0], /not used for banks/);
+  assert.equal(C.checklist({ roePct: 8 }).text, '0 strengths, 1 thing to check.');
+});

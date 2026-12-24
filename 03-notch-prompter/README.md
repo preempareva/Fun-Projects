@@ -20,6 +20,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | **Ask AI** (desktop, Ctrl+Alt+A): type the question, a local Ollama model answers in the notch, still hidden from capture | BUILT+TESTED (against a fake Ollama server; the answer drawn in the window) |
 | Desktop app hidden from screen capture | BUILT (startup confirms the Windows setting; not yet checked in a real Zoom/Teams/Meet share, see TESTING.md) |
 | Desktop global hotkeys, with a fallback when a key is taken | BUILT (the fallback was seen working once on one PC) |
+| Sample data on first run: three saved scripts (standup, product demo, YouTube intro), titled "Sample: ..."; Delete removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
 
 ## Web app
 - **Three scroll modes**:

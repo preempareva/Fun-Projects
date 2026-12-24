@@ -30,6 +30,11 @@ function setFiles(w, input, files) { const dt = new w.DataTransfer(); files.forE
 async function run() {
   localStorage.clear();
   localStorage.setItem('funprojects.ai', JSON.stringify({ provider: 'off' }));
+  // apps load sample data on first run; the older tests start from an empty app, so mark the samples as already
+  // loaded. The "seeds" test at the end clears these flags and checks the first-run samples.
+  const SEED_FLAGS = ['tripper.sampleSeeded', 'notch-prompter.scripts.sampleSeeded', 'closetly.sampleSeeded', 'puff-tracker.v2.sampleSeeded', 'freebuy.v2.sampleSeeded',
+    'project-planner.v2.sampleSeeded', 'footed.v2.sampleSeeded', 'lyric-lab.history.sampleSeeded', 'reellab.sampleSeeded'];
+  SEED_FLAGS.forEach(k => localStorage.setItem(k, '1'));
   const tests = {
     async puff() {
       const w = await frame('../06-puff-tracker/'); await sleep(300);
@@ -356,8 +361,13 @@ async function run() {
     async bloom() {
       const w = await frame('../05-bloom/'); await sleep(2500);
       const hasCanvas = !!w.document.querySelector('#stage canvas');
+      // first visit loads a sample bouquet; clear it, then add two flowers of different types
+      const sample = w.document.querySelectorAll('#bouquet .chip').length;
+      if (sample < 1) log('bloom', false, 'no sample bouquet on first visit');
+      click($(w, 'btn-clear-bq')); await sleep(300);
       $(w, 'name').value = 'Maa'; $(w, 'name').dispatchEvent(new w.Event('input')); await sleep(400);
-      click($(w, 'btn-add')); $(w, 'name').value = 'Ria'; click($(w, 'btn-add')); await sleep(600);
+      $(w, 'form').value = 'sunflower'; $(w, 'form').dispatchEvent(new w.Event('change'));
+      click($(w, 'btn-add')); $(w, 'name').value = 'Ria'; $(w, 'form').value = 'lavender'; $(w, 'form').dispatchEvent(new w.Event('change')); click($(w, 'btn-add')); await sleep(600);
       const chips = w.document.querySelectorAll('#bouquet .chip').length;
       $(w, 'form').value = 'tulip'; $(w, 'form').dispatchEvent(new w.Event('change')); await sleep(300);
       if (!/^Tulip/.test($(w, 'form-info').textContent)) log('bloom', false, 'form picker: ' + $(w, 'form-info').textContent);
@@ -406,6 +416,16 @@ async function run() {
       const w = await frame('../15-opspilot/'); await sleep(900);
       const d = w.document, q = sel => d.querySelector(sel), text = sel => (q(sel) || {}).textContent || '';
       const kpis = d.querySelectorAll('#v-today .kpi').length, excToday = d.querySelectorAll('#t-exc .exc').length;
+      const brief = d.querySelectorAll('#v-today .brief-list li').length;
+      click(q('#v-today .kpi[data-filter=late]')); await sleep(200);
+      const lateCards = d.querySelectorAll('#board .ocard').length, lateFilter = q('#o-filter').value;
+      q('#o-filter').value = ''; q('#o-filter').dispatchEvent(new Event('change'));
+      d.dispatchEvent(new w.KeyboardEvent('keydown', { key: '/', bubbles: true })); await sleep(100);
+      const fq = q('#find-q'); fq.value = 'sahyadri'; fq.dispatchEvent(new Event('input')); await sleep(100);
+      const found = d.querySelectorAll('#find-results li[data-i]').length;
+      d.getElementById('dlg-find').close();
+      click(q('#nav [data-v=stock]')); await sleep(200);
+      const buyRows = d.querySelectorAll('#buy-list tbody tr').length;
       click(q('#nav [data-v=inbox]')); await sleep(200);
       click(q('#sample-docs [data-sample="1"]')); await sleep(400);
       const dupWarn = text('#rv-warn');
@@ -424,8 +444,8 @@ async function run() {
       ['Picking', 'Packed', 'Dispatched'].forEach(t => w.OpsCore.transition(st, sac.id, t));
       click(q('#nav [data-v=ask]')); await sleep(150); click(q('[data-q="What is stuck?"]')); await sleep(200);
       const ans = text('#answers .answer');
-      const ok = kpis === 6 && excToday === 5 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /open exceptions/.test(ans);
-      log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"`); errs(w, 'opspilot');
+      const ok = kpis === 7 && excToday === 5 && brief > 0 && lateFilter === 'late' && lateCards >= 1 && found >= 2 && buyRows >= 1 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /open exceptions/.test(ans);
+      log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}, brief ${brief}, late filter ${lateFilter}/${lateCards}, find ${found}, buy list ${buyRows}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"`); errs(w, 'opspilot');
     },
     async marketlens() {
       const w = await frame('../16-marketlens/'); await sleep(900);
@@ -436,6 +456,7 @@ async function run() {
       click(q('#nav [data-v=research]')); await sleep(200);
       const sel = $(w, 'r-sym'); sel.value = 'TCS'; sel.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(200);
       const thesis = text('#r-thesis .status-pill');
+      const snap = /Over 1 year TCS/.test(text('#r-perf')) && !!q('#r-check') && !!q('#r-range .range-mark') && d.querySelectorAll('#r-peers tbody tr').length >= 3;
       click(q('#nav [data-v=plan]')); await sleep(200);
       const shares = text('#pl-out .big');
       click(q('#nav [data-v=paper]')); await sleep(200);
@@ -454,10 +475,10 @@ async function run() {
       const tested = !!(v1.results && v1.results.metrics && v1.results.split);
       click(q('#nav [data-v=ask]')); await sleep(150); click(q('[data-q="Should I buy TCS?"]')); await sleep(200);
       const ans = text('#answers .answer');
-      const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && /\d+ shares/.test(shares) &&
+      const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && snap && /\d+ shares/.test(shares) &&
         st.paper.orders.length === before + 2 && placed.status === 'filled' && placed.simulated === true && blocked.status === 'rejected' && /Kill switch/.test(blocked.reason) &&
         tested && /does not tell you to buy or sell/.test(ans);
-      log('marketlens', ok, `kpis ${kpis}, needs ${needs}, sample label ${sampleLabel}; TCS thesis "${thesis}"; plan "${shares}"; order ${placed.status}/${placed.simulated}; with kill switch ${blocked.status}; backtest+split ${tested}; ask "${ans.slice(0, 60)}"`); errs(w, 'marketlens');
+      log('marketlens', ok, `kpis ${kpis}, needs ${needs}, sample label ${sampleLabel}; TCS thesis "${thesis}"; research snapshot ${snap}; plan "${shares}"; order ${placed.status}/${placed.simulated}; with kill switch ${blocked.status}; backtest+split ${tested}; ask "${ans.slice(0, 60)}"`); errs(w, 'marketlens');
     },
     async tenderbridge() {
       const w = await frame('../17-tenderbridge/'); await sleep(900);
@@ -498,8 +519,51 @@ async function run() {
       // money: one aging strip, the biggest blocker, the MSME 45-day note
       w.__tb.go('money'); await sleep(200);
       const segs = d.querySelectorAll('#main .aging-seg').length, blocker = /Biggest blocker/.test(q('#main').textContent), msme = /MSMED Act 2006/.test(q('#main').textContent);
-      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme;
-      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}`); errs(w, 'tenderbridge');
+      const deposits = /Deposits with buyers/.test(q('#main').textContent) && /Refund due/.test(q('#main').textContent), interest = /Interest owed/.test(q('#main').textContent);
+      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
+      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}`); errs(w, 'tenderbridge');
+    },
+    async seeds() {
+      // first run with empty storage: each app shows its sample data, marked as sample; deleted samples stay deleted
+      const keep = { ...localStorage };
+      const DATA = ['tripper.logs', 'tripper.recent', 'notch-prompter.scripts', 'closetly.outfits', 'puff-tracker.v2', 'freebuy.v2', 'project-planner.v2', 'footed.v2', 'lyric-lab.history', 'reellab.v2'];
+      [...SEED_FLAGS, ...DATA].forEach(k => localStorage.removeItem(k));
+      await new Promise(r => { const q = indexedDB.deleteDatabase('closetly'); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+      const out = [], ok = [];
+      const J = k => JSON.parse(localStorage.getItem(k) || 'null');
+      let w = await frame('../01-tripper/'); await sleep(800);
+      click($(w, 'btn-logs')); await sleep(200);
+      const rides = w.document.querySelectorAll('#logs .log-row [data-del]').length, ridePill = /sample/.test($(w, 'logs').textContent);
+      click(w.document.querySelector('[data-clear-sample]')); await sleep(100);
+      ok.push(rides === 4 && ridePill && J('tripper.logs').length === 0); out.push(`tripper rides ${rides}, cleared ${J('tripper.logs').length === 0}`); errs(w, 'seeds');
+      w = await frame('../01-tripper/'); await sleep(500); ok.push((J('tripper.logs') || []).length === 0); out.push('rides stay cleared ' + ((J('tripper.logs') || []).length === 0));
+      w = await frame('../03-notch-prompter/'); await sleep(300);
+      const scripts = $(w, 'saved').options.length - 1; ok.push(scripts === 3); out.push(`notch scripts ${scripts}`); errs(w, 'seeds');
+      w = await frame('../04-closetly/'); await sleep(3500);
+      click(w.document.querySelector('#tabs [data-tab=closet]')); await sleep(300);
+      const tiles = w.document.querySelectorAll('#closet .tile').length, clearShown = !$(w, 'btn-clear-sample').classList.contains('hidden'), outfitsN = (J('closetly.outfits') || []).length;
+      click($(w, 'btn-clear-sample')); await sleep(800);
+      const tilesAfter = w.document.querySelectorAll('#closet .tile').length;
+      ok.push(tiles === 13 && clearShown && outfitsN === 2 && tilesAfter === 0); out.push(`closetly items ${tiles}, outfits ${outfitsN}, after clear ${tilesAfter}`); errs(w, 'seeds');
+      w = await frame('../06-puff-tracker/'); await sleep(400);
+      const puffNote = !$(w, 'sample-note').classList.contains('hidden'), puffs = (J('puff-tracker.v2') || { puffs: [] }).puffs.length, trendBars = w.document.querySelectorAll('#trend *').length;
+      ok.push(puffNote && puffs > 1000 && trendBars > 10); out.push(`puff note ${puffNote}, puffs ${puffs}`); errs(w, 'seeds');
+      w = await frame('../08-freebuy/'); await sleep(600);
+      click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(400);
+      const fb = J('freebuy.v2'), chain = $(w, 'ledger-ok').textContent;
+      ok.push(fb.ledger.length === 9 && fb.owned.length === 3 && /verified/.test(chain) && !$(w, 'sample-note').classList.contains('hidden')); out.push(`freebuy ledger ${fb.ledger.length}, owned ${fb.owned.length}, "${chain}"`); errs(w, 'seeds');
+      w = await frame('../09-project-planner/'); await sleep(500);
+      const projs = (J('project-planner.v2') || { projects: [] }).projects.length; ok.push(projs === 2 && /sample/.test($(w, 'p-name').textContent)); out.push(`planner projects ${projs}, open "${$(w, 'p-name').textContent}"`); errs(w, 'seeds');
+      w = await frame('../10-footed/'); await sleep(300);
+      const board = (J('footed.v2') || { board: [] }).board.length; ok.push(board === 3); out.push(`footed pitches ${board}`); errs(w, 'seeds');
+      w = await frame('../11-lyric-lab/'); await sleep(300);
+      click($(w, 'btn-history')); await sleep(100);
+      const songs = w.document.querySelectorAll('#history-list .hist-item').length; ok.push(songs === 3); out.push(`lyric songs ${songs}`); errs(w, 'seeds');
+      w = await frame('../12-reel-lab/'); await sleep(1200);
+      const posts = w.Store.state.posts.length; ok.push(posts > 8 && w.Store.state.sample === true); out.push(`reel posts ${posts}`); errs(w, 'seeds');
+      ok.push(SEED_FLAGS.every(k => localStorage.getItem(k) === '1')); out.push('flags set ' + SEED_FLAGS.every(k => localStorage.getItem(k) === '1'));
+      log('seeds', ok.every(Boolean), out.join('; '));
+      localStorage.clear(); Object.entries(keep).forEach(([k, v]) => localStorage.setItem(k, v));
     },
   };
   const only = new URLSearchParams(location.search).get('only');

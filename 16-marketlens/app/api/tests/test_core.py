@@ -320,3 +320,45 @@ def test_backtest_verdict_compares_with_buy_and_hold():
     assert t == "Lost 19.6% while simply holding ICICIBANK made 27.5%. The rules did 47.1 points worse than holding. Win rate 23%, so most trades lost."
     assert A.backtest_verdict({"total_return": 0.3, "trades": 4, "win_rate": 0.75}, {"total_return": -0.1}, "X").startswith("Made 30.0% while simply holding X lost 10.0%. The rules did 40.0 points better")
     assert A.backtest_verdict({"total_return": 0.0, "trades": 0, "win_rate": None}, None, "X") == "Made 0.0%. No trades were made."
+
+
+# ---------- research snapshot (mirrors the prototype's core.js tests) ----------
+
+def test_relative_performance_against_the_index():
+    st = bars_from([100 + i * 0.2 for i in range(300)])
+    ix = bars_from([1000.0] * 300)
+    r = A.relative_performance(st, ix, "XYZ", "the index")
+    assert [x["key"] for x in r["rows"]] == ["1M", "3M", "1Y"] and r["basis"] == "1Y"
+    y = r["rows"][2]
+    assert math.isclose(y["stock"], st[-1]["c"] / st[-253]["c"] - 1) and math.isclose(y["index"], 0, abs_tol=1e-12)
+    assert r["text"].startswith("Over 1 year XYZ is up ") and "XYZ beat it by" in r["text"]
+    short = A.relative_performance(st[:40], ix, "XYZ")
+    assert short["rows"][2]["stock"] is None and short["basis"] == "1M"
+    assert A.relative_performance([], ix, "XYZ")["text"].startswith("Not enough price history")
+
+
+def test_range_position_and_peer_compare():
+    b = bars_from([*(100.0 + i for i in range(260)), 150.0], highs=[*(101.0 + i for i in range(260)), 151.0], lows=[*(99.0 + i for i in range(260)), 149.0])
+    r = A.range_position(b)
+    assert r["high"] == 360 and r["low"] == 108 and 0.1 < r["pos"] < 0.3 and "52-week range" in r["text"]
+    assert A.range_position([]) is None
+    rows = [{"symbol": "A", "sector": "IT", "ret1y": 0.10, "pe": 30, "roe_pct": 25, "op_margin_pct": 28, "revenue_growth_yoy": 0.08, "debt_to_equity": 0.1},
+            {"symbol": "B", "sector": "IT", "ret1y": -0.05, "pe": 20, "roe_pct": 18, "op_margin_pct": 20, "revenue_growth_yoy": 0.08, "debt_to_equity": 0.3},
+            {"symbol": "C", "sector": "Banks", "ret1y": 0.2, "pe": 15, "roe_pct": 14, "op_margin_pct": 35, "revenue_growth_yoy": 0.15, "debt_to_equity": 0}]
+    p = A.peer_compare("A", rows)
+    assert p["group"] == "sector" and [x["symbol"] for x in p["peers"]] == ["A", "B"] and p["sector_median"]["pe"] == 25 and p["all_median"]["pe"] == 20
+    assert p["text"] == "Against the median of the 2 IT stocks here, A has higher 1-year return, higher P/E, higher ROE, wider operating margin and less debt."
+    lone = A.peer_compare("C", rows)
+    assert lone["group"] == "all" and lone["sector_median"] is None and "Banks has no other stock" in lone["text"] and len(lone["others"]) == 2
+    assert A.peer_compare("Z", rows) is None
+
+
+def test_checklist_rules():
+    c = A.checklist({"sector": "IT", "roe_pct": 22, "debt_to_equity": 1.4, "revenue_growth_yoy": 0.12, "profit_growth_yoy": -0.03,
+                     "op_margins": [20, 21, 20, 22, 18.5], "pe": 60, "pe_median": 30, "pe_group": "the 2 IT stocks here", "from_high": -0.25})
+    assert [x["key"] for x in c["strengths"]] == ["roe", "rev"]
+    assert [x["key"] for x in c["checks"]] == ["debt", "profit", "margin", "pe", "drawdown"]
+    assert c["text"] == "2 strengths, 5 things to check." and "narrowed 1.5 points" in c["checks"][2]["text"]
+    bank = A.checklist({"sector": "Banks", "roe_pct": 12, "debt_to_equity": 0, "revenue_growth_yoy": 0.05})
+    assert bank["text"] == "0 strengths, 0 things to check." and "not used for banks" in bank["notes"][0]
+    assert A.checklist({"roe_pct": 8})["text"] == "0 strengths, 1 thing to check."

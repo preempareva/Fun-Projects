@@ -25,6 +25,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Results | Score out of 100 with reasons, pick the winner or top 3, your stats by hand or CSV, "analyse my stats" | BUILT+TESTED |
 | Social manager | Queue, draft a comment reply, approve before copying, DM writer | BUILT+TESTED |
 | Brand deals | Find brands, track status and notes, rough rate guide, pitch with approval | BUILT+TESTED |
+| Sample data | On first run in an empty browser the sample creator (Maya: ideas, hooks, inspo, a month of plans, stats) loads by itself; Your profile says it is sample data and "Clear everything" removes it for good | BUILT+TESTED (smoke: seeds) |
 
 ## Honest limits
 - It does not read Instagram. Instagram does not let a web page fetch posts or stats, so you paste links and type numbers (or import a CSV).

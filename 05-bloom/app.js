@@ -1,14 +1,14 @@
 /* Bloom app: scene, controls, bouquet, gift links, PNG/video export. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildFlower, species, FORMS } from './flower.js';
+import { buildFlower, buildSprig, species, FORMS, SPECIES } from './flower.js';
 
 const $ = id => document.getElementById(id);
 const { toast, download, esc } = window.FP;
 // someone opening a gift link should see the gift, not instructions
 if (!/[#&]g=/.test(location.hash)) window.FP.help({ key: 'bloom', title: 'How Bloom works', steps: [
   'Type a name. A 3D flower grows from it; the same name always grows the same flower.',
-  'Press "Add to bouquet". Change the name and add more, up to 13.',
+  'Press "Add to bouquet". Pick another flower type (rose, sunflower, lavender...) or name and add more, up to 13. They are tied together, wrapped and ribboned.',
   'Under "Send it as a gift", write who it is for and press "Copy gift link". Send the link: it opens and blooms for them.'],
   note: 'Drag the flower to turn it, scroll to zoom.' });
 const SAVED_KEY = 'bloom.saved';
@@ -60,41 +60,156 @@ addEventListener('resize', fit);
 
 let root = new THREE.Group(); scene.add(root);
 let flowers = []; // {group, setBloom}
-let bloomT = 1, bloomTarget = 1, autoSpin = 0;
+let bloomT = 1, bloomTarget = 1, autoSpin = 0, spinNode = null;
 
 /* ---------- state ---------- */
-const params = () => { const p = { name: $('name').value.trim() || 'Bloom', grow: +$('grow').value, fuzz: +$('fuzz').value, spin: +$('spin').value }; if ($('form').value) p.form = $('form').value; return p; };
+const params = () => {
+  const p = { name: $('name').value.trim() || 'Bloom', grow: +$('grow').value, fuzz: +$('fuzz').value, spin: +$('spin').value };
+  if ($('form').value) p.form = $('form').value;
+  if ($('color').value !== '') p.color = +$('color').value;
+  return p;
+};
+const plainName = sp => sp.label.split(' (')[0];
+// The colour list belongs to the species: refill it when the species changes, and go back to "from the name".
+let colorsFor = null;
+function fillColors() {
+  const p = params(); delete p.color;
+  const sp = species(p);
+  if (sp.form !== colorsFor) { colorsFor = sp.form; $('color').value = ''; }
+  const keep = $('color').value;
+  if (!sp.colors) { $('color').innerHTML = '<option value="">Made-up colours from the name</option>'; $('color').disabled = true; return; }
+  $('color').innerHTML = `<option value="">From the name (${sp.colors[sp.autoColor][0].toLowerCase()})</option>` + sp.colors.map(([l], i) => `<option value="${i}">${esc(l)}</option>`).join('');
+  $('color').disabled = sp.colors.length < 2;
+  $('color').value = keep !== '' && sp.colors[+keep] ? keep : '';
+}
 function showSpecies() {
   const sp = species(params());
-  $('form-info').textContent = `${sp.form[0].toUpperCase() + sp.form.slice(1)}${$('form').value ? '' : ', picked from the name'}`;
+  const why = !$('form').value ? ' (picked from the name)' : sp.colors && $('color').value === '' && sp.colors.length > 1 ? ' (colour from the name)' : '';
+  $('form-info').textContent = `${sp.label}${sp.colors ? ', ' + sp.colorLabel.toLowerCase() : ''}${why}`;
   $('form-info').title = `Colours #${sp.baseColor.getHexString()} to #${sp.tipColor.getHexString()}`;
   $('form-info').style.setProperty('--c1', '#' + sp.baseColor.getHexString()); $('form-info').style.setProperty('--c2', '#' + sp.tipColor.getHexString());
 }
 let bouquet = [];
 
-function dispose(obj) { obj.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); }
-function rebuild(list, animate = true) {
-  scene.remove(root); dispose(root);
-  root = new THREE.Group(); scene.add(root);
-  flowers = list.map((p, i) => {
-    const f = buildFlower(p);
-    if (list.length > 1) {
-      // arrange in a loose cone, tallest in the middle
-      const ring = i === 0 ? 0 : 1 + Math.floor((i - 1) / 6), k = i === 0 ? 0 : (i - 1) % 6;
-      const ang = k / 6 * Math.PI * 2 + ring * 0.5, rad = ring * 0.45;
-      const holder = new THREE.Group();
-      holder.position.set(Math.cos(ang) * rad, -ring * 0.35, Math.sin(ang) * rad);
-      holder.rotation.z = -Math.cos(ang) * ring * 0.18; holder.rotation.x = Math.sin(ang) * ring * 0.18;
-      holder.add(f.group); root.add(holder);
-    } else root.add(f.group);
+/* ---------- bouquet: stems gathered and tied, heads in a dome, paper wrap, ribbon, greenery ---------- */
+const WRAPS = {
+  kraft:    { label: 'Kraft paper', paper: '#b98a5c', inner: '#d6b48c', ribbon: '#7a1f2b' },
+  blush:    { label: 'Blush pink', paper: '#e9b3c0', inner: '#f6d9e0', ribbon: '#a82a52' },
+  ivory:    { label: 'Ivory', paper: '#e6dcc8', inner: '#f6f1e6', ribbon: '#b8913c' },
+  midnight: { label: 'Midnight blue', paper: '#232a4a', inner: '#39426a', ribbon: '#d8b56a' },
+  none:     { label: 'No wrap, just a ribbon', ribbon: '#8a6a4a' },
+};
+$('wrap').innerHTML = Object.entries(WRAPS).map(([k, w]) => `<option value="${k}">${w.label}</option>`).join('');
+const paperMat = color => new THREE.MeshStandardMaterial({ color, roughness: 0.92, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.22 });
+// rough visual radius of each flower head, so big lilies do not swallow small roses in a bouquet
+const HEAD = { lily: 1.35, daisy: 1.1, sunflower: 1.25, gerbera: 1.0, cosmos: 0.95, orchid: 0.8, lotus: 0.95, hibiscus: 1.1, rose: 0.8, tulip: 0.75, marigold: 0.65, carnation: 0.72, lavender: 0.55, hydrangea: 0.8, babysbreath: 0.65, wild: 1.0 };
+const EDGE = new Set(['lavender', 'babysbreath']); // fillers and spikes go round the outside
+/** A cone of paper around the stems: narrow at the tie, flaring out, with a soft wavy top edge. */
+function paperSheet(rt, h, phiStart, phiLength, color, seed) {
+  const pts = [[0.1, -0.75], [0.15, -0.35], [0.17, -0.05], [0.19, 0.05], [0.28, 0.25], [rt * 0.5, h * 0.5], [rt * 0.78, h * 0.78], [rt, h]].map(([x, y]) => new THREE.Vector2(x, y));
+  const g = new THREE.LatheGeometry(pts, 72, phiStart, phiLength);
+  const a = g.attributes.position, y0 = h * 0.35;
+  for (let i = 0; i < a.count; i++) {
+    const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+    const t = Math.max(0, (y - y0) / (h - y0)), phi = Math.atan2(x, z), k = 1 + 0.07 * Math.sin(phi * 7 + seed) * t * t;
+    a.setXYZ(i, x * k, y + 0.07 * Math.sin(phi * 5 + seed * 2) * t * t, z * k);
+  }
+  g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, paperMat(color)); mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
+}
+function arrange(list, wrapKey) {
+  const S = 0.55, H = 2.4, n = list.length, c = n > 1 ? 0.56 * (n <= 4 ? 1.35 : 1) : 0;
+  const bq = new THREE.Group();
+  bq.position.set(0, 0.1, 0); bq.rotation.x = 0.22; // tie point at the origin; tip the dome toward the viewer
+  const spin = new THREE.Group(); bq.add(spin); spinNode = spin; // turns around the bouquet's own axis
+  // head positions: a sunflower spiral on a dome. Big focal flowers take the middle spots, fillers the edge.
+  const spot = list.map((p, i) => ({ i, sp: species(p) }))
+    .sort((a, b) => (EDGE.has(a.sp.form) - EDGE.has(b.sp.form)) || (HEAD[b.sp.form] - HEAD[a.sp.form]) || a.i - b.i);
+  const heads = [];
+  spot.forEach(({ i }, k) => {
+    // two to four flowers sit side by side in a ring; more follow a sunflower spiral from the middle out
+    const ring = n > 1 && n <= 4;
+    const rad = ring ? c * 0.75 : k ? c * Math.sqrt(k + 0.5) : 0, a = ring ? k / n * Math.PI * 2 + Math.PI / 2 : k * GOLDEN + 0.6;
+    heads[i] = new THREE.Vector3(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+  });
+  // centre the spiral over the tie so it does not lean, then dome it, lifting the back row so it shows over the front
+  const cx = heads.reduce((t, h) => t + h.x, 0) / n, cz = heads.reduce((t, h) => t + h.z, 0) / n;
+  heads.forEach(h => { h.x -= cx; h.z -= cz; const rr = h.x * h.x + h.z * h.z; h.y = H - 0.16 * rr - Math.min(0, h.z) * 0.35; });
+  const up = new THREE.Vector3(0, 1, 0);
+  const placed = list.map((p, i) => {
+    const pos = heads[i], dist = pos.length();
+    const s = S * Math.min(1.3, Math.max(0.7, Math.pow(0.85 / (HEAD[species(p).form] || 1), 0.55)));
+    const f = buildFlower(p, { stemLen: dist / s, straight: true, noLeaves: true }); // the stem ends at the tie
+    const holder = new THREE.Group();
+    holder.position.copy(pos); holder.quaternion.setFromUnitVectors(up, pos.clone().normalize()); holder.scale.setScalar(s);
+    holder.add(f.group); spin.add(holder);
     return f;
   });
+  // paper height stays just under the outer heads; its slope follows the stems so they stay inside
+  const outer = heads.filter((_, i) => spot[0].i !== i);
+  const slope = outer.length ? Math.max(...outer.map(h => Math.hypot(h.x, h.z) / h.y)) : 0.15;
+  const hp = Math.min(1.15 + 0.05 * n, Math.max(0.9, outer.length ? Math.min(...outer.map(h => h.y)) - 0.35 : 1.2));
+  const rt = Math.max(0.55, slope * hp * 0.95 + 0.1);
+  // greenery: sprigs lean out of the paper rim between the flowers
+  const K = n > 2 ? 8 : 4;
+  for (let j = 0; j < K; j++) {
+    const a = j / K * Math.PI * 2 + 0.3, y = hp + 0.3, rad = Math.max(0.3, (rt - 0.1) * (y / hp) * 0.92);
+    const pos = new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad);
+    const sprig = buildSprig(j + ':' + n, pos.length());
+    sprig.position.copy(pos); sprig.quaternion.setFromUnitVectors(up, pos.clone().normalize()); spin.add(sprig);
+  }
+  // below the tie the stems run straight down in a tight bundle and are cut level
+  const stemMat = new THREE.MeshStandardMaterial({ color: '#3f6d2c', roughness: 0.65 });
+  const cut = new THREE.MeshStandardMaterial({ color: '#9bbf6a', roughness: 0.8 });
+  const stems = n + K;
+  for (let i = 0; i < stems; i++) {
+    const rr = 0.1 * Math.sqrt((i + 0.5) / stems), a = i * GOLDEN;
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 8), [stemMat, cut, cut]);
+    cyl.position.set(Math.cos(a) * rr, -0.4, Math.sin(a) * rr); cyl.castShadow = true; spin.add(cyl);
+  }
+  const w = WRAPS[wrapKey] || WRAPS.kraft;
+  if (w.paper) {
+    spin.add(paperSheet(rt, hp * 1.05, 0, Math.PI * 2, w.inner, 1.3));                         // back, lighter inside
+    const front = paperSheet(rt * 1.04, hp * 0.72, -Math.PI * 0.55, Math.PI * 1.1, w.paper, 4.1); // lower front sheet
+    front.scale.set(1.035, 1, 1.035); spin.add(front);
+  }
+  // ribbon round the tie, with a bow at the front
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: w.ribbon, roughness: 0.35, metalness: 0.05 });
+  const band = new THREE.Mesh(new THREE.TorusGeometry(w.paper ? 0.215 : 0.07, 0.035, 10, 48), ribbonMat);
+  band.rotation.x = Math.PI / 2; band.position.y = 0.0; spin.add(band);
+  const z = w.paper ? 0.23 : 0.09;
+  for (const sx of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 8, 28), ribbonMat);
+    loop.scale.set(1, 0.6, 1); loop.position.set(sx * 0.1, 0.02, z); loop.rotation.z = sx * 0.45; spin.add(loop);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.012), ribbonMat);
+    tail.position.set(sx * 0.07, -0.22, z + 0.01); tail.rotation.z = sx * 0.25; spin.add(tail);
+  }
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), ribbonMat); knot.position.set(0, 0.02, z + 0.01); spin.add(knot);
+  root.add(bq);
+  return placed;
+}
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+function dispose(obj) { obj.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); }
+function rebuild(list, animate = true, asBouquet = list.length > 1) {
+  scene.remove(root); dispose(root);
+  root = new THREE.Group(); scene.add(root);
+  if (asBouquet) flowers = arrange(list, currentWrap());
+  else { const f = buildFlower(list[0]); root.add(f.group); flowers = [f]; spinNode = root; }
+  controls.target.set(0, asBouquet ? 1.5 : 1.4, 0);
+  if (asBouquet && camera.position.distanceTo(controls.target) < 7.4) camera.position.sub(controls.target).setLength(7.4).add(controls.target); // step back so tall stems fit
   if (animate) { bloomT = 0; bloomTarget = 1; } else flowers.forEach(f => f.setBloom(1));
 }
-function current() { return $('show-bq').checked && bouquet.length ? bouquet : [params()]; }
-function refresh(animate) { ['grow', 'fuzz', 'spin'].forEach(k => { $('v-' + k).textContent = $(k).value; }); showSpecies(); rebuild(current(), animate); }
-$('form').innerHTML = '<option value="">Auto (from the name)</option>' + FORMS.map(f => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`).join('');
+let giftWrap = null;
+const currentWrap = () => giftWrap || $('wrap').value || 'kraft';
+const showingBouquet = () => $('show-bq').checked && bouquet.length > 0;
+function current() { return showingBouquet() ? bouquet : [params()]; }
+function refresh(animate) { ['grow', 'fuzz', 'spin'].forEach(k => { $('v-' + k).textContent = $(k).value; }); fillColors(); showSpecies(); rebuild(current(), animate, showingBouquet()); }
+$('form').innerHTML = '<option value="">Auto (from the name)</option>' + FORMS.map(f => `<option value="${f}">${esc(SPECIES[f].label)}</option>`).join('');
 $('form').onchange = () => refresh(true);
+$('color').onchange = () => refresh(true);
+$('wrap').onchange = () => { if (bouquet.length) $('show-bq').checked = true; refresh(false); };
 
 /* ---------- UI ---------- */
 let t;
@@ -105,20 +220,27 @@ const SYL = ['ro', 'sa', 'li', 'mi', 'ka', 'na', 'vel', 'or', 'an', 'ta', 'zu', 
 $('btn-dice').onclick = () => { let n = ''; const L = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < L; i++) n += SYL[Math.floor(Math.random() * SYL.length)]; $('name').value = n[0].toUpperCase() + n.slice(1); refresh(true); };
 $('show-bq').onchange = () => refresh(true);
 
-const colorOf = p => '#' + species(p).baseColor.getHexString();
+const chipInner = p => { const sp = species(p); return `<span class="dot" style="background:#${sp.baseColor.clone().lerp(sp.tipColor, 0.6).getHexString()}"></span>${esc(p.name)} <small class="muted">${esc((sp.colors && sp.colors.length > 1 ? sp.colorLabel + ' ' : '') + plainName(sp)).toLowerCase()}</small>`; };
 function renderChips() {
   $('bq-count').textContent = bouquet.length ? `(${bouquet.length}/13)` : '';
-  $('bouquet').innerHTML = bouquet.map((p, i) => `<span class="chip" data-load="${i}"><span class="dot" style="background:${colorOf(p)}"></span>${esc(p.name)}<button data-rm="${i}" title="Remove">&times;</button></span>`).join('') || '<small class="muted">Add up to 13 flowers.</small>';
+  $('bouquet').innerHTML = bouquet.map((p, i) => `<span class="chip" data-load="${i}">${chipInner(p)}<button data-rm="${i}" title="Remove">&times;</button></span>`).join('') || '<small class="muted">Add up to 13 flowers. Mix types: a sunflower, two roses, some lavender.</small>';
   const saved = getSaved();
-  $('saved').innerHTML = saved.map((p, i) => `<span class="chip" data-saved="${i}"><span class="dot" style="background:${colorOf(p)}"></span>${esc(p.name)}<button data-unsave="${i}">&times;</button></span>`).join('') || '<small class="muted">Saved flowers regrow exactly.</small>';
+  $('saved').innerHTML = saved.map((p, i) => `<span class="chip" data-saved="${i}">${chipInner(p)}<button data-unsave="${i}">&times;</button></span>`).join('') || '<small class="muted">Saved flowers regrow exactly.</small>';
 }
 const getSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
-const setParams = p => { $('name').value = p.name; $('grow').value = p.grow; $('fuzz').value = p.fuzz; $('spin').value = p.spin; $('form').value = p.form || ''; };
-$('btn-add').onclick = () => { if (bouquet.length >= 13) return toast('Bouquet is full (13).'); bouquet.push(params()); $('show-bq').checked = true; renderChips(); refresh(true); };
+const setParams = p => {
+  $('name').value = p.name; $('grow').value = p.grow; $('fuzz').value = p.fuzz; $('spin').value = p.spin; $('form').value = p.form || '';
+  fillColors(); $('color').value = p.color == null ? '' : String(p.color); if ($('color').selectedIndex < 0) $('color').value = '';
+};
+// the bouquet is kept between visits
+const BQ_KEY = 'bloom.bouquet', SAMPLE_KEY = 'bloom.sampleLoaded';
+const saveBouquet = () => { try { localStorage.setItem(BQ_KEY, JSON.stringify(bouquet)); } catch {} };
+$('btn-add').onclick = () => { if (bouquet.length >= 13) return toast('Bouquet is full (13).'); bouquet.push(params()); saveBouquet(); $('show-bq').checked = true; renderChips(); refresh(true); };
+$('btn-clear-bq').onclick = () => { if (!bouquet.length) return; bouquet = []; saveBouquet(); $('show-bq').checked = false; renderChips(); refresh(true); toast('Bouquet cleared'); };
 $('btn-save').onclick = () => { const s = getSaved(); s.unshift(params()); localStorage.setItem(SAVED_KEY, JSON.stringify(s.slice(0, 40))); renderChips(); toast('Saved ' + params().name); };
 document.addEventListener('click', e => {
   const d = e.target.dataset;
-  if (d.rm != null) { e.stopPropagation(); bouquet.splice(+d.rm, 1); renderChips(); refresh(false); return; }
+  if (d.rm != null) { e.stopPropagation(); bouquet.splice(+d.rm, 1); saveBouquet(); renderChips(); refresh(false); return; }
   if (d.unsave != null) { e.stopPropagation(); const s = getSaved(); s.splice(+d.unsave, 1); localStorage.setItem(SAVED_KEY, JSON.stringify(s)); renderChips(); return; }
   const chip = e.target.closest('[data-load],[data-saved]');
   if (chip) { const p = chip.dataset.load != null ? bouquet[+chip.dataset.load] : getSaved()[+chip.dataset.saved]; setParams(p); $('show-bq').checked = false; refresh(true); }
@@ -129,7 +251,13 @@ const b64u = s => { const bytes = new TextEncoder().encode(s); let bin = ''; byt
 const unb64u = s => { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
 function giftPayload() {
   const list = bouquet.length ? bouquet : [params()];
-  return { f: list.map(p => p.form ? [p.name, p.grow, p.fuzz, p.spin, p.form] : [p.name, p.grow, p.fuzz, p.spin]), to: $('g-to').value.trim(), msg: $('g-msg').value.trim(), from: $('g-from').value.trim() };
+  const f = list.map(p => {
+    const a = [p.name, p.grow, p.fuzz, p.spin];
+    if (p.form || p.color != null) a.push(p.form || '');
+    if (p.color != null) a.push(p.color);
+    return a;
+  });
+  return { f, w: currentWrap(), to: $('g-to').value.trim(), msg: $('g-msg').value.trim(), from: $('g-from').value.trim() };
 }
 const giftUrl = () => location.href.split('#')[0] + '#g=' + b64u(JSON.stringify(giftPayload()));
 $('btn-gift').onclick = async () => { const url = giftUrl(); try { await navigator.clipboard.writeText(url); toast('Gift link copied. Paste it anywhere.'); } catch { showLink(url); } };
@@ -146,8 +274,9 @@ $('btn-preview').onclick = () => { if (window.claude) openGift(giftPayload()); e
 
 function openGift(g) {
   document.body.classList.add('gift-mode');
-  const list = g.f.map(([name, grow, fuzz, spin, form]) => ({ name, grow, fuzz, spin, form }));
-  rebuild(list, false); flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 0;
+  const list = g.f.map(([name, grow, fuzz, spin, form, color]) => ({ name, grow, fuzz, spin, form: form || undefined, color: color === '' || color == null ? undefined : color }));
+  giftWrap = WRAPS[g.w] ? g.w : 'kraft';
+  rebuild(list, false, true); flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 0;
   $('gift').classList.remove('hidden');
   $('gift-from').textContent = g.from ? `A bouquet from ${g.from}` : 'Someone grew you a bouquet';
   $('gift-to').textContent = g.to ? `For ${g.to}` : 'For you';
@@ -182,7 +311,7 @@ function loop() {
     if (Math.abs(bloomT - bloomTarget) < 0.01) bloomT = bloomTarget;
     flowers.forEach(f => f.setBloom(bloomT));
   }
-  if (autoSpin) root.rotation.y += autoSpin * dt;
+  if (autoSpin && spinNode) spinNode.rotation.y += autoSpin * dt;
   const pp = pollenGeo.attributes.position.array;
   for (let i = 0; i < POLLEN; i++) { pp[i * 3 + 1] += dt * 0.08; pp[i * 3] += Math.sin(clock.elapsedTime * 0.3 + i) * dt * 0.05; if (pp[i * 3 + 1] > 5) pp[i * 3 + 1] = -1; }
   pollenGeo.attributes.position.needsUpdate = true;
@@ -192,9 +321,40 @@ function loop() {
 }
 
 /* ---------- boot ---------- */
+// First visit: a sample bouquet and a few saved flowers, so there is something to look at and play with.
+// Loaded once (flagged), so clearing them does not bring them back.
+const SAMPLE_BOUQUET = [
+  { name: 'Maa', grow: 6, fuzz: 2, spin: 3, form: 'sunflower', color: 0 },
+  { name: 'Ria', grow: 5, fuzz: 2, spin: 3, form: 'rose', color: 0 },
+  { name: 'Anu', grow: 5, fuzz: 2, spin: 3, form: 'rose', color: 1 },
+  { name: 'Kabir', grow: 5, fuzz: 2, spin: 3, form: 'tulip', color: 1 },
+  { name: 'Meera', grow: 5, fuzz: 2, spin: 3, form: 'hydrangea', color: 0 },
+  { name: 'Diya', grow: 5, fuzz: 2, spin: 3, form: 'lily', color: 0 },
+  { name: 'Ishaan', grow: 5, fuzz: 2, spin: 3, form: 'lavender' },
+  { name: 'Tara', grow: 5, fuzz: 2, spin: 3, form: 'babysbreath', color: 0 },
+];
+const SAMPLE_SAVED = [
+  { name: 'Nani', grow: 6, fuzz: 2, spin: 3, form: 'lotus', color: 0 },
+  { name: 'Zoya', grow: 5, fuzz: 3, spin: 4, form: 'orchid', color: 0 },
+  { name: 'Arjun', grow: 5, fuzz: 2, spin: 3, form: 'gerbera', color: 0 },
+  { name: 'Sana', grow: 5, fuzz: 2, spin: 3, form: 'cosmos', color: 0 },
+  { name: 'Veer', grow: 6, fuzz: 2, spin: 3, form: 'hibiscus', color: 0 },
+];
+let firstVisit = false;
+try {
+  if (!localStorage.getItem(SAMPLE_KEY)) {
+    firstVisit = true;
+    if (!localStorage.getItem(BQ_KEY)) localStorage.setItem(BQ_KEY, JSON.stringify(SAMPLE_BOUQUET));
+    if (!getSaved().length) localStorage.setItem(SAVED_KEY, JSON.stringify(SAMPLE_SAVED));
+    localStorage.setItem(SAMPLE_KEY, '1');
+  }
+  bouquet = (JSON.parse(localStorage.getItem(BQ_KEY)) || []).slice(0, 13);
+} catch { bouquet = []; }
+if (bouquet.length) $('show-bq').checked = true;
+if (firstVisit) $('bq-note').classList.remove('hidden');
 renderChips();
 // deep link to one flower: ?name=Ria&form=lily&grow=6
-{ const q = new URLSearchParams(location.search); if (q.get('name')) setParams({ name: q.get('name'), grow: +q.get('grow') || 5, fuzz: q.has('fuzz') ? +q.get('fuzz') : 2, spin: q.has('spin') ? +q.get('spin') : 3, form: FORMS.includes(q.get('form')) ? q.get('form') : '' }); }
+{ const q = new URLSearchParams(location.search); if (q.get('name')) setParams({ name: q.get('name'), grow: +q.get('grow') || 5, fuzz: q.has('fuzz') ? +q.get('fuzz') : 2, spin: q.has('spin') ? +q.get('spin') : 3, form: FORMS.includes(q.get('form')) ? q.get('form') : '', color: q.has('color') ? +q.get('color') : null }); }
 const m = location.hash.match(/#g=([\w-]+)/);
 if (m) { try { openGift(JSON.parse(unb64u(m[1]))); } catch { toast('That gift link looks broken.'); refresh(true); } }
 else refresh(true);

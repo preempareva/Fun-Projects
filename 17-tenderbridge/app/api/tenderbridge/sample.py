@@ -101,7 +101,15 @@ Solar pumps for 30 villages, Ref SZP/SOL/2026/02
 2. Average annual turnover in the last three financial years shall not be less than Rs. 5 crore.
 3. The bidder must hold a valid ISO 9001 certificate.
 4. Supply and installation of 30 Nos solar pumping systems."""
-    return {"pumps_v1": pumps_v1, "pumps_v2": pumps_v2, "amc": amc, "panels": panels, "solar": solar}
+    valves = f"""SAMPLE HOUSING BOARD (SAMPLE)
+Supply of sluice valves, Ref SHB/V/2026/07
+1. Last date of submission of bids: {D(-70)} 13:00 hrs
+2. EMD Rs. 40,000.
+3. Average annual turnover in the last three financial years not less than Rs. 1.5 crore.
+4. Copy of valid GST registration certificate to be submitted.
+5. Supply of 120 Nos sluice valves 150 mm.
+6. Delivery within 45 days. Payment within 30 days of acceptance."""
+    return {"pumps_v1": pumps_v1, "pumps_v2": pumps_v2, "amc": amc, "panels": panels, "solar": solar, "valves": valves}
 
 
 class Runner:
@@ -240,15 +248,40 @@ def load(password: str = "sample-password-1", domain: str = "sample.example") ->
             K.set_acceptance(c, d2.id, "verbal", who="Mr Deshmukh, site engineer (phone)", note="Said all 30 working")
             K.complete_milestone(c, m2.id, "Delivered; written acceptance pending")
             K.raise_change(c, ct, "Buyer asked on phone for 4 extra panels for a new station", "phone", "Mr Deshmukh (buyer), Suresh Patel", 4 * 28000, 15)
-        run("suresh", contract_story)
+            return d1.id, d2.id
+        d1_id, d2_id = run("suresh", contract_story)
 
         def money_story(c):
             half = round(quote / 2)
-            i1 = K.add_invoice(c, ct, "VPC/26-27/041", day(69), half, "portal", "Portal bill no. 9931", 30)
+            # each invoice names the shipment it bills, so the 45-day MSME clock starts from that shipment's acceptance
+            i1 = K.add_invoice(c, ct, "VPC/26-27/041", day(69), half, "portal", "Portal bill no. 9931", 30, [d1_id])
             K.add_payment(c, i1.id, round(half * 0.6), "NEFT", "SBIN000000000001 (sample)", day(30), tds=round(half / 1.18 * 0.02))
             K.add_payment(c, i1.id, 50000, "UPI", "UPI 600000000001 (sample)", day(15), note="Part payment from the division office")
-            K.add_invoice(c, ct, "VPC/26-27/057", day(38), half, "physical", "Hand-delivered, receipt stamp", 30)
+            K.add_invoice(c, ct, "VPC/26-27/057", day(38), half, "physical", "Hand-delivered, receipt stamp", 30, [d2_id])
         run("farah", money_story)
+
+        # ---- a lost bid (reason not known): a traded item, so no MSE exemption and the EMD was paid online ----
+        when(80)
+        val = run("vikram", lambda c: T.create(c, "Sluice valves - Sample Housing Board", "Sample Housing Board", "SHB/V/2026/07", "email",
+                                               file_name="SHB-07.txt", text=X["valves"])[0].id)
+        worker.drain()
+        run("vikram", lambda c: [T.review(c, r.id, "confirm") for r in T.active_reqs(c, T.get(c, val))])
+        when(78)
+        run("vikram", lambda c: T.decide(c, val, "bid", "Traded item, quick margin", 6))
+        run("vikram", lambda c: attach_all(c, val))
+
+        def valves_price(c):
+            W.add_line(c, val, "Sluice valve 150 mm", 120, 9100, "written", "Sample Valves Rajkot")
+            W.set_pricing(c, val, {"freight": 25000, "margin_pct": 9, "emd_amount": 40000, "emd_mode": "online", "emd_months": 3})
+        run("farah", valves_price)
+        run("vikram", lambda c: [_push(c, k, "Review required") for k in _tasks(c, val)])
+        run("anita", lambda c: [W.move_task(c, k.id, "Approved") for k in _tasks(c, val)])
+        run("anita", lambda c: W.approve_pricing(c, val))
+        run("anita", lambda c: W.sign_off(c, val, "I confirm the declarations are true"))
+        when(77)
+        run("vikram", lambda c: W.record_submission(c, val, "success", "SHB-ACK-4471"))
+        when(50)
+        run("vikram", lambda c: W.record_outcome(c, val, "lost", ""))
 
         # ---- a no-bid ----
         when(60)

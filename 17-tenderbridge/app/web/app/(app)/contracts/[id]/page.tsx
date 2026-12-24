@@ -18,7 +18,11 @@ export default function ContractPage() {
   const [ch, setCh] = useState({ description: "", via: "phone", participants: "", value_change: "", days_change: "" });
   const [inv, setInv] = useState({ number: "", invoice_date: "", amount: "", channel: "portal", channel_ref: "", credit_days: "30" });
   const [ack, setAck] = useState("");
+  const [picked, setPicked] = useState<number[] | null>(null);
   if (!c) return <p className="muted">Loading…</p>;
+  // received shipments no invoice names yet are ticked by default
+  const billed = new Set((c.invoices ?? []).flatMap((i) => i.delivery_ids ?? []));
+  const suggested = c.deliveries.filter((d) => d.received_on && !billed.has(d.id)).map((d) => d.id);
   const post = (path: string, body: unknown) => a.run(async () => setC(await api.post<ContractDetail>(path, body)));
   const edit = can("contract.edit");
   const s = c.summary;
@@ -32,7 +36,11 @@ export default function ContractPage() {
         {s.received !== undefined && <div><span>Received</span><b>{inr(s.received)}</b><span>{s.collected_pct}% of the value{s.deducted ? `, ${inr(s.deducted)} deducted (TDS etc.)` : ""}</span></div>}
         {s.outstanding !== undefined && <div><span>Outstanding</span><b className={s.outstanding ? "late" : ""}>{inr(s.outstanding)}</b>{s.shortfall ? <span>{inr(s.shortfall)} closed short</span> : null}</div>}
         <div><span>Delivered</span><b>{s.delivered_pct != null ? `${s.delivered_pct}%` : s.delivered}</b>
-          <span>{s.ordered ? `${s.delivered} of ${s.ordered}` : "order quantity not recorded"}{s.accepted_pct != null ? `; ${s.accepted_pct}% accepted in writing` : ""}</span></div>
+          <span>{s.ordered ? `${s.delivered} of ${s.ordered}` : "order quantity not recorded"}{s.accepted_pct != null ? `; ${s.accepted_pct}% accepted in writing` : ""}</span>
+          {!s.ordered && edit && <button className="small" onClick={() => {
+            const q = prompt("Quantity on the purchase order");
+            if (q) post(`/contracts/${c.id}/po-qty`, { qty: q, note: "" });
+          }}>Record it</button>}</div>
         <div><span>Dates</span><b>{dayText(c.starts_on)}</b><span>to {dayText(c.ends_on) || "not set"}</span></div>
       </div>
       {s.pending > 0 && (
@@ -113,13 +121,25 @@ export default function ContractPage() {
           <h2>Invoices</h2>
           {c.invoices.length ? <InvoiceTable rows={c.invoices} onDone={load} /> : <p className="muted small">No invoices yet.</p>}
           {can("money.edit") && <details className="more"><summary>Add an invoice</summary>
-            <form className="row" style={{ marginTop: ".5rem" }} onSubmit={(e) => { e.preventDefault(); post(`/contracts/${c.id}/invoices`, { ...inv, credit_days: Number(inv.credit_days) }); }}>
+            <form className="row" style={{ marginTop: ".5rem" }} onSubmit={(e) => { e.preventDefault(); post(`/contracts/${c.id}/invoices`, { ...inv, credit_days: Number(inv.credit_days), delivery_ids: picked ?? suggested }); setPicked(null); }}>
               <div className="field"><label htmlFor="in">Invoice no.</label><input id="in" required value={inv.number} onChange={(e) => setInv({ ...inv, number: e.target.value })} /></div>
               <div className="field"><label htmlFor="idt">Date</label><input id="idt" type="date" required value={inv.invoice_date} onChange={(e) => setInv({ ...inv, invoice_date: e.target.value })} /></div>
               <div className="field"><label htmlFor="ia">Amount (₹)</label><input id="ia" required inputMode="decimal" value={inv.amount} onChange={(e) => setInv({ ...inv, amount: e.target.value })} /></div>
               <div className="field"><label htmlFor="ic">Sent by</label><select id="ic" value={inv.channel} onChange={(e) => setInv({ ...inv, channel: e.target.value })}><option value="portal">Buyer portal</option><option value="email">Email</option><option value="physical">Physical copy</option></select></div>
               <div className="field"><label htmlFor="ir">Proof (portal ref, email date…)</label><input id="ir" value={inv.channel_ref} onChange={(e) => setInv({ ...inv, channel_ref: e.target.value })} /></div>
               <div className="field" style={{ maxWidth: 120 }}><label htmlFor="icd">Credit days</label><input id="icd" type="number" value={inv.credit_days} onChange={(e) => setInv({ ...inv, credit_days: e.target.value })} /></div>
+              <fieldset className="checks">
+                <legend>Shipments this invoice bills</legend>
+                {c.deliveries.length ? c.deliveries.map((d) => {
+                  const on = (picked ?? suggested).includes(d.id);
+                  return (
+                    <label key={d.id} className="check-opt">
+                      <input type="checkbox" checked={on} onChange={() => { const cur = picked ?? suggested; setPicked(on ? cur.filter((x) => x !== d.id) : [...cur, d.id]); }} />
+                      Shipment {d.shipment}: {d.qty} on {dayText(d.dispatched_on)}{d.received_on ? "" : " (not received yet)"}{billed.has(d.id) ? " (already invoiced)" : ""}
+                    </label>
+                  );
+                }) : <span className="muted small">No shipments recorded. The 45-day MSME clock then runs from the invoice date.</span>}
+              </fieldset>
               <button>Add invoice</button>
             </form></details>}
         </div>

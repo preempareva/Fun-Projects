@@ -4,7 +4,7 @@ import time
 import uuid
 from collections import defaultdict, deque
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Request, Response, UploadFile
@@ -24,6 +24,7 @@ from .models import AuditEntry, Customer, Document, ExceptionItem, Order, Produc
 from .modules import auth as A
 from .modules import documents as D
 from .modules import exceptions as X
+from .modules import insights as IN
 from .modules import inventory as INV
 from .modules import masters as MS
 from .modules import orders as O
@@ -287,6 +288,12 @@ def today(ctx: C):
     exc = X.list_open(ctx)
     docs_waiting = ctx.db.scalar(select(func.count()).select_from(Document).where(Document.status.in_(["queued", "needs_review", "failed"])))
     lv = INV.levels(ctx)
+    day = date.today()
+    flags = [IN.order_flags(o, day) for o in open_orders]
+    plan = IN.reorder_plan(ctx)
+    steps = IN.setup_steps(ctx)
+    # most pressing first: late, then due soon, then the rest by newest
+    ranked = sorted(open_orders, key=lambda o: (not IN.order_flags(o, day)["late"], not IN.order_flags(o, day)["due_soon"], -o.id))
     return {
         "kpis": {
             "open_orders": len(open_orders),
@@ -297,10 +304,25 @@ def today(ctx: C):
             "high": sum(1 for e in exc if e.severity == "high"),
             "documents_waiting": docs_waiting,
             "low_stock": sum(1 for r in lv if r["product"].reorder_level and r["available"] < r["product"].reorder_level),
+            "late": sum(1 for f in flags if f["late"]),
+            "due_soon": sum(1 for f in flags if f["due_soon"]),
+            "to_buy": sum(1 for r in plan if r["status"] == "buy"),
         },
+        "brief": IN.brief(ctx, day, plan),
+        "setup": steps if not all(s["done"] for s in steps) else [],
         "needs_you": [V.exception(e) for e in exc[:12]],
-        "orders": [V.order_summary(o, names) for o in open_orders[:20]],
+        "orders": [V.order_summary(o, names) for o in ranked[:20]],
     }
+
+
+@app.get("/api/search")
+def search(ctx: C, q: str = ""):
+    return IN.search(ctx, q[:80])
+
+
+@app.get("/api/stock/reorder")
+def stock_reorder(ctx: C):
+    return IN.clean_rows(IN.reorder_plan(ctx))
 
 
 # ---------- masters ----------
@@ -420,13 +442,19 @@ class OrderIn(BaseModel):
 
 
 @app.get("/api/orders")
-def list_orders(ctx: C, status: str | None = None, q: str | None = None):
+def list_orders(ctx: C, status: str | None = None, q: str | None = None, due: str | None = None):
+    """q matches order number, PO number or customer name; due=late or due=soon keeps only orders not yet dispatched."""
     query = select(Order).order_by(Order.id.desc()).limit(300)
     if status:
         query = query.where(Order.status == status)
-    if q:
+    if q and q.strip():
         like = f"%{q.strip()[:60]}%"
-        query = query.where(Order.number.ilike(like) | Order.po_number.ilike(like))
+        cust_ids = select(Customer.id).where(Customer.name.ilike(like))
+        query = query.where(Order.number.ilike(like) | Order.po_number.ilike(like) | Order.customer_id.in_(cust_ids))
+    if due in ("late", "soon"):
+        day = date.today()
+        query = query.where(Order.status.in_(IN.NOT_DISPATCHED), Order.due_date.is_not(None))
+        query = query.where(Order.due_date < day) if due == "late" else query.where(Order.due_date >= day, Order.due_date <= day + timedelta(days=2))
     names = V.customer_names(ctx)
     return [V.order_summary(o, names) for o in ctx.db.scalars(query).all()]
 

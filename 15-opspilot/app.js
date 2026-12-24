@@ -100,7 +100,7 @@
         break;
       case 'STOCK_SHORT':
         add('Try reserving again', () => act(() => C.transition(s, e.ref, 'Allocated'), r => r && r.result === 'allocated' ? 'Stock reserved' : 'Still short'), 'primary');
-        add('Raise purchase request', () => purchaseDialog(e.data && e.data.short && e.data.short[0] ? { sku: (C.skuByCode(s, e.data.short[0].sku) || {}).id, qty: e.data.short[0].need - e.data.short[0].available } : {}));
+        add('Raise purchase request', () => { const sk = e.data && e.data.short && e.data.short[0] ? (C.skuByCode(s, e.data.short[0].sku) || {}).id : null; purchaseDialog(sk ? { sku: sk, qty: suggestFor(sk) || Math.max(e.data.short[0].need - e.data.short[0].available, 1) } : {}); });
         add('Open order', () => openOrder(e.ref));
         break;
       case 'APPROVAL_NEEDED':
@@ -123,7 +123,8 @@
         add('Keep ledger ' + fmt(e.data.ledger), () => act(() => C.resolveImportConflict(s, e.id, false), 'Kept the ledger figure'));
         break;
       case 'LOW_STOCK':
-        add('Raise purchase request', () => purchaseDialog({ sku: k && k.id, qty: k ? Math.max(k.reorder * 2 - C.atp(s, k.id), 1) : '' }), 'primary');
+        if (k && !suggestFor(k.id)) add('Already covered by purchases on order', () => { $('s-low').checked = true; go('stock'); });
+        else add('Raise purchase request' + (k ? ' (' + fmt(suggestFor(k.id)) + ')' : ''), () => purchaseDialog({ sku: k && k.id, qty: k ? suggestFor(k.id) : '' }), 'primary');
         break;
       case 'PAYMENT_UNVERIFIED':
         if (can('payment.verify')) { add('Bank matched', () => act(() => C.paymentStep(s, pay.id, 'Bank matched'), 'Marked bank matched'), 'primary'); add('Not received', () => act(() => C.paymentStep(s, pay.id, 'Not received', 'Not in bank statement'), 'Marked not received'), 'danger'); }
@@ -193,15 +194,22 @@
     const open = s.orders.filter(o => !['Closed', 'Cancelled', 'Delivered'].includes(o.status));
     const ex = C.openExceptions(s), unpaid = s.payments.filter(p => ['Payment claimed', 'Receipt recorded'].includes(p.status));
     const low = s.skus.filter(k => k.reorder && C.atp(s, k.id) < k.reorder);
-    const due = open.filter(o => o.due && o.due <= C.localDay(new Date(Date.now() + 2 * 864e5)) && !['Dispatched'].includes(o.status));
+    const flags = open.map(o => C.orderFlags(s, o)), late = flags.filter(f => f.late).length, due = flags.filter(f => f.dueSoon).length;
+    const buy = C.reorderPlan(s).filter(r => r.status === 'buy').length;
+    const steps = C.setupSteps(s), setupLeft = !s.company.sample && steps.some(x => !x.done);
     const v = $('v-today');
     v.innerHTML = (s.company.sample ? '<div class="note">This is a made-up company with a week of history, so every screen has something in it. Switch user (top right) to see what an operator may not do. <b>Data menu</b> starts your own company.</div>' : '') +
+      (setupLeft ? '<div class="card setup"><h3 style="margin:0 0 .4rem">Get started: ' + steps.filter(x => x.done).length + ' of ' + steps.length + ' done</h3><ol class="checklist">' +
+        steps.map(x => '<li class="' + (x.done ? 'done' : '') + '"><span aria-hidden="true">' + (x.done ? '✓' : '○') + '</span> ' + (x.done ? E(x.label) : '<button class="link" data-go="' + x.go + '">' + E(x.label) + '</button>') + '</li>').join('') + '</ol></div>' : '') +
+      '<div class="card brief"><h3 style="margin:0 0 .4rem">In plain words</h3><ul class="brief-list">' +
+      C.brief(s).map(b => '<li class="b-' + b.sev + '"><button class="link" data-go="' + E(b.go) + '" data-filter="' + E(b.filter) + '">' + E(b.text) + '</button></li>').join('') + '</ul></div>' +
       '<div class="kpi-row">' +
       kpi(open.length, 'Open orders', money(open.reduce((a, o) => a + C.orderTotal(o), 0)), 'orders') +
+      kpi(late, 'Late', 'promised date passed', 'orders', late > 0, 'late') +
+      kpi(due, 'Due in 2 days', 'not dispatched yet', 'orders', false, 'due') +
       kpi(s.docs.filter(d => d.status === 'Needs review').length, 'Documents to review', '', 'inbox') +
       kpi(ex.length, 'Open exceptions', ex.filter(e => e.sev === 'high').length + ' high', 'exceptions', ex.some(e => e.sev === 'high')) +
-      kpi(due.length, 'Due in 2 days, not dispatched', '', 'orders') +
-      kpi(low.length, 'Below reorder level', '', 'stock') +
+      kpi(buy, 'To buy', low.length + ' below reorder level', 'stock', false, 'buy') +
       kpi(money(unpaid.reduce((a, p) => a + p.amount, 0)), 'Claimed, not bank matched', unpaid.length + ' payments', 'capture') +
       '</div>' +
       '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Needs you now</h3><span class="spacer"></span><button class="link" data-go="exceptions">All exceptions</button></div><div id="t-exc"></div></div>' +
@@ -212,8 +220,13 @@
     const box = $('t-exc');
     if (!ex.length) box.innerHTML = '<div class="empty">Nothing waiting.</div>'; else ex.slice(0, 5).forEach(e => box.appendChild(excRow(e, true)));
   }
-  function kpi(v, label, sub, to, hot) { return '<button class="kpi' + (hot ? ' hot' : '') + '" data-go="' + to + '"><b>' + E(v) + '</b><span>' + E(label) + '</span>' + (sub ? '<small>' + E(sub) + '</small>' : '') + '</button>'; }
-  document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b && !b.closest('dialog')) go(b.dataset.go); });
+  function kpi(v, label, sub, to, hot, filter) { return '<button class="kpi' + (hot ? ' hot' : '') + '" data-go="' + to + '"' + (filter ? ' data-filter="' + filter + '"' : '') + '><b>' + E(v) + '</b><span>' + E(label) + '</span>' + (sub ? '<small>' + E(sub) + '</small>' : '') + '</button>'; }
+  // a tile or brief line opens its screen already narrowed to what it counted
+  function applyFilter(to, f) {
+    if (to === 'orders') { $('o-filter').value = f || ''; $('o-search').value = ''; }
+    if (to === 'stock') $('s-low').checked = f === 'buy';
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b && !b.closest('dialog')) { applyFilter(b.dataset.go, b.dataset.filter); go(b.dataset.go); } });
 
   /* ---------- lines editor (new order, edit order) ---------- */
   function linesHtml(lines) {
@@ -239,23 +252,25 @@
 
   /* ---------- orders ---------- */
   function renderOrders() {
-    const q = $('o-search').value.trim().toLowerCase(), closed = $('o-closed').checked;
-    const cols = C.BOARD.concat(closed ? ['Closed', 'Cancelled'] : []);
-    const match = o => !q || [o.id, o.poNumber, cust(o.customerId).name, o.status].concat(o.lines.map(l => skuLabel(l.sku) + ' ' + l.text)).join(' ').toLowerCase().includes(q);
-    const day = todayIso();
+    const q = $('o-search').value.trim().toLowerCase(), closed = $('o-closed').checked, f = $('o-filter').value;
+    const match = o => (!q || [o.id, o.poNumber, cust(o.customerId).name, o.status].concat(o.lines.map(l => skuLabel(l.sku) + ' ' + l.text)).join(' ').toLowerCase().includes(q)) &&
+      (!f || (fl => f === 'late' ? fl.late : f === 'due' ? fl.dueSoon : fl.exceptions > 0)(C.orderFlags(s, o)));
+    // with a filter on, show only the stages that hold matching orders
+    const cols = C.BOARD.concat(closed ? ['Closed', 'Cancelled'] : []).filter(st => !f || s.orders.some(o => o.status === st && match(o)));
+    if (!cols.length) { $('board').innerHTML = '<div class="empty"><span class="big">✓</span>No orders match. ' + (f === 'late' ? 'Nothing is past its promised date.' : f === 'due' ? 'Nothing is due in the next 2 days.' : '') + ' <button class="link" data-clear-filter>Show all orders</button></div>'; return; }
     $('board').innerHTML = cols.map(st => {
       const os = s.orders.filter(o => o.status === st && match(o));
       return '<div class="col"><div class="col-head ' + statusClass(st) + '">' + E(st) + ' <b>' + os.length + '</b></div>' + os.map(o => {
         const ex = s.exceptions.filter(e => e.ref === o.id && e.status === 'open');
-        const late = o.due && o.due < day && !['Dispatched', 'Delivered', 'Closed', 'Cancelled'].includes(o.status);
+        const late = C.orderFlags(s, o).late;
         return '<button class="ocard" data-order="' + o.id + '"><div class="row"><b>' + E(cust(o.customerId).name) + '</b></div><div class="muted small">' + E(o.id) + (o.poNumber ? ' · PO ' + E(o.poNumber) : '') + '</div>' +
           '<div class="row"><span>' + money(C.orderTotal(o)) + '</span><span class="spacer"></span>' + (o.due ? '<span class="small ' + (late ? 'late' : 'muted') + '">due ' + E(o.due.slice(5)) + '</span>' : '') + '</div>' +
           '<div class="small cert">' + E(o.certainty) + '</div>' + (ex.length ? '<div class="small exc-badge">' + ex.length + ' exception' + (ex.length > 1 ? 's' : '') + '</div>' : '') + '</button>';
       }).join('') + '</div>';
     }).join('');
   }
-  $('board').onclick = e => { const b = e.target.closest('[data-order]'); if (b) openOrder(b.dataset.order); };
-  $('o-search').oninput = render; $('o-closed').onchange = render;
+  $('board').onclick = e => { if (e.target.closest('[data-clear-filter]')) { $('o-filter').value = ''; $('o-search').value = ''; render(); return; } const b = e.target.closest('[data-order]'); if (b) openOrder(b.dataset.order); };
+  $('o-search').oninput = render; $('o-closed').onchange = render; $('o-filter').onchange = render;
 
   let editLines = false;
   function openOrder(id, edit) { openOrderId = id; editLines = !!edit; renderOrderDialog(); if (!$('dlg-order').open) $('dlg-order').showModal(); }
@@ -464,9 +479,15 @@
 
   /* ---------- stock and purchasing ---------- */
   function renderStock() {
-    const incoming = id => s.purchases.filter(p => p.sku === id && !['Received', 'Rejected'].includes(p.status)).reduce((a, p) => a + p.qty - p.received, 0);
+    const incoming = id => C.incomingQty(s, id);
+    const plan = C.reorderPlan(s), onList = new Set(plan.map(r => r.sku)), onlyLow = $('s-low').checked;
+    $('buy-list').innerHTML = '<div class="row"><h3 style="margin:0">Buy list</h3><span class="spacer"></span><small class="muted">Projected = available + on order − what backordered orders need. Suggested buys bring it to twice the reorder level.</small></div>' +
+      (plan.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Product</th><th class="num">Available</th><th class="num">On order</th><th class="num">Backorders need</th><th class="num">Projected</th><th class="num">Reorder at</th><th class="num">Suggested buy</th><th></th></tr></thead><tbody>' +
+        plan.map(r => '<tr><td><b>' + E(r.code) + '</b> <span class="muted">' + E(r.name) + '</span>' + (r.orders.length ? '<br><small class="muted">waiting: ' + E(r.orders.join(', ')) + '</small>' : '') + '</td><td class="num">' + fmt(r.available) + '</td><td class="num">' + (r.onOrder ? fmt(r.onOrder) : '') + '</td><td class="num">' + (r.waiting ? fmt(r.waiting) : '') + '</td><td class="num"><b class="' + (r.status === 'buy' ? 'late' : '') + '">' + fmt(r.projected) + '</b></td><td class="num">' + fmt(r.reorder) + '</td><td class="num">' +
+          (r.status === 'buy' ? '<b>' + fmt(r.suggest) + ' ' + E(r.unit) + '</b>' : '<span class="pill ok-pill">Covered by what is on order</span>') + '</td><td>' + (r.status === 'buy' ? '<button class="primary" data-buy="' + r.sku + '">Request ' + fmt(r.suggest) + '</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+        : '<div class="empty">Nothing to buy. Every product is above its reorder level, counting what is already on order.</div>');
     $('stock-table').innerHTML = '<thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Blocked</th><th class="num">Available</th><th class="num">Reorder at</th><th class="num">On order</th><th></th></tr></thead><tbody>' +
-      s.skus.map(k => { const a = C.atp(s, k.id), lm = C.lastMovement(s, k.id); return '<tr><td><b>' + E(k.code) + '</b> <span class="muted">' + E(k.name) + '</span></td><td class="num" title="' + E(lm ? 'Last movement ' + stamp(lm.ts) : 'No movements') + '">' + fmt(C.onHand(s, k.id)) + '</td><td class="num">' + fmt(C.reservedQty(s, k.id)) + '</td><td class="num">' + (k.blocked ? '<span class="warn">' + fmt(k.blocked) + '</span>' : '0') + '</td><td class="num"><b class="' + (k.reorder && a < k.reorder ? 'late' : '') + '">' + fmt(a) + '</b></td><td class="num">' + fmt(k.reorder) + '</td><td class="num">' + (incoming(k.id) ? fmt(incoming(k.id)) : '') + '</td>' +
+      s.skus.filter(k => !onlyLow || onList.has(k.id)).map(k => { const a = C.atp(s, k.id), lm = C.lastMovement(s, k.id); return '<tr><td><b>' + E(k.code) + '</b> <span class="muted">' + E(k.name) + '</span></td><td class="num" title="' + E(lm ? 'Last movement ' + stamp(lm.ts) : 'No movements') + '">' + fmt(C.onHand(s, k.id)) + '</td><td class="num">' + fmt(C.reservedQty(s, k.id)) + '</td><td class="num">' + (k.blocked ? '<span class="warn">' + fmt(k.blocked) + '</span>' : '0') + '</td><td class="num"><b class="' + (k.reorder && a < k.reorder ? 'late' : '') + '">' + fmt(a) + '</b></td><td class="num">' + fmt(k.reorder) + '</td><td class="num">' + (incoming(k.id) ? fmt(incoming(k.id)) : '') + '</td>' +
         '<td class="row nowrap"><button data-recv="' + k.id + '">Receive</button><button data-adj="' + k.id + '">Adjust</button><button data-blk="' + k.id + '">Block</button><button class="ghost" data-led="' + k.id + '">Ledger</button></td></tr>'; }).join('') + '</tbody>';
     $('po-table').innerHTML = s.purchases.length ? '<thead><tr><th>Id</th><th>Product</th><th class="num">Qty</th><th class="num">Received</th><th>Supplier</th><th>Expected</th><th>Status</th><th></th></tr></thead><tbody>' +
       s.purchases.slice().reverse().map(p => { const late = p.expected && p.expected < todayIso() && ['Ordered', 'Partly received'].includes(p.status); return '<tr><td>' + E(p.id) + '</td><td>' + E(skuLabel(p.sku)) + '</td><td class="num">' + fmt(p.qty) + '</td><td class="num">' + fmt(p.received) + '</td><td>' + E(p.supplier) + '</td><td class="' + (late ? 'late' : '') + '">' + E(p.expected || '-') + '</td><td><span class="pill">' + E(p.status) + '</span></td><td class="row nowrap">' + (C.PO_FLOW[p.status] || []).map(t => '<button data-pstep="' + p.id + '" data-to="' + t + '"' + (t === 'Rejected' ? ' class="danger"' : '') + '>' + E({ Approved: 'Approve', Rejected: 'Reject', Ordered: 'Mark ordered', Received: 'Receive' }[t]) + '</button>').join('') + (['Ordered', 'Partly received'].includes(p.status) ? '<button class="ghost" data-redate="' + p.id + '">New date</button>' : '') + '</td></tr>'; }).join('') + '</tbody>'
@@ -476,10 +497,13 @@
     const rows = s.ledger.filter(l => !cur || l.sku === cur).slice(-200).reverse();
     $('ledger').innerHTML = '<thead><tr><th>When</th><th>Product</th><th>Movement</th><th class="num">Qty</th><th>Ref</th><th>By</th><th>Note</th></tr></thead><tbody>' + rows.map(l => '<tr><td>' + E(stamp(l.ts)) + '</td><td>' + E((C.sku(s, l.sku) || {}).code) + '</td><td>' + E(C.MOVE_TYPES[l.type]) + '</td><td class="num ' + (l.qty < 0 ? 'neg' : 'pos') + '">' + (l.qty > 0 ? '+' : '') + fmt(l.qty) + '</td><td>' + E(l.ref) + '</td><td>' + E(l.by) + '</td><td>' + E(l.note) + '</td></tr>').join('') + '</tbody>';
   }
-  $('led-sku').onchange = render;
+  $('led-sku').onchange = render; $('s-low').onchange = render;
+  // suggested quantity from the buy list, so a low-stock alert never asks the person to work it out
+  const suggestFor = skuId => { const r = C.reorderPlan(s).find(x => x.sku === skuId); return r && r.suggest ? r.suggest : ''; };
   $('v-stock').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.recv) receiveDialog(b.dataset.recv);
+    if (b.dataset.buy) purchaseDialog({ sku: b.dataset.buy, qty: suggestFor(b.dataset.buy), note: 'Buy list: projected below reorder level' });
+    else if (b.dataset.recv) receiveDialog(b.dataset.recv);
     else if (b.dataset.adj) {
       const k = C.sku(s, b.dataset.adj);
       const r = await ask('Adjust ' + k.code, [{ id: 'qty', label: 'Change (+ found more, − lost or damaged)', type: 'number', step: 'any' }, { id: 'note', label: 'Reason (required)', placeholder: 'Physical count 22 Dec, 40 rusted' }], { ok: 'Post adjustment', intro: 'On hand now ' + fmt(C.onHand(s, k.id)) + '. An adjustment is a new ledger row; nothing is overwritten.' });
@@ -514,7 +538,7 @@
   $('btn-pr').onclick = () => purchaseDialog({});
   async function purchaseDialog(pre) {
     const k = C.sku(s, pre.sku);
-    const r = await ask('Purchase request', [{ id: 'sku', label: 'Product', type: 'select', value: pre.sku || '', options: s.skus.map(x => [x.id, x.code + ' · ' + x.name]) }, { id: 'qty', label: 'Quantity', type: 'number', value: pre.qty || '' }, { id: 'supplier', label: 'Supplier', value: k ? k.supplier : '' }, { id: 'note', label: 'Why', value: pre.qty ? 'Shortage / below reorder level' : '' }], { ok: 'Request', intro: 'A request needs a manager to approve before it is ordered. Nothing is sent to the supplier from here.' });
+    const r = await ask('Purchase request', [{ id: 'sku', label: 'Product', type: 'select', value: pre.sku || '', options: s.skus.map(x => [x.id, x.code + ' · ' + x.name]) }, { id: 'qty', label: 'Quantity', type: 'number', value: pre.qty || '' }, { id: 'supplier', label: 'Supplier', value: k ? k.supplier : '' }, { id: 'note', label: 'Why', value: pre.note || (pre.qty ? 'Shortage / below reorder level' : '') }], { ok: 'Request', intro: 'A request needs a manager to approve before it is ordered. Nothing is sent to the supplier from here.' });
     if (r) act(() => C.requestPurchase(s, { sku: r.sku, qty: +r.qty, supplier: r.supplier, note: r.note }), p => p.id + ' requested');
   }
   $('in-count').onchange = async e => {
@@ -615,6 +639,41 @@
     $('ask-q').value = ''; render();
   }
 
+  /* ---------- quick find and keyboard shortcuts ---------- */
+  const FIND_KIND = { order: 'Order', customer: 'Customer', product: 'Product', document: 'Document', purchase: 'Purchase' };
+  let findRows = [], findSel = 0;
+  function openFind() { const d = $('dlg-find'); $('find-q').value = ''; findRows = []; drawFind(); if (!d.open) d.showModal(); $('find-q').focus(); }
+  function drawFind() {
+    const q = $('find-q').value;
+    findRows = C.search(s, q); findSel = Math.min(findSel, Math.max(findRows.length - 1, 0));
+    $('find-results').innerHTML = !q.trim() ? '<li class="muted">Type to search. Try a customer name, "SO-00", a product code or a PO number.</li>'
+      : findRows.length ? findRows.map((r, i) => '<li role="option" aria-selected="' + (i === findSel) + '" data-i="' + i + '" class="' + (i === findSel ? 'sel' : '') + '"><span class="tk">' + E(FIND_KIND[r.type]) + '</span><span><b>' + E(r.label) + '</b><br><small class="muted">' + E(r.sub) + '</small></span></li>').join('')
+        : '<li class="muted">Nothing matches "' + E(q) + '".</li>';
+  }
+  function openFound(r) {
+    $('dlg-find').close(); if (!r) return;
+    if (r.type === 'order') openOrder(r.id);
+    else if (r.type === 'customer') { go('capture'); $('tl-cust').value = r.id; render(); }
+    else if (r.type === 'product') { $('s-low').checked = false; go('stock'); $('led-sku').value = r.id; render(); $('ledger').scrollIntoView({ behavior: 'smooth' }); }
+    else if (r.type === 'document') { currentDoc = r.id; review = null; go('inbox'); }
+    else if (r.type === 'purchase') { $('s-low').checked = false; go('stock'); $('po-table').scrollIntoView({ behavior: 'smooth' }); }
+  }
+  $('btn-find').onclick = openFind;
+  $('find-q').oninput = () => { findSel = 0; drawFind(); };
+  $('find-q').onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); findSel = Math.max(0, Math.min(findRows.length - 1, findSel + (e.key === 'ArrowDown' ? 1 : -1))); drawFind(); }
+    else if (e.key === 'Enter') { e.preventDefault(); openFound(findRows[findSel]); }
+  };
+  $('find-results').onclick = e => { const li = e.target.closest('[data-i]'); if (li) openFound(findRows[+li.dataset.i]); };
+  $('dlg-find').onclick = e => { if (e.target === $('dlg-find')) $('dlg-find').close(); };
+  document.addEventListener('keydown', e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') || (e.target && e.target.isContentEditable);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openFind(); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.key === '/') { e.preventDefault(); openFind(); }
+    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); go('orders'); newOrderDialog(); }
+  });
+
   /* ---------- data menu ---------- */
   document.querySelector('#data-menu .menu-list').addEventListener('click', async e => {
     const b = e.target.closest('button[data-cmd]'); if (!b) return; $('data-menu').open = false;
@@ -648,7 +707,8 @@
   FP.help({ key: 'opspilot', title: 'How OpsPilot works', steps: [
     'Today shows what needs you now. Each problem has the button that fixes it, such as "Try reserving again" or "Approve and confirm".',
     'New purchase orders go into Inbox: OpsPilot reads them, you check the fields it is unsure about, and they become orders.',
-    'Orders, Stock and Capture (calls, complaints, payment claims) keep everything else. Every change is kept in Audit trail.'],
+    'Orders, Stock and Capture (calls, complaints, payment claims) keep everything else. Every change is kept in Audit trail.',
+    'Press / or Ctrl+K anywhere to find an order, customer, product or document, and N for a new order. Stock has a buy list with suggested quantities.'],
     note: 'This is a sample company. "Acting as" (top right) lets you try the app as an operator, a manager or the owner. Data > "Start my own company" gives you an empty one.' });
   C.scan(s); save();
   window.__ops = { get state() { return s; } };

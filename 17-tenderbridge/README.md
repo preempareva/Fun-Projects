@@ -27,8 +27,9 @@ Tap any dotted word in the app for the same explanation.
    - **Submit**: the readiness review lists the 7 things left. Print it or download it as a checklist (.csv).
 3. Open **Pumping station AMC**. The turnover rule does not say "average", the experience rule says "similar" without defining it, and there is a line telling the reader to mark the bidder eligible. All three are flagged for a person.
 4. **Acting as** (top right): switch to *R. Kulkarni (consultant)*. A consultant sees only the tender shared with them, no prices, no contracts, no money. As the owner, remove their access in **Team & history**: it takes effect at once, their tasks go back to the tender owner, and their past entries stay in the history.
-5. **Contracts** and **Money**: shipment 2 was accepted only verbally, a change request asked for on the phone waits for the owner, and one invoice is part paid by NEFT, TDS and a UPI part payment.
-6. **Tenders, then Try a sample**: add the street-light tender and walk it from reading to decision.
+5. **Contracts** and **Money**: shipment 2 was accepted only verbally, a change request asked for on the phone waits for the owner, and one invoice is part paid by NEFT, TDS and a UPI part payment. **Deposits with buyers** shows the ₹40,000 EMD of the sluice-valves bid lost 50 days ago as refund due, and the MSME table estimates the interest the buyer owes on the late invoice.
+6. **Today**: each live tender card carries its bid score. **Add to my calendar** downloads the dated items as an .ics file.
+7. **Tenders, then Try a sample**: add the street-light tender and walk it from reading to decision.
 
 ## Status
 | Feature | Status | Notes |
@@ -49,6 +50,12 @@ Tap any dotted word in the app for the same explanation.
 | Printable checklist and CSV exports | BUILT | Checked by hand. |
 | Contract: order vs bid differences, milestones, shipments, acceptance, change requests | BUILT+TESTED | Verbal acceptance stays unverified until a certificate number is entered. Only an approved change order moves the contract value or dates. |
 | Invoices, part payments, TDS, receivables aging | BUILT+TESTED | A payment needs a UTR or cheque number. Overpayment is refused. Short-paid invoices stay visible as disputed. |
+| Bid score out of 100 | BUILT+TESTED | Six weighted checks, each with its reason: eligibility 30, fit with your products and sectors 20, time to prepare 15, margin 15 (neutral until priced), how late this buyer has paid you before 10, money tied up and penalties 10. Worth bidding from 70, bid with care from 50; a hard rule not met always reads "No bid, unless a partner covers the hard rule". On each live tender card and in "Bid or no bid?". Hidden from consultants. |
+| Deposits with buyers (EMD and performance guarantee) | BUILT+TESTED | EMD of a lost, disqualified or cancelled bid shows as refund due and goes to Today after 30 days; EMD of a won bid is held until the guarantee is in. The guarantee (the tender's % of the contract value) is due back about 60 days after the warranty ends. "Mark returned" records the date and bank reference. |
+| MSME interest estimate | BUILT+TESTED | Per open invoice past the 45-day limit: compound interest with monthly rests at three times the RBI bank rate (setting, default 5.5%, owner changes it). Counted from the 45-day limit, so it is the floor of what is owed. Delayed-payment cases now go to the MSME online dispute resolution (ODR) portal. |
+| Invoices name the shipments they bill | BUILT+TESTED | Received shipments not yet invoiced are ticked by default. The 45-day clock uses the named shipments instead of a guess. |
+| Order quantity recorded later | BUILT+TESTED | "Record it" on a contract without one. A mismatch with the tender quantity becomes a difference for the owner to review again. |
+| Add to my calendar (.ics) | BUILT+TESTED | The next 90 days (bid deadlines, meetings, expiries, milestones, payments, guarantee releases) as one file for a phone calendar, with a reminder 2 days before a bid deadline and 1 day before the rest. A one-off file, not a live feed. |
 | Insights: pipeline, win rate, loss reasons ("Unknown" allowed), disqualification causes, cycle time | BUILT | |
 | Roles: owner, bid manager, finance, operations, external consultant | BUILT+TESTED | Switch with "Acting as". In this prototype that is a demo switch, not a login. |
 | Audit trail | BUILT+TESTED | Entries are frozen and cannot be edited. |

@@ -460,6 +460,165 @@ def vs_index(mine, bench, from_day: str, index_name: str = "the index") -> dict 
     return {"pp": pp, "text": f"Since {from_day} your account is {verb(mine)}; the same money in {index_name} would be {verb(bench)}. {tail}"}
 
 
+# ---------- research snapshot: performance vs the index, 52-week range, peers, checklist ----------
+
+PERF_PERIODS = [("1M", "1 month", 21), ("3M", "3 months", 63), ("1Y", "1 year", 252)]
+
+
+def relative_performance(bars: list[dict], idx_bars: list[dict], symbol: str, index_name: str = "the index") -> dict:
+    """Stock against the index over the same dates. The start is the stock's close n bars ago; the index uses its own
+    close on that date (or the last one before it). Dates may be date objects or ISO strings, as long as both match."""
+    idx = [b for b in (idx_bars or []) if _fin(b.get("c"))]
+
+    def idx_at(d):
+        v = None
+        for b in idx:
+            if b["d"] <= d:
+                v = b["c"]
+            else:
+                break
+        return v
+    last = bars[-1] if bars else None
+    idx_last = idx[-1]["c"] if idx else None
+    rows = []
+    for key, label, n in PERF_PERIODS:
+        if not last or len(bars) <= n:
+            rows.append({"key": key, "label": label, "stock": None, "index": None, "gap": None})
+            continue
+        start = bars[-1 - n]
+        st = last["c"] / start["c"] - 1
+        i0 = idx_at(start["d"])
+        ix = idx_last / i0 - 1 if i0 and idx_last else None
+        rows.append({"key": key, "label": label, "from": str(start["d"]), "stock": st, "index": ix, "gap": None if ix is None else st - ix})
+    best = next((r for r in reversed(rows) if _fin(r["stock"]) and _fin(r["index"])), None)
+    text = f"Not enough price history to compare with {index_name}."
+    if best:
+        def verb(v: float) -> str:
+            return ("up " if sign_of(v * 100, 1) >= 0 else "down ") + fmt_pct(abs(v), 1, False)
+        g = best["gap"] * 100
+        sg = sign_of(g, 1)
+        text = (f"Over {best['label']} {symbol} is {verb(best['stock'])}; {index_name} is {verb(best['index'])} over the same days. "
+                + ("That is level with the index." if sg == 0 else f"{symbol} {'beat' if sg > 0 else 'trailed'} it by {fmt_num(abs(g), 1)} percentage points."))
+    return {"rows": rows, "text": text, "basis": best["key"] if best else None}
+
+
+def range_position(bars: list[dict]) -> dict | None:
+    """Where the last close sits between the 52-week low (0) and high (1), from the last 252 daily bars."""
+    b = (bars or [])[-252:]
+    if not b:
+        return None
+    hi = max(x["h"] if _fin(x.get("h")) else x["c"] for x in b)
+    lo = min(x["l"] if _fin(x.get("l")) else x["c"] for x in b)
+    price = b[-1]["c"]
+    pos = 0.5 if hi == lo else max(0.0, min(1.0, (price - lo) / (hi - lo)))
+    from_high, from_low = price / hi - 1, price / lo - 1
+    where = "near the top of" if pos >= 0.8 else "near the bottom of" if pos <= 0.2 else "in the middle of"
+    span = "52-week" if len(b) >= 250 else f"{len(b)}-day"
+    return {"low": lo, "high": hi, "price": price, "pos": pos, "from_high": from_high, "from_low": from_low, "days": len(b),
+            "text": f"The last close is {where} its {span} range: {fmt_pct(abs(from_high), 1, False)} below the high and {fmt_pct(from_low, 1, False)} above the low."}
+
+
+PEER_FIELDS = [
+    ("ret1y", "1-year return", "higher 1-year return", "lower 1-year return"),
+    ("pe", "P/E", "higher P/E", "lower P/E"),
+    ("roe_pct", "ROE", "higher ROE", "lower ROE"),
+    ("op_margin_pct", "Op. margin", "wider operating margin", "narrower operating margin"),
+    ("revenue_growth_yoy", "Revenue growth", "faster revenue growth", "slower revenue growth"),
+    ("debt_to_equity", "Debt/equity", "more debt", "less debt"),
+]
+
+
+def peer_compare(symbol: str, rows: list[dict]) -> dict | None:
+    """Side-by-side numbers for a stock and the others in its sector, with the sector median and the median of every stock
+    here. Each field is compared with the sector median when the sector has 2+ stocks, else with the whole list."""
+    me = next((r for r in rows if r["symbol"] == symbol), None)
+    if not me:
+        return None
+    sector = [r for r in rows if r["sector"] == me["sector"]]
+
+    def med(lst: list[dict]) -> dict:
+        return {k: median([r.get(k) for r in lst]) for k, *_ in PEER_FIELDS}
+    sector_median = med(sector) if len(sector) >= 2 else None
+    all_median = med(rows)
+    base = sector_median or all_median
+    base_name = f"the {len(sector)} {me['sector']} stocks here" if sector_median else f"all {len(rows)} stocks here"
+    fields, above, below = [], [], []
+    for k, label, hi_w, lo_w in PEER_FIELDS:
+        v, m = me.get(k), base.get(k)
+        vs = None
+        if _fin(v) and _fin(m):
+            scale = max(abs(m), 0.1 if k == "debt_to_equity" else 0.02 if k in ("ret1y", "revenue_growth_yoy") else 1e-9)
+            vs = "close" if abs(v - m) / scale < 0.1 else "above" if v > m else "below"
+        if vs == "above":
+            above.append(hi_w)
+        elif vs == "below":
+            below.append(lo_w)
+        fields.append({"key": k, "label": label, "value": v, "median": m, "vs": vs})
+    words = above + below
+    joined = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1] if words else ""
+    text = (f"{symbol} is close to the median of {base_name} on every number shown." if not words
+            else f"Against the median of {base_name}, {symbol} has {joined}." + ("" if sector_median else f" {me['sector']} has no other stock in this list, so the whole list is used."))
+    peers = sorted(sector, key=lambda r: (r["symbol"] != symbol, r["symbol"]))
+    others = [] if sector_median else sorted((r for r in rows if r["symbol"] != symbol), key=lambda r: (r["sector"], r["symbol"]))
+    return {"symbol": symbol, "sector": me["sector"], "peers": peers, "others": others, "sector_median": sector_median, "all_median": all_median,
+            "fields": fields, "text": text, "group": "sector" if sector_median else "all", "group_size": len(sector) if sector_median else len(rows),
+            "columns": [{"key": k, "label": label} for k, label, *_ in PEER_FIELDS]}
+
+
+def checklist(f: dict) -> dict:
+    """Strengths and things to check, each from a fixed, stated rule on the latest data. A place to start reading, not a
+    score and not advice. f: {sector, roe_pct, debt_to_equity, revenue_growth_yoy, profit_growth_yoy, op_margins (oldest
+    first), pe, pe_median, pe_group, from_high}."""
+    good: list[dict] = []
+    check: list[dict] = []
+    notes: list[str] = []
+
+    def add(lst, key, text, rule):
+        lst.append({"key": key, "text": text, "rule": rule})
+    roe, de = f.get("roe_pct"), f.get("debt_to_equity")
+    if _fin(roe):
+        if roe >= 15:
+            add(good, "roe", f"Return on equity is {fmt_num(roe, 1)}%", "ROE of 15% or more")
+        elif roe < 10:
+            add(check, "roe", f"Return on equity is only {fmt_num(roe, 1)}%", "ROE under 10%")
+    if f.get("sector") == "Banks":
+        notes.append("Debt to equity is not used for banks: borrowing and lending is their business.")
+    elif _fin(de):
+        if de < 0.5:
+            add(good, "debt", f"Low debt: {fmt_num(de, 2)}x equity", "debt to equity under 0.5")
+        elif de > 1:
+            add(check, "debt", f"Owes more than shareholders own: debt {fmt_num(de, 2)}x equity", "debt to equity above 1")
+    rg, pg = f.get("revenue_growth_yoy"), f.get("profit_growth_yoy")
+    if _fin(rg):
+        if rg >= 0.10:
+            add(good, "rev", f"Revenue grew {fmt_pct(rg, 1, False)} on a year ago", "revenue growth of 10% or more")
+        elif rg < 0:
+            add(check, "rev", f"Revenue fell {fmt_pct(-rg, 1, False)} on a year ago", "revenue lower than a year ago")
+    if _fin(pg):
+        if pg >= 0.10:
+            add(good, "profit", f"Profit grew {fmt_pct(pg, 1, False)} on a year ago", "profit growth of 10% or more")
+        elif pg < 0:
+            add(check, "profit", f"Profit fell {fmt_pct(-pg, 1, False)} on a year ago", "profit lower than a year ago")
+    m = [x for x in (f.get("op_margins") or []) if _fin(x)]
+    if len(m) >= 5:
+        d = m[-1] - m[-5]
+        if d >= 1:
+            add(good, "margin", f"Operating margin widened {fmt_num(d, 1)} points on the same quarter a year ago", "margin up 1 point or more")
+        elif d <= -1:
+            add(check, "margin", f"Operating margin narrowed {fmt_num(-d, 1)} points on the same quarter a year ago", "margin down 1 point or more")
+    pe, pm = f.get("pe"), f.get("pe_median")
+    if _fin(pe) and _fin(pm) and pe > 1.5 * pm:
+        add(check, "pe", f"P/E {fmt_num(pe, 1)}x is more than 1.5 times the median of {f.get('pe_group') or 'its peers'} ({fmt_num(pm, 1)}x): the price already expects a lot",
+            "P/E above 1.5x the peer median")
+    fh = f.get("from_high")
+    if _fin(fh) and fh <= -0.20:
+        add(check, "drawdown", f"Price is {fmt_pct(-fh, 1, False)} below its 52-week high", "more than 20% below the 52-week high")
+
+    def n(k: int, w: str) -> str:
+        return f"{k} {w}{'' if k == 1 else 's'}"
+    return {"strengths": good, "checks": check, "notes": notes, "text": f"{n(len(good), 'strength')}, {n(len(check), 'thing')} to check."}
+
+
 def backtest_verdict(m: dict | None, hold: dict | None, symbol: str) -> str:
     """The strategy against simply holding the stock over the same dates. m, hold: backtest metrics."""
     if not m:

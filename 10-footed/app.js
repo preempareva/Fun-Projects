@@ -308,7 +308,22 @@
     $('pitch-stats').innerHTML = `<h2>Your pitching record</h2><div class="kpi-row">
       <div class="kpi"><b>${n}</b><span>pitches</span></div><div class="kpi"><b>${Math.round(won / n * 100)}%</b><span>got footed</span></div>
       <div class="kpi"><b>${(votes / n).toFixed(1)}</b><span>judges won per pitch</span></div><div class="kpi"><b>${Math.round(avg)}</b><span>average pitch score</span></div></div>
-      <p class="muted small" style="margin-top:.6rem">Best: "${esc(best.pitch.slice(0, 90))}${best.pitch.length > 90 ? '...' : ''}" (${best.score}/100)</p>`;
+      <p class="muted small" style="margin-top:.6rem">Best: "${esc(best.pitch.slice(0, 90))}${best.pitch.length > 90 ? '...' : ''}" (${best.score}/100)</p>` +
+      (b.some(x => x.sample) ? '<div class="row" style="margin-top:.4rem"><small class="muted" style="flex:1">Includes sample pitches so the record is not empty.</small><button id="btn-clear-sample">Clear sample data</button></div>' : '');
+    const cs = $('btn-clear-sample'); if (cs) cs.onclick = () => { S.board = S.board.filter(x => !x.sample); save(); renderPitchStats(); FP.toast('Sample pitches cleared.'); };
+  }
+  // First run only: three made-up past pitches on the leaderboard and in "Your pitching record". The flag stops
+  // them coming back once cleared.
+  if (!localStorage.getItem(KEY + '.sampleSeeded')) {
+    localStorage.setItem(KEY + '.sampleSeeded', '1');
+    if (!S.board.length) {
+      const d = 864e5, now = Date.now();
+      S.board = [
+        { name: 'You', where: 'Chai and vada pav', total: 4.5, pitch: 'Missed lunch fixing a printer that was not plugged in. I need carbs and a little dignity.', score: 78, yes: 3, at: now - 2 * d, sample: true },
+        { name: 'You', where: 'Umbrella, third this month', total: 9, pitch: 'Monsoon took my umbrella on the bus. Then the auto. Then the office lift. I am basically funding the umbrella economy.', score: 71, yes: 2, at: now - 5 * d, sample: true },
+        { name: 'You', where: 'Concert ticket', total: 65, pitch: 'Bought one ticket for my favourite band. Really just want someone to tell me it was a good idea.', score: 52, yes: 1, at: now - 9 * d, sample: true }];
+      save();
+    }
   }
   function shareCard(r, per, yes, sc) {
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1080; const g = c.getContext('2d');

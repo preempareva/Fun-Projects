@@ -24,6 +24,7 @@
   <label>Name</label>
   <div class="row name-row"><input id="name" value="Ria" maxlength="40"><button id="btn-dice" class="icon" title="Random name" aria-label="Random name">&#127922;</button></div>
   <label>Flower type</label><select id="form"></select>
+  <label>Colour</label><select id="color" title="The real colours this flower grows in"></select>
   <div class="form-info" id="form-info"></div>
   <details class="fold"><summary>Shape it <span class="muted">size, wildness, twist</span></summary>
   <label>Size <b id="v-grow"></b></label><input type="range" id="grow" min="1" max="10" step="0.5" value="5">
@@ -38,7 +39,9 @@
 
   <h3 class="step"><b>2</b> Your bouquet <small class="muted" id="bq-count"></small></h3>
   <div id="bouquet" class="chips"></div>
-  <div class="row"><label class="row" style="margin:0"><input type="checkbox" id="show-bq"> Show the whole bouquet</label></div>
+  <small class="muted hidden" id="bq-note">This is a sample bouquet. Remove flowers with &times;, or clear it and grow your own.</small>
+  <div class="row"><label class="row" style="margin:0"><input type="checkbox" id="show-bq"> Show the whole bouquet</label><button id="btn-clear-bq" class="small" title="Remove every flower from the bouquet">Clear</button></div>
+  <label>Wrapping</label><select id="wrap"></select>
 
   <h3>Saved flowers</h3>
   <div id="saved" class="chips"></div>

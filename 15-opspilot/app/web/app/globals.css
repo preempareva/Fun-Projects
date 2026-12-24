@@ -103,3 +103,33 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); tex
 .timeline { list-style: none; margin: 0; padding: 0; font-size: .88rem; }
 .timeline li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .timeline li:last-child { border: 0; }
+
+/* Today: tiles are links, plain-words brief, first-run checklist */
+a.kpi { color: var(--text); text-decoration: none; display: block; }
+a.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.brief, .setup { margin-bottom: 1rem; }
+.brief-list, .checklist { list-style: none; margin: 0; padding: 0; }
+.brief-list li { padding: .35rem 0 .35rem .7rem; border-left: 3px solid var(--line); margin: .25rem 0; font-size: .92rem; }
+.brief-list li.b-high { border-left-color: var(--bad); }
+.brief-list li.b-medium { border-left-color: var(--warn); }
+.brief-list li.b-low { border-left-color: #7b8794; }
+.brief-list li.b-ok { border-left-color: var(--good); }
+.brief-list a { color: var(--text); text-decoration-color: var(--line); }
+.brief-list a:hover { text-decoration-color: var(--accent); }
+.checklist li { padding: .25rem 0; }
+.checklist li.done { color: var(--muted); text-decoration: line-through; }
+.checklist li span { display: inline-block; width: 1.2em; color: var(--accent); }
+.ok-pill { border-color: color-mix(in srgb, var(--good) 50%, var(--line)); color: var(--good); }
+
+/* quick find */
+kbd { font-family: var(--mono); font-size: .75em; padding: .05em .35em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel-2); color: var(--muted); }
+.find-btn { color: var(--muted); }
+dialog.find { width: min(620px, 94vw); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem; margin: 12vh auto auto; }
+dialog.find::backdrop { background: rgba(0, 0, 0, .6); }
+dialog.find input { width: 100%; font-size: 1.05rem; }
+.find-results { list-style: none; margin: .6rem 0; padding: 0; max-height: 52vh; overflow: auto; }
+.find-results li { display: grid; grid-template-columns: 90px 1fr; gap: .6rem; padding: .45rem .5rem; border-radius: var(--radius-sm); cursor: pointer; }
+.find-results li.muted { display: block; cursor: default; }
+.find-results li.sel { background: var(--panel-2); }
+.find-results .tk { font-size: .72rem; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; padding-top: .2rem; }
+@media (max-width: 860px) { .find-btn kbd, .who { display: none; } }

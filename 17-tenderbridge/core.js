@@ -82,7 +82,8 @@
     'users.manage': ['owner'],
     'settings': ['owner'],
   };
-  const DEFAULT_POLICY = { ownerApprovalAbove: 2500000, expiringDays: 30, reviewConfidence: 0.7, deadlineWarnDays: 7 };
+  // bankRatePct: the RBI bank rate used for the MSME delayed-payment interest estimate. A setting, not a looked-up figure.
+  const DEFAULT_POLICY = { ownerApprovalAbove: 2500000, expiringDays: 30, reviewConfidence: 0.7, deadlineWarnDays: 7, bankRatePct: 5.5 };
 
   function user(s, id) { return s.users.find(u => u.id === (id || s.userId)) || { id: 'system', name: 'System', role: 'owner' }; }
   function can(s, action, userId) { const u = user(s, userId); return !u.revoked && (PERMS[action] || []).includes(u.role); }
@@ -1048,6 +1049,8 @@
         c.changes.filter(x => x.status === 'Pending approval').forEach(x => push('medium', 'Change request waiting: ' + c.number, x.description, c.id, 'contract', 'If approved: contract value ' + (x.valueChange >= 0 ? '+' : '-') + money(Math.abs(x.valueChange)) + (x.daysChange ? ', ' + x.daysChange + ' more days' : '') + '. Until then, do not supply it.'));
         c.invoices.forEach(i => { const st = invoiceState(i); if (st.overdueDays > 0 && st.balance > 0 && !i.closed) push(st.overdueDays > 60 ? 'high' : 'medium', 'Invoice ' + i.number + ' overdue ' + st.overdueDays + ' days', money(st.balance) + ' outstanding from ' + c.buyer, c.id, 'money', 'Cash stuck for ' + st.overdueDays + ' days past the due date.'); });
       }
+      deposits(s).rows.filter(r => r.overdue).forEach(r => push('medium', (r.kind === 'emd' ? 'EMD refund due: ' : 'Guarantee to release: ') + r.title.split(' · ')[0], money(r.amount) + ' with ' + (r.buyer || 'the buyer') + '. ' + r.action + '.', r.ref, 'money',
+        r.kind === 'emd' ? 'Your money has been with the buyer ' + r.days + ' days since the result.' + (r.label.includes('bank guarantee') ? ' The bank keeps charging commission until it is returned.' : '') : 'The bank keeps charging commission and the limit stays blocked until it is released.'));
     }
     const rank = { high: 0, medium: 1, low: 2 };
     return out.sort((a, b) => rank[a.sev] - rank[b.sev]);
@@ -1227,10 +1230,24 @@
       const st = invoiceState(i); if (st.balance <= 0 || i.closed) continue;
       const acc = invoiceAcceptance(c, i); if (!acc.start) continue;
       const limit = addDays(acc.start, 45), late = daysBetween(limit, today());
-      rows.push({ contractId: c.id, contract: c.number, buyer: c.buyer, invoice: i.number, invoiceId: i.id, balance: st.balance, start: acc.start, basis: acc.basis, written: acc.written, limit, past: late > 0, daysPast: Math.max(0, late), daysTo: Math.max(0, -late) });
+      rows.push({ contractId: c.id, contract: c.number, buyer: c.buyer, invoice: i.number, invoiceId: i.id, balance: st.balance, start: acc.start, basis: acc.basis, written: acc.written, limit, past: late > 0, daysPast: Math.max(0, late), daysTo: Math.max(0, -late), interest: msmeInterest(st.balance, late, bankRate(s)) });
     }
     rows.sort((a, b) => a.limit.localeCompare(b.limit));
-    return { applies: true, why: '', rows, past: rows.filter(r => r.past) };
+    return { applies: true, why: '', rows, past: rows.filter(r => r.past), interest: rows.reduce((a, r) => a + r.interest, 0), bankRatePct: bankRate(s) };
+  }
+  const bankRate = s => { const v = +(s.policy && s.policy.bankRatePct); return v > 0 ? v : DEFAULT_POLICY.bankRatePct; };
+  /** MSMED Act s.16: compound interest with monthly rests at three times the RBI bank rate. Estimated from the 45-day limit, so it is the floor, not the claim. */
+  function msmeInterest(balance, daysPast, bankRatePct) {
+    if (!(daysPast > 0) || !(balance > 0)) return 0;
+    const monthly = 3 * bankRatePct / 100 / 12, months = daysPast / (365 / 12), whole = Math.floor(months);
+    return Math.round(balance * (Math.pow(1 + monthly, whole) * (1 + monthly * (months - whole)) - 1));
+  }
+  function setBankRate(s, pct) {
+    must(s, 'settings');
+    const v = Number(pct); if (!(v > 0 && v <= 20)) throw fail('INVALID', 'Bank rate is a percentage between 0 and 20, for example 5.5');
+    const before = bankRate(s); s.policy.bankRatePct = r2(v);
+    audit(s, 'settings.bank_rate', 'company', '', 'RBI bank rate for MSME interest ' + before + '% to ' + s.policy.bankRatePct + '%');
+    return s.policy.bankRatePct;
   }
   /** The one invoice to chase first, and what unblocks it. */
   function biggestBlocker(s) {
@@ -1267,8 +1284,9 @@
         c.invoices.forEach(i => { const st = invoiceState(i); if (st.balance > 0 && !i.closed && inWin(i.due)) add(i.due, 'invoice', 'Invoice ' + i.number + ' due', money(st.balance) + ' from ' + c.buyer, c.id, 'money'); });
       }
       const ms = msmeStatus(s); ms.rows.filter(r => inWin(r.limit)).forEach(r => add(r.limit, 'msme', '45-day MSME limit: ' + r.invoice, money(r.balance) + ' from ' + r.buyer, r.contractId, 'money'));
+      deposits(s).rows.filter(r => r.kind === 'pbg' && !r.returned && inWin(r.release)).forEach(r => add(r.release, 'deposit', 'Guarantee can be released: ' + r.title.split(' · ')[0], money(r.amount) + ' from ' + r.buyer, r.ref, 'contract'));
     }
-    const rank = { bid: 0, meeting: 1, expiry: 2, milestone: 3, invoice: 4, msme: 5 };
+    const rank = { bid: 0, meeting: 1, expiry: 2, milestone: 3, invoice: 4, msme: 5, deposit: 6 };
     return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '') || rank[a.kind] - rank[b.kind]);
   }
   /** Contract header: value, invoiced, received, outstanding, delivered %, and what a pending change would do. */
@@ -1283,6 +1301,153 @@
     return { value: c.value, baseValue: c.baseValue, invoiced: r2(invoiced), received: r2(received), deducted: r2(deducted), outstanding: r2(outstanding), shortfall: r2(shortfall), notInvoiced: r2(Math.max(0, c.value - invoiced)),
       ordered, delivered, accepted, deliveredPct: ordered ? Math.round(delivered / ordered * 100) : null, acceptedPct: ordered ? Math.round(accepted / ordered * 100) : null,
       pending: pending.length, pendingValue, pendingDays, valueIfApproved: c.value + pendingValue, pendingPct: c.value ? r1(pendingValue / c.value * 100) : 0, collectedPct: c.value ? Math.round(received / c.value * 100) : 0 };
+  }
+
+  /* ---------- bid score: a weighted bid / no-bid check (a decision aid, never a prediction of winning) ---------- */
+  const FIT_STOP = new Set(['with', 'from', 'that', 'this', 'supply', 'sets', 'other', 'items', 'item', 'traded', 'sample', 'works', 'work', 'services', 'service', 'and', 'for', 'the']);
+  const fitWords = txt => String(txt || '').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !FIT_STOP.has(w)).map(w => w.replace(/s$/, ''));
+  /** Which of your products and sectors the tender talks about (title, scope lines, the first pages of text). */
+  function fitWith(s, t) {
+    const v = latest(t);
+    const hay = new Set(fitWords([t.title, activeReqs(t).filter(r => r.cat === 'scope').map(r => r.label + ' ' + r.display).join(' '), ((v && v.text) || '').slice(0, 4000)].join(' ')));
+    const hit = list => (list || []).filter(p => fitWords(p).some(w => hay.has(w)));
+    return { products: hit(s.company.products), sectors: hit(s.company.sectors) };
+  }
+  /** How late a buyer has paid you before: average days past the due date over its invoices. */
+  function buyerRecord(s, buyer) {
+    const key = clean(buyer).toLowerCase(); if (!key) return null;
+    const lates = [];
+    for (const c of s.contracts) {
+      if (clean(c.buyer).toLowerCase() !== key) continue;
+      for (const i of c.invoices) {
+        const st = invoiceState(i);
+        if (st.balance > 0 && !i.closed) lates.push(Math.max(0, daysBetween(i.due, today())));
+        else if (i.payments.length) lates.push(Math.max(0, daysBetween(i.due, i.payments.map(p => p.date).sort().pop())));
+      }
+    }
+    return lates.length ? { invoices: lates.length, avgLate: Math.round(lates.reduce((a, x) => a + x, 0) / lates.length) } : null;
+  }
+  function bidScore(s, tenderId) {
+    const t = tender(s, tenderId), el = eligibility(s, tenderId), f = [];
+    const add = (key, label, max, pts, note) => f.push({ key, label, max, points: Math.max(0, Math.min(max, Math.round(pts))), note });
+    add('eligibility', 'Eligibility', 30, el.hard ? 0 : el.gaps ? 15 : el.review ? 22 : el.items.length ? 30 : 12,
+      el.hard ? el.hard + ' hard rule' + (el.hard > 1 ? 's' : '') + ' not met' : el.gaps ? el.gaps + ' document gap' + (el.gaps > 1 ? 's' : '') + ' to close' : el.review ? el.review + ' unclear clause' + (el.review > 1 ? 's' : '') + ' to read' : el.items.length ? 'Every rule met on the data you entered' : 'No eligibility clauses read yet');
+    const fit = fitWith(s, t);
+    add('fit', 'Fit with what you make', 20, fit.products.length ? 20 : fit.sectors.length ? 12 : 4,
+      fit.products.length ? 'Matches ' + fit.products.join(', ') : fit.sectors.length ? 'Your sector (' + fit.sectors.join(', ') + '), but none of your products is named' : 'Nothing in it matches your products or sectors');
+    const left = t.deadline ? daysBetween(today(), t.deadline) : null;
+    add('time', 'Time to prepare', 15, left == null ? 7 : left < 0 ? 0 : left <= 2 ? 2 : left <= 6 ? 6 : left <= 13 ? 11 : 15,
+      left == null ? 'Deadline not read' : left < 0 ? 'Deadline passed' : left === 0 ? 'Closes today' : left + ' day' + (left === 1 ? '' : 's') + ' to the deadline');
+    const sheet = priceSheet(t.pricing), ld = ldRisk(t, sheet);
+    if (!t.pricing.lines.length) add('margin', 'Margin', 15, 8, 'Not priced yet, so neutral');
+    else {
+      const m = sheet.scenarios[0].marginPct, wipe = !!(ld && ld.marginLeft != null && ld.marginLeft < 0);
+      const pts = m >= 10 ? 15 : m >= 7 ? 11 : m >= 4 ? 6 : 2;
+      add('margin', 'Margin', 15, wipe ? Math.min(pts, 4) : pts, r1(m) + '% of the price before GST' + (wipe ? '; the worst-case late-delivery penalty (' + money(ld.worst) + ') would wipe it out' : ''));
+    }
+    const br = buyerRecord(s, t.buyer);
+    add('buyer', 'Buyer pays on time', 10, !br ? 6 : br.avgLate <= 0 ? 10 : br.avgLate <= 30 ? 7 : br.avgLate <= 60 ? 4 : 1,
+      !br ? 'No payment history with this buyer yet' : br.avgLate <= 0 ? 'Paid on time on ' + br.invoices + ' invoice' + (br.invoices > 1 ? 's' : '') : 'On average ' + br.avgLate + ' days late over ' + br.invoices + ' invoice' + (br.invoices > 1 ? 's' : ''));
+    const er = reqByKey(t, 'emd'), pb = reqByKey(t, 'pbg'), lr = reqByKey(t, 'penalty_ld');
+    const ex = reqByKey(t, 'emd_exemption'), exempt = !!(ex && evidenceFor(s, 'udyam').status === 'valid');
+    let lock = 10; const why = [];
+    if (er && +er.value > 0 && !exempt) { lock -= 3; why.push('EMD ' + shortMoney(er.value)); }
+    if (pb && +pb.value >= 5) { lock -= 3; why.push('performance guarantee ' + pb.value + '%'); }
+    if (lr && lr.value && +lr.value.capPct >= 10) { lock -= 2; why.push('penalty cap ' + lr.value.capPct + '%'); }
+    add('money', 'Money tied up, penalties', 10, lock, why.length ? why.join(', ') : exempt ? 'EMD likely exempt (MSE); light guarantees' : 'Light guarantees and penalties');
+    const score = f.reduce((a, x) => a + x.points, 0);
+    const weak = f.filter(x => x.points / x.max < 0.5).map(x => x.label.toLowerCase());
+    const band = el.hard ? 'bad' : score >= 70 ? 'good' : score >= 50 ? 'warn' : 'bad';
+    const label = el.hard ? 'No bid, unless a partner covers the hard rule' : score >= 70 ? 'Worth bidding' : score >= 50 ? 'Bid with care' : 'Leans towards no bid';
+    return { score, band, label, factors: f, weak, summary: label + ' (' + score + '/100)' + (weak.length ? ': weak on ' + weak.join(', ') : '') };
+  }
+
+  /* ---------- deposits: EMD and performance guarantees still with buyers ---------- */
+  const DEPOSIT_CHASE_DAYS = 30;
+  function deposits(s) {
+    const rows = [];
+    for (const t of s.tenders) {
+      const p = t.pricing, sub = t.submissions.find(x => x.status === 'success');
+      if (!sub || p.emdMode === 'exempt' || !(+p.emdAmount > 0)) continue;
+      const bg = p.emdMode === 'bg', returned = !!t.emdRefund;
+      let state = '', action = '', days = 0;
+      if (returned) state = 'Returned on ' + t.emdRefund.date + (t.emdRefund.ref ? ' (' + t.emdRefund.ref + ')' : '');
+      else if (t.stage === 'Submitted') { days = daysBetween(sub.at, today()); state = 'With the buyer while the bid is evaluated (' + days + ' days)'; }
+      else if (['Lost', 'Disqualified', 'Cancelled'].includes(t.stage)) {
+        days = daysBetween((t.outcome ? t.outcome.at : sub.at), today());
+        state = 'Refund due: bid ' + t.stage.toLowerCase() + ' ' + days + ' day' + (days === 1 ? '' : 's') + ' ago';
+        action = bg ? 'Ask the buyer to return the bank guarantee' : 'Ask the buyer to refund it to your bank account';
+      } else if (t.stage === 'Won') { state = 'Held until you give the performance guarantee'; action = 'Once the performance guarantee is in, ask for the EMD back or for it to be adjusted'; }
+      else continue;
+      rows.push({ kind: 'emd', ref: t.id, title: t.title, buyer: t.buyer, label: bg ? 'EMD (bank guarantee)' : 'EMD (paid online)', amount: +p.emdAmount, state, action, days, returned,
+        overdue: !returned && ['Lost', 'Disqualified', 'Cancelled'].includes(t.stage) && days > DEPOSIT_CHASE_DAYS });
+    }
+    for (const c of s.contracts) {
+      const t = c.tenderId ? tender(s, c.tenderId) : null, pr = t && reqByKey(t, 'pbg');
+      if (!pr || !(+pr.value > 0)) continue;
+      const wr = reqByKey(t, 'warranty'), months = (wr && +wr.value) || 12;
+      // usual rule: the guarantee stays valid 60 days past the warranty, which runs from the end of supply
+      const release = addDays(c.end || c.start, Math.round(months * 30.4) + 60), left = daysBetween(today(), release), returned = !!c.pbgReturn;
+      rows.push({ kind: 'pbg', ref: c.id, title: c.number + ' · ' + c.title, buyer: c.buyer, label: 'Performance guarantee ' + pr.value + '%', amount: Math.round(c.value * pr.value / 100), release,
+        state: returned ? 'Returned on ' + c.pbgReturn.date + (c.pbgReturn.ref ? ' (' + c.pbgReturn.ref + ')' : '') : left < 0 ? 'Release due since ' + release : 'Held until about ' + release + ' (warranty ' + months + ' months + 60 days)',
+        action: !returned && left < 0 ? 'Ask the buyer to release the guarantee' : '', days: Math.max(0, -left), returned, overdue: !returned && left < 0 });
+    }
+    const open = rows.filter(r => !r.returned);
+    return { rows, open, locked: open.reduce((a, r) => a + r.amount, 0), refundDue: open.filter(r => r.action && r.kind === 'emd' && r.state.startsWith('Refund')).reduce((a, r) => a + r.amount, 0), chase: rows.filter(r => r.overdue).length };
+  }
+  /** The buyer gave the EMD or the guarantee back. */
+  function recordDepositReturn(s, { kind, ref, date, note }) {
+    must(s, 'money.edit');
+    if (!date) throw fail('INVALID', 'When did it come back?');
+    const rec = { date, ref: clean(note), by: user(s).name, at: now() };
+    if (kind === 'emd') {
+      const t = tender(s, ref); if (!t) throw fail('INVALID', 'No such tender');
+      if (t.emdRefund) throw fail('DUPLICATE', 'Already recorded as returned on ' + t.emdRefund.date);
+      t.emdRefund = rec; audit(s, 'deposit.emd_returned', 'tender', t.id, 'EMD ' + money(t.pricing.emdAmount) + ' returned on ' + date + (rec.ref ? ' (' + rec.ref + ')' : ''));
+    } else if (kind === 'pbg') {
+      const c = contract(s, ref); if (!c) throw fail('INVALID', 'No such contract');
+      if (c.pbgReturn) throw fail('DUPLICATE', 'Already recorded as returned on ' + c.pbgReturn.date);
+      c.pbgReturn = rec; audit(s, 'deposit.pbg_returned', 'contract', c.id, 'Performance guarantee returned on ' + date + (rec.ref ? ' (' + rec.ref + ')' : ''));
+    } else throw fail('INVALID', 'EMD or performance guarantee?');
+    return rec;
+  }
+
+  /** Record the quantity on the order (older contracts often lack it); a mismatch with the tender goes to the owner. */
+  function setOrderQty(s, contractId, { qty, note }) {
+    must(s, 'contract.edit');
+    const c = contract(s, contractId); if (!c) throw fail('INVALID', 'No such contract');
+    if (!(+qty > 0)) throw fail('INVALID', 'Enter the quantity on the purchase order');
+    const before = c.poQty; c.poQty = +qty;
+    const t = c.tenderId ? tender(s, c.tenderId) : null;
+    const scope = t ? activeReqs(t).filter(r => r.key.startsWith('scope_')).reduce((a, r) => a + ((r.value && r.value.qty) || 0), 0) : 0;
+    c.differences = c.differences.filter(d => !/^Order quantity /.test(d));
+    if (scope && +qty !== scope) { c.differences.push('Order quantity ' + qty + ' differs from the tender quantity ' + scope + '.'); c.diffAck = null; }
+    audit(s, 'contract.po_qty', 'contract', c.id, 'Order quantity ' + (before ? before + ' to ' : '') + qty + (clean(note) ? ' (' + clean(note) + ')' : ''));
+    return c;
+  }
+
+  /* ---------- calendar export: the dates on Today as an .ics file for a phone calendar ---------- */
+  const icsText = v => String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  /** Lines longer than 75 bytes are folded (RFC 5545); multi-byte characters such as ₹ count as 3. */
+  function icsFold(line) {
+    const out = []; let cur = '', bytes = 0;
+    for (const ch of line) { const cp = ch.codePointAt(0), b = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4; if (bytes + b > 74) { out.push(cur); cur = ' '; bytes = 1; } cur += ch; bytes += b; }
+    out.push(cur); return out.join('\r\n');
+  }
+  function toIcs(events, name) {
+    const stamp = now().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TenderBridge//Deadlines//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsText(name || 'TenderBridge')];
+    for (const e of events) {
+      const d = e.date.replace(/-/g, '');
+      L.push('BEGIN:VEVENT', 'UID:' + e.kind + '-' + String(e.ref).replace(/[^\w-]/g, '') + '-' + d + '@tenderbridge.local', 'DTSTAMP:' + stamp);
+      if (e.time) L.push('DTSTART:' + d + 'T' + e.time.replace(':', '') + '00', 'DURATION:PT1H');
+      else L.push('DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + addDays(e.date, 1).replace(/-/g, ''));
+      L.push('SUMMARY:' + icsText(e.label));
+      if (e.detail) L.push('DESCRIPTION:' + icsText(e.detail));
+      L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.label), 'TRIGGER:' + (e.kind === 'bid' ? '-P2D' : '-P1D'), 'END:VALARM', 'END:VEVENT');
+    }
+    L.push('END:VCALENDAR');
+    return L.map(icsFold).join('\r\n') + '\r\n';
   }
 
   /* ---------- exports ---------- */
@@ -1310,5 +1475,6 @@
     addUser, shareTender, revokeUser, needsYou, insights, toCsv, checklistRows,
     shortMoney, barRows, tenderValue, approvalStatus, ldRisk, pricingRisks, readinessChecklist, eligibilitySummary, tendersBlockedByDoc,
     blockedText, agingStrip, invoiceAcceptance, msmeStatus, biggestBlocker, timeline, contractSummary,
+    msmeInterest, setBankRate, fitWith, buyerRecord, bidScore, deposits, recordDepositReturn, setOrderQty, toIcs,
   };
 });

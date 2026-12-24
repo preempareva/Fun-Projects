@@ -13,6 +13,7 @@
   <h1 class="brand"><span class="logo" aria-hidden="true">◆</span> OpsPilot</h1>
   <span class="pill" id="company"></span>
   <span class="spacer"></span>
+  <button id="btn-find" class="find-btn" title="Find an order, customer, product or document (Ctrl+K or /)">Find… <kbd>Ctrl K</kbd></button>
   <label class="who" for="as-user">Acting as</label>
   <select id="as-user" title="Switch user to see what each role may do"></select>
   <details class="menu" id="data-menu">
@@ -65,6 +66,9 @@
       <div class="row toolbar">
         <button id="btn-new-order" class="primary">New order</button>
         <input id="o-search" type="search" placeholder="Search customer, PO, product, order id" style="max-width:320px">
+        <select id="o-filter" style="width:auto" aria-label="Show only">
+          <option value="">All orders</option><option value="late">Late (promised date passed)</option><option value="due">Due in the next 2 days</option><option value="exceptions">With open exceptions</option>
+        </select>
         <label class="row inline"><input type="checkbox" id="o-closed"> Show closed and cancelled</label>
       </div>
       <div class="board" id="board"></div>
@@ -84,8 +88,10 @@
         <button id="btn-receive" class="primary">Receive goods</button>
         <button id="btn-pr">Purchase request</button>
         <label class="btn">Import stock count (.csv)<input type="file" id="in-count" accept=".csv,text/csv,text/plain" class="hidden"></label>
+        <label class="row inline"><input type="checkbox" id="s-low"> Only products on the buy list</label>
         <span class="muted">Available = on hand − reserved − blocked. The ledger is never overwritten.</span>
       </div>
+      <div class="card" id="buy-list"></div>
       <div class="card"><div class="table-wrap"><table id="stock-table" class="tbl"></table></div></div>
       <div class="card"><div class="row"><h3 style="margin:0">Purchases</h3></div><div class="table-wrap"><table id="po-table" class="tbl"></table></div></div>
       <div class="card"><div class="row"><h3 style="margin:0">Ledger</h3><span class="spacer"></span><select id="led-sku" style="width:auto"></select></div><div class="table-wrap"><table id="ledger" class="tbl"></table></div></div>
@@ -134,6 +140,11 @@
 
 <dialog id="dlg-order" class="wide"></dialog>
 <dialog id="dlg-form"></dialog>
+<dialog id="dlg-find" class="find" aria-label="Find">
+  <input id="find-q" type="search" placeholder="Order id, PO, customer, product code, document..." autocomplete="off" aria-controls="find-results">
+  <ul id="find-results" class="find-results" role="listbox"></ul>
+  <p class="muted small">Enter opens the first match. ↑ ↓ to move, Esc to close. Shortcuts anywhere: <kbd>/</kbd> or <kbd>Ctrl K</kbd> find, <kbd>N</kbd> new order.</p>
+</dialog>
 
 <script src="../shared/ai.js"></script>
 <script src="core.js"></script>

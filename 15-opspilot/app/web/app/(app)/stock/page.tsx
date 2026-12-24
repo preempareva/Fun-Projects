@@ -1,10 +1,26 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { api, inr, Product, qty, when } from "@/lib/api";
+import { api, inr, Product, qty, ReorderRow, when } from "@/lib/api";
 import { useAction, useMe } from "@/lib/shell";
 
 type Move = { id: number; qty: string; type: string; ref: string; note: string; at: string };
+type ImportResult = { added?: number; updated?: number; skipped?: unknown[]; opening?: number; same?: number; conflicts?: number; unknown?: string[] };
+
+/** Import results in words, not JSON. */
+function describeImport(kind: string, r: ImportResult): string {
+  const parts: string[] = [];
+  if (kind === "stock") {
+    parts.push(`${r.opening ?? 0} set as opening stock`, `${r.same ?? 0} matched the ledger`);
+    if (r.conflicts) parts.push(`${r.conflicts} differ from the ledger (see Exceptions; the ledger was not changed)`);
+  } else {
+    if (r.added != null) parts.push(`${r.added} added`);
+    if (r.updated) parts.push(`${r.updated} updated`);
+    if (r.skipped?.length) parts.push(`${r.skipped.length} skipped: ${r.skipped.slice(0, 3).map(String).join("; ")}`);
+  }
+  if (r.unknown?.length) parts.push(`unknown codes: ${r.unknown.slice(0, 5).join(", ")}${r.unknown.length > 5 ? "…" : ""}`);
+  return parts.join(" · ") + ".";
+}
 
 function Stock() {
   const { can, refresh } = useMe();
@@ -16,9 +32,17 @@ function Stock() {
   const [block, setBlock] = useState("");
   const [csv, setCsv] = useState("");
   const [result, setResult] = useState("");
+  const [plan, setPlan] = useState<ReorderRow[]>([]);
+  const [onlyBuy, setOnlyBuy] = useState(sp.get("buy") === "1");
   const a = useAction();
-  const load = useCallback(() => api.get<Product[]>("/products").then(setRows).catch((e) => a.setError(e.message)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => {
+    api.get<Product[]>("/products").then(setRows).catch((e) => a.setError(e.message));
+    api.get<ReorderRow[]>("/stock/reorder").then(setPlan).catch(() => setPlan([]));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (sp.get("p")) setSel(Number(sp.get("p"))); setOnlyBuy(sp.get("buy") === "1"); }, [sp]);
+  const onPlan = new Set(plan.map((r) => r.product_id));
+  const shown = rows?.filter((r) => !onlyBuy || onPlan.has(r.id));
   useEffect(() => { if (sel) api.get<Move[]>(`/products/${sel}/moves`).then(setMoves).catch(() => setMoves([])); }, [sel, rows]);
   const p = rows?.find((r) => r.id === sel);
 
@@ -28,19 +52,43 @@ function Stock() {
   });
   const setBlocked = () => a.run(async () => { await api.post(`/products/${sel}/block`, { qty: block || "0", note: mv.note }); setBlock(""); load(); refresh(); });
   const importCsv = (kind: string) => a.run(async () => {
-    const r = await api.post<Record<string, unknown>>(`/import/${kind}`, { csv });
-    setResult(JSON.stringify(r)); setCsv(""); load(); refresh();
+    const r = await api.post<ImportResult>(`/import/${kind}`, { csv });
+    setResult(describeImport(kind, r)); setCsv(""); load(); refresh();
   });
 
   return (
     <>
       <h1>Stock</h1>
+      <section className="card" style={{ marginBottom: "1rem" }}>
+        <div className="row spread"><h2>Buy list</h2><span className="small muted">Projected = available − what backordered orders need. Suggested buys bring it to twice the reorder level.</span></div>
+        {plan.length ? (
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead><tr><th>Product</th><th className="num">Available</th><th className="num">Backorders need</th><th className="num">Projected</th><th className="num">Reorder at</th><th className="num">Suggested buy</th><th>Supplier</th></tr></thead>
+              <tbody>
+                {plan.map((r) => (
+                  <tr key={r.product_id} onClick={() => setSel(r.product_id)} style={{ cursor: "pointer" }}>
+                    <td><button className="link mono" onClick={() => setSel(r.product_id)}>{r.code}</button> {r.name}{r.orders.length > 0 && <div className="small muted">waiting: {r.orders.join(", ")}</div>}</td>
+                    <td className="num">{qty(r.available)}</td><td className="num">{Number(r.waiting) ? qty(r.waiting) : ""}</td>
+                    <td className={`num ${r.status === "buy" ? "neg" : ""}`}>{qty(r.projected)}</td><td className="num">{qty(r.reorder_level)}</td>
+                    <td className="num">{r.status === "buy" ? <b>{qty(r.suggest)} {r.unit}</b> : <span className="pill ok-pill">Free stock covers the backorders</span>}</td>
+                    <td className="small">{r.supplier || <span className="muted">not set</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="muted">Nothing to buy. Every product is at or above its reorder level, after what backordered orders need.</p>}
+      </section>
+      <label className="row small" style={{ marginBottom: ".6rem", gap: ".4rem" }}>
+        <input type="checkbox" checked={onlyBuy} onChange={(e) => setOnlyBuy(e.target.checked)} style={{ width: "auto" }} /> Only products on the buy list
+      </label>
       <div className="grid two">
         <section className="card table-wrap">
           <table className="tbl">
             <thead><tr><th>Code</th><th>Name</th><th className="num">On hand</th><th className="num">Reserved</th><th className="num">Blocked</th><th className="num">Available</th><th className="num">Price</th></tr></thead>
             <tbody>
-              {rows?.map((r) => (
+              {shown?.map((r) => (
                 <tr key={r.id} onClick={() => setSel(r.id)} style={{ cursor: "pointer", background: r.id === sel ? "var(--panel-2)" : undefined }}>
                   <td><button className="link mono" onClick={() => setSel(r.id)}>{r.code}</button></td><td>{r.name}</td>
                   <td className="num">{qty(r.on_hand)}</td><td className="num">{qty(r.reserved)}</td><td className="num">{qty(r.blocked)}</td>
@@ -48,6 +96,7 @@ function Stock() {
                 </tr>
               ))}
               {rows && !rows.length && <tr><td colSpan={7} className="muted">No products yet. Import them below.</td></tr>}
+              {rows && rows.length > 0 && shown && !shown.length && <tr><td colSpan={7} className="muted">Nothing on the buy list.</td></tr>}
             </tbody>
           </table>
           <p className="small muted">Available to promise = on hand − reserved for orders − blocked. ▼ = below reorder level.</p>
@@ -57,6 +106,7 @@ function Stock() {
             <>
               <h2><span className="mono">{p.code}</span> {p.name}</h2>
               <p className="small muted">Reorder at {qty(p.reorder_level)} · supplier {p.supplier || "not set"} · cost {p.cost ? inr(p.cost) : "not set"}</p>
+              {(() => { const r = plan.find((x) => x.product_id === p.id); return r?.status === "buy" ? <p className="note">On the buy list: suggested purchase {qty(r.suggest)} {r.unit}{r.supplier ? ` from ${r.supplier}` : ""}. Record it below as goods received when it arrives.</p> : null; })()}
               <div className="row">
                 <div className="field"><label htmlFor="ty">Movement</label>
                   <select id="ty" value={mv.type} onChange={(e) => setMv({ ...mv, type: e.target.value })}>

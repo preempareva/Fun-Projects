@@ -26,7 +26,7 @@ cd api && uv run python -m tenderbridge.worker                   # reads uploade
 cd web && npm install && npm run dev                              # web app on http://localhost:3012
 ```
 
-Sample logins (password `sample-password-1`): `anita@sample.example` (owner), `vikram@` (bid manager), `farah@` (finance), `suresh@` (operations), `kulkarni@` (external consultant, sees one shared tender only), all `@sample.example`.
+Sample logins (password `sample-password-1`): `anita@sample.example` (owner), `vikram@` (bid manager), `farah@` (finance), `suresh@` (operations), `kulkarni@` (external consultant, sees one shared tender only), all `@sample.example`. The sample includes a lost bid whose ₹40,000 EMD is still with the buyer, and invoices that name their shipments.
 
 Stop the database with `uv run --project api python scripts/devdb.py stop`. `devdb.py wipe` empties the dev data. Docker users can use `docker-compose.yml` instead of the embedded Postgres.
 
@@ -37,7 +37,7 @@ uv run --project api pytest api/tests      # needs the dev database running; use
 cd web && npx tsc --noEmit && npm run build
 ```
 
-Last run: 54 pytest tests passed; `tsc` clean; `next build` succeeded (13 routes). A headless-browser walk through the running app (web, API, worker and Postgres together) passed 24 of 24 checks, including the 390px phone width.
+Last run (Dec 24 2026): 61 pytest tests passed; `tsc` clean; `next build` succeeded (13 routes). The new bid score, deposits, MSME interest, shipment links and calendar export were also walked through the running API with the sample company. An earlier headless-browser walk through the running app (web, API, worker and Postgres together) passed 24 of 24 checks, including the 390px phone width; it was not re-run after this round.
 
 ### Settings
 
@@ -73,6 +73,12 @@ Environment variables start with `TENDERBRIDGE_` (see `.env.example`). The impor
 | Change requests (phone or meeting needs participants; only the owner approves; only approved changes move value or dates) | BUILT+TESTED | |
 | Invoices with channel and proof, payments (part, UPI, TDS, UTR required), over-payment refused, close as short, receivables aging | BUILT+TESTED | |
 | Today list, insights (funnel, win rate, loss and no-bid reasons, cycle time) | BUILT+TESTED | |
+| Bid score out of 100 on each live tender and in "Bid or no bid?" | BUILT+TESTED | Eligibility 30, fit with your products and sectors 20, time 15, margin 15 (neutral until priced or without price access), buyer's payment record 10, money tied up and penalties 10, each with its reason. A hard rule not met always reads "No bid, unless a partner covers the hard rule". None for consultants |
+| Deposits with buyers: EMD refund due after a loss, guarantee release after the warranty, "Mark returned" | BUILT+TESTED | Migration 0003. Overdue refunds (over 30 days) and guarantee releases go to Today; releases are on the timeline |
+| MSME interest estimate per late invoice | BUILT+TESTED | Compound, monthly rests, three times the RBI bank rate (company setting, default 5.5%, owner only). Floor of what is owed, counted from the 45-day limit. Points to the MSME ODR portal |
+| Invoices name the shipments they bill | BUILT+TESTED | The 45-day clock uses them; older invoices without any keep the old guess and say "shipment guessed" |
+| Record the order quantity later | BUILT+TESTED | A mismatch with the tender quantity becomes a difference for the owner to review again |
+| Calendar export (`GET /api/calendar.ics`) | BUILT+TESTED | Next 90 days with reminders (2 days before a bid deadline, 1 day before the rest). A one-off file, not a live feed |
 | Append-only audit log, approvals, submissions, payments, vault versions, evidence | BUILT+TESTED | Triggers plus revoked UPDATE/DELETE grants |
 | Background job queue with retries, idempotent reading, give-up marks the version failed | BUILT+TESTED | `FOR UPDATE SKIP LOCKED` |
 | File storage | BUILT | Local folder behind `storage.py`; swap for S3 in production |

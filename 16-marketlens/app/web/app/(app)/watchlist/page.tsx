@@ -43,17 +43,17 @@ export default function WatchlistPage() {
         {wl.data?.length ? (
           <>
             <Insight>{summary}</Insight>
-            <div className="table-wrap"><table className="tbl">
+            <div className="table-wrap"><table className="tbl stack">
               <thead><tr><th>Stock</th><th className="num">Last close ₹</th><th className="num">1 day</th><th className="hide-m">Last month</th>
                 <th><Term tip="Uptrend: the close is above both its 50-day and 200-day averages. Downtrend: below both. Sideways: between them. It describes the past only.">Trend</Term></th>
                 <th className="num hide-m"><Term tip="RSI (14): a 0 to 100 gauge of recent up days against down days. Below 30 is often called oversold, above 70 overbought.">RSI 14</Term></th>
                 <th className="num hide-m">vs 200-day avg</th><th></th></tr></thead>
               <tbody>{wl.data.map((q) => (
                 <tr key={q.symbol}>
-                  <td><Link href={`/research/${q.symbol}`}>{q.symbol}</Link> <RowTag data={q.data} common={src} /><div className="small muted">{q.name}</div></td>
-                  <td className="num">{inr(q.close)}</td><td className="num"><Change v={q.change_pct} /></td>
+                  <td className="sym"><Link href={`/research/${q.symbol}`}>{q.symbol}</Link> <RowTag data={q.data} common={src} /><div className="small muted">{q.name}</div></td>
+                  <td className="num" data-label="Last close">{inr(q.close)}</td><td className="num" data-label="1 day"><Change v={q.change_pct} /></td>
                   <td className="hide-m nowrap"><Spark values={q.spark} label={q.symbol} /> <small className="muted">{pct(q.chg1m)}</small></td>
-                  <td><TrendTag t={q.trend} /></td>
+                  <td data-label="Trend"><TrendTag t={q.trend} /></td>
                   <td className="num hide-m">{num(q.rsi14, 0)}</td><td className="num hide-m"><Change v={q.above_sma200} dp={1} /></td>
                   <td><button className="link small" onClick={() => remove(q.symbol)}>Remove</button></td>
                 </tr>

@@ -238,3 +238,72 @@ test('sample company builds a consistent story', () => {
   for (const want of ['STOCK_SHORT', 'APPROVAL_NEEDED', 'IMPORT_CONFLICT', 'PAYMENT_UNVERIFIED', 'SUPPLIER_LATE', 'LATE_ENTRY', 'DISPATCH_LATE']) assert.ok(c.has(want), want);
   for (const d of SEED.SAMPLE_DOCS) assert.ok(C.extractRules(s, d.text).lines.length >= 2, d.name);
 });
+
+test('buy list: suggests topping up to twice the reorder level, and does not order twice', () => {
+  const { s, cu, bolt } = world();
+  const o = order(s, cu, [{ sku: bolt.id, qty: 80 }]);
+  C.transition(s, o.id, 'Confirmed'); C.transition(s, o.id, 'Allocated');
+  let r = C.reorderPlan(s).find(x => x.sku === bolt.id);
+  assert.equal(r.status, 'buy'); assert.equal(r.available, 20); assert.equal(r.suggest, 80);
+  C.requestPurchase(s, { sku: bolt.id, qty: 100 });
+  r = C.reorderPlan(s).find(x => x.sku === bolt.id);
+  assert.equal(r.status, 'covered'); assert.equal(r.onOrder, 100); assert.equal(r.suggest, 0);
+  assert.ok(C.brief(s).some(b => b.sev === 'ok' && /BLT-10/.test(b.text) && /already covered/.test(b.text)));
+});
+
+test('buy list counts what backordered orders need, and the brief names the waiting order', () => {
+  const { s, cu, bolt } = world();
+  const o = order(s, cu, [{ sku: bolt.id, qty: 150 }]);
+  C.transition(s, o.id, 'Confirmed');
+  assert.equal(C.transition(s, o.id, 'Allocated').result, 'backordered');
+  let r = C.reorderPlan(s).find(x => x.sku === bolt.id);
+  assert.deepEqual([r.waiting, r.projected, r.suggest, r.orders], [150, -50, 150, [o.id]]);
+  let line = C.brief(s).find(b => b.text.includes(o.id));
+  assert.equal(line.sev, 'high'); assert.match(line.text, /50 pcs BLT-10/); assert.equal(line.go, 'stock');
+  C.requestPurchase(s, { sku: bolt.id, qty: 60 });
+  line = C.brief(s).find(b => b.text.includes(o.id));
+  assert.equal(line.sev, 'medium'); assert.match(line.text, /cover it/);
+  C.move(s, { sku: bolt.id, qty: 60, type: 'receipt' });
+  assert.match(C.brief(s).find(b => b.text.includes(o.id)).text, /Try reserving again/);
+});
+
+test('order flags: late and due soon only while not yet dispatched', () => {
+  const { s, cu, bolt } = world();
+  const late = order(s, cu, [{ sku: bolt.id, qty: 1 }], { poNumber: 'L', due: '2027-01-10' });
+  const soon = order(s, cu, [{ sku: bolt.id, qty: 2 }], { poNumber: 'S', due: '2027-01-13' });
+  const far = order(s, cu, [{ sku: bolt.id, qty: 3 }], { poNumber: 'F', due: '2027-01-20' });
+  assert.deepEqual([late, soon, far].map(o => { const f = C.orderFlags(s, o); return [f.late, f.dueSoon]; }), [[true, false], [false, true], [false, false]]);
+  ['Confirmed', 'Allocated', 'Picking', 'Packed', 'Dispatched'].forEach(t => C.transition(s, late.id, t));
+  assert.equal(C.orderFlags(s, C.order(s, late.id)).late, false);
+});
+
+test('brief: most urgent first, and says so plainly when nothing needs you', () => {
+  const { s, cu, bolt } = world();
+  assert.match(C.brief(s)[0].text, /Nothing needs you/);
+  const o = order(s, cu, [{ sku: bolt.id, qty: 1 }], { due: '2027-01-09' });
+  C.transition(s, o.id, 'Confirmed');
+  const b = C.brief(s);
+  assert.equal(b[0].sev, 'high'); assert.equal(b[0].filter, 'late'); assert.match(b[0].text, new RegExp(o.id + '.*due 2027-01-09'));
+  assert.ok(!b.some(x => /Nothing needs you/.test(x.text)));
+});
+
+test('setup checklist follows what a new company has entered', () => {
+  C.setClock(() => T);
+  const s = C.blank(); s.users = [{ id: 'O', name: 'Owner', role: 'owner' }]; s.userId = 'O';
+  assert.deepEqual(C.setupSteps(s).map(x => x.done), [false, false, false, false]);
+  const k = C.addSku(s, { code: 'A1', name: 'Thing', price: 1 });
+  C.addCustomer(s, { name: 'Buyer' });
+  C.move(s, { sku: k.id, qty: 5, type: 'opening' });
+  assert.deepEqual(C.setupSteps(s).map(x => x.done), [true, true, true, false]);
+});
+
+test('quick find: every word must match, exact ids first', () => {
+  const { s, cu, bolt } = world();
+  const o = order(s, cu, [{ sku: bolt.id, qty: 5 }], { poNumber: 'PO-77' });
+  assert.deepEqual(C.search(s, ''), []);
+  assert.deepEqual(C.search(s, 'acme').map(r => r.type).sort(), ['customer', 'order']);
+  assert.equal(C.search(s, o.id.toLowerCase())[0].id, o.id);
+  assert.equal(C.search(s, 'po-77')[0].id, o.id);
+  assert.deepEqual(C.search(s, 'hex bolt').filter(r => r.type === 'product').map(r => r.id), [bolt.id]);
+  assert.deepEqual(C.search(s, 'hex nut bolt').filter(r => r.type === 'product'), []);
+});

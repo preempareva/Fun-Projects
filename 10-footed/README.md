@@ -19,6 +19,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | 21 starter receipts, with weak-spot tags and a "your type of pitch" hint | BUILT |
 | Stats: your billionaire type, % footed, average and biggest bill, streak, what you fall for; your pitching record in receipts mode | BUILT+TESTED (smoke) |
 | `?demo=1` opens as a billionaire with a dozen swipes | BUILT |
+| Sample data on first run: three made-up past pitches on the leaderboard and in "Your pitching record"; "Clear sample data" there removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
 
 ## Billionaire mode
 Pretend to be the rich one. Get past the **Verified billionaires only** gate by verifying your net worth (one tap: $187B), then swipe through people asking you to cover their bill. Swipe right to pay and left to pass. A ledger tracks how much you have given away.

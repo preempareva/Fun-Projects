@@ -164,6 +164,27 @@ details.more summary { cursor: pointer; color: var(--accent); font-size: .88rem;
 .tl-kind { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .tl-bid .tl-kind, .tl-msme .tl-kind { color: var(--bad); }
 .tl-expiry .tl-kind, .tl-invoice .tl-kind { color: var(--warn); }
+.tl-deposit .tl-kind { color: var(--accent); }
+/* bid score: six weighted checks */
+.score { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .6rem .8rem; margin: .6rem 0; }
+.score.good { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.score.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.score.bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.score-head { display: flex; gap: .8rem; align-items: center; margin-bottom: .4rem; }
+.score-num { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.score-num small { font-size: .8rem; color: var(--muted); font-weight: 400; }
+.score.good .score-num { color: var(--good); } .score.warn .score-num { color: var(--warn); } .score.bad .score-num { color: var(--bad); }
+.score-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.score-rows li { display: grid; grid-template-columns: 11rem 1fr 3.2rem; gap: .2rem .6rem; align-items: center; font-size: .86rem; }
+.score-rows li > .muted { grid-column: 1 / -1; }
+.score-bar { height: .45rem; background: color-mix(in srgb, var(--line) 70%, transparent); border-radius: 99px; overflow: hidden; }
+.score-bar i { display: block; height: 100%; background: var(--accent); }
+.score-chip.good b { color: var(--good); } .score-chip.warn b { color: var(--warn); } .score-chip.bad b { color: var(--bad); }
+.checks { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .4rem .7rem; margin: 0; flex-basis: 100%; display: grid; gap: .25rem; }
+.checks legend { font-size: .84rem; color: var(--muted); padding: 0 .3rem; }
+.check-opt { display: flex; gap: .5rem; align-items: center; font-size: .88rem; }
+.check-opt input { width: auto; min-height: 0; }
+@media (max-width: 640px) { .score-rows li { grid-template-columns: 1fr 3rem; } .score-rows li .score-bar { display: none; } }
 .kv { margin: 0; display: grid; gap: 0; }
 .kv > div { display: grid; grid-template-columns: minmax(9rem, 38%) 1fr; gap: .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 .kv > div:last-child { border-bottom: 0; }

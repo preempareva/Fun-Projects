@@ -2,19 +2,56 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { api, day, inr, num, Quote, Read, Signal, Thesis } from "@/lib/api";
+import { api, DataMeta, day, inr, num, pct, Quote, Read, Signal, Thesis, tone } from "@/lib/api";
 import { RefreshPrices } from "@/lib/refresh";
 import { useAction, useLoad, useMe } from "@/lib/shell";
-import { Change, DataLine, Empty, Help, LineChart, PlainRead, SignalCard, Term } from "@/lib/ui";
+import { Change, DataLine, DataTag, Empty, Help, Insight, LineChart, PlainRead, SignalCard, Term } from "@/lib/ui";
 
 type Research = Quote & {
   read?: Read[];
   chart: { d: string; c: number; sma50: number | null; sma200: number | null }[];
   fundamentals: { unit: string; source: string; quarters: { period: string; period_end: string; revenue: number; net_profit: number; op_margin_pct: number; eps: number }[]; debt_to_equity: number; roe_pct: number } | null;
   facts: { period: string; source: string; revenue_growth_yoy: number | null; profit_growth_yoy: number | null; op_margin_pct: number; pe: number | null; ttm_eps: number | null; roe_pct: number; debt_to_equity: number } | null;
-  fundamentals_note: string; high_52w: number | null; low_52w: number | null; signals: Signal[]; theses: Thesis[]; watching: boolean;
+  fundamentals_note: string; high_52w: number | null; low_52w: number | null; signals: Signal[]; theses: Thesis[]; watching: boolean; watchlist: string[];
+  range: { low: number; high: number; price: number; pos: number; from_high: number; text: string } | null;
+  perf: { rows: { key: string; label: string; stock: number | null; index: number | null; gap: number | null }[]; text: string; index_data: DataMeta } | null;
+  peers: Peers | null;
+  checklist: { strengths: CheckItem[]; checks: CheckItem[]; notes: string[]; text: string } | null;
 };
+type CheckItem = { key: string; text: string; rule: string };
+type PeerRow = { symbol: string; name?: string; sector: string } & Record<string, number | string | null | undefined>;
+type Peers = { symbol: string; sector: string; peers: PeerRow[]; others: PeerRow[]; sector_median: Record<string, number | null> | null; all_median: Record<string, number | null>; text: string; group: string; group_size: number; columns: { key: string; label: string }[] };
+const PEER_FMT: Record<string, (v: number) => string> = { ret1y: (v) => pct(v), pe: (v) => num(v, 1) + "x", roe_pct: (v) => num(v, 1) + "%", op_margin_pct: (v) => num(v, 1) + "%", revenue_growth_yoy: (v) => pct(v), debt_to_equity: (v) => num(v, 2) + "x" };
+const ALERT_PRESETS = (r: { close: number | null; low_52w: number | null }) => [
+  { label: "Moves more than 5% in a day", kind: "move", value: 5 },
+  ...(r.close ? [{ label: `Closes 10% below today (${inr(r.close * 0.9, 0)})`, kind: "below", value: Math.round(r.close * 0.9) }] : []),
+  ...(r.low_52w ? [{ label: `Closes below the 52-week low (${inr(r.low_52w, 0)})`, kind: "below", value: Math.round(r.low_52w * 100) / 100 }] : []),
+  { label: "RSI falls below 30", kind: "rsi_below", value: 30 },
+];
 const METRICS: Record<string, string> = { revenue_growth_yoy: "Revenue growth vs a year ago (%)", profit_growth_yoy: "Profit growth vs a year ago (%)", op_margin_pct: "Operating margin (%)", roe_pct: "Return on equity (%)", debt_to_equity: "Debt to equity (x)", pe: "P/E (x)", above_sma200: "Price vs 200-day average (% above)" };
+
+/** The stock next to the others in its sector, with the sector median and the median of every stock here. */
+function PeerCard({ p, watchlist, onWatch, busy }: { p: Peers; watchlist: string[]; onWatch: (s: string) => void; busy: boolean }) {
+  const cell = (k: string, v: unknown) => <td key={k} className="num">{typeof v === "number" && isFinite(v) ? PEER_FMT[k](v) : "-"}</td>;
+  const head = <thead><tr><th>Stock</th>{p.columns.map((c) => <th key={c.key} className="num">{c.label}</th>)}<th /></tr></thead>;
+  const row = (x: PeerRow) => (
+    <tr key={x.symbol} className={x.symbol === p.symbol ? "self" : ""}>
+      <td>{x.symbol === p.symbol ? <b>{x.symbol}</b> : <Link href={`/research/${x.symbol}`}>{x.symbol}</Link>} <span className="small muted">{x.sector}</span></td>
+      {p.columns.map((c) => cell(c.key, x[c.key]))}
+      <td>{x.symbol === p.symbol ? <span className="pill">this stock</span> : watchlist.includes(x.symbol) ? <span className="pill">watching</span> : <button className="small" disabled={busy} onClick={() => onWatch(x.symbol)}>Watch</button>}</td>
+    </tr>
+  );
+  const med = (label: string, m: Record<string, number | null> | null) => (m ? <tr className="median"><td><i>{label}</i></td>{p.columns.map((c) => cell(c.key, m[c.key]))}<td /></tr> : null);
+  return (
+    <section className="card" style={{ marginTop: "1rem" }}>
+      <div className="row spread"><h2 style={{ margin: 0 }}>Compared with peers</h2><span className="tag tag-sample">SAMPLE</span></div>
+      <Insight>{p.text}</Insight>
+      <div className="table-wrap"><table className="tbl sticky1">{head}<tbody>{p.peers.map(row)}{med(`Median, ${p.sector} here`, p.sector_median)}{med("Median, all stocks here", p.all_median)}</tbody></table></div>
+      {p.others.length ? <details><summary className="small">See the other {p.others.length} stocks</summary><div className="table-wrap"><table className="tbl sticky1">{head}<tbody>{p.others.map(row)}</tbody></table></div></details> : null}
+      <p className="small muted">1-year return is the price change over the last 252 trading days. Results are the latest SAMPLE quarter. Only the 15 stocks in MarketLens are compared.</p>
+    </section>
+  );
+}
 
 export default function ResearchPage() {
   const { symbol } = useParams<{ symbol: string }>();
@@ -24,6 +61,9 @@ export default function ResearchPage() {
   const a = useAction();
   const [form, setForm] = useState<null | { title: string; bull: string; bear: string; review_date: string; metric: string; op: string; value: string; text: string }>(null);
   const [ev, setEv] = useState({ text: "", stance: "supports" });
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alertMsg, setAlertMsg] = useState("");
+  const addAlert = (kind: string, value: number, label: string) => a.run(async () => { await api.post("/alerts", { symbol: symbol.toUpperCase(), kind, value }); setAlertMsg(`Alert set: ${label}.`); });
   if (error) return <p className="err">{error} <Link href="/research">Back to the list</Link></p>;
   if (!r) return <p className="muted">Loading {symbol}…</p>;
   const f = r.facts;
@@ -41,10 +81,19 @@ export default function ResearchPage() {
         <div><h1>{r.symbol} · {r.name}</h1><p className="lead">{r.sector} · last close <b>{inr(r.close)}</b> <Change v={r.change_pct} /> on {day(r.day)}</p></div>
         <div className="row">
           {r.watching ? <span className="pill">On your watchlist</span> : <button onClick={() => a.run(async () => { await api.post("/watchlist", { symbol: r.symbol }); load(); })}>Add to watchlist</button>}
+          <button aria-expanded={alertOpen} onClick={() => { setAlertOpen(!alertOpen); setAlertMsg(""); }}>Set an alert</button>
           <Link className="btn" href={`/plan?symbol=${r.symbol}&entry=${r.close ?? ""}`}>Plan a trade</Link>
           {me.settings.data_mode === "live" ? <RefreshPrices symbols={[r.symbol]} onDone={load} label="Refresh this stock" /> : null}
         </div>
       </div>
+      {alertOpen ? (
+        <section className="card" aria-label="Set an alert">
+          <h2 style={{ marginTop: 0 }}>Tell me when {r.symbol}…</h2>
+          <p className="small muted">Checked on each daily close; each alert tells you once per close. You can see and turn alerts off in Watchlist &amp; alerts.</p>
+          <div className="row">{ALERT_PRESETS(r).map((p) => <button key={p.label} disabled={a.busy} onClick={() => addAlert(p.kind, p.value, p.label)}>{p.label}</button>)}</div>
+          <p className="ok-text" role="status">{alertMsg}</p>
+        </section>
+      ) : null}
       <Help id="research" title="Reading this page">
         <ul>
           <li>The chart shows daily closes with the 50-day and 200-day <Term tip="Average close of the last N days, to see the trend.">moving averages</Term>.</li>
@@ -60,9 +109,42 @@ export default function ResearchPage() {
           { name: "50-day average", color: "var(--s2)", values: r.chart.map((p) => p.sma50) },
           { name: "200-day average", color: "var(--s3)", values: r.chart.map((p) => p.sma200), dashed: true },
         ]} />
-        <p className="small muted">52-week range: {inr(r.low_52w)} to {inr(r.high_52w)}</p>
+        {r.range ? (
+          <div className="range52">
+            <div className="row spread small"><span>52-week low {inr(r.range.low)}</span><span>high {inr(r.range.high)}</span></div>
+            <div className="range-track" role="img" aria-label={`Last close ${inr(r.range.price)}, ${num(r.range.pos * 100)}% of the way from the 52-week low to the high`}><span className="range-mark" style={{ left: `${(r.range.pos * 100).toFixed(1)}%` }} /></div>
+            <p className="small muted" style={{ margin: ".3rem 0 0" }}>{r.range.text}</p>
+          </div>
+        ) : null}
         <DataLine data={r.data} />
       </section>
+      {r.perf || r.checklist ? (
+        <div className="grid two" style={{ margin: "1rem 0" }}>
+          {r.perf ? (
+            <section className="card">
+              <div className="row spread"><h2 style={{ margin: 0 }}>Against the index</h2><DataTag data={r.data} /></div>
+              <Insight>{r.perf.text}</Insight>
+              <table className="tbl"><thead><tr><th>Period</th><th className="num">{r.symbol}</th><th className="num">Nifty 50</th><th className="num">Difference</th></tr></thead>
+                <tbody>{r.perf.rows.map((p) => (
+                  <tr key={p.key}><td>{p.label}</td><td className="num"><Change v={p.stock} dp={1} /></td><td className="num"><Change v={p.index} dp={1} /></td>
+                    <td className="num">{p.gap == null ? "-" : <span className={tone(p.gap * 100, 1)}>{p.gap > 0 ? "+" : ""}{num(p.gap * 100, 1)} pts</span>}</td></tr>
+                ))}</tbody></table>
+              <p className="small muted">Price change only; dividends are not included. Past moves say nothing certain about future ones.</p>
+            </section>
+          ) : null}
+          {r.checklist ? (
+            <section className="card">
+              <div className="row spread"><h2 style={{ margin: 0 }}>Strengths and things to check</h2><span className="tag tag-sample">SAMPLE</span></div>
+              <p className="small muted">{r.checklist.text} Each line comes from a fixed rule on the latest data. A place to start reading, not a score or a verdict.</p>
+              {[["good", "✓", r.checklist.strengths], ["check", "!", r.checklist.checks]].map(([cls, mark, xs]) => (xs as CheckItem[]).length ? (
+                <ul className="checklist" key={cls as string}>{(xs as CheckItem[]).map((x) => <li key={x.key} className={cls as string}><span aria-hidden="true">{mark as string}</span> {x.text} <small className="muted">(rule: {x.rule})</small></li>)}</ul>
+              ) : null)}
+              {!r.checklist.strengths.length && !r.checklist.checks.length ? <p className="small">No rule fired: every number sits between the usual &quot;strong&quot; and &quot;weak&quot; lines.</p> : null}
+              {r.checklist.notes.map((n) => <p key={n} className="small muted">{n}</p>)}
+            </section>
+          ) : null}
+        </div>
+      ) : null}
       <PlainRead lines={r.read ?? []} asOf={r.day} data={r.data} />
       <div className="grid two" style={{ marginTop: "1rem" }}>
         <section className="card">
@@ -89,6 +171,7 @@ export default function ResearchPage() {
           {r.signals.length ? r.signals.map((s) => <SignalCard key={s.id} s={s} />) : <Empty title="No rule fired on the last close">Rules checked: new 20-day high, cross above or below the 50-day average, RSI below 30.</Empty>}
         </section>
       </div>
+      {r.peers ? <PeerCard p={r.peers} watchlist={r.watchlist} onWatch={(s) => a.run(async () => { await api.post("/watchlist", { symbol: s }); load(); })} busy={a.busy} /> : null}
       <section className="card" style={{ marginTop: "1rem" }}>
         <div className="row spread"><h2>Your thesis</h2>{!form ? <button onClick={() => setForm({ title: "", bull: "", bear: "", review_date: "", metric: "", op: ">=", value: "", text: "" })}>Write a thesis</button> : null}</div>
         {form ? (

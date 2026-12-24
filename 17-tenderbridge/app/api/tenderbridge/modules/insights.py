@@ -116,6 +116,15 @@ def needs_you(ctx: Ctx) -> list[dict]:
                         push("high" if st["overdue_days"] > 60 else "medium", f"Invoice {i.number} overdue {st['overdue_days']} days",
                              f"{money(st['balance'])} outstanding from {c.buyer}", "contract", c.id, "money",
                              f"Cash stuck for {st['overdue_days']} days past the due date.")
+    if can(ctx.role, "money.view"):
+        for r in AD.deposits(ctx)["rows"]:
+            if not r["overdue"]:
+                continue
+            emd = r["kind"] == "emd"
+            push("medium", ("EMD refund due: " if emd else "Guarantee to release: ") + r["title"].split(" · ")[0],
+                 f"{money(r['amount'])} with {r['buyer'] or 'the buyer'}. {r['action']}.", "contract", r["ref"], "money",
+                 (f"Your money has been with the buyer {r['days']} days since the result." + (" The bank keeps charging commission until it is returned." if "bank guarantee" in r["label"] else ""))
+                 if emd else "The bank keeps charging commission and the limit stays blocked until it is released.")
     return sorted(out, key=lambda x: RANK[x["severity"]])
 
 

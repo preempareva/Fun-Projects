@@ -204,7 +204,7 @@ Street light poles, Ref SNP/SL/2027/01
     when(78); C.decide(s, val.id, { choice: 'bid', rationale: 'Traded item, quick margin', effortHours: 6 });
     val.tasks.forEach(k => { if (k.needsEvidence) C.attachEvidence(s, val.id, k.id, C.bestDoc(s, k.docType).id); step(val, k, 'Review required'); });
     s.userId = 'U-1'; val.tasks.forEach(k => C.moveTask(s, val.id, k.id, 'Approved'));
-    s.userId = 'U-3'; C.addPriceLine(s, val.id, { item: 'Sluice valve 150 mm', qty: 120, unitCost: 9100, basis: 'written', supplier: 'Sample Valves Rajkot', quoteDate: day(79) }); C.setPricing(s, val.id, { emdAmount: 40000, emdMode: 'exempt', marginPct: 9, freight: 25000 });
+    s.userId = 'U-3'; C.addPriceLine(s, val.id, { item: 'Sluice valve 150 mm', qty: 120, unitCost: 9100, basis: 'written', supplier: 'Sample Valves Rajkot', quoteDate: day(79) }); C.setPricing(s, val.id, { emdAmount: 40000, emdMode: 'online', emdMonths: 3, marginPct: 9, freight: 25000 }); // a traded item: the MSE exemption covers manufacturers, so the EMD was paid
     s.userId = 'U-1'; C.approvePricing(s, val.id, { channel: 'in_app' }); C.signOff(s, val.id, 'I confirm the declarations are true');
     when(77); C.recordSubmission(s, val.id, { status: 'success', portalRef: 'SHB-ACK-4471' });
     when(50); C.recordOutcome(s, val.id, { result: 'lost', reason: '' });

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from ..context import Ctx
 from ..errors import blocked, conflict, invalid, not_found
 from ..extraction.rules import money
-from ..models import Approval, ChangeRequest, Contract, Delivery, Invoice, Milestone, Payment
+from ..models import Approval, ChangeRequest, Contract, Delivery, Invoice, Milestone, Payment, Tender
 from . import tenders as T
 from . import workspace as W
 from .common import add_days, clean, day, dec, today
@@ -185,7 +185,9 @@ def decide_change(ctx: Ctx, change_id: int, approve: bool) -> ChangeRequest:
 
 # ---------- invoices and payments ----------
 
-def add_invoice(ctx: Ctx, contract_id: int, number: str, invoice_date: object, amount: object, channel: str, channel_ref: str = "", credit_days: int = 30) -> Invoice:
+def add_invoice(ctx: Ctx, contract_id: int, number: str, invoice_date: object, amount: object, channel: str, channel_ref: str = "", credit_days: int = 30,
+                delivery_ids: list[int] | None = None) -> Invoice:
+    """delivery_ids: the shipments this invoice bills. The MSME 45-day clock and the "biggest blocker" use this link."""
     ctx.require("money.edit")
     c = get(ctx, contract_id)
     amt = dec(amount, "Amount")
@@ -195,17 +197,64 @@ def add_invoice(ctx: Ctx, contract_id: int, number: str, invoice_date: object, a
         raise invalid("How was it sent: portal, email or physical copy?")
     if ctx.db.scalars(select(Invoice.id).where(Invoice.number == clean(number, 60))).first():
         raise conflict("DUPLICATE", f"Invoice {number} is already recorded")
-    dels = ctx.db.scalars(select(Delivery).where(Delivery.contract_id == c.id)).all()
-    evidence = ("Acceptance certificates on file" if dels and all(d.acceptance == "certified" for d in dels) else
-                "Acceptance only verbal: certificate pending" if any(d.acceptance == "verbal" for d in dels) else
-                "Acceptance pending" if dels else "No delivery recorded")
+    by_id = {d.id: d for d in ctx.db.scalars(select(Delivery).where(Delivery.contract_id == c.id)).all()}
+    wanted = [int(x) for x in (delivery_ids or [])]
+    foreign = [x for x in wanted if x not in by_id]
+    if foreign:
+        raise invalid("Pick shipments of this contract only")
+    linked = [by_id[x] for x in dict.fromkeys(wanted)]
+    evidence = ("Acceptance certificates on file" if linked and all(d.acceptance == "certified" for d in linked) else
+                "Acceptance only verbal: certificate pending" if any(d.acceptance == "verbal" for d in linked) else
+                "Acceptance pending" if linked else "No shipment linked")
     d0 = day(invoice_date, "Invoice date", True)
     i = Invoice(company_id=ctx.company_id, contract_id=c.id, number=clean(number, 60), invoice_date=d0, due=add_days(d0, int(credit_days or 30)), amount=amt,
-                channel=channel, channel_ref=clean(channel_ref, 200), evidence=evidence)
+                channel=channel, channel_ref=clean(channel_ref, 200), evidence=evidence, delivery_ids=[d.id for d in linked])
     ctx.db.add(i)
     ctx.db.flush()
-    ctx.audit("invoice.add", "contract", c.id, f"{i.number} {money(float(amt))} via {INV_CHANNELS[channel]}")
+    ctx.audit("invoice.add", "contract", c.id, f"{i.number} {money(float(amt))} via {INV_CHANNELS[channel]}"
+              + (f" for shipment {', '.join(str(d.shipment) for d in linked)}" if linked else "; no shipment linked"))
     return i
+
+
+def set_po_qty(ctx: Ctx, contract_id: int, qty: object, note: str = "") -> Contract:
+    """Record the quantity on the order (older contracts often lack it). A mismatch with the tender goes to the owner again."""
+    ctx.require("contract.edit")
+    c = get(ctx, contract_id)
+    q = dec(qty, "Order quantity")
+    if q <= 0:
+        raise invalid("Enter the quantity on the purchase order")
+    before = c.po_qty
+    c.po_qty = q
+    diffs = [d for d in (c.differences or []) if not d.startswith("Order quantity ")]
+    t = ctx.db.get(Tender, c.tender_id) if c.tender_id else None
+    scope = sum(float((r.value or {}).get("qty") or 0) for r in T.active_reqs(ctx, t) if r.key.startswith("scope_") and isinstance(r.value, dict)) if t else 0
+    if scope and float(q) != scope:
+        diffs.append(f"Order quantity {float(q):g} differs from the tender quantity {scope:g}.")
+        c.diff_ack = None
+    c.differences = diffs
+    ctx.audit("contract.po_qty", "contract", c.id, f"Order quantity {f'{float(before):g} to ' if before else ''}{float(q):g}" + (f" ({clean(note)})" if clean(note) else ""))
+    return c
+
+
+def record_deposit_return(ctx: Ctx, kind: str, ref: int, returned_on: object, note: str = "") -> None:
+    """The buyer gave back the EMD (kind "emd", ref = tender id) or the performance guarantee (kind "pbg", ref = contract id)."""
+    ctx.require("money.edit")
+    d0 = day(returned_on, "Returned on", True)
+    rec = {"date": d0.isoformat(), "ref": clean(note, 200), "by": ctx.user_name, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if kind == "emd":
+        t = T.get(ctx, ref)
+        if t.emd_refund:
+            raise conflict("DUPLICATE", f"Already recorded as returned on {t.emd_refund['date']}")
+        t.emd_refund = rec
+        ctx.audit("deposit.emd_returned", "tender", t.number, f"EMD {money(float((t.pricing or {}).get('emd_amount') or 0))} returned on {rec['date']}" + (f" ({rec['ref']})" if rec["ref"] else ""))
+    elif kind == "pbg":
+        c = get(ctx, ref)
+        if c.pbg_return:
+            raise conflict("DUPLICATE", f"Already recorded as returned on {c.pbg_return['date']}")
+        c.pbg_return = rec
+        ctx.audit("deposit.pbg_returned", "contract", c.id, f"Performance guarantee returned on {rec['date']}" + (f" ({rec['ref']})" if rec["ref"] else ""))
+    else:
+        raise invalid("kind is emd or pbg")
 
 
 def payments(ctx: Ctx, invoice_id: int) -> list[Payment]:

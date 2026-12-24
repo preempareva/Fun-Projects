@@ -1,4 +1,5 @@
 """Turn rows into JSON for the web app. Money and quantities go out as strings, never floats."""
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -36,9 +37,12 @@ def exception(e: ExceptionItem) -> dict:
 
 
 def order_summary(o: Order, names: dict[int, str]) -> dict:
+    from .modules.insights import order_flags
+
     return {"id": o.id, "number": o.number, "customer_id": o.customer_id, "customer": names.get(o.customer_id, ""), "po_number": o.po_number,
             "status": o.status, "due_date": o.due_date.isoformat() if o.due_date else None, "total": d(O.total(o)),
-            "total_text": O.money(O.total(o)), "certainty": o.certainty, "created_at": o.created_at.isoformat() if o.created_at else None}
+            "total_text": O.money(O.total(o)), "certainty": o.certainty, "created_at": o.created_at.isoformat() if o.created_at else None,
+            **order_flags(o, date.today())}
 
 
 def customer_names(ctx: Ctx) -> dict[int, str]:

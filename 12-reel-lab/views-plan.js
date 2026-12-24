@@ -106,7 +106,7 @@
             <div class="row end"><button class="primary">Save profile</button></div>
           </form>
           <div class="stack">
-            <div class="card"><h2>Try it with a sample creator</h2><p class="tiny">Loads a made-up creator with ideas, inspo, hooks, a month of plans and some stats, so every page has something in it. It replaces what you have.</p><button id="b-sample">Load the sample creator</button></div>
+            <div class="card"><h2>Try it with a sample creator</h2>${S().sample ? '<p class="tiny"><b>Sample data is loaded</b> (the made-up creator Maya). "Clear everything" under Backup removes it.</p>' : ''}<p class="tiny">Loads a made-up creator with ideas, inspo, hooks, a month of plans and some stats, so every page has something in it. It replaces what you have.</p><button id="b-sample">Load the sample creator</button></div>
             <div class="card"><h2>Backup</h2><p class="tiny">Your work lives in this browser. Download a backup to move it or keep it safe. Clips and photos stay in this browser and are not in the file.</p>
               <div class="row"><button id="b-down">Download backup</button><button id="b-up">Restore a backup</button><button class="danger" id="b-clear">Clear everything</button></div></div>
             <div class="card"><h2>AI</h2><p class="tiny">${esc(AI.providerLabel)}. Inside Claude, Reel Lab uses your Claude account. On your own computer it uses Ollama when it is running. Without either, every button still works with the built-in writers.</p></div>
@@ -150,8 +150,9 @@
           .map(([title, views, likes, comments, saves, shares, kind], i) => ({ id: Store.uid(), title, date: d(-30 + i * 4), views, likes, comments, saves, shares, kind })),
       };
       st.posts.forEach(p => { if (p.approved) p.approvedSig = App.sig(p); });
+      st.sample = true;
       Store.replace(Object.assign({}, S(), st, { projects: S().projects, versions: S().versions }));
-      toast('Sample creator loaded. Look around: every page has something now.'); App.route();
+      toast('Sample creator loaded. Look around: every page has something now. "Clear everything" in Your profile removes it.', 6000); App.route();
     },
   };
 

@@ -661,6 +661,93 @@
     };
   }
 
+  /* ---------- insight: buy list, order flags, plain-words brief, setup, quick find ---------- */
+  const incomingQty = (s, skuId) => s.purchases.filter(p => p.sku === skuId && !['Received', 'Rejected'].includes(p.status)).reduce((a, p) => a + p.qty - p.received, 0);
+  // backordered orders hold no reservation, so what they need is not yet counted anywhere
+  const backorderNeed = (s, skuId) => s.orders.filter(o => o.status === 'Backordered').reduce((a, o) => a + o.lines.reduce((x, l) => x + (l.sku === skuId ? +l.qty || 0 : 0), 0), 0);
+  /**
+   * What to buy. projected = available + on order - needed by backordered orders.
+   * Below the reorder level (or below zero) means buy enough to reach twice the reorder level.
+   * 'covered' = low right now, but purchases already on order bring it back: do not order twice.
+   */
+  function reorderPlan(s) {
+    return s.skus.map(k => {
+      const available = atp(s, k.id), onOrder = incomingQty(s, k.id), waiting = backorderNeed(s, k.id), floor = +k.reorder || 0;
+      const projected = available + onOrder - waiting;
+      const orders = s.orders.filter(o => o.status === 'Backordered' && o.lines.some(l => l.sku === k.id)).map(o => o.id);
+      const short = projected < floor || projected < 0;
+      const status = short ? 'buy' : (available < floor || waiting > 0) ? 'covered' : 'ok';
+      const suggest = short ? Math.ceil(floor * 2 - projected) : 0;
+      return { sku: k.id, code: k.code, name: k.name, unit: k.unit, supplier: k.supplier || '', available, onOrder, waiting, reorder: floor, projected, suggest, status, orders };
+    }).filter(r => r.status !== 'ok').sort((a, b) => (a.status === 'buy' ? 0 : 1) - (b.status === 'buy' ? 0 : 1) || b.waiting - a.waiting || a.projected - b.projected);
+  }
+  const DISPATCH_PENDING = ['Confirmed', 'Backordered', 'Allocated', 'Picking', 'Packed'];
+  /** late: promised date passed and not dispatched; dueSoon: promised today or within 2 days and not dispatched. */
+  function orderFlags(s, o) {
+    const day = today(), soon = localDay(new Date(clock().getTime() + 2 * 864e5));
+    const pending = DISPATCH_PENDING.concat(['Draft', 'Needs Review', 'On Hold']).includes(o.status);
+    const late = !!(pending && o.due && o.due < day);
+    return { late, dueSoon: !!(pending && o.due && !late && o.due <= soon), exceptions: s.exceptions.filter(e => e.ref === o.id && e.status === 'open').length };
+  }
+  const list3 = ids => ids.slice(0, 3).join(', ') + (ids.length > 3 ? ' and ' + (ids.length - 3) + ' more' : '');
+  /** Today in plain words: each line says what is wrong, how big it is and where to act. Most urgent first. */
+  function brief(s) {
+    const out = [], add = (sev, text, go, filter) => out.push({ sev, text, go, filter: filter || '' });
+    const open = s.orders.filter(o => OPEN_ORDER(o.status));
+    const late = open.filter(o => orderFlags(s, o).late), soon = open.filter(o => orderFlags(s, o).dueSoon);
+    if (late.length) add('high', late.length + (late.length > 1 ? ' orders are' : ' order is') + ' past the promised date: ' + list3(late.map(o => o.id + ' (' + ((customer(s, o.customerId) || {}).name || '?') + ', due ' + o.due + ', ' + o.status + ')')) + '.', 'orders', 'late');
+    const appr = s.exceptions.filter(e => e.status === 'open' && e.code === 'APPROVAL_NEEDED');
+    if (appr.length) add('high', appr.length + (appr.length > 1 ? ' orders wait' : ' order waits') + ' for a manager to approve: ' + list3(appr.map(e => e.ref)) + '.', 'exceptions');
+    const plan = reorderPlan(s), buy = plan.filter(r => r.status === 'buy');
+    // one line per backordered order: free now, covered by purchases on order, or really short
+    const bySku = Object.fromEntries(plan.map(r => [r.sku, r]));
+    s.orders.filter(o => o.status === 'Backordered').forEach(o => {
+      const gaps = [...new Set(o.lines.map(l => l.sku).filter(Boolean))].map(id => bySku[id]).filter(Boolean)
+        .map(r => ({ r, gap: r.waiting - Math.max(r.available, 0) })).filter(g => g.gap > 0);
+      const what = gaps.map(g => fmt(g.gap) + ' ' + g.r.unit + ' ' + g.r.code).join(', ');
+      if (!gaps.length) add('medium', 'Enough stock is free now for ' + o.id + ' (backordered). Try reserving again.', 'exceptions');
+      else if (gaps.every(g => g.r.onOrder >= g.gap)) add('medium', o.id + ' waits for ' + what + '. Purchases on order cover it; receive them to release the order.', 'stock', 'buy');
+      else add('high', o.id + ' waits for ' + what + ', and purchases on order do not cover it. See the buy list for how much to order.', 'stock', 'buy');
+    });
+    if (soon.length) add('medium', soon.length + (soon.length > 1 ? ' orders are' : ' order is') + ' due in the next 2 days and not dispatched: ' + list3(soon.map(o => o.id + ' (' + o.status + ')')) + '.', 'orders', 'due');
+    const docs = s.docs.filter(d => d.status === 'Needs review');
+    if (docs.length) add('medium', docs.length + (docs.length > 1 ? ' purchase orders wait' : ' purchase order waits') + ' to be checked in Inbox.', 'inbox');
+    const other = buy.filter(r => !r.waiting);
+    if (other.length) add('medium', other.length + (other.length > 1 ? ' products are' : ' product is') + ' below the reorder level without enough on order: ' + list3(other.map(r => r.code + ' (buy ' + fmt(r.suggest) + ')')) + '.', 'stock', 'buy');
+    const unpaid = s.payments.filter(p => ['Payment claimed', 'Receipt recorded'].includes(p.status));
+    if (unpaid.length) add('low', money(unpaid.reduce((a, p) => a + p.amount, 0)) + ' is claimed by customers but not matched to the bank yet (' + unpaid.length + ' payment' + (unpaid.length > 1 ? 's' : '') + ').', 'capture');
+    const covered = plan.filter(r => r.status === 'covered' && !r.waiting);
+    if (covered.length) add('ok', covered.length + (covered.length > 1 ? ' low products are' : ' low product is') + ' already covered by purchases on order: ' + list3(covered.map(r => r.code)) + '. No need to order again.', 'stock', 'buy');
+    const day = today(), doneToday = s.orders.filter(o => o.history.some(h => h.to === 'Dispatched' && localDay(new Date(h.ts)) === day)).length;
+    const newToday = s.orders.filter(o => localDay(new Date(o.created)) === day).length;
+    if (doneToday || newToday) add('ok', 'So far today: ' + newToday + ' order' + (newToday === 1 ? '' : 's') + ' created, ' + doneToday + ' dispatched.', 'orders');
+    if (!out.some(x => x.sev !== 'ok')) out.unshift({ sev: 'ok', text: open.length ? 'Nothing needs you. All ' + open.length + ' open orders are on track.' : 'Nothing needs you right now.', go: 'orders', filter: '' });
+    return out;
+  }
+  /** First-run checklist for a new company. Done when every step is done. */
+  function setupSteps(s) {
+    return [
+      { key: 'products', label: 'Add your products (or import a spreadsheet)', done: s.skus.length > 0, go: 'masters' },
+      { key: 'customers', label: 'Add your customers', done: s.customers.length > 0, go: 'masters' },
+      { key: 'stock', label: 'Enter opening stock (Stock, Import stock count)', done: s.ledger.length > 0, go: 'stock' },
+      { key: 'order', label: 'Create a first order, or paste a purchase order into Inbox', done: s.orders.length > 0 || s.docs.length > 0, go: 'inbox' },
+    ];
+  }
+  /** Quick find across orders, customers, products, documents and purchases. Every word must match. */
+  function search(s, q, limit = 12) {
+    const ws = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); if (!ws.length) return [];
+    const rows = [];
+    const add = (type, id, label, sub, hay, exact) => { const h = (label + ' ' + sub + ' ' + hay).toLowerCase(); if (ws.every(w => h.includes(w))) rows.push({ type, id, label, sub, rank: exact ? 0 : 1 }); };
+    const ql = String(q).trim().toLowerCase();
+    s.orders.forEach(o => { const c = (customer(s, o.customerId) || {}).name || ''; add('order', o.id, o.id + ' · ' + c, o.status + ' · ' + money(orderTotal(o)) + (o.due ? ' · due ' + o.due : ''), (o.poNumber || '') + ' ' + o.lines.map(l => ((sku(s, l.sku) || {}).code || '') + ' ' + (l.text || '')).join(' '), o.id.toLowerCase() === ql || norm(o.poNumber) === norm(q)); });
+    s.customers.forEach(c => add('customer', c.id, c.name, [c.city, c.gstin].filter(Boolean).join(' · ') + ' · ' + (n => n + ' open order' + (n === 1 ? '' : 's'))(s.orders.filter(o => o.customerId === c.id && OPEN_ORDER(o.status)).length),(c.aliases || []).join(' ') + ' ' + (c.phone || ''), c.name.toLowerCase() === ql));
+    s.skus.forEach(k => add('product', k.id, k.code + ' · ' + k.name, 'available ' + fmt(atp(s, k.id)) + ' ' + k.unit, k.supplier || '', norm(k.code) === norm(q)));
+    s.docs.forEach(d => add('document', d.id, d.name, d.status, '', false));
+    s.purchases.forEach(p => add('purchase', p.id, p.id + ' · ' + ((sku(s, p.sku) || {}).code || ''), p.status + ' · ' + (p.supplier || ''), '', p.id.toLowerCase() === ql));
+    const typeRank = { order: 0, customer: 1, product: 2, purchase: 3, document: 4 };
+    return rows.sort((a, b) => a.rank - b.rank || typeRank[a.type] - typeRank[b.type]).slice(0, limit).map(({ rank, ...r }) => r);
+  }
+
   /* ---------- formatting ---------- */
   function money(n) { return '₹' + Math.round(+n || 0).toLocaleString('en-IN'); }
   function fmt(n) { return (+n || 0).toLocaleString('en-IN'); }
@@ -677,5 +764,6 @@
     parseCsv, importStock, importMasters, resolveImportConflict,
     parseDate, extractRules, aiPrompt, mergeAi, addDoc, setExtraction, orderFromDoc,
     answer, snapshot, money, fmt, toCsv,
+    incomingQty, backorderNeed, reorderPlan, orderFlags, brief, setupSteps, search,
   };
 });

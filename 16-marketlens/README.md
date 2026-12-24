@@ -8,11 +8,11 @@ This folder is the clickable prototype. It runs entirely in the browser, with no
 
 **Run it:** double-click `run.cmd` in this folder. Pick 1 for this browser prototype, or 2 for the full MarketLens app: it starts the database, API and web together, loads the sample data the first time, opens the browser, and Ctrl+C stops all of it.
 
-The real application (FastAPI and Postgres with row-level security per user, a Next.js web app, a job worker, delayed prices from Yahoo Finance, 50 tests) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design decisions.
+The real application (FastAPI and Postgres with row-level security per user, a Next.js web app, a job worker, delayed prices from Yahoo Finance, 60 tests) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design decisions.
 
 ## Try this
 1. **Today** shows your portfolio value, today's change, the things that need you now (a challenged thesis, an alert that fired, a stale price) and recent signals.
-2. **Research, then TCS.** The thesis "IT spending recovers" has two measurable assumptions (operating margin at 24% or more, price above its 200-day average). Each is checked against the latest data; a broken one marks the thesis *Challenged* with the number that broke it, and a passed review date marks it overdue.
+2. **Research, then TCS.** Under the chart: where the price sits in its 52-week range, how TCS did against the Nifty 50 over 1 month, 3 months and 1 year, and a list of strengths and things to check, each with the rule that produced it. Lower down, TCS sits next to its sector peers with both medians; press Watch on a peer to follow it. The thesis "IT spending recovers" has two measurable assumptions (operating margin at 24% or more, price above its 200-day average). Each is checked against the latest data; a broken one marks the thesis *Challenged* with the number that broke it, and a passed review date marks it overdue.
 3. **Plan a trade.** Enter an entry price and a stop loss. MarketLens works out how many shares keep the loss within your risk budget, and shows the reward-to-risk ratio.
 4. **Paper trading.** Place a market order: it fills at the last close and is labelled SIMULATED. Turn on the kill switch and try again: the order is rejected with the reason.
 5. **Strategy lab, then ST-2.** Run the backtest, then the out-of-sample check. The strategy can only move from Draft to Tested to Paper once both have run.
@@ -26,7 +26,9 @@ The real application (FastAPI and Postgres with row-level security per user, a N
 | Research page: price chart, fundamentals with period, source and unit | BUILT | Fundamentals are SAMPLE and labelled on screen. |
 | Thesis tracker with measurable assumptions | BUILT+TESTED | Unit tests. An assumption is On track, Challenged or Overdue for review. |
 | Portfolio: average cost, realised and unrealised P&L, allocation, sector, benchmark, drawdown | BUILT+TESTED | Unit tests on partial sells and cash. Benchmark is the sample NIFTY 50. |
-| Screener with preset screens | BUILT+TESTED | Every pass and fail is explained, field by field. |
+| Research snapshot: 52-week range, vs Nifty 50 (1M/3M/1Y), strengths and things to check, peer table | BUILT+TESTED | Unit tests and the smoke test. Every checklist line names its fixed rule; debt is not judged for banks. Peers are the sector's stocks here (or all stocks when the sector has one). |
+| Screener with preset screens | BUILT+TESTED | Every pass and fail is explained, field by field. Watch one stock, or every passing stock you do not follow yet, from the results. |
+| Phone layout for tables | BUILT | Holdings and watchlist become one card per stock under 640px; peer and transaction tables keep the stock column fixed while scrolling. Checked in a headless browser at 390px. |
 | Trade planner with position sizing | BUILT+TESTED | Refuses a stop loss above the entry. Caps the position at your maximum size. |
 | Signals | BUILT+TESTED | Each one is an object with the rule and version, data time, the conditions met, the evidence against it and its limits. Never a bare BUY or SELL. |
 | Strategy lab: safe rule language, templates, versions | BUILT+TESTED | Rules are parsed into data. Anything outside the language is rejected; nothing is evaluated as code. Editing a strategy adds a version. |

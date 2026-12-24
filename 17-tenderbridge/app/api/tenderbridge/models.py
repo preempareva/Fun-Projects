@@ -40,6 +40,7 @@ class Company(Base):
     owner_approval_above: Mapped[Decimal] = mapped_column(Money, nullable=False, default=Decimal("2500000"))
     review_confidence: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False, default=Decimal("0.70"))
     expiring_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    bank_rate_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=Decimal("5.50"))
     created_at: Mapped[datetime] = _created()
 
 
@@ -130,6 +131,7 @@ class Tender(Base):
     price_stale: Mapped[str] = mapped_column(Text, nullable=False, default="")
     signoff: Mapped[dict | None] = mapped_column(JSONB)
     outcome: Mapped[dict | None] = mapped_column(JSONB)
+    emd_refund: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created()
 
 
@@ -290,6 +292,7 @@ class Contract(Base):
     po_qty: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     differences: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     diff_ack: Mapped[dict | None] = mapped_column(JSONB)
+    pbg_return: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created()
 
 
@@ -351,6 +354,7 @@ class Invoice(Base):
     channel: Mapped[str] = mapped_column(String(10), nullable=False)
     channel_ref: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     evidence: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    delivery_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     closed_reason: Mapped[str | None] = mapped_column(Text)
     shortfall: Mapped[Decimal | None] = mapped_column(Money)
 

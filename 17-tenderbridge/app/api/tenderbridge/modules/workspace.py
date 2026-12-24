@@ -331,7 +331,7 @@ def record_outcome(ctx: Ctx, tender_id: int, result: str, reason: str = "", our_
     if result != "cancelled" and t.stage not in ("Submitted", "Won", "Lost", "Disqualified"):
         raise blocked("Record the submission first.")
     t.outcome = {"result": result, "reason": clean(reason) or "Unknown", "our_rank": clean(our_rank, 20),
-                 "l1_price": float(dec(l1_price, "L1 price")) if l1_price not in (None, "") else None, "by": ctx.user_name, "at": _now()}
+                 "l1_price": float(dec(l1_price, "L1 price")) if l1_price not in (None, "") else None, "by": ctx.user_name, "at": _now(), "on": today().isoformat()}
     t.stage = {"won": "Won", "lost": "Lost", "disqualified": "Disqualified", "cancelled": "Cancelled"}[result]
     ctx.audit("tender.outcome", "tender", t.number, f"{OUTCOMES[result]}: {t.outcome['reason']}")
     return t

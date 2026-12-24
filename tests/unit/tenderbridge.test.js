@@ -419,3 +419,122 @@ test('sample company builds and its story is consistent', () => {
   assert.ok(rows.length > 10 && rows[0].clause);
   assert.match(C.toCsv(rows).split('\n')[0], /^requirement,value/);
 });
+
+/* ---------- research round: bid score, deposits, MSME interest, shipment link, order quantity, calendar ---------- */
+
+test('bid score: six weighted checks, a hard rule caps the verdict, fit follows your products', () => {
+  C.setClock(null);
+  const s = SEED.build();
+  const by = re => s.tenders.find(t => re.test(t.title));
+  const pump = C.bidScore(s, by(/Submersible/).id), amc = C.bidScore(s, by(/AMC/).id), solar = C.bidScore(s, by(/Solar/).id);
+  for (const b of [pump, amc, solar]) {
+    assert.deepEqual(b.factors.map(f => f.key), ['eligibility', 'fit', 'time', 'margin', 'buyer', 'money']);
+    assert.equal(b.factors.reduce((a, f) => a + f.max, 0), 100);
+    assert.equal(b.score, b.factors.reduce((a, f) => a + f.points, 0));
+    assert.ok(b.factors.every(f => f.points >= 0 && f.points <= f.max && f.note));
+  }
+  assert.equal(pump.factors.find(f => f.key === 'fit').points, 20); assert.match(pump.factors.find(f => f.key === 'fit').note, /Submersible pump sets/);
+  assert.ok(amc.factors.find(f => f.key === 'fit').points < 20, 'an AMC names none of the products');
+  assert.match(pump.factors.find(f => f.key === 'margin').note, /wipe it out/, 'LD worst case eats the margin');
+  assert.equal(solar.band, 'bad'); assert.match(solar.label, /No bid, unless a partner/);
+  assert.ok(pump.score > amc.score, 'the core-product tender scores above the unclear AMC');
+});
+
+test('bid score: buyer payment record from past invoices', () => {
+  C.setClock(null);
+  const s = SEED.build();
+  const br = C.buyerRecord(s, 'sample smart city limited');
+  assert.ok(br && br.invoices === 2 && br.avgLate > 0, 'case-insensitive match, both invoices late');
+  assert.equal(C.buyerRecord(s, 'Never Seen Buyer'), null);
+});
+
+test('deposits: EMD refund due after a loss, held after a win, returned clears it; guarantees from the tender %', () => {
+  C.setClock(null);
+  const s = SEED.build();
+  const d = C.deposits(s);
+  const val = d.rows.find(r => r.kind === 'emd' && /Sluice/.test(r.title)), pan = d.rows.find(r => r.kind === 'emd' && /panels/.test(r.title));
+  assert.equal(val.amount, 40000); assert.match(val.state, /^Refund due: bid lost 50 days ago$/); assert.equal(val.overdue, true);
+  assert.match(pan.state, /Held until you give the performance guarantee/); assert.equal(pan.overdue, false);
+  assert.equal(d.locked, 115000); assert.equal(d.refundDue, 40000);
+  assert.ok(C.needsYou(s).some(n => /^EMD refund due: Sluice valves/.test(n.title) && n.tab === 'money'));
+  assert.ok(!d.rows.some(r => /Solar/.test(r.title)), 'a no-bid never had an EMD');
+  assert.equal(code(() => C.recordDepositReturn(s, { kind: 'emd', ref: val.ref, date: '' })), 'INVALID');
+  s.userId = 'U-4'; assert.equal(code(() => C.recordDepositReturn(s, { kind: 'emd', ref: val.ref, date: C.today() })), 'FORBIDDEN', 'operations cannot touch money');
+  s.userId = 'U-3'; C.recordDepositReturn(s, { kind: 'emd', ref: val.ref, date: C.today(), note: 'UTR 123' });
+  const after = C.deposits(s);
+  assert.equal(after.locked, 75000); assert.equal(after.refundDue, 0); assert.match(after.rows.find(r => r.ref === val.ref).state, /Returned on .* \(UTR 123\)/);
+  assert.equal(code(() => C.recordDepositReturn(s, { kind: 'emd', ref: val.ref, date: C.today() })), 'DUPLICATE');
+  assert.ok(!C.needsYou(s).some(n => /EMD refund due/.test(n.title)));
+  assert.match(s.audit[s.audit.length - 1].action, /deposit\.emd_returned/);
+  // a guarantee: 5% of the contract, released 60 days after the tender's 24-month warranty
+  const w = world(); eligibleCompany(w);
+  const t = C.createTender(w, { title: 'Pumps', channel: 'portal', text: X.PUMPS_V1 }); t.stage = 'Won';
+  const c = C.createContract(w, { tenderId: t.id, number: 'PO-1', value: 1000000, start: '2024-01-01', end: '2024-06-30' });
+  const row = C.deposits(w).rows.find(r => r.kind === 'pbg');
+  assert.equal(row.amount, 50000); assert.match(row.label, /5%/); assert.match(row.state, /^Release due since 2026-08-/);
+  assert.equal(row.overdue, true, 'warranty plus 60 days ended before today');
+  assert.ok(C.needsYou(w).some(n => /^Guarantee to release: PO-1/.test(n.title)));
+  c.end = '2026-12-01'; assert.match(C.deposits(w).rows.find(r => r.kind === 'pbg').state, /^Held until about 2029-0/, 'still in warranty');
+  c.end = '2024-06-30';
+  C.recordDepositReturn(w, { kind: 'pbg', ref: c.id, date: '2027-01-03' });
+  assert.equal(C.deposits(w).locked, 0);
+});
+
+test('MSME interest: three times the bank rate, compounded monthly, from the 45-day limit', () => {
+  assert.equal(C.msmeInterest(100000, 0, 6.5), 0);
+  assert.equal(C.msmeInterest(0, 40, 6.5), 0);
+  const month = 365 / 12;
+  assert.equal(C.msmeInterest(100000, month, 6), Math.round(100000 * 0.015), 'one month at 18% a year');
+  assert.equal(C.msmeInterest(100000, month * 2, 6), Math.round(100000 * (1.015 * 1.015 - 1)), 'monthly rests compound');
+  C.setClock(null);
+  const s = SEED.build();
+  const ms = C.msmeStatus(s);
+  assert.equal(ms.bankRatePct, 5.5);
+  assert.equal(ms.interest, ms.rows.reduce((a, r) => a + r.interest, 0));
+  ms.rows.forEach(r => assert.equal(r.interest > 0, r.past));
+  s.userId = 'U-3'; assert.equal(code(() => C.setBankRate(s, 7)), 'FORBIDDEN', 'only the owner changes settings');
+  s.userId = 'U-1'; assert.equal(code(() => C.setBankRate(s, 0)), 'INVALID');
+  C.setBankRate(s, 11);
+  assert.ok(C.msmeStatus(s).interest > ms.interest);
+});
+
+test('invoices name their shipments; order quantity can be recorded later and a mismatch goes to the owner', () => {
+  const s = world(); eligibleCompany(s);
+  const t = C.createTender(s, { title: 'Pumps', channel: 'portal', text: X.PUMPS_V1 }); t.stage = 'Won';
+  const scope = C.activeReqs(t).filter(r => r.key.startsWith('scope_')).reduce((a, r) => a + ((r.value && r.value.qty) || 0), 0);
+  const c = C.createContract(s, { number: 'PO-2', value: 900000, title: 'Old order', buyer: 'Sample Board' });
+  assert.equal(C.contractSummary(s, c).ordered, null);
+  assert.equal(code(() => as(s, 'F', () => C.setOrderQty(s, c.id, { qty: 10 }))), 'FORBIDDEN');
+  assert.equal(code(() => C.setOrderQty(s, c.id, { qty: 0 })), 'INVALID');
+  C.setOrderQty(s, c.id, { qty: 40, note: 'PO page 1' });
+  assert.equal(C.contractSummary(s, c).ordered, 40); assert.deepEqual(c.differences, [], 'no tender, nothing to compare');
+  const c2 = C.createContract(s, { tenderId: t.id, number: 'PO-3', value: 900000 });
+  c2.diffAck = { by: 'x', note: 'y' };
+  C.setOrderQty(s, c2.id, { qty: scope + 5 });
+  assert.equal(c2.differences.filter(d => /^Order quantity/.test(d)).length, 1); assert.equal(c2.diffAck, null, 'a new difference needs a fresh review');
+  C.setOrderQty(s, c2.id, { qty: scope });
+  assert.equal(c2.differences.some(d => /^Order quantity/.test(d)), false);
+  const d1 = C.addDelivery(s, c.id, { qty: 5, dispatched: '2026-12-01', transportDoc: 'LR 9' });
+  const i = as(s, 'F', () => C.addInvoice(s, c.id, { number: 'Z1', date: '2026-12-02', amount: 1000, channel: 'email', deliveryIds: [d1.id, 'D-none'] }));
+  assert.deepEqual(i.deliveryIds, [d1.id], 'unknown shipments are dropped');
+});
+
+test('calendar export: valid VCALENDAR, all-day and timed events, escaped text, folded long lines', () => {
+  C.setClock(() => T);
+  const ics = C.toIcs([
+    { date: '2027-01-10', time: '15:00', kind: 'bid', label: 'Bid deadline: Pumps, Board; v2', detail: 'Quote ₹32.9L', ref: 'T-1' },
+    { date: '2027-01-12', time: '', kind: 'invoice', label: 'Invoice A1 due ' + 'x'.repeat(120), detail: '', ref: 'C-1' },
+  ], 'Sample');
+  const lines = ics.split('\r\n');
+  assert.equal(lines[0], 'BEGIN:VCALENDAR'); assert.equal(lines[lines.length - 2], 'END:VCALENDAR'); assert.equal(lines[lines.length - 1], '');
+  assert.equal(lines.filter(l => l === 'BEGIN:VEVENT').length, 2);
+  assert.ok(lines.includes('DTSTART:20270110T150000')); assert.ok(lines.includes('DTSTART;VALUE=DATE:20270112')); assert.ok(lines.includes('DTEND;VALUE=DATE:20270113'));
+  assert.ok(lines.includes('SUMMARY:Bid deadline: Pumps\\, Board\\; v2')); assert.ok(lines.includes('TRIGGER:-P2D'));
+  assert.ok(lines.every(l => Buffer.byteLength(l, 'utf8') <= 75), 'every line within 75 bytes');
+  assert.ok(lines.some(l => l.startsWith(' ')), 'the long summary is folded');
+  assert.ok(lines.some(l => l.includes('₹')), 'rupee sign kept as UTF-8');
+  C.setClock(null);
+  const s = SEED.build();
+  const all = C.toIcs(C.timeline(s, 90), s.company.name);
+  assert.equal(all.split('BEGIN:VEVENT').length - 1, C.timeline(s, 90).length);
+});

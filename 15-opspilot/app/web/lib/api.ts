@@ -50,6 +50,14 @@ export type Exc = {
 export type OrderSummary = {
   id: number; number: string; customer_id: number; customer: string; po_number: string; status: string;
   due_date: string | null; total: string; total_text: string; certainty: string; created_at: string;
+  late?: boolean; due_soon?: boolean;
+};
+export type BriefLine = { sev: "high" | "medium" | "low" | "ok"; text: string; href: string };
+export type SetupStep = { key: string; label: string; done: boolean; href: string };
+export type SearchHit = { type: "order" | "customer" | "product" | "document"; id: number; label: string; sub: string; href: string };
+export type ReorderRow = {
+  product_id: number; code: string; name: string; unit: string; supplier: string; available: string; waiting: string;
+  reorder_level: string; projected: string; suggest: string; status: "buy" | "covered"; orders: string[];
 };
 export type OrderLine = { position: number; product_id: number | null; code: string | null; name: string; text: string; qty: string; price: string; amount: string };
 export type OrderDetail = OrderSummary & {

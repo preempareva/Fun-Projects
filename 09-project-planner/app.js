@@ -497,9 +497,24 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
     members[2].leave = [{ from: SCH.addDays(today, 10), to: SCH.addDays(today, 14) }]; // part-timer on leave soon
     return p;
   }
+  // a second, smaller sample (an event just started) so the project switcher has more than one plan on first run
+  function sampleEvent() {
+    const members = GEN.parseMembers('Neha, Ops, 5\nArjun, Content, 4\nSana, Marketing, 5\nDev, Design, 3\nIshaan, Engineering, 2');
+    const plan = GEN.fromTemplate('event', 'S');
+    GEN.assign(plan.tasks, members);
+    const p = { id: GEN.uid('proj'), name: 'Community meetup (sample)', brief: 'A 150-person evening meetup for local makers, with three short talks, food stalls and a demo corner.',
+      type: 'event', size: 'S', start: SCH.addDays(today, -6), deadline: SCH.addDays(today, 40), holidays: [], members, phases: plan.phases, tasks: plan.tasks, created: Date.now() - 6 * 864e5, sample: true };
+    const r = SCH.compute(p);
+    p.tasks.forEach(t => { const s = r.tasks[t.id]; if (!s) return; if (s.end < today) t.status = 'done'; else if (s.start <= today) t.status = 'doing'; });
+    return p;
+  }
   function openSample() { const p = sampleProject(); DB.projects.push(p); DB.current = p.id; commit(); toast('Sample project loaded. Delete it any time.'); }
   $('btn-sample').onclick = openSample;
-  if (new URLSearchParams(location.search).has('demo') && !DB.projects.length) openSample();
+  // first run: both samples load by themselves; the flag stops them coming back after you delete them
+  const SEEDED = KEY + '.sampleSeeded', firstRun = !localStorage.getItem(SEEDED);
+  localStorage.setItem(SEEDED, '1');
+  if (firstRun && !DB.projects.length) { DB.projects.push(sampleEvent()); const p = sampleProject(); DB.projects.push(p); DB.current = p.id; commit(); }
+  else if (new URLSearchParams(location.search).has('demo') && !DB.projects.length) openSample();
   $('btn-export').onclick = () => download(P.name.replace(/[^\w\- ]+/g, '') + '.plan.json', JSON.stringify(P, null, 2), 'application/json');
   $('btn-csv').onclick = () => {
     const no = taskNo();
