@@ -1,5 +1,5 @@
 // Offline cache for Puff Tracker. Network first, so updates show up; the cache is the offline fallback.
-const VERSION = 'puff-v3';
+const VERSION = 'puff-v4';
 const FILES = ['./', './index.html', './app.js', './stats.js', './style.css', './manifest.webmanifest', './icon.svg', '../shared/base.css', '../shared/ai.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -42,6 +42,23 @@
     const r = m >= 300 ? Math.round(m / 100) * 100 : Math.max(50, Math.round(m / 50) * 50);
     return r + ' metres';
   }
-  const api = { haversine, bearing, cumulative, pointAt, project, fmtDist, spokenDist };
+  /**
+   * The manoeuvre right after step i when it comes soon after (two turns close together), else null.
+   * Steps carry `at` = metres along the route. Navigation apps show it as "then turn left".
+   */
+  function thenStep(steps, i, gap = 150) {
+    const a = steps[i], b = steps[i + 1];
+    if (!a || !b || a.type === 'arrive' || b.type === 'depart') return null;
+    return b.at - a.at <= gap ? b : null;
+  }
+  /** short pod label for a step: "left", "slight right", "exit 2", "arrive" */
+  function shortTurn(s) {
+    if (!s) return '';
+    if (s.type === 'arrive') return 'arrive';
+    if (s.type === 'roundabout' || s.type === 'rotary') return 'roundabout' + (s.exit ? ' exit ' + s.exit : '');
+    if (s.mod === 'uturn') return 'U-turn';
+    return s.mod || 'straight';
+  }
+  const api = { haversine, bearing, cumulative, pointAt, project, fmtDist, spokenDist, thenStep, shortTurn };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.Geo = api;
 })();

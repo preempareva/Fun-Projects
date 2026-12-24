@@ -111,6 +111,35 @@
     return B.map(([id, label, desc, done, p]) => ({ id, label, desc, done, progress: done ? 1 : Math.max(0, Math.min(0.99, p || 0)) }));
   }
 
-  const api = { DAY, TAGS, startOfDay, dayStart, countDay, budgetFor, pastDays, avg7, baseline, longestStreak, longestGap, money, triggers, resisted, trend, badges };
+  /**
+   * Pacing: spread what is left of today's budget evenly until the day ends (S.dayEnd, an hour, default 23).
+   * Returns null with no budget or after the day ends; {left: 0} once the budget is used up. Otherwise the
+   * gap between puffs that keeps you in budget, and the earliest next puff on that pace (now if no puff today).
+   */
+  function pace(S, now = Date.now()) {
+    const today = dayStart(0, now), b = budgetFor(S, today);
+    if (!b) return null;
+    const left = b - countDay(S, today);
+    if (left <= 0) return { left: 0 };
+    const endH = Number.isFinite(+S.dayEnd) && +S.dayEnd > 0 ? Math.min(24, +S.dayEnd) : 23;
+    const end = today + endH * 3600000;
+    if (now >= end) return null;
+    const interval = (end - now) / left;
+    let last = null; for (let i = S.puffs.length - 1; i >= 0; i--) if (S.puffs[i] >= today && S.puffs[i] <= now) { last = S.puffs[i]; break; }
+    const nextAt = last == null ? now : Math.max(now, last + interval);
+    return { left, interval, end, nextAt, wait: nextAt - now };
+  }
+
+  /** box breathing for the craving timer: 4 s in, 4 s hold, 4 s out, 4 s hold. size 0..1 = how full the circle is */
+  const BREATH = [['Breathe in', 4], ['Hold', 4], ['Breathe out', 4], ['Hold', 4]];
+  function breathPhase(sec) {
+    const cycle = BREATH.reduce((a, p) => a + p[1], 0);
+    let t = ((sec % cycle) + cycle) % cycle, i = 0;
+    while (t >= BREATH[i][1]) { t -= BREATH[i][1]; i++; }
+    const f = t / BREATH[i][1], size = i === 0 ? f : i === 1 ? 1 : i === 2 ? 1 - f : 0;
+    return { i, label: BREATH[i][0], left: Math.ceil(BREATH[i][1] - t), size };
+  }
+
+  const api = { DAY, TAGS, startOfDay, dayStart, countDay, budgetFor, pastDays, avg7, baseline, longestStreak, longestGap, money, triggers, resisted, trend, badges, pace, breathPhase };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.PuffStats = api;
 })();

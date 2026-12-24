@@ -42,6 +42,18 @@ test('spoken distances round the way people say them', () => {
     ['50 metres', '150 metres', '250 metres', '400 metres', '1 kilometre', '1 kilometre', '1.5 kilometres', '12 kilometres']);
 });
 
+test('"then" hint: the next manoeuvre only when it comes soon after, short pod labels', () => {
+  const steps = [{ type: 'depart', at: 0 }, { type: 'turn', mod: 'left', at: 400 }, { type: 'turn', mod: 'right', at: 480 },
+    { type: 'roundabout', exit: 2, at: 1200 }, { type: 'arrive', at: 1300 }];
+  assert.equal(G.thenStep(steps, 1), steps[2]); // 80 m apart
+  assert.equal(G.thenStep(steps, 2), null); // 720 m apart
+  assert.equal(G.thenStep(steps, 3), steps[4]);
+  assert.equal(G.thenStep(steps, 4), null); // nothing after arrive
+  assert.equal(G.thenStep(steps, 2, 800), steps[3]);
+  assert.deepEqual(steps.slice(1).map(G.shortTurn), ['left', 'right', 'roundabout exit 2', 'arrive']);
+  assert.equal(G.shortTurn({ type: 'turn', mod: 'uturn' }), 'U-turn');
+});
+
 test('polyline decoding (Google reference example, precision 5)', () => {
   const pts = R.decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@', 5);
   assert.deepEqual(pts, [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);

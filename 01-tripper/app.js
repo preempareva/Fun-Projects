@@ -8,6 +8,13 @@
     'Press "Start ride". With "Practice ride" ticked it pretends to ride the route, so you can try it at your desk.',
     'The round screen on the right is the handlebar pod: it shows the next turn and your speed while you ride.'],
     note: 'Untick "Practice ride" on a phone outdoors to use real GPS. Ride logs keeps every ride.' });
+  // The map library comes from a CDN: with no connection, say so plainly instead of failing silently.
+  if (!window.L) {
+    document.querySelector('.map-wrap').insertAdjacentHTML('beforeend', '<div class="map-error" role="alert">The map could not load: Tripper needs an internet connection for maps and routes. Reload the page when you are back online.</div>');
+    ['btn-route', 'btn-ride', 'btn-logs'].forEach(id => { $(id).disabled = true; });
+    $('r-summary').textContent = 'Offline: no map.';
+    return;
+  }
   const G = window.Geo, R = window.Routing;
   const LOGS = 'tripper.logs', CFG = 'tripper.routing';
   const OSM = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -27,9 +34,12 @@
   podmap.getContainer().classList.add('night');
 
   /* ---------- location + search ---------- */
-  $('btn-gps').onclick = () => navigator.geolocation.getCurrentPosition(p => {
-    gpsFix = [p.coords.latitude, p.coords.longitude]; $('from').value = 'My location'; map.setView(gpsFix, 15); me.setLatLng(gpsFix);
-  }, e => toast('GPS unavailable: ' + e.message), { enableHighAccuracy: true, timeout: 10000 });
+  $('btn-gps').onclick = () => {
+    if (!navigator.geolocation) return toast('This browser has no GPS access.');
+    navigator.geolocation.getCurrentPosition(p => {
+      gpsFix = [p.coords.latitude, p.coords.longitude]; $('from').value = 'My location'; map.setView(gpsFix, 15); me.setLatLng(gpsFix);
+    }, e => toast('GPS unavailable: ' + e.message), { enableHighAccuracy: true, timeout: 10000 });
+  };
   $('btn-swap').onclick = () => { const f = $('from').value; $('from').value = $('to').value; $('to').value = f === 'My location' ? '' : f; };
 
   // Recent destinations feed a <datalist>: suggestions without calling Nominatim per keystroke.
@@ -95,6 +105,7 @@
   }
   let demoNoted = false;
   async function plan() {
+    if (ride) return toast('End the ride before planning a new route.');
     if (planning) return; // one search at a time: keeps us inside Nominatim's 1 request per second
     planning = true; $('btn-route').disabled = true;
     let from;
@@ -114,11 +125,12 @@
     finally { planning = false; $('btn-route').disabled = false; }
   }
   const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(plan, 350); };
-  async function routeBetween(from, to, label) {
+  // keep = a reroute during a ride: leave the view and the rider's dot where they are
+  async function routeBetween(from, to, label, keep = false) {
     let r;
     try { if (!to) throw new TypeError('offline'); r = await R.route(cfg, from, to, { lang: navigator.language }); }
     catch (e) {
-      if (!isNetErr(e)) throw e;
+      if (!isNetErr(e) || keep) throw e; // mid-ride, keep the old route rather than swap in a made-up one
       r = demoRoute(from); label = 'Demo route';
       if (!demoNoted) { demoNoted = true; toast(window.claude ? 'Maps and routing servers are blocked inside Claude. This is a demo route so you can try the ride and the pod. Open Tripper on your computer for real routes.' : 'No connection to the routing server. Showing a demo route.', 8000); }
     }
@@ -132,18 +144,19 @@
     routeLayer.getBounds = () => L.latLngBounds(line);
     podRoute = L.polyline(line, { color: '#ff9f1c', weight: 8 }).addTo(podmap);
     destMarker = L.circleMarker(line[line.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ff9f1c', fillOpacity: 1 }).addTo(map);
-    map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
-    me.setLatLng(line[0]); podMe.setLatLng(line[0]); podmap.setView(line[0], 16);
+    if (!keep) { map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] }); me.setLatLng(line[0]); podMe.setLatLng(line[0]); podmap.setView(line[0], 16); }
     $('r-summary').textContent = `${r.demo ? 'Demo route · ' : ''}${G.fmtDist(route.total)} · ${fmtMin(r.duration)}`;
     $('r-arrive').textContent = 'arrive ' + clock(Date.now() + r.duration * 1000);
-    $('steps').innerHTML = steps.map((s, i) => `<li data-i="${i}">${esc(describe(s))} <span>(${G.fmtDist(s.dist)})</span></li>`).join('');
-    $('btn-ride').disabled = false;
+    $('steps').innerHTML = steps.map((s, i) => `<li data-i="${i}" tabindex="0">${esc(describe(s))} <span>(${G.fmtDist(s.dist)})</span></li>`).join('');
+    $('btn-ride').disabled = !!ride; // a reroute mid-ride must not offer a second "Start ride"
     spoken.clear();
+    if (ride) { ride.d = 0; ride.off = 0; } // the new route starts where the rider is
     updateNav(0);
   }
   const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const fmtMin = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s / 60) % 60} min` : `${Math.max(1, Math.round(s / 60))} min`;
   $('steps').onclick = e => { const li = e.target.closest('li'); if (!li || !route) return; const s = route.steps[+li.dataset.i]; if (s && s.loc) map.flyTo(s.loc, 17, { duration: .6 }); };
+  $('steps').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('steps').onclick(e); } };
 
   /* ---------- voice prompts ---------- */
   // Speaks each manoeuvre twice: an early warning and "now". Uses the browser's built-in speech (offline on most systems).
@@ -153,13 +166,15 @@
     const u = new SpeechSynthesisUtterance(text); u.lang = navigator.language || 'en'; u.rate = 1.05;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
-  function voiceFor(i, s, ahead, kmh) {
+  const lower = s => s.replace(/^./, c => c.toLowerCase());
+  function voiceFor(i, s, ahead, kmh, then) {
     if (s.type === 'depart') return;
     const early = Math.max(200, Math.min(800, kmh * 12)); // about 12 s of warning at current speed
     const key = (k) => i + ':' + k;
-    const what = s.type === 'arrive' ? 'you will arrive at your destination' : describe(s).replace(/^./, c => c.toLowerCase());
-    if (ahead <= 40 && !spoken.has(key('now'))) { spoken.add(key('now')); spoken.add(key('early')); say(s.type === 'arrive' ? 'You have arrived.' : describe(s) + ' now.'); }
-    else if (ahead <= early && ahead > 120 && !spoken.has(key('early'))) { spoken.add(key('early')); say(`In ${G.spokenDist(ahead)}, ${what}.`); }
+    const what = s.type === 'arrive' ? 'you will arrive at your destination' : lower(describe(s));
+    const thenTxt = then ? ', then ' + (then.type === 'arrive' ? 'you arrive' : lower(describe(then))) : ''; // two turns close together
+    if (ahead <= 40 && !spoken.has(key('now'))) { spoken.add(key('now')); spoken.add(key('early')); say(s.type === 'arrive' ? 'You have arrived.' : describe(s) + ' now' + thenTxt + '.'); }
+    else if (ahead <= early && ahead > 120 && !spoken.has(key('early'))) { spoken.add(key('early')); say(`In ${G.spokenDist(ahead)}, ${what}${thenTxt}.`); }
   }
   $('voice').checked = localStorage.getItem('tripper.voice') !== '0';
   $('voice').onchange = () => { localStorage.setItem('tripper.voice', $('voice').checked ? '1' : '0'); if (!$('voice').checked && 'speechSynthesis' in window) speechSynthesis.cancel(); };
@@ -174,7 +189,7 @@
   }
   document.addEventListener('visibilitychange', () => { if (ride && document.visibilityState === 'visible') keepAwake(true); });
   $('btn-route').onclick = planSoon;
-  $('to').addEventListener('keydown', e => { if (e.key === 'Enter') planSoon(); });
+  ['from', 'to'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') planSoon(); }));
 
   /* ---------- routing settings ---------- */
   const F = ['engine', 'osrmUrl', 'valhallaUrl', 'ghUrl', 'ghKey', 'ghProfile', 'vehicle', 'avoidMotorways'];
@@ -220,7 +235,7 @@
   }
 
   /* ---------- ride ---------- */
-  let ride = null;
+  let ride = null, rerouting = false;
   function updateNav(d) {
     if (!route) return;
     const nextI = route.steps.findIndex(s => s.at > d + 8 && s.type !== 'depart');
@@ -228,15 +243,18 @@
     $('p-arrow').innerHTML = arrowSvg(next);
     $('p-dist').textContent = G.fmtDist(Math.max(0, next.at - d));
     $('p-street').textContent = next.type === 'arrive' ? 'Destination' : next.name || describe(next);
+    const then = G.thenStep(route.steps, nextI < 0 ? route.steps.length - 1 : nextI);
+    $('p-then').textContent = then ? 'then ' + G.shortTurn(then) : ''; $('p-then').classList.toggle('hidden', !then);
     const left = Math.max(0, route.total - d);
-    const avg = ride && ride.moving > 30 ? ride.dist / ride.moving : route.total / route.duration;
+    const avg = ride && ride.moving > 30 ? ride.dist / ride.moving : route.total / Math.max(1, route.duration);
     const eta = Date.now() + left / Math.max(1, avg) * 1000;
-    $('p-eta').textContent = `${G.fmtDist(left)} left · ETA ${clock(eta)}`;
+    $('p-eta').classList.toggle('off', !!rerouting);
+    $('p-eta').textContent = rerouting ? 'Off route · rerouting...' : `${G.fmtDist(left)} left · ETA ${clock(eta)}`;
     if (ride) $('r-arrive').textContent = 'arrive ' + clock(eta);
-    $('p-ring').setAttribute('stroke-dasharray', `${(d / route.total * 100).toFixed(2)} 100`);
+    $('p-ring').setAttribute('stroke-dasharray', `${(route.total ? Math.min(100, d / route.total * 100) : 0).toFixed(2)} 100`);
     $('p-ring').style.opacity = d > 1 ? 1 : 0;
     document.querySelectorAll('#steps li').forEach(li => { const i = +li.dataset.i; li.classList.toggle('now', i === nextI); li.classList.toggle('done', nextI > 0 && i < nextI); });
-    if (ride) voiceFor(nextI < 0 ? route.steps.length - 1 : nextI, next, next.at - d, ride.kmh || 30);
+    if (ride) voiceFor(nextI < 0 ? route.steps.length - 1 : nextI, next, next.at - d, ride.kmh || 30, then);
   }
   function setPos(p, speedKmh) {
     me.setLatLng(p); podMe.setLatLng(p); podmap.setView(p, podmap.getZoom(), { animate: false });
@@ -244,14 +262,19 @@
     if (ride) ride.kmh = speedKmh;
   }
   function startRide() {
-    if (!route) return;
+    if (!route || ride) return;
+    if (!$('sim').checked && !navigator.geolocation) return toast('This browser has no GPS access. Tick "Practice ride" to try the route.');
     ride = { start: Date.now(), dist: 0, moving: 0, max: 0, d: 0, last: performance.now(), track: [], lastTrack: 0, off: 0, sim: $('sim').checked, prev: null };
     $('btn-ride').disabled = true; $('btn-stop').disabled = false;
     spoken.clear(); keepAwake(true);
     if ($('auto-screen').checked) show('nav');
     map.setView(route.line[0], 16);
     if (ride.sim) ride.raf = requestAnimationFrame(simTick);
-    else ride.watch = navigator.geolocation.watchPosition(gpsTick, e => toast('GPS: ' + e.message), { enableHighAccuracy: true, maximumAge: 0 });
+    else ride.watch = navigator.geolocation.watchPosition(gpsTick, e => {
+      // permission refused: nothing will ever arrive, so end the ride; other errors (no fix yet, timeout) can recover
+      if (e.code === 1) { toast('Location permission was refused, so the ride stopped. Allow location for this site, or tick "Practice ride".', 7000); finish(false); }
+      else toast('GPS: ' + e.message);
+    }, { enableHighAccuracy: true, maximumAge: 0 });
   }
   function simTick(now) {
     if (!ride) return;
@@ -279,7 +302,15 @@
     ride.d = pr.d;
     ride.off = pr.off > 60 ? ride.off + 1 : 0;
     setPos(p, kmh); record(p); updateNav(ride.d); updateCruise();
-    if (ride.off >= 3) { ride.off = 0; toast('Off route. Rerouting...'); const dest = route.line[route.line.length - 1]; routeBetween(p, dest, route.label).catch(() => {}); }
+    if (ride.off >= 3 && !rerouting) {
+      // three fixes in a row more than 60 m off the line: ask for a new route from here (one request at a time)
+      ride.off = 0; rerouting = true; updateNav(ride.d); toast('Off route. Rerouting...');
+      const dest = route.line[route.line.length - 1];
+      routeBetween(p, dest, route.label, true)
+        .catch(() => toast('Could not reroute (no connection?). Keep the old route or head back to it.', 5000))
+        .finally(() => { rerouting = false; if (ride) updateNav(ride.d); });
+      return;
+    }
     if (route.total - ride.d < 25) finish(true);
   }
   function record(p) { if (Date.now() - ride.lastTrack > 3000) { ride.track.push([+p[0].toFixed(6), +p[1].toFixed(6), Date.now()]); ride.lastTrack = Date.now(); } }
@@ -293,10 +324,13 @@
     if (!ride) return;
     cancelAnimationFrame(ride.raf); if (ride.watch != null) navigator.geolocation.clearWatch(ride.watch);
     const secs = ride.sim ? ride.moving : (Date.now() - ride.start) / 1000;
-    const log = { id: Date.now(), at: ride.start, to: route.label.split(',')[0] || 'Ride', dist: ride.dist, secs, max: ride.max, avg: secs ? ride.dist / secs * 3.6 : 0, track: ride.track, sim: ride.sim };
-    const logs = JSON.parse(localStorage.getItem(LOGS) || '[]'); logs.unshift(log); localStorage.setItem(LOGS, JSON.stringify(logs.slice(0, 100)));
-    toast((arrived ? 'Arrived. ' : 'Ride ended. ') + `${(ride.dist / 1000).toFixed(1)} km, avg ${log.avg.toFixed(0)} km/h. Saved to ride logs.`, 5000);
-    ride = null; keepAwake(false); $('btn-ride').disabled = false; $('btn-stop').disabled = true; $('p-speed').textContent = '0';
+    if (ride.dist < 30 && !arrived) toast('Ride ended. It was too short to save.');
+    else {
+      const log = { id: Date.now(), at: ride.start, to: route.label.split(',')[0] || 'Ride', dist: ride.dist, secs, max: ride.max, avg: secs ? ride.dist / secs * 3.6 : 0, track: ride.track, sim: ride.sim };
+      const logs = getLogs(); logs.unshift(log); localStorage.setItem(LOGS, JSON.stringify(logs.slice(0, 100)));
+      toast((arrived ? 'Arrived. ' : 'Ride ended. ') + `${(ride.dist / 1000).toFixed(1)} km, avg ${log.avg.toFixed(0)} km/h. Saved to ride logs.`, 5000);
+    }
+    ride = null; rerouting = false; keepAwake(false); $('p-eta').classList.remove('off'); $('btn-ride').disabled = false; $('btn-stop').disabled = true; $('p-speed').textContent = '0';
     if ($('auto-screen').checked) show('cruise');
   }
   $('btn-ride').onclick = startRide;

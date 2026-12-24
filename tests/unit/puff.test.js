@@ -64,6 +64,29 @@ test('trend: 30 points, trailing 7-day average', () => {
   assert.equal(t[0].tracked, false);
 });
 
+test('pace: spreads the rest of the budget until the day ends, and waits after a puff', () => {
+  assert.equal(P.pace(state([5]), NOW), null); // no budget
+  const S = state([0], { budget: 10, dayEnd: 23 });
+  S.puffs = [NOW - 2 * H, NOW - 5 * 60000]; // 2 used today, last one 5 min ago
+  const p = P.pace(S, NOW);
+  assert.equal(p.left, 8);
+  assert.equal(p.interval, 5 * H / 8); // 6 pm to 11 pm over 8 puffs = 37.5 min
+  assert.equal(p.nextAt, NOW - 5 * 60000 + 5 * H / 8);
+  assert.equal(p.wait, 5 * H / 8 - 5 * 60000);
+  assert.equal(P.pace(Object.assign({}, S, { puffs: [] }), NOW).wait, 0); // nothing today: on pace now
+  assert.deepEqual(P.pace(Object.assign({}, S, { budget: 2 }), NOW), { left: 0 });
+  assert.equal(P.pace(Object.assign({}, S, { dayEnd: 18 }), NOW), null); // day already over
+});
+
+test('breathPhase: 16 s box-breathing cycle', () => {
+  assert.equal(P.breathPhase(0).label, 'Breathe in');
+  assert.equal(P.breathPhase(2).size, 0.5);
+  assert.equal(P.breathPhase(5).label, 'Hold'); assert.equal(P.breathPhase(5).size, 1);
+  assert.equal(P.breathPhase(9).label, 'Breathe out'); assert.equal(P.breathPhase(9).size, 0.75);
+  assert.equal(P.breathPhase(13).i, 3); assert.equal(P.breathPhase(13).size, 0);
+  assert.equal(P.breathPhase(16).label, 'Breathe in'); assert.equal(P.breathPhase(16.5).left, 4);
+});
+
 test('badges: 12 milestones with progress in 0..1', () => {
   const S = state([100, 100, 100, 100, 100, 100, 100, 40, 40, 40, 40, 40, 40, 40, 0], { budget: 50 });
   S.puffs.push(NOW - 10 * 60000); // last puff today; yesterday empty gives a >24 h gap

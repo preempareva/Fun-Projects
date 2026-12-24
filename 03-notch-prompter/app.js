@@ -71,6 +71,8 @@ Thanks. Let's open it up for questions.`;
     paraEls = [...$('script').querySelectorAll('p, .sec')].filter(el => el.textContent.trim());
     $('sections').innerHTML = secEls.length ? secEls.map((s, k) => `<button type="button" data-jump="${k}">${esc(s.textContent)}</button>`).join('') : '<span class="muted small">Start a line with <span class="kbd"># </span> to add sections you can jump to.</span>';
     const n = words.length;
+    // whatever is on screen is the draft, however it got there (typing, a saved script, a file, the helper)
+    try { localStorage.setItem(KEY + '.draft', txt); } catch { /* storage full or blocked */ }
     $('words').textContent = n + ' words';
     $('readtime').textContent = '~' + fmtSec(n / 150 * 60) + ' at 150 wpm';
     curWord = Math.min(curWord, Math.max(0, n - 1));
@@ -90,7 +92,14 @@ Thanks. Let's open it up for questions.`;
     $('pos').value = st.pos; $('mirror').checked = st.mirror; $('hl').checked = st.hl; $('voice').value = st.voice;
     $('countdown').checked = st.countdown; if (document.activeElement !== $('target')) $('target').value = st.target || '';
     $('vad-box').classList.toggle('hidden', st.voice !== 'vad');
-    draw();
+    draw(); estimate();
+  }
+  const maxScroll = () => Math.max(0, $('script').scrollHeight - $('viewport').clientHeight * 0.6);
+  /** how long the whole script takes at the current constant speed, pause cues included */
+  function runTime() { return maxScroll() / (st.speed * st.font / 26) + cueEls.length * 1.5; }
+  function estimate() {
+    const el = $('speed-est'); if (!el) return;
+    el.textContent = words.length ? `whole script takes ~${fmtSec(runTime())} at this speed` : '';
   }
   function draw() { $('script').style.transform = `translateY(${-y}px)` + (st.mirror ? ' scaleX(-1)' : ''); }
 
@@ -110,8 +119,8 @@ Thanks. Let's open it up for questions.`;
       }
       else if (st.voice === 'vad') { if (now < speakingUntil) y += pxPerSec * dt; }
       else if (st.voice === 'follow' && targetY != null) y += (targetY - y) * Math.min(1, dt * 4);
-      const maxY = Math.max(0, $('script').scrollHeight - $('viewport').clientHeight * 0.6);
-      if (y >= maxY) { y = maxY; if (st.voice !== 'follow') stop(); }
+      const maxY = maxScroll();
+      if (y >= maxY) { y = maxY; if (st.voice !== 'follow') { stop(); $('btn-start').textContent = 'Start again'; } }
       draw();
     }
     if (now - hlTimer > 120) { hlTimer = now; highlight(); status(); }
@@ -135,7 +144,8 @@ Thanks. Let's open it up for questions.`;
   }
   function status() {
     const holding = running && performance.now() < holdUntil;
-    $('n-state').textContent = running ? (holding ? 'pause cue' : st.voice === 'vad' ? (performance.now() < speakingUntil ? 'listening: speaking' : 'listening: waiting') : st.voice === 'follow' ? 'following your voice' : 'scrolling') : 'paused';
+    const atEnd = !running && words.length && y >= maxScroll() - 1 && y > 0;
+    $('n-state').textContent = running ? (holding ? 'pause cue' : st.voice === 'vad' ? (performance.now() < speakingUntil ? 'listening: speaking' : 'listening: waiting') : st.voice === 'follow' ? 'following your voice' : 'scrolling') : atEnd ? 'end of script' : 'paused';
     const left = Math.max(0, words.length - curWord);
     $('n-left').textContent = words.length ? `${left} words left, ~${fmtSec(left / 150 * 60)}` : '';
     $('n-time').textContent = elapsed > 0.5 || st.target ? clock(elapsed) + (st.target ? ' / ' + clock(st.target * 60) : '') : '';
@@ -156,6 +166,7 @@ Thanks. Let's open it up for questions.`;
   let counting = 0;
   function start() {
     if (counting) return;
+    if (words.length && y > 0 && y >= maxScroll() - 1) reset(); // at the end: start again from the top
     if (st.countdown && elapsed < 0.5 && y < 1) {
       // 3-2-1 before the first start (not after a pause)
       let n = 3; const cd = $('n-count'); cd.textContent = n; cd.classList.remove('hidden'); $('btn-start').textContent = 'Cancel';
@@ -193,7 +204,7 @@ Thanks. Let's open it up for questions.`;
   /** speed that finishes the script exactly at the target time (constant-speed mode) */
   $('btn-fit').onclick = () => {
     if (!st.target) return toast('Set a target length first.');
-    const maxY = Math.max(1, $('script').scrollHeight - $('viewport').clientHeight * 0.6);
+    const maxY = Math.max(1, maxScroll());
     const holds = cueEls.length * 1.5;
     const secs = Math.max(5, st.target * 60 - holds);
     st.speed = Math.max(5, Math.min(200, Math.round(maxY / secs * 26 / st.font)));
@@ -258,7 +269,8 @@ Thanks. Let's open it up for questions.`;
   $('btn-pip').onclick = async () => {
     if (pipWin) { pipWin.close(); return; }
     if (!('documentPictureInPicture' in window)) return toast('Pop-out needs Chrome or Edge 116+. For screen-share-proof use, run the desktop app.', 5000);
-    pipWin = await window.documentPictureInPicture.requestWindow({ width: st.width, height: st.height + 20 });
+    try { pipWin = await window.documentPictureInPicture.requestWindow({ width: st.width, height: st.height + 20 }); }
+    catch (e) { pipWin = null; return toast('The pop-out window was blocked: ' + String(e.message || e).slice(0, 80)); }
     [...document.styleSheets].forEach(ss => {
       try { const s = pipWin.document.createElement('style'); s.textContent = [...ss.cssRules].map(r => r.cssText).join('\n'); pipWin.document.head.appendChild(s); }
       catch { const l = pipWin.document.createElement('link'); l.rel = 'stylesheet'; l.href = ss.href; pipWin.document.head.appendChild(l); }
@@ -440,7 +452,13 @@ Thanks. Let's open it up for questions.`;
     localStorage.setItem(SKEY, JSON.stringify(list)); $('title').value = title; renderSaved(i >= 0 ? i : 0); toast('Saved');
   };
   $('saved').onchange = e => { const s = scripts()[+e.target.value]; if (!s) return; $('title').value = s.title; $('text').value = s.text; renderScript(); reset(); };
-  $('btn-del').onclick = () => { const i = +$('saved').value; if (isNaN(i) || $('saved').value === '') return; const l = scripts(); l.splice(i, 1); localStorage.setItem(SKEY, JSON.stringify(l)); renderSaved(); };
+  $('btn-del').onclick = () => {
+    if ($('saved').value === '') return toast('Pick a saved script to delete first.');
+    const i = +$('saved').value, l = scripts(); if (!l[i]) return;
+    const [gone] = l.splice(i, 1); localStorage.setItem(SKEY, JSON.stringify(l)); renderSaved();
+    if ($('title').value === gone.title) $('title').value = '';
+    toast(`Deleted "${gone.title}"`, { action: 'Undo', onAction: () => { const now = scripts(); now.splice(i, 0, gone); localStorage.setItem(SKEY, JSON.stringify(now)); renderSaved(i); } });
+  };
   $('family').onchange = e => { st.family = e.target.value; saveSt(); apply(); };
   // Replace script: swap the whole text for the clipboard, kept on the box's undo stack (Ctrl+Z brings the old one back)
   $('btn-replace').onclick = async () => {
@@ -466,8 +484,12 @@ Thanks. Let's open it up for questions.`;
   $('btn-reset').onclick = reset;
   let rt; $('text').addEventListener('input', () => { clearTimeout(rt); rt = setTimeout(renderScript, 250); });
   $('viewport').addEventListener('wheel', e => { e.preventDefault(); y = Math.max(0, y + e.deltaY * 0.5); draw(); }, { passive: false });
+  // tap or click the text to pause / resume, like most teleprompter apps
+  $('viewport').addEventListener('click', () => (running || counting ? stop() : start()));
   function keys(e) {
     if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    // Space on a focused button presses that button (the browser does that); handling it here too would toggle twice
+    if ((e.code === 'Space' || e.key === 'Enter') && e.target.closest && e.target.closest('button,summary,a,label')) return;
     if (e.code === 'Space') { e.preventDefault(); running ? stop() : start(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); st.speed = Math.min(200, st.speed + 5); saveSt(); apply(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); st.speed = Math.max(5, st.speed - 5); saveSt(); apply(); }

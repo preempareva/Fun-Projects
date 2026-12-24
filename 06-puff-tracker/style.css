@@ -63,4 +63,15 @@
   background: conic-gradient(var(--accent) calc(var(--p) * 360deg), var(--line) 0); }
 .ring span { width: 44px; height: 44px; border-radius: 50%; background: var(--panel-2); display: grid; place-items: center; font-size: .8rem; font-weight: 700; }
 .badge.done .ring span { color: var(--accent); font-size: 1.2rem; }
+.pace { margin: .7rem auto 0; max-width: 420px; }
+.pace b { color: var(--text); }
+.sos-circle-wrap { position: relative; width: 200px; height: 200px; margin: 1rem auto .4rem; display: grid; place-items: center; }
+.sos-circle { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, rgba(111,243,230,.55), rgba(79,209,197,.25) 65%, rgba(79,209,197,.08));
+  box-shadow: 0 0 0 2px rgba(79,209,197,.35); transform: scale(.45); transition: transform .3s linear; }
+.sos-phase { position: relative; font-size: 1.2rem; font-weight: 700; }
+.sos-time { text-align: center; font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sos-done { text-align: center; color: var(--accent); }
+#dlg-sos { max-width: 420px; }
+@media (prefers-reduced-motion: reduce) { .sos-circle { transition: none; transform: scale(.8) !important; } .puff.pop { animation: none; } }
+@media (max-width: 480px) { .small-stats { gap: .4rem .9rem; } .hist-row .d { width: 6.2rem; } }
 .hist-row .n { width: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; }

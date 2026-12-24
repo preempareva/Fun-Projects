@@ -12,7 +12,7 @@
   const ST = window.PuffStats;
 
   /* ---------- state ---------- */
-  const blank = () => ({ devices: [], puffs: [], budget: null, taper: { on: false, start: 150, goal: 50, step: 10, date: isoDay(Date.now()) }, notify: true, tags: {}, resisted: [], price: null });
+  const blank = () => ({ devices: [], puffs: [], budget: null, taper: { on: false, start: 150, goal: 50, step: 10, date: isoDay(Date.now()) }, notify: true, tags: {}, resisted: [], price: null, dayEnd: 23 });
   let S = load();
 
   function load() {
@@ -87,9 +87,14 @@
     maybeWarn();
     askTag({ kind: 'puff', t });
   }
+  // Undo removes whichever came last: a puff or a resisted craving (both are one tap away from a mis-tap).
   function undo() {
-    if (!S.puffs.length) return toast('Nothing to undo');
-    const t = S.puffs.pop(); delete S.tags[t]; save(); render(); hideTags(); toast('Removed last puff');
+    const lp = S.puffs.length ? S.puffs[S.puffs.length - 1] : -Infinity;
+    const lr = S.resisted.length ? S.resisted[S.resisted.length - 1].t : -Infinity;
+    if (lp === -Infinity && lr === -Infinity) return toast('Nothing to undo');
+    hideTags();
+    if (lr > lp) { S.resisted.pop(); save(); render(); return toast('Removed last resisted craving'); }
+    const t = S.puffs.pop(); delete S.tags[t]; save(); render(); toast('Removed last puff');
   }
 
   /* ---------- triggers and cravings ---------- */
@@ -109,13 +114,37 @@
     else { const r = S.resisted.find(x => x.t === tagFor.t); if (r) r.tag = b.dataset.tag; }
     save(); hideTags(); render(); toast('Tagged: ' + b.dataset.tag);
   };
-  $('resist').onclick = () => {
+  function logResisted() {
     const t = Date.now(); S.resisted.push({ t }); save();
     if (navigator.vibrate) navigator.vibrate([10, 40, 10]);
     render(); askTag({ kind: 'resist', t });
     const n = ST.resisted(S).today;
     toast(n === 1 ? 'Craving resisted. That counts.' : `${n} cravings resisted today.`);
+  }
+  $('resist').onclick = logResisted;
+
+  /* ---------- craving timer: 3 minutes of box breathing ---------- */
+  const SOS_SECS = 180; let sosTimer = 0, sosStart = 0;
+  function sosTick() {
+    const el = (Date.now() - sosStart) / 1000, left = Math.max(0, SOS_SECS - el);
+    $('sos-time').textContent = Math.floor(Math.ceil(left) / 60) + ':' + String(Math.ceil(left) % 60).padStart(2, '0');
+    if (left <= 0) {
+      clearInterval(sosTimer); sosTimer = 0;
+      $('sos-phase').textContent = 'Done'; $('sos-circle').style.transform = 'scale(.8)'; $('sos-done').classList.remove('hidden');
+      if (navigator.vibrate) navigator.vibrate([60, 80, 60]);
+      return;
+    }
+    const ph = ST.breathPhase(el);
+    if ($('sos-phase').textContent !== ph.label) $('sos-phase').textContent = ph.label;
+    $('sos-circle').style.transform = `scale(${(0.45 + 0.55 * ph.size).toFixed(3)})`;
+  }
+  $('sos').onclick = () => {
+    sosStart = Date.now(); $('sos-done').classList.add('hidden'); clearInterval(sosTimer);
+    $('dlg-sos').showModal(); sosTick(); sosTimer = setInterval(sosTick, 250);
   };
+  $('dlg-sos').addEventListener('close', () => { clearInterval(sosTimer); sosTimer = 0; });
+  $('sos-close').onclick = () => $('dlg-sos').close();
+  $('sos-resist').onclick = () => { $('dlg-sos').close(); logResisted(); };
   function maybeWarn() {
     if (!S.notify) return;
     const b = budgetFor(dayKeyOffset(0)); if (!b) return;
@@ -154,6 +183,7 @@
       warn.classList.remove('hidden'); warn.classList.toggle('over', today >= b);
       warn.textContent = today > b ? 'Over budget by ' + (today - b) + ' today.' : today === b ? 'Budget reached for today.' : 'Close to your limit: ' + (b - today) + ' left.';
     } else warn.classList.add('hidden');
+    renderPace();
 
     const a = avg7();
     $('avg7').textContent = $('avg-day').textContent = a.toFixed(a < 10 ? 1 : 0);
@@ -166,6 +196,21 @@
     const g = longestGapToday(); $('gap').textContent = g ? dur(g) : '-';
 
     renderChart(); renderHeat(); renderHistory(); renderMoney(); renderTrend(); renderTriggers(); renderBadges(); tickSince();
+  }
+
+  const hhmm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  /** "stay on pace" line: spacing that spreads the rest of today's budget until the day ends */
+  function renderPace() {
+    const p = ST.pace(S), el = $('pace');
+    if (!p || !p.left) { el.classList.add('hidden'); return; }
+    const every = p.interval >= 3600000 ? dur(p.interval) : Math.max(1, Math.round(p.interval / 60000)) + ' min';
+    const until = 'until ' + hhmm(p.end);
+    el.innerHTML = p.left === 1
+      ? `One puff left in today's budget${p.wait > 30000 ? `: on pace, save it for after <b>${hhmm(p.nextAt)}</b>` : ''}.`
+      : p.wait > 30000
+        ? `To stay on pace, wait until <b>${hhmm(p.nextAt)}</b> for the next one (about 1 every ${every} ${until}).`
+        : `On pace: about <b>1 puff every ${every}</b> keeps you under budget ${until}.`;
+    el.classList.remove('hidden');
   }
 
   // a currency sign from the browser's region, so "22.5" reads as money; no sign when the region is unknown
@@ -263,20 +308,26 @@
     $('s-taper').checked = S.taper.on;
     $('s-tstart').value = S.taper.start; $('s-tgoal').value = S.taper.goal; $('s-tstep').value = S.taper.step; $('s-tdate').value = S.taper.date;
     $('s-notify').checked = S.notify;
+    $('s-dayend').value = String(S.dayEnd || 23);
     $('taper-box').style.opacity = S.taper.on ? 1 : .5;
     $('dlg-settings').showModal();
   }
   $('s-taper').onchange = e => { $('taper-box').style.opacity = e.target.checked ? 1 : .5; };
+  $('s-dayend').innerHTML = [18, 19, 20, 21, 22, 23, 24].map(h => `<option value="${h}">${h === 24 ? 'midnight' : hhmm(new Date(2026, 0, 1, h).getTime())}</option>`).join('');
+  const posNum = id => { const v = +$(id).value; return Number.isFinite(v) && v > 0 ? v : null; };
   $('s-save').onclick = () => {
-    S.budget = +$('s-budget').value || null; S.price = +$('s-price').value || null;
-    S.taper = { on: $('s-taper').checked, start: +$('s-tstart').value || 0, goal: +$('s-tgoal').value || 0, step: +$('s-tstep').value || 0, date: $('s-tdate').value || isoDay(Date.now()) };
-    S.notify = $('s-notify').checked;
+    const taperOn = $('s-taper').checked, tStart = posNum('s-tstart') || 0, tGoal = Math.max(0, +$('s-tgoal').value || 0);
+    if (taperOn && !tStart) return toast('Taper mode needs a start budget above 0.');
+    if (taperOn && tGoal > tStart) return toast('The goal budget should be lower than the start budget.');
+    S.budget = posNum('s-budget') ? Math.round(posNum('s-budget')) : null; S.price = posNum('s-price');
+    S.taper = { on: taperOn, start: tStart, goal: tGoal, step: posNum('s-tstep') || 0, date: $('s-tdate').value || isoDay(Date.now()) };
+    S.notify = $('s-notify').checked; S.dayEnd = +$('s-dayend').value || 23;
     if (S.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     save(); $('dlg-settings').close(); lastWarnLevel = 0; render();
   };
   $('s-cancel').onclick = () => $('dlg-settings').close();
   $('s-newdev').onclick = () => {
-    const n = +$('s-newcount').value; if (!n) return toast('Enter the new device\'s starting puffs');
+    const n = Math.round(posNum('s-newcount') || 0); if (!n) return toast('Enter the new device\'s starting puffs');
     S.devices.push({ start: Date.now(), count: n }); save(); $('dlg-settings').close(); render(); toast('New device started: ' + n.toLocaleString() + ' puffs');
   };
   $('s-export').onclick = () => download('puff-tracker-' + isoDay(Date.now()) + '.json', JSON.stringify(S, null, 2), 'application/json');
@@ -284,9 +335,15 @@
     const f = e.target.files[0]; if (!f) return;
     try {
       const data = JSON.parse(await f.text());
-      if (!Array.isArray(data.puffs) || !Array.isArray(data.devices)) throw new Error('not a Puff Tracker export');
-      S = Object.assign(blank(), data); S.puffs.sort((a, b) => a - b); save(); render(); $('dlg-settings').close(); toast('Imported ' + S.puffs.length + ' puffs');
+      if (!data || !Array.isArray(data.puffs) || !Array.isArray(data.devices)) throw new Error('not a Puff Tracker export');
+      S = Object.assign(blank(), data);
+      S.puffs = S.puffs.filter(Number.isFinite).sort((a, b) => a - b);
+      S.devices = S.devices.filter(d => d && Number.isFinite(d.start) && d.count > 0);
+      S.resisted = (Array.isArray(S.resisted) ? S.resisted : []).filter(r => r && Number.isFinite(r.t)).sort((a, b) => a.t - b.t);
+      if (!S.tags || typeof S.tags !== 'object') S.tags = {};
+      delete S.sample; save(); render(); $('dlg-settings').close(); toast('Imported ' + S.puffs.length + ' puffs');
     } catch (err) { toast('Import failed: ' + err.message); }
+    finally { e.target.value = ''; } // the same file can be picked again
   };
   $('s-wipe').onclick = async () => {
     if (!await FP.confirm('Erase all puffs, devices and settings on this device? This cannot be undone. Export first if you might want them back.', { ok: 'Erase everything', danger: true, title: 'Erase all data?' })) return;
@@ -295,10 +352,10 @@
 
   /* ---------- wire up ---------- */
   $('setup-go').onclick = () => {
-    const n = +$('setup-count').value; if (!n) return toast('Enter how many puffs the device starts with');
+    const n = Math.round(posNum('setup-count') || 0); if (!n) return toast('Enter how many puffs the device starts with');
     S.devices.push({ start: Date.now(), count: n });
-    const b = +$('setup-budget').value; if (b) S.budget = b;
-    const p = +$('setup-price').value; if (p) S.price = p;
+    const b = posNum('setup-budget'); if (b) S.budget = Math.round(b);
+    const p = posNum('setup-price'); if (p) S.price = p;
     save(); render();
   };
   $('presets').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; $('setup-count').value = b.dataset.n; document.querySelectorAll('#presets button').forEach(x => x.classList.toggle('on', x === b)); };
@@ -306,7 +363,10 @@
   $('undo').onclick = undo;
   $('btn-settings').onclick = openSettings;
   document.addEventListener('keydown', e => {
-    if (e.code === 'Space' && !e.target.closest('input,textarea,dialog')) { e.preventDefault(); logPuff(); }
+    // Space on a focused button presses that button (the browser does it), so a focused +1 button never logs twice;
+    // holding Space down logs one puff, not a stream of them.
+    if (e.code !== 'Space' || e.target.closest('input,textarea,select,dialog,button,a,summary,label')) return;
+    e.preventDefault(); if (!e.repeat) logPuff();
   });
   setInterval(() => { if (device() && !document.hidden) render(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });

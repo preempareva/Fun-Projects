@@ -15,6 +15,12 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Pop-out window that stays on top (Chrome / Edge) | BUILT |
 | Script marks (web app): `# Section` headings with a jump list, `[pause]` cues that hold the scroll 1.5 s, `*emphasis*` | BUILT+TESTED (smoke) |
 | 3-2-1 countdown, elapsed time, target length with ahead / behind pace, "Fit speed to target", progress bar | BUILT+TESTED (smoke) |
+| Click or tap the text to start / pause (cancels the countdown too) | BUILT+TESTED (smoke) |
+| Run-time estimate under the Speed slider ("whole script takes ~1m 40s at this speed", pause cues included) | BUILT+TESTED (smoke) |
+| At the end: the notch says "end of script" and the button reads "Start again", which restarts from the top | BUILT+TESTED (smoke) |
+| The script on screen is kept as the draft however it got there (typing, a saved script, a .txt file, the helper), so a reload keeps it | BUILT+TESTED (smoke) |
+| Delete a saved script with Undo | BUILT+TESTED (smoke) |
+| Space on a focused button presses only that button (no double toggle); pop-out errors show a message; notch fits narrow phone screens | BUILT |
 | Presentation clicker keys: PageDown / PageUp (or arrows) jump a paragraph, B / `.` pause | BUILT (keys checked in code; try your clicker, they usually send these keys) |
 | **Meeting helper** (web): hears the call, spots questions, shows a short answer in the notch from your notes; type a question or press A; Esc goes back to the script | BUILT+TESTED (walkthrough with a fake Ollama and a fake Claude; real speech needs a real mic) |
 | **Ask AI** (desktop, Ctrl+Alt+A): type the question, a local Ollama model answers in the notch, still hidden from capture | BUILT+TESTED (against a fake Ollama server; the answer drawn in the window) |

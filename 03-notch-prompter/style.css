@@ -11,9 +11,9 @@ body.pip-mode .fp-help, body.pip-mode .fp-help-btn { display: none; }
 
 .notch-host { position: fixed; top: 0; z-index: 100; display: flex; width: 100%; pointer-events: none; }
 .notch-host.top-center { justify-content: center; } .notch-host.top-left { justify-content: flex-start; padding-left: 12px; } .notch-host.top-right { justify-content: flex-end; padding-right: 12px; }
-.notch { pointer-events: auto; position: relative; width: var(--np-w); height: var(--np-h); background: rgba(0,0,0,var(--np-op)); color: #fff;
+.notch { pointer-events: auto; position: relative; width: var(--np-w); max-width: 100vw; height: var(--np-h); background: rgba(0,0,0,var(--np-op)); color: #fff;
   border-radius: 0 0 22px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.5); overflow: hidden; display: flex; flex-direction: column; font-family: var(--font); }
-.notch .viewport { position: relative; flex: 1; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
+.notch .viewport { cursor: pointer; position: relative; flex: 1; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
 .notch .script { position: absolute; left: 0; right: 0; padding: 0 22px; font-size: var(--np-font); font-family: var(--np-family, inherit); line-height: 1.45; font-weight: 600; will-change: transform; }
 .notch .script p { margin: 0 0 .7em; }
 .notch .script .w { transition: color .15s; }
@@ -47,5 +47,8 @@ body.pip-mode .fp-help, body.pip-mode .fp-help-btn { display: none; }
 .m-heard .q { color: var(--accent); }
 .m-item { border-top: 1px solid var(--line); padding: .5rem 0; }
 .m-item pre { white-space: pre-wrap; font-family: inherit; margin: .3rem 0; }
+#speed-est { display: block; font-size: .75rem; }
+@media (max-width: 600px) { .notch-host.top-left, .notch-host.top-right { padding: 0; } .notch { border-radius: 0 0 14px 14px; } .notch-bar { gap: .5rem; flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .n-count { animation: none; } .n-prog div { transition: none; } }
 body.pip-mode { padding: 0; background: #000; }
 body.pip-mode .notch { width: 100vw; height: 100vh; border-radius: 0; }

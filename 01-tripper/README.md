@@ -18,6 +18,10 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Search bar with swap, recent destinations, route by right-click / long-press on the map | BUILT+TESTED (smoke: recent places) |
 | Arrival time, route progress ring on the pod, tappable turn list, night map | BUILT+TESTED (smoke: arrival time and ring) |
 | Spoken turn prompts (browser speech): early warning scaled to speed, then "now" | BUILT (spoken-distance rounding unit-tested; voice quality depends on the system's voices) |
+| "Then" hint for two turns close together (within 150 m): "then right" on the pod, "..., then turn right" in the voice prompt | BUILT+TESTED (unit; smoke checks the pod field) |
+| Off route: the pod shows "Off route · rerouting...", only one reroute at a time, the view stays on the rider, and a failed reroute keeps the old route (no made-up demo route mid-ride) | BUILT (needs a real ride) |
+| During a ride: Route and a second Start ride are blocked; rides under 30 m are not saved; refused location permission ends the ride with a clear message | BUILT+TESTED (smoke: blocked route, locked Start, short ride skipped; permission path by hand) |
+| Map library offline: a plain "needs an internet connection" message instead of a broken page; Enter in From also routes; turn list works from the keyboard | BUILT |
 | Screen kept awake during a ride (Wake Lock API) | BUILT (Chrome / Edge / Safari 16.4+; silently skipped elsewhere) |
 | `ble/` decode, scan, log and replay scripts | BUILT (decoder checked once on a synthetic log; nothing tried on the real pod yet) |
 | Web app sending data to the real pod over Bluetooth | PLANNED |

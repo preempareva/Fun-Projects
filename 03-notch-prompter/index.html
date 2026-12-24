@@ -12,7 +12,7 @@
 <!-- The notch: always at the top of the page; can pop out into an always-on-top window -->
 <div id="notch-host" class="notch-host top-center">
   <div id="notch" class="notch">
-    <div class="viewport" id="viewport"><div class="script" id="script"></div></div>
+    <div class="viewport" id="viewport" title="Click the text to pause or resume"><div class="script" id="script"></div></div>
     <div class="readline"></div>
     <div class="n-sec" id="n-sec"></div>
     <div class="n-count hidden" id="n-count">3</div>
@@ -54,7 +54,7 @@
       <button id="btn-pip" title="Always-on-top floating window (Chrome / Edge)">Pop out (always on top)</button>
     </div>
     <div class="grid ctrls">
-      <div><label>Speed <b id="v-speed"></b></label><input type="range" id="speed" min="5" max="200" value="45"></div>
+      <div><label for="speed">Speed <b id="v-speed"></b></label><input type="range" id="speed" min="5" max="200" value="45"><small class="muted" id="speed-est"></small></div>
       <div><label>Text size <b id="v-font"></b></label><input type="range" id="font" min="14" max="64" value="26"></div>
     </div>
     <div><label>Jump to section</label><div class="sections" id="sections"></div></div>
@@ -84,7 +84,7 @@
     <div id="vad-box" class="hidden"><label>Mic sensitivity <b id="v-sens"></b></label><input type="range" id="sens" min="1" max="60" value="18"><div class="meter"><div id="meter"></div></div></div>
     </details>
     <details class="fold"><summary>Keyboard shortcuts and script marks</summary>
-    <p class="muted small">Shortcuts: <span class="kbd">Space</span> start/pause, <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> speed, <span class="kbd">PgDn</span>/<span class="kbd">PgUp</span> or <span class="kbd">&rarr;</span>/<span class="kbd">&larr;</span> next/previous paragraph (works with presentation clickers), <span class="kbd">R</span> reset, <span class="kbd">M</span> mirror, scroll wheel over the notch to nudge.<br>
+    <p class="muted small">Shortcuts: <span class="kbd">Space</span> start/pause, <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> speed, <span class="kbd">PgDn</span>/<span class="kbd">PgUp</span> or <span class="kbd">&rarr;</span>/<span class="kbd">&larr;</span> next/previous paragraph (works with presentation clickers), <span class="kbd">R</span> reset, <span class="kbd">M</span> mirror, click the text to pause or resume, scroll wheel over the notch to nudge.<br>
       Script marks: <span class="kbd"># Section</span> heading, <span class="kbd">[pause]</span> hold 1.5 s, <span class="kbd">*word*</span> emphasis.</p>
     <p class="muted small"><b>Can others see it when I share my screen?</b> Yes, if you share this browser window. Share a different window, or use the Windows desktop version, which stays hidden from screen sharing.</p>
     </details>

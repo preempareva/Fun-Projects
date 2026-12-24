@@ -43,14 +43,16 @@
         <span id="budget-wrap"><b id="budget-left">-</b> left in budget</span>
         <span>last puff <b id="since">-</b></span>
       </div>
-      <div id="warn" class="warn hidden"></div>
+      <div id="warn" class="warn hidden" role="status"></div>
+      <div id="pace" class="pace muted small hidden"></div>
       <button id="puff" class="puff" aria-label="Log a puff">+1 puff<small id="since-live"></small></button>
       <div id="tagbar" class="tagbar" aria-live="polite"><span class="muted small" id="tag-q">What set it off?</span><div class="chips" id="tags"></div></div>
       <div class="row center">
-        <button id="undo" class="ghost">Undo last</button>
+        <button id="undo" class="ghost" title="Remove the last puff or resisted craving">Undo last</button>
         <button id="resist" class="resist" title="Log a craving you did not act on">&#128170; Resisted a craving</button>
-        <span class="muted small">Shortcut: <span class="kbd">Space</span></span>
+        <button id="sos" class="resist" title="A 3-minute breathing timer to get through a craving">&#127788; Ride out a craving</button>
       </div>
+      <div class="muted small" style="margin-top:.5rem">Shortcut: <span class="kbd">Space</span> logs a puff</div>
     </div>
 
     <div class="grid stats" id="money" hidden>
@@ -114,6 +116,7 @@
     <div><label>Taper started</label><input id="s-tdate" type="date"></div>
   </div>
   <label class="row" style="margin-top:.8rem"><input type="checkbox" id="s-notify"> Warn me at 80% and 100% of budget</label>
+  <div class="row" style="margin-top:.6rem"><label for="s-dayend" style="margin:0">My day ends at</label><select id="s-dayend" style="width:auto"></select><small class="muted">used to pace your budget through the day</small></div>
   <hr style="border-color:var(--line);margin:1rem 0">
   <h3>New device</h3>
   <div class="row"><input id="s-newcount" type="number" min="1" placeholder="Starting puffs" style="flex:1"><button id="s-newdev">Start new device</button></div>
@@ -122,6 +125,15 @@
   <div class="row"><button id="s-export">Export JSON</button><label class="btn" style="margin:0;color:var(--text)">Import JSON<input type="file" id="s-import" accept="application/json" class="hidden"></label><button id="s-wipe" class="danger">Erase everything</button></div>
   <small class="muted">Saved on this device only. Export to move it to another phone.</small>
   <div class="row" style="margin-top:1rem"><span class="spacer"></span><button class="ghost" id="s-cancel">Cancel</button><button class="primary" id="s-save">Save</button></div>
+</dialog>
+
+<dialog id="dlg-sos" aria-labelledby="sos-title">
+  <h2 id="sos-title">Ride out the craving</h2>
+  <p class="muted small">A craving usually fades within a few minutes. Breathe with the circle until the timer runs out.</p>
+  <div class="sos-circle-wrap"><div class="sos-circle" id="sos-circle"></div><span class="sos-phase" id="sos-phase" aria-live="polite">Breathe in</span></div>
+  <div class="sos-time" id="sos-time">3:00</div>
+  <p class="sos-done hidden" id="sos-done">Three minutes done. If the urge has passed, log it: it counts.</p>
+  <div class="row" style="margin-top:1rem"><button class="ghost" id="sos-close">Close</button><span class="spacer"></span><button class="primary" id="sos-resist">It passed: log it</button></div>
 </dialog>
 
 <script src="../shared/ai.js"></script>
