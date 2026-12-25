@@ -293,6 +293,58 @@ def build_bi() -> None:
         print("bi:", p["slug"], f"({len(shots)} screenshots)")
 
 
+# ---------------------------------------------------------------- Research
+IEEE_PAPER_URL = "https://drive.google.com/drive/folders/1z9_qSjS0JGott94XLTQAfEh279M7G65R"
+RESEARCH = [
+    {
+        "slug": "nft-ticketing", "ico": "🎟️", "c": "#6366f1",
+        "title": "Festival NFT ticketing",
+        "one": "Third-year IPD project and IEEE HSWTech-2025 paper: festival tickets sold as NFTs on Ethereum, with a resale "
+               "market where every resale pays the organiser a 10% commission, so scalping and fake tickets stop paying off.",
+        "tools": ["Solidity", "Hardhat", "OpenZeppelin", "Next.js", "TypeScript", "wagmi", "RainbowKit", "Ethereum"],
+        "links": [(IEEE_PAPER_URL, "Read the paper (IEEE HSWTech-2025)", True),
+                  ("https://github.com/Aryaj07/festival-nft-ticketing", "Code on GitHub", False)],
+        "problem": ["Paper tickets and PDFs are easy to fake or sell twice.",
+                    "Scalpers resell at any price and the organiser sees none of it.",
+                    "A buyer cannot check who really owns a ticket before paying."],
+        "flow": [
+            ("Organiser creates a festival", "A wallet with the minter role sets the name, date, price and ticket count. The date must be in the future."),
+            ("Fans buy on the primary market", "Paying the exact price mints an ERC-721 ticket straight to the buyer's wallet and lowers the tickets left."),
+            ("Owners list on the secondary market", "Only the wallet that holds a ticket can list it, set a price or take it off sale."),
+            ("Resale pays the organiser", "On every resale the contract moves the NFT, sends 10% to the organiser and the rest to the seller, and logs the commission per ticket."),
+            ("Admin controls", "Admins can pause all sales and blacklist wallets caught scalping; a factory contract caps a festival at 10,000 tickets."),
+        ],
+        "app": [("Primary market", "Active festivals with price and tickets left"), ("Marketplace", "Tickets listed for resale"),
+                ("My tickets", "Tickets the connected wallet owns, with list and unlist"), ("Create festival", "Form for organisers"),
+                ("Admin", "Pause, blacklist and total commission earned")],
+        "run": "Runs on a local chain: deploy the contracts to Ganache with Hardhat, then start the Next.js app and connect MetaMask. "
+               "It is not deployed to a public network, so there is no live version to open.",
+    },
+]
+
+
+def build_research() -> None:
+    out = ROOT / "research"
+    fresh(out)
+    e = html.escape
+    for p in RESEARCH:
+        d = out / p["slug"]
+        d.mkdir()
+        files = "".join(f'<a{" class=\"primary\"" if primary else ""} href="{e(h)}" target="_blank" rel="noopener">{e(t)} ↗</a>'
+                        for h, t, primary in p["links"])
+        body = f"""<div class="head"><div class="ico" aria-hidden="true">{p["ico"]}</div><h1>{e(p["title"])}</h1></div>
+<p class="lead">{e(p["one"])}</p>
+<div class="tags">{"".join(f"<span>{e(t)}</span>" for t in p["tools"])}</div>
+<div class="files">{files}</div>
+<section><h2>The problem</h2><ul class="q">{"".join(f"<li>{e(q)}</li>" for q in p["problem"])}</ul></section>
+<section><h2>How a ticket moves</h2><div class="pages">{"".join(f'<div class="pg"><b>{i}. {e(a)}</b><span>{e(b)}</span></div>' for i, (a, b) in enumerate(p["flow"], 1))}</div></section>
+<section><h2>The app</h2><div class="pages">{"".join(f'<div class="pg"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in p["app"])}</div></section>
+<section><h2>Running it</h2><p>{e(p["run"])}</p></section>"""
+        (d / "index.html").write_text(page(p["title"], p["c"], body, desc=p["one"], path=f'research/{p["slug"]}/', back="#research"),
+                                      encoding="utf-8")
+        print("research:", p["slug"])
+
+
 # ---------------------------------------------------------------- Web builds
 WEB = [  # (slug, source folder, entry file)
     ("synergy", EXPERIMENTS / "Synergywebsite", "index.html"),
@@ -455,7 +507,7 @@ def write_sitemap() -> None:
     """sitemap.xml for the hub, every app and every showcase page (robots.txt points at it)."""
     paths = [""]
     paths += sorted(f"{d.name}/" for d in ROOT.iterdir() if re.match(r"\d\d-", d.name) and (d / "index.html").exists())
-    for group in ("bi",):
+    for group in ("bi", "research"):
         paths += sorted(f"{group}/{d.name}/" for d in (ROOT / group).iterdir() if (d / "index.html").exists())
     urls = "".join(f"  <url><loc>{SITE}{urllib.parse.quote(p)}</loc></url>\n" for p in paths)
     (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -467,4 +519,5 @@ def write_sitemap() -> None:
 if __name__ == "__main__":
     # The Web builds group (build_web) was taken off the hub on 25 Dec 2026; call build_web() to bring it back.
     build_bi()
+    build_research()
     write_sitemap()
