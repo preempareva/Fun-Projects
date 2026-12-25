@@ -19,20 +19,20 @@
     <button data-tab="ledger">Ledger</button>
   </nav>
   <span class="spacer"></span>
-  <button class="ghost cart-btn" id="btn-cart" title="Cart">🛒 <b id="cart-n">0</b></button>
+  <button class="ghost cart-btn" id="btn-cart" title="Cart" aria-label="Open the cart">🛒 <b id="cart-n">0</b></button>
   <div class="balance" title="Your coins"><span class="coin">&#9679;</span> <b id="balance">0</b></div><span data-theme-toggle></span>
 </header>
 
-<div class="flash-bar" id="flash-bar"></div>
+<div class="flash-bar" id="flash-bar" role="button" tabindex="0" title="Open the flash deal"></div>
 
 <main class="wrap">
   <p id="sample-note" class="muted small hidden">Sample data: a made-up week of play is loaded (claims, a game run, a few buys). "Reset game" in the Ledger tab clears it.</p>
   <section data-view="shop">
     <div class="row filters">
-      <input id="q" placeholder="Search the shop" style="max-width:260px">
+      <input id="q" type="search" placeholder="Search the shop" aria-label="Search the shop" style="max-width:260px">
       <div class="row" id="cats"></div>
       <span class="spacer"></span>
-      <select id="sort" style="width:auto"><option value="trend">Trending up</option><option value="drop">Biggest drops</option><option value="deal">Best deals (vs 7-day average)</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="wish">Wishlist first</option></select>
+      <select id="sort" style="width:auto" aria-label="Sort items"><option value="trend">Trending up</option><option value="drop">Biggest drops</option><option value="deal">Best deals (vs 7-day average)</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="wish">Wishlist first</option></select>
     </div>
     <div class="grid items" id="items"></div>
   </section>

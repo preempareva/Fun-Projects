@@ -30,7 +30,7 @@
     <p class="gate">Verified billionaires only</p>
     <h2>Verify your net worth</h2>
     <p class="muted">Our verification is extremely rigorous: type a number.</p>
-    <div class="row"><span>$</span><input id="networth" type="number" min="1" placeholder="Net worth in billions" style="flex:1"><span>B</span></div>
+    <div class="row"><span>$</span><input id="networth" type="number" min="1" placeholder="Net worth in billions" aria-label="Net worth in billions of dollars" style="flex:1"><span>B</span></div>
     <div class="row" style="margin-top:.8rem"><button id="btn-187">One-tap: $187B</button><span class="spacer"></span><button class="primary" id="btn-verify">Verified, obviously</button></div>
   </section>
 
@@ -58,15 +58,15 @@
     <div class="grid split">
       <form class="card stack" id="receipt-form">
         <h2>Submit your receipt</h2>
-        <div class="row"><div style="flex:2"><label>Where did it happen?</label><input id="r-where" required placeholder="Airport cafe, gate 14"></div>
-          <div style="flex:1"><label>Total ($)</label><input id="r-total" type="number" min="0.01" step="0.01" required placeholder="14.50"></div></div>
-        <label>Your first name</label><input id="r-name" required maxlength="24" placeholder="Ria">
-        <label>Your pitch (why should a stranger pay?)</label>
+        <div class="row"><div style="flex:2"><label for="r-where">Where did it happen?</label><input id="r-where" required placeholder="Airport cafe, gate 14"></div>
+          <div style="flex:1"><label for="r-total">Total ($)</label><input id="r-total" type="number" min="0.01" step="0.01" required placeholder="14.50"></div></div>
+        <label for="r-name">Your first name</label><input id="r-name" required maxlength="24" placeholder="Ria">
+        <label for="r-pitch">Your pitch (why should a stranger pay?)</label>
         <textarea id="r-pitch" rows="4" required maxlength="280" placeholder="I paid $14.50 for a croissant that was mostly air. Technically you'd be funding aviation."></textarea>
         <div class="row"><small class="muted" id="pitch-meter" aria-live="polite"></small><span class="spacer"></span><small class="muted" id="pitch-count">0/280</small></div>
         <div class="pitch-track" aria-hidden="true"><div id="pitch-bar"></div></div>
         <ul class="pitch-coach" id="pitch-coach" aria-label="What helps your pitch"></ul>
-        <label>Receipt photo (optional, stays on your device)</label><input id="r-photo" type="file" accept="image/*">
+        <label for="r-photo">Receipt photo (optional, stays on your device; it goes on your "I got footed" card)</label><input id="r-photo" type="file" accept="image/*">
         <button class="primary" type="submit">Pitch it to the panel</button>
       </form>
       <div class="stack">

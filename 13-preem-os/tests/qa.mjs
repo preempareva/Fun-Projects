@@ -144,6 +144,25 @@ try {
   const uxOk = ux.n === 2 && ux.dash === '––' && ux.opened && ux.role === 'dialog' && ux.back && ux.day;
   console.log(`${uxOk ? 'PASS' : 'FAIL'} home and sheets: ${ux.n} empty measurement cells "${ux.dash}", opens form ${ux.opened}, sheet role ${ux.role}, focus back ${ux.back}, new day redraws ${ux.day}`);
   if (!uxOk) fails.push('home/sheet ux');
+  // Dec 2026 audit: "Skip" skips the day the event was opened from (and the first day can be skipped); a name with an
+  // apostrophe can be removed; deleting a project deletes its tasks; saved tracks can be removed; a stray JSON is refused
+  const au = await ev(`(async()=>{const t=today(),d2=addDays(t,2);put('events','qa_rep',{title:'Daily',date:t,cat:'Work',repeat:'daily'});
+    CALSEL=t;go('home');const btn=[...document.querySelectorAll('#app .ag button.x')].find(b=>b.getAttribute('onclick')==="editEvent('qa_rep','"+d2+"')");
+    btn&&btn.click();const sk=[...document.querySelectorAll('#sheetIn button')].find(b=>/^Skip/.test(b.textContent));sk&&sk.click();
+    const skipD2=!eventsOn(d2).some(e=>e.id==='qa_rep')&&eventsOn(addDays(t,1)).some(e=>e.id==='qa_rep');
+    skipOcc('qa_rep',t);const skipFirst=!eventsOn(t).some(e=>e.id==='qa_rep');drop('events','qa_rep');
+    put('bucket','bk_qa2',{artist:"Guns N' Roses",seen:false,times:0,notes:[],o:9999});editBucket('bk_qa2');
+    [...document.querySelectorAll('#sheetIn button')].find(b=>b.textContent==='Remove').click();
+    const del=[...document.querySelectorAll('#sheetIn button')].find(b=>b.textContent==='Delete');del&&del.click();const apos=!one('bucket','bk_qa2');
+    put('projects','qa_p',{name:'QA proj',kind:'Side',status:'Active'});put('tasks','qa_t',{title:'qa task',proj:'qa_p',done:false,c:now()});
+    delProject('qa_p');[...document.querySelectorAll('#sheetIn button')].find(b=>b.textContent==='Delete').click();const proj=!one('projects','qa_p')&&!one('tasks','qa_t');
+    put('tunes','qa_tu',{title:'QA track',artist:'x',url:'',tag:'Gym'});go('music');const rm=document.querySelector('[aria-label="Remove QA track"]');rm&&rm.click();
+    [...document.querySelectorAll('#sheetIn button')].find(b=>b.textContent==='Delete').click();const tune=!one('tunes','qa_tu');
+    let msg='';const ot=toast;toast=m=>{msg=m};await importJSON(new File(['{"hello":1}'],'x.json'));toast=ot;
+    go('home');return {skipD2,skipFirst,apos,proj,tune,msg}})()`);
+  const auOk = au.skipD2 && au.skipFirst && au.apos && au.proj && au.tune && /not a Preem OS export/.test(au.msg);
+  console.log(`${auOk ? 'PASS' : 'FAIL'} audit fixes: skip from agenda ${au.skipD2}, skip first day ${au.skipFirst}, remove name with apostrophe ${au.apos}, project delete takes its tasks ${au.proj}, track removed ${au.tune}, stray JSON "${au.msg}"`);
+  if (!auOk) fails.push('audit fixes');
   if (errs.length) { fails.push('script errors'); console.log('script errors:\n' + errs.join('\n')); }
   console.log(fails.length ? `\n${fails.length} failed: ${fails.join(', ')}` : '\nall passed');
   code = fails.length ? 1 : 0;

@@ -21,6 +21,10 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Count a word or phrase: you vs them (and each person in a group), first and last time, busiest month; whole words only | BUILT+TESTED (unit: countPhrase; smoke: chat-more) |
 | Clear message on the page when a file is not a chat, has too few messages or only one person; drop zone works from the keyboard; phone layout tightened | BUILT+TESTED (smoke: chat-more, a non-chat file) |
 | `?demo=1` opens straight to the sample chat's results | BUILT |
+| "Not you? Switch" on the results picks the other person without loading the file again | BUILT (checked in headless Edge) |
+| "Look at" only offers ranges shorter than the chat (no "last 12 months" for a 5-month chat); months read "Jul 26" on charts and "Sept 2026" in the phrase count instead of "26-07" | BUILT (checked by screenshot) |
+| Fix: reply-spread percentages sat on top of the coloured bars and were hard to read; they now sit beside them | BUILT (checked by screenshot, both themes) |
+| Fix: the made-up sample chat ran from 5 pm to 6 am, so a quarter of it counted as "late night"; it now runs in the daytime and evening | BUILT (smoke) |
 | A real export from your phone | Not checked yet (see TESTING.md) |
 | AI read on a name-scrubbed sample | BUILT (needs Ollama or Claude) |
 | Share card PNG (scores only) | BUILT |

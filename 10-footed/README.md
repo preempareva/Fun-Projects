@@ -26,6 +26,8 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Leaderboard marks sample pitches "(sample)"; phone layout tightened (buttons, stats, persona card) | BUILT (checked by screenshot at 390x844) |
 | Sample data on first run: three made-up past pitches on the leaderboard and in "Your pitching record"; "Clear sample data" there removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
 | Light and dark theme: toggle in the header (shared with the other apps, follows the device until you pick); light is paper-and-banknote green with darker accents for contrast | BUILT (checked by screenshot, desktop and 390x844) |
+| Fix: the receipt photo was read and then never shown; it now shows in the result and goes on the "I got footed" card | BUILT (result checked in headless Edge; the card drawing is not checked by a test) |
+| Fix: two judges on one panel could say the same written line; amounts show cents ("$3.40", not "$3.4"); arrow keys no longer swipe behind the open leaderboard; Enter in the net-worth box verifies; form labels are tied to their fields | BUILT (checked in headless Edge) |
 
 ## Billionaire mode
 Pretend to be the rich one. Get past the **Verified billionaires only** gate by verifying your net worth (one tap: $187B), then swipe through people asking you to cover their bill. Swipe right to pay and left to pass. A ledger tracks how much you have given away.

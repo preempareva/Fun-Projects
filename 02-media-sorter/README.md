@@ -24,7 +24,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Every folder inside the chosen one, at every level. Only its own `_duplicates` / `_review`, hidden (`.name`) and system folders are skipped; folders that cannot be opened are named, not fatal | BUILT+TESTED (4 levels deep, in both move and zip-copy mode) |
 | "Found in" tab: each folder with its photos, videos, size and main contents; click one to see its files. "Folders looked in" count | BUILT+TESTED (walkthrough) |
 | Remove folders left empty after sorting (on by default; undo brings them back; a folder with other files in it stays) | BUILT+TESTED (walkthrough + smoke) |
-| Watch mode (top folder, every 30 s); the plan and counts refresh after it sorts something | BUILT |
+| Watch mode (top folder, every 30 s): sorts only files that arrive after you turn it on (files already there wait for "Sort now"); turns itself off when you open another folder; the plan and counts refresh after it sorts something | BUILT (start checked in headless Edge; a new file arriving needs a real folder) |
+| Options remembered in this browser; "Include every folder inside it" re-scans, and turning duplicates back on re-reads the files it needs | BUILT (checked in headless Edge) |
+| An empty folder says so plainly (and suggests "Include every folder inside it" when it is off) | BUILT (checked in headless Edge) |
 | Demo folder: 22 drawn files (copies, bursts, people, documents, a meme, night, blank and blurry shots, a day out) | BUILT+TESTED (smoke + walkthrough) |
 | Drag and drop a folder or photos | BUILT (needs a real drag; headless tests cannot drag from the desktop) |
 | Faces | Uses the browser's FaceDetector where it exists (Chrome on Mac and Android); elsewhere skin tones in the middle of the picture |

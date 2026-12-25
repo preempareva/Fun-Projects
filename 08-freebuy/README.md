@@ -25,6 +25,8 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Phone layout: tabs scroll on their own row, two cards per row, achievements and game fit the screen | BUILT (checked by screenshot at 390x844) |
 | Sample data on first run: a made-up week of play (two claims, a game run, four buys, one sell, three items owned) on a valid SHA-256 chain, with a "Sample data" note; "Reset game" clears it and it does not come back | BUILT+TESTED (smoke: seeds) |
 | Light and dark theme (toggle in the header, follows the device until chosen); the Coin Runner canvas redraws in a daylight palette | BUILT (checked by screenshot, both themes, desktop and phone) |
+| Price alerts must be under today's price (one at or above it would ring at once and was accepted before); the suggested alert now starts under today's price | BUILT (checked in headless Edge; the smoke step that sets an alert needs a price under today's, see the report) |
+| The flash-drop bar opens with Tab + Enter; the item page says "Flash price: normally N"; the search, sort and alert boxes have labels; the empty price log says what will appear there | BUILT |
 
 ## About the ledger: tamper-evident, not tamper-proof
 Every coin movement is appended to a ledger. Each entry's SHA-256 hash (via `crypto.subtle`) includes the previous entry's hash. If someone edits, deletes or reorders saved entries, the check fails on the next load and the wallet freezes.

@@ -59,6 +59,16 @@
     if (s.mod === 'uturn') return 'U-turn';
     return s.mod || 'straight';
   }
-  const api = { haversine, bearing, cumulative, pointAt, project, fmtDist, spokenDist, thenStep, shortTurn };
+  /**
+   * Coordinates typed or left in a search box ("18.52, 73.85", "Dropped pin 18.52024, 73.85653") as [lat, lon],
+   * so they never go to the place search (which cannot find "Dropped pin ..."). Null when the text is not coordinates.
+   */
+  function parseLatLon(q) {
+    const m = String(q || '').trim().match(/^(?:dropped pin\s*)?(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/i);
+    if (!m) return null;
+    const lat = +m[1], lon = +m[2];
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lat, lon] : null;
+  }
+  const api = { parseLatLon, haversine, bearing, cumulative, pointAt, project, fmtDist, spokenDist, thenStep, shortTurn };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.Geo = api;
 })();

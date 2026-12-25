@@ -5,24 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Page not found · Preem's Projects</title>
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600&display=swap">
 <link rel="stylesheet" href="/shared/base.css">
+<link rel="stylesheet" href="/shared/site.css">
 <style>
-  body { display: grid; place-items: center; padding: 1.2rem; background: radial-gradient(900px 500px at 10% -10%, #1b2340 0%, transparent 60%), var(--bg); }
-  main { max-width: 460px; text-align: center; }
-  .code { font: 700 4rem/1 var(--mono); letter-spacing: -.04em; background: linear-gradient(135deg, #7c9cff, #ff6fae); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: .6rem; }
-  .row { justify-content: center; margin-top: 1.2rem; }
-  .row a { min-height: 40px; }
+  .page { max-width: 1000px; margin: 0 auto; padding: 0 1.25rem 3rem; min-height: 100vh; display: flex; flex-direction: column; }
+  main { flex: 1; display: grid; place-content: center; text-align: center; padding: 2rem 0 4rem; }
+  .code { font: 600 clamp(5rem, 22vw, 9rem)/1 var(--display); letter-spacing: -.05em; margin: 0 0 .4rem; color: var(--text); }
+  .code em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--accent-text); letter-spacing: 0; }
+  h1 { font-size: clamp(1.6rem, 5vw, 2.2rem); letter-spacing: -.03em; margin: 0 0 .6rem; }
+  main p { color: var(--muted); max-width: 440px; margin: 0 auto; }
+  .links { display: flex; gap: .55rem; flex-wrap: wrap; justify-content: center; margin-top: 1.6rem; }
 </style>
 </head>
 <body>
+<div class="page">
+<div class="topbar">
+  <a class="brand" href="/"><span class="dot" aria-hidden="true"></span>Preem's Projects</a>
+  <nav class="topnav" aria-label="Elsewhere"><a href="https://preempareva.vercel.app">Portfolio</a><span data-theme-toggle></span></nav>
+</div>
 <main>
-  <p class="code" aria-hidden="true">404</p>
+  <p class="code" aria-hidden="true">4<em>0</em>4</p>
   <h1>This page is not here</h1>
-  <p class="muted">The link may be old, or the page moved. Every app, dashboard and web build is listed on the home page.</p>
-  <div class="row"><a class="btn primary" href="/">All projects</a><a class="btn" href="https://github.com/preempareva/Fun-Projects">Source on GitHub</a></div>
+  <p>The link may be old, or the page has moved. Every app, dashboard and case study is listed on the home page.</p>
+  <nav class="links" aria-label="Where next"><a class="primary" href="/">All projects</a><a href="https://github.com/preempareva/Fun-Projects">Source on GitHub</a></nav>
 </main>
+</div>
 </body>
 </html>

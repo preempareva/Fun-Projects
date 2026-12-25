@@ -26,6 +26,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Keyboard: closet tiles, outfit-builder pieces, laundry and saved outfits open with Enter or Space; tabs scroll sideways on phones | BUILT+TESTED (smoke: Enter on a tile) |
 | Import checks every item (needs an id and a photo, fixes unknown categories, bad prices and dates), reports what it skipped, and adds saved outfits instead of replacing yours | BUILT+TESTED (unit: normalizeImport) |
 | Shopping check: shows progress while it cuts out the photo, re-scores when you change the category or price, says when your closet has nothing to pair it with; photos the browser cannot open give a clear message | BUILT |
+| Add / edit item: Enter in a field saves (it used to close the form without saving); the suggested name follows the category ("Navy bottom", not "Navy top"); negative prices are stored as 0; the photo picker offers the gallery as well as the camera on phones | BUILT (checked in headless Edge) |
+| Trip packing looks up a typed destination when you press Plan (no need to press Find first); place search prefers an exact name and takes "Name, Country"; shows region and country so you can see which place it found | BUILT (checked against the live Open-Meteo search) |
+| Closet tiles in the laundry have a "Clean" button; deleting a saved outfit can be undone; empty-state messages for Today, the outfit builder and the shopping check say what to do next | BUILT (checked in headless Edge) |
 | Light and dark theme: the original cream look plus a warm dark one (toggle in the header after "+ Add item", follows the device until you pick one) | BUILT (checked by eye in headless Edge screenshots, desktop and phone width) |
 
 ## Background removal

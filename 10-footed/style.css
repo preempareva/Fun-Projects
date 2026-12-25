@@ -90,3 +90,4 @@
 :root[data-theme=light] .rc .tags span.hit { background: #157a3e; }
 :root[data-theme=light] .role:hover { border-color: var(--accent); box-shadow: var(--shadow-2); }
 :root[data-theme=light] .gate { background: #fdf6df; }
+.result-photo { display: block; max-width: 160px; max-height: 160px; object-fit: cover; border-radius: 8px; margin: .4rem 0; }

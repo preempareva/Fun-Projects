@@ -12,10 +12,10 @@
 <body>
 <header class="app-header">
   <h1>Project Planner</h1>
-  <select id="proj-select" style="max-width:260px"></select>
+  <select id="proj-select" style="max-width:260px" aria-label="Open project"></select>
   <button id="btn-new" class="primary">New project</button>
   <span class="spacer"></span>
-  <label class="btn" style="margin:0;color:var(--text)">Import<input type="file" id="file-import" accept=".json,application/json" class="hidden"></label>
+  <button id="btn-import" title="Open a plan file (.json) exported from Project Planner">Import</button><input type="file" id="file-import" accept=".json,application/json" class="hidden" aria-hidden="true" tabindex="-1">
   <details class="menu" id="export-menu">
     <summary class="btn">Export &#9662;</summary>
     <div class="menu-list">
@@ -43,6 +43,7 @@
       <h2 id="p-name" style="margin:0"></h2>
       <span id="p-status" class="pill"></span>
       <span class="muted" id="p-dates"></span>
+      <button id="btn-edit" class="ghost small no-print" title="Rename the project or change its start date and deadline">Edit details</button>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Project views">
       <button data-tab="overview" class="active" role="tab" aria-selected="true">Overview</button>
@@ -90,10 +91,10 @@
 
     <section data-view="board" class="hidden">
       <div class="row" style="margin-bottom:.8rem">
-        <select id="f-team" style="width:auto"></select>
-        <select id="f-person" style="width:auto"></select>
-        <select id="f-phase" style="width:auto"></select>
-        <span class="muted">Drag cards between columns.</span>
+        <select id="f-team" style="width:auto" aria-label="Filter by team"></select>
+        <select id="f-person" style="width:auto" aria-label="Filter by person"></select>
+        <select id="f-phase" style="width:auto" aria-label="Filter by phase"></select>
+        <span class="muted">Drag cards between columns, or focus a card and press the left and right arrow keys.</span>
       </div>
       <div class="board" id="board"></div>
     </section>
@@ -101,19 +102,19 @@
     <section data-view="people" class="hidden">
       <div class="card">
         <div class="row"><h3 style="margin:0">Team</h3><span class="spacer"></span><button id="btn-add-member">Add person</button></div>
-        <table class="plan" id="people-table"></table>
+        <div class="table-wrap"><table class="plan" id="people-table"></table></div>
         <small class="muted">Leave: date ranges like <span class="kbd">2027-01-11..2027-01-15</span>, separated by <span class="kbd">;</span>. Part-time people and leave stretch their tasks automatically.</small>
       </div>
       <div class="card">
         <h3>Holidays (no work for anyone)</h3>
-        <textarea id="holidays" rows="2" placeholder="2027-01-26, 2027-03-14"></textarea>
+        <textarea id="holidays" rows="2" placeholder="2027-01-26, 2027-03-14" aria-label="Holidays, as dates separated by commas"></textarea>
       </div>
       <div class="card">
         <div class="row"><h3 style="margin:0">Weekly load vs capacity</h3><span class="spacer"></span><small class="muted">green = fine, amber = near full, red = overloaded</small></div>
         <div class="table-wrap" id="heat"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0">My tasks</h3><select id="my-person" style="width:auto"></select></div>
+        <div class="row"><h3 style="margin:0">My tasks</h3><select id="my-person" style="width:auto" aria-label="Person"></select></div>
         <div id="my-tasks"></div>
       </div>
     </section>
@@ -122,8 +123,8 @@
       <div class="card">
         <h3>Slip simulator</h3>
         <div class="row">
-          <select id="w-task" style="flex:2"></select>
-          <input id="w-days" type="number" value="3" style="width:90px"><span class="muted">working days late</span>
+          <select id="w-task" style="flex:2" aria-label="Task that slips"></select>
+          <input id="w-days" type="number" value="3" style="width:90px" aria-label="Working days late"><span class="muted">working days late</span>
           <button id="w-run" class="primary">Show impact</button>
           <button id="w-apply">Apply this slip to the plan</button>
         </div>
@@ -145,22 +146,34 @@
 
 <dialog id="dlg-new">
   <h2>New project</h2>
-  <label>Name</label><input id="n-name" placeholder="Checkout redesign">
-  <label>Brief: what are you trying to achieve?</label>
+  <label for="n-name">Name</label><input id="n-name" placeholder="Checkout redesign">
+  <label for="n-brief">Brief: what are you trying to achieve?</label>
   <textarea id="n-brief" rows="3" placeholder="Rebuild the mobile checkout to cut drop-off, with Apple Pay and saved cards, live before the March sale."></textarea>
   <div class="row">
-    <div style="flex:1"><label>Type</label><select id="n-type"><option value="auto">Detect from brief</option><option value="software">Software / product</option><option value="marketing">Marketing campaign</option><option value="event">Event</option><option value="generic">General project</option></select></div>
-    <div style="flex:1"><label>Size</label><select id="n-size"><option value="S">Small</option><option value="M" selected>Medium</option><option value="L">Large</option><option value="XL">Extra large</option></select></div>
+    <div style="flex:1"><label for="n-type">Type</label><select id="n-type"><option value="auto">Detect from brief</option><option value="software">Software / product</option><option value="marketing">Marketing campaign</option><option value="event">Event</option><option value="generic">General project</option></select></div>
+    <div style="flex:1"><label for="n-size">Size</label><select id="n-size"><option value="S">Small</option><option value="M" selected>Medium</option><option value="L">Large</option><option value="XL">Extra large</option></select></div>
   </div>
   <div class="row">
-    <div style="flex:1"><label>Start</label><input id="n-start" type="date"></div>
-    <div style="flex:1"><label>Deadline</label><input id="n-deadline" type="date"></div>
+    <div style="flex:1"><label for="n-start">Start</label><input id="n-start" type="date"></div>
+    <div style="flex:1"><label for="n-deadline">Deadline (optional)</label><input id="n-deadline" type="date"></div>
   </div>
-  <label>Team: one per line as <span class="kbd">Name, Team, days per week</span></label>
-  <textarea id="n-team" rows="5"></textarea>
+  <label>Team: one person per line as <span class="kbd">Name, Team, days per week</span> (the names below are examples: replace them with yours)</label>
+  <textarea id="n-team" rows="5" aria-label="Team, one person per line"></textarea>
   <label class="row" style="margin-top:.6rem"><input type="checkbox" id="n-ai"> Draft tasks with AI from the brief (falls back to a template)</label>
   <p class="muted" id="n-status"></p>
-  <div class="row"><span class="spacer"></span><button class="ghost" id="n-cancel">Cancel</button><button class="primary" id="n-go">Generate plan</button></div>
+  <div class="row"><button class="ghost" id="n-sample" title="A software project a few weeks in, with every tab filled">Open a sample instead</button><span class="spacer"></span><button class="ghost" id="n-cancel">Cancel</button><button class="primary" id="n-go">Generate plan</button></div>
+</dialog>
+
+<dialog id="dlg-edit">
+  <h2>Project details</h2>
+  <label for="e-name">Name</label><input id="e-name">
+  <label for="e-brief">Goal</label><textarea id="e-brief" rows="2"></textarea>
+  <div class="row">
+    <div style="flex:1"><label for="e-start">Start</label><input id="e-start" type="date"></div>
+    <div style="flex:1" id="e-deadline-wrap"><label for="e-deadline">Deadline (optional)</label><input id="e-deadline" type="date"></div>
+  </div>
+  <p class="muted small" id="e-status">Tasks keep their order and dependencies; the schedule moves with the start date.</p>
+  <div class="row"><span class="spacer"></span><button class="ghost" id="e-cancel">Cancel</button><button class="primary" id="e-save">Save</button></div>
 </dialog>
 
 <script src="../shared/ai.js"></script>

@@ -137,5 +137,11 @@
     normalize,
     addMedia, loadMedia, loadAll, delFile, media,
     async mediaPersistent() { return !!(await db()); },
+    /** Delete every stored clip, photo and song (used by "Clear everything"). */
+    async clearMedia() {
+      media.forEach(m => { if (m.url) URL.revokeObjectURL(m.url); }); media.clear(); memFiles.clear();
+      const d = await db(); if (!d) return;
+      await new Promise(res => { try { const tx = d.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = tx.onerror = tx.onabort = () => res(); } catch { res(); } });
+    },
   };
 })();

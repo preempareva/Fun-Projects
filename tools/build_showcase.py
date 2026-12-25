@@ -1,11 +1,11 @@
-"""Builds the Data & BI pages (bi/) and the Web builds copies (web/) from the sibling repos.
+"""Builds the Data & BI pages (bi/), the Research pages (research/), sitemap.xml and og.png from the sibling repos.
 
-Run from anywhere:  uv run --with pillow python Fun-Projects/tools/build_showcase.py
-Sources (siblings of this repo):  ../Repos/Analyst, ../Repos/Cloud-Based-Bus-Pass-System, ../Repos/Experiments,
-../Work/BI projects/Call center.  The output is committed, so Vercel needs no build step.
-The web copies get fixes after copying (missing images, styles and dead links: see WEB_FILES and WEB_EDITS).
-To re-apply only those fixes to the committed web/ without the sibling repos:  python tools/build_showcase.py --patch-only
-Both modes rewrite sitemap.xml. Pillow also makes the small WebP screenshots the BI pages show (full PNGs stay as links).
+Run from the repo:  uv run --no-project --with pillow python tools/build_showcase.py   (add --no-og to keep og.png)
+Sources (siblings of this repo):  ../Repos/Analyst, ../Work/BI projects/Call center.  The output is committed, so
+Vercel needs no build step. build_web() (the Web builds copies, off the hub since 25 Dec 2026) also reads
+../Repos/Cloud-Based-Bus-Pass-System and ../Repos/Experiments; it is kept but not run.
+It also re-renders og.png (the share card) in headless Edge or Chrome from the live counts and warns when the hub's
+hand-written counts are stale. Pillow makes the small WebP screenshots the BI pages show (full PNGs stay as links).
 """
 import html
 import re
@@ -203,7 +203,7 @@ STORIES = {
 "hr-analytics": dict(
   eyebrow="Power BI · HR",
   story=["HR reports usually arrive late and by hand. I wanted a view that shows, at a glance, who is leaving, which teams are stretched and whether promotions are fair.",
-         "I cleaned the HR data in Excel (dates, errors, consistent employee records), loaded it into Power BI and built measures for attrition, overtime and job level. A second report follows the same company from FY20 to FY21: promotions, leavers and the gender split at each level.",
+         "I cleaned the HR data in Excel (dates, errors, consistent employee records), loaded it into Power BI and built measures for attrition, overtime and job level. A second report follows the same company from FY19 to FY20: promotions, leavers and the gender split at each level.",
          "Once it was built, it was clear which teams were overworked and where people were leaving, which is the kind of thing HR can plan around instead of reporting after the fact."],
   found=[("16%", "attrition", "237 of 1,470 employees left."),
          ("56%", "of leavers were in R&D", "133 people, with Sales next at 92 (39%)."),
@@ -212,7 +212,7 @@ STORIES = {
   steps=[("Clean", "Excel: fixed dates and errors, made employee records consistent."),
          ("Measure", "DAX for attrition count and rate, overtime, income and job level."),
          ("Report 1", "Company HR: demographics and two turnover pages."),
-         ("Report 2", "Employees by year: FY20 and FY21 promotions and leavers by level, gender and rating.")]),
+         ("Report 2", "Employees by year: FY20 promotions and leavers by level, gender and FY19 rating.")]),
 "sales": dict(
   eyebrow="Power BI · Retail",
   story=["A retail sales dataset from Kaggle with every order, product and city. The aim was to see which products and months actually drive revenue and which drag it down.",
@@ -261,7 +261,7 @@ PAGE_CSS = """
   .stat .n { display: block; font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.1 var(--display); letter-spacing: -.03em; color: var(--text); }
   .stat .l { display: block; font: 500 .7rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--accent-text); margin: .45rem 0 .5rem; }
   .stat p { margin: 0; color: var(--muted); font-size: .92rem; }
-  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .8rem; counter-reset: s; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; counter-reset: s; }
   .step { padding: 1.1rem 1.2rem; counter-increment: s; }
   .step b { display: flex; gap: .55rem; align-items: baseline; font-family: var(--display); font-size: 1.05rem; margin-bottom: .3rem; }
   .step b::before { content: counter(s, decimal-leading-zero); font: 500 .72rem var(--mono); color: var(--muted); }
@@ -284,10 +284,11 @@ PAGE_CSS = """
 
 
 def page(title: str, color: str, body: str, up: str = "../../", desc: str = "", path: str = "", back: str = "#data",
-         image: str = "") -> str:
+         image: str = "", image_alt: str = "") -> str:
     e = html.escape
     url = SITE + path
     img = SITE + (image or "og.png")
+    alt = image_alt or (f"{title}: the report" if image else "Preem's Projects")
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -297,6 +298,7 @@ def page(title: str, color: str, body: str, up: str = "../../", desc: str = "", 
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{url}">
 <meta name="theme-color" content="#0a0a0b">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="{up}favicon.ico" sizes="48x48">
 <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
@@ -306,7 +308,11 @@ def page(title: str, color: str, body: str, up: str = "../../", desc: str = "", 
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:image" content="{img}">
+<meta property="og:image:alt" content="{e(alt)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{e(title)}">
+<meta name="twitter:description" content="{e(desc)}">
+<meta name="twitter:image" content="{img}">
 <script src="{up}shared/theme.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -316,13 +322,14 @@ def page(title: str, color: str, body: str, up: str = "../../", desc: str = "", 
 <style>:root {{ --c: {color}; }}{PAGE_CSS}</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <div class="page">
 <div class="topbar">
   <a class="brand" href="{up}"><span class="dot" aria-hidden="true"></span>Preem's Projects</a>
   <nav class="topnav" aria-label="Elsewhere"><a href="https://preempareva.vercel.app">Portfolio</a><span data-theme-toggle></span></nav>
 </div>
 <nav class="crumbs" aria-label="Breadcrumb"><a class="back" href="{up}{back}">← All projects</a></nav>
-<main>
+<main id="main" tabindex="-1">
 {body}
 </main>
 <footer>Part of <a href="{up}">Preem's Projects</a> · <a href="https://preempareva.vercel.app">Portfolio</a></footer>
@@ -628,11 +635,18 @@ def build_web() -> None:
     shrink_photos(out)
 
 
+OFF_SITE = {"06-puff-tracker"}  # kept in the repo, excluded from the live site in .vercelignore
+
+
+def live_apps() -> list[str]:
+    """The numbered app folders that are on the live site."""
+    return sorted(d.name for d in ROOT.iterdir() if re.match(r"\d\d-", d.name) and (d / "index.html").exists() and d.name not in OFF_SITE)
+
+
 def write_sitemap() -> None:
     """sitemap.xml for the hub, every app and every showcase page (robots.txt points at it)."""
     paths = [""]
-    off_site = {"06-puff-tracker"}  # kept in the repo, excluded from the live site in .vercelignore
-    paths += sorted(f"{d.name}/" for d in ROOT.iterdir() if re.match(r"\d\d-", d.name) and (d / "index.html").exists() and d.name not in off_site)
+    paths += [f"{a}/" for a in live_apps()]
     for group in ("bi", "research"):
         paths += sorted(f"{group}/{d.name}/" for d in (ROOT / group).iterdir() if (d / "index.html").exists())
     urls = "".join(f"  <url><loc>{SITE}{urllib.parse.quote(p)}</loc></url>\n" for p in paths)
@@ -642,8 +656,88 @@ def write_sitemap() -> None:
     print("sitemap:", len(paths), "pages")
 
 
+# ---------------------------------------------------------------- Share card (og.png)
+def site_counts() -> dict[str, int]:
+    hub = (ROOT / "index.html").read_text(encoding="utf-8")
+    return {"paper": len(RESEARCH), "dashboards": len(BI),
+            "case studies": len(set(re.findall(r'href="https://preempareva\.vercel\.app/work/[^"]+"', hub))),
+            "apps": len(live_apps())}
+
+
+def check_hub(counts: dict[str, int]) -> None:
+    """The hub is hand-written: warn when its numbers no longer match what is on the site."""
+    hub = (ROOT / "index.html").read_text(encoding="utf-8")
+    for label, n in counts.items():
+        if f"<li><b>{n}</b> {label}</li>" not in hub:
+            print(f"WARNING index.html: the stats line should say {n} {label}", file=sys.stderr)
+    shown = len(re.findall(r'<a class="app"[^>]*href="\d\d-', hub))
+    if shown != counts["apps"]:
+        print(f"WARNING index.html: {shown} app cards, but {counts['apps']} apps are on the site", file=sys.stderr)
+    if f"{counts['apps']} browser apps" not in hub:
+        print(f"WARNING index.html: the meta description should say {counts['apps']} browser apps", file=sys.stderr)
+
+
+OG_HTML = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@600&display=block">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0a0a0b; color: #f3f0e8; font-family: "Inter", "Segoe UI", sans-serif; }
+  body { position: relative; background-image: radial-gradient(rgba(243,240,232,.09) 1px, transparent 1.2px), radial-gradient(700px 420px at 100% 0%, rgba(200,255,61,.10), transparent 70%);
+    background-size: 26px 26px, auto; }
+  .wrap { position: absolute; inset: 72px 80px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 14px; font: 600 30px "Space Grotesk", sans-serif; letter-spacing: -.01em; }
+  .dot { width: 16px; height: 16px; border-radius: 99px; background: #c8ff3d; box-shadow: 0 0 0 7px rgba(200,255,61,.14); }
+  .eyebrow { margin: 118px 0 14px; font: 500 21px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #9a9aa2; }
+  .eyebrow b { color: #c8ff3d; font-weight: 500; }
+  h1 { margin: 0; font: 600 104px/1 "Space Grotesk", sans-serif; letter-spacing: -.04em; }
+  h1 em { font: italic 400 1.08em "Instrument Serif", Georgia, serif; color: #c8ff3d; letter-spacing: 0; }
+  .stats { display: flex; gap: 14px; margin-top: auto; padding: 0; list-style: none; }
+  .stats li { font: 500 21px "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .1em; color: #9a9aa2; border: 1.5px solid #2a2a30; border-radius: 99px; padding: 12px 22px; background: #141416; }
+  .stats b { color: #f3f0e8; font-weight: 500; }
+  .tiles { position: absolute; top: 56px; right: 80px; display: grid; grid-template-columns: repeat(3, 84px); gap: 12px; }
+  .tiles span { width: 84px; height: 84px; display: grid; place-items: center; font-size: 40px; border-radius: 22px; background: #141416; border: 1.5px solid #2a2a30; }
+</style></head><body><div class="wrap">
+<div class="brand"><span class="dot"></span>Preem&rsquo;s Projects</div>
+<p class="eyebrow">Preem Pareva <b>/</b> Projects</p>
+<h1>Everything I&rsquo;ve <em>built.</em></h1>
+<ul class="stats">{stats}</ul></div>
+<div class="tiles"><span>🎟️</span><span>🛡️</span><span>🏏</span><span>📈</span><span>🏎️</span><span>🌸</span></div>
+</body></html>"""
+
+
+def write_og(counts: dict[str, int]) -> None:
+    """Renders og.png (the 1200 x 630 share card) in headless Edge or Chrome from the live counts."""
+    stats = "".join(f"<li><b>{n}</b> {label}</li>" for label, n in counts.items())
+    browsers = [r"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", r"C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+                r"C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                "/usr/bin/google-chrome", "/usr/bin/chromium"]
+    exe = next((b for b in browsers if Path(b).exists()), None)
+    if not exe:
+        print("og.png not rendered: no Edge or Chrome found", file=sys.stderr)
+        return
+    import tempfile
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        out, src = Path(profile) / "og.png", Path(profile) / "og.html"
+        src.write_text(OG_HTML.replace("{stats}", stats), encoding="utf-8")
+        try:
+            subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", f"--user-data-dir={profile}",
+                            "--window-size=1200,630", "--virtual-time-budget=8000", f"--screenshot={out}", src.as_uri()],
+                           capture_output=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            print("og.png not rendered: the browser timed out", file=sys.stderr)
+            return
+        if not out.exists():
+            print("og.png not rendered: the browser wrote no screenshot", file=sys.stderr)
+            return
+        shutil.copy2(out, ROOT / "og.png")
+    print("og.png:", ", ".join(f"{n} {label}" for label, n in counts.items()))
+
+
 if __name__ == "__main__":
     # The Web builds group (build_web) was taken off the hub on 25 Dec 2026; call build_web() to bring it back.
     build_bi()
     build_research()
     write_sitemap()
+    counts = site_counts()
+    check_hub(counts)
+    if "--no-og" not in sys.argv:
+        write_og(counts)

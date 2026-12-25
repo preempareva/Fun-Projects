@@ -145,3 +145,13 @@ test('geocoder persists its cache and reports not-found and rate-limit errors', 
   const g4 = R.makeGeocoder({ minGapMs: 0, fetch: async () => ({ ok: false, status: 429 }) });
   await assert.rejects(g4.search('Busy'), /429/);
 });
+
+test('typed coordinates and dropped pins are read as places, never sent to the place search', () => {
+  assert.deepEqual(G.parseLatLon('18.52, 73.85'), [18.52, 73.85]);
+  assert.deepEqual(G.parseLatLon('Dropped pin 18.52024, 73.85653'), [18.52024, 73.85653]);
+  assert.deepEqual(G.parseLatLon('  -33.86,151.21 '), [-33.86, 151.21]);
+  assert.equal(G.parseLatLon('Shaniwar Wada, Pune'), null);
+  assert.equal(G.parseLatLon('Flat 12, 4 MG Road'), null); // "12, 4" would be coordinates only as the whole text
+  assert.equal(G.parseLatLon('95, 73'), null); // latitude out of range
+  assert.equal(G.parseLatLon(''), null);
+});

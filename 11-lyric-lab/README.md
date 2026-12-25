@@ -23,6 +23,8 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Fix: emptying a line and clicking away left a blank row; the old text now comes back. A one-line rewrite that finds nothing says so instead of failing silently | BUILT |
 | Sample data on first run: three saved songs in History (indie folk, Hinglish Bollywood, pop), written by the offline engine and titled "(sample)"; Delete removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
 | Light and dark theme: toggle in the header; light is blush paper with a deep rose accent, and the rhyme colours switch to darker shades so they stay readable | BUILT (checked by screenshot, desktop and 390x844) |
+| Fix: Save after "Rewrite it" updated the saved song instead of adding a copy; opening a saved song now updates the chord chart to its genre and vibe; the draft keeps the transpose, the major or minor choice, "Show chords" and a tapped tempo | BUILT (checked in headless Edge) |
+| Offline writer: a rhyme pair starts in a group of lines with enough unused lines left, so fewer pairs end on words that do not rhyme | BUILT (checked over 300 generated songs; still not perfect, AI writes better) |
 
 ## Features
 - **Generate**: choose a genre, a vibe, a structure and a topic. With AI it writes full lyrics. Without AI, the built-in engine builds rhyming lines.

@@ -7,7 +7,7 @@ The home page (live at https://preem-projects.vercel.app) is also the hub for th
 - `research/`: the Festival NFT ticketing project behind the IEEE HSWTech-2025 paper.
 - Work case studies link to my [portfolio](https://preempareva.vercel.app).
 
-`bi/` and `research/` are generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with the Analyst repo cloned next to this one (`../Repos/...`). It also rewrites `sitemap.xml`.
+`bi/` and `research/` are generated: edit `tools/build_showcase.py`, then run `uv run --no-project --with pillow python tools/build_showcase.py` with the Analyst repo cloned next to this one (`../Repos/...`). It also rewrites `sitemap.xml`, re-renders the share card `og.png` in headless Edge or Chrome from the live counts (`--no-og` skips it) and warns when the counts on the hub are stale.
 
 Home page search: type any words (all must match, including kinds such as `offline`, `play` or `create`), press `/` to jump to the box, Enter to open the first result and Esc to clear. The search and the chosen section stay in the address bar (`?q=3d&g=apps`), so a filtered view can be shared.
 

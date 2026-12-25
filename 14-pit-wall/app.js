@@ -370,6 +370,23 @@ function garage() {
   $('#checks').innerHTML = checks(S.setup, t, c).map(([k, s, x]) => `<li class="${s}"><i></i><b>${k}</b><span>${esc(x)}</span></li>`).join('');
   sessBar(t);
   syncSliders(); drawCar(); balance(t, c);
+  $('#undo').disabled = !hist.length;
+}
+// Setup sheet as a link: ?setup=fw_rw_rh_st_bb_tp&season=&round= (values clamped and snapped to the slider steps)
+const encSetup = su => SL.map(([k]) => su[k]).join('_');
+function decSetup(str) {
+  const p = String(str || '').split('_'); if (p.length !== SL.length) return null;
+  const out = {};
+  for (let i = 0; i < SL.length; i++) {
+    const [k, , mn, mx, st] = SL[i], v = parseFloat(p[i]); if (!isFinite(v)) return null;
+    out[k] = Math.round(Math.min(mx, Math.max(mn, Math.round((v - mn) / st) * st + mn)) * 10) / 10;
+  }
+  return out;
+}
+function shareLink() {
+  const u = new URL(location.href); u.search = ''; u.hash = 'garage';
+  u.searchParams.set('setup', encSetup(S.setup)); u.searchParams.set('season', S.season); u.searchParams.set('round', S.track);
+  return u.href;
 }
 function bestSetup() {
   const t = trk(); let su = { ...S.setup }, bestT = sim(su, t).time;
@@ -467,9 +484,9 @@ function telemetry() {
     const cutM = [Math.floor(N / 3), Math.floor(2 * N / 3)];
     m = `<g stroke-width="${sw * 1.6}" stroke-linecap="round">${m}</g>${tick(0, 'Start', 'var(--ink)')}${tick(cutM[0], 'S2', 'var(--dim)')}${tick(cutM[1], 'S3', 'var(--dim)')}`;
     m += `<g id="carB"><circle r="${sw * 2.3}" fill="var(--carb)" stroke="var(--bg)" stroke-width="${sw * .7}"/></g><g id="carA"><circle r="${sw * 3.2}" fill="var(--red)" opacity=".25" class="halo"/><circle r="${sw * 2.3}" fill="var(--red)" stroke="var(--bg)" stroke-width="${sw * .7}"/></g>`;
-    m += `<g font-family="Barlow,sans-serif" font-size="${sw * 3.6}" fill="var(--mute)"><text x="${x0 - pad + sw * 2}" y="${y1 + pad - sw * 2}">slow</text><rect x="${x0 - pad + sw * 11}" y="${y1 + pad - sw * 4.6}" width="${sw * 26}" height="${sw * 2}" fill="url(#vg)"/><text x="${x0 - pad + sw * 39}" y="${y1 + pad - sw * 2}">fast · your speed</text></g>`;
     map.setAttribute('viewBox', `${(x0 - pad).toFixed(0)} ${(y0m - pad).toFixed(0)} ${(x1 - x0 + 2 * pad).toFixed(0)} ${(y1 - y0m + 2 * pad).toFixed(0)}`);
-    map.innerHTML = `<defs><linearGradient id="vg">${VC.map((c, i) => `<stop offset="${i / (VC.length - 1)}" stop-color="rgb(${c.join(',')})"/>`).join('')}</linearGradient></defs>` + m;
+    map.innerHTML = m;
+    $('#mapleg').innerHTML = `<span>slow</span><i style="background:linear-gradient(90deg,${VC.map(c => `rgb(${c.join(',')})`).join(',')})"></i><span>fast · your speed, ${Math.round(vmin)}–${Math.round(vmax)} km/h</span>`;
     const cA = $('#carA'), cB = $('#carB');
     place = (ia, ib) => { const p = P(ia), q = P(ib); cA.setAttribute('transform', `translate(${p[0].toFixed(1)},${p[1].toFixed(1)})`); cB.setAttribute('transform', `translate(${q[0].toFixed(1)},${q[1].toFixed(1)})`); };
   }
@@ -488,7 +505,13 @@ function telemetry() {
     ].map(([k, x, y]) => `<div><span class="k">${k}</span><b>${x}</b>${y !== '' ? `<em>${y}</em>` : ''}</div>`).join('');
   };
   stopLap();
-  svg.onpointermove = e => { if (TEL.on) return; const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width; read(Math.round((x - pl) / (W - pl - pr) * (N - 1))); };
+  let curI = Math.floor(N * .3);
+  const point = e => { if (TEL.on) return; const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width; curI = Math.max(0, Math.min(N - 1, Math.round((x - pl) / (W - pl - pr) * (N - 1)))); read(curI); };
+  svg.onpointermove = point; svg.onpointerdown = point; // a tap reads the traces on a phone
+  svg.onkeydown = e => { // arrow keys walk the cursor: 50 m a press, 500 m with Shift
+    const d = { ArrowRight: 1, ArrowLeft: -1, Home: -N, End: N }[e.key]; if (!d || TEL.on) return; e.preventDefault();
+    curI = Math.max(0, Math.min(N - 1, curI + d * (Math.abs(d) === 1 ? (e.shiftKey ? 100 : 10) : 1))); read(curI);
+    $('#teleSr').textContent = `${(curI * a.dx).toLocaleString('en')} m: ${A.v[curI].toFixed(0)} km/h, standard ${B.v[curI].toFixed(0)}, gear ${A.gear[curI]}, delta ${fmtD(delta[curI])}`; };
   // replay: both cars run on their own simulated times, so the standard car falls behind (or ahead) for real
   const at = (s, tau) => { let lo = 0, hi = s.N - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (s.cum[md] < tau) lo = md + 1; else hi = md; } return Math.min(lo, N - 1); };
   const lapA = a.time * scale, lapB = b.time * scale, end = Math.max(lapA, lapB);
@@ -499,7 +522,7 @@ function telemetry() {
     return tau < end;
   };
   TEL.reset = () => { clock.textContent = fmtLap(0); read(0, 0); };
-  read(Math.floor(N * .3));
+  read(curI);
   clock.textContent = fmtLap(lapA);
   // timing tower: sector times, purple for the faster of the two, yellow for the slower
   const cut = [0, Math.floor(N / 3), Math.floor(2 * N / 3), N - 1];
@@ -520,6 +543,8 @@ function telemetry() {
 }
 
 /* ---------- strategy ---------- */
+const longest = st => st.reduce((m, s, i) => (s.len > st[m].len ? i : m), 0);
+const MAXPLANS = 6;
 function defPlans(L) {
   const r = f => Math.round(L * f);
   return [
@@ -582,7 +607,7 @@ function strategy() {
     ['Stop under safety car', (t.pit * SCPIT).toFixed(1) + ' s', `saves ${(t.pit * (1 - SCPIT)).toFixed(1)} s on a green-flag stop`],
     ['Undercut, first lap', (undercut > 0 ? '+' : '') + undercut.toFixed(2) + ' s', `new ${TY[win.b].n.toLowerCase()} vs ${ageA}-lap-old ${TY[win.a].n.toLowerCase()}`],
     ['One-stop window', win.lo === win.hi ? `Lap ${win.lo}` : `L${win.lo}–L${win.hi}`, `${TY[win.a].n} → ${TY[win.b].n}, within 1 s of the best lap ${win.at}`],
-    ['Fastest plan', fmtRace(best.tot), `Plan ${String.fromCharCode(65 + bi)}${sc ? `, safety car lap ${sc}` : ''}`]
+    legal.length ? ['Fastest plan', fmtRace(best.tot), `Plan ${String.fromCharCode(65 + bi)}, race time${sc ? `, safety car lap ${sc}` : ''}`] : ['Fastest plan', '–', 'No plan uses two compounds yet: tap a stint to change its tyre']
   ].map(([k, v, n]) => `<div><span class="k">${k}</span><b>${v}</b><small>${n}</small></div>`).join('');
   // the real race, from the season data: grid to flag for both Ferraris, the winner and Ferrari's fastest lap
   const rr = t.r, drv = { LEC: 'Leclerc', HAM: 'Hamilton' };
@@ -590,15 +615,16 @@ function strategy() {
   $('#realRace').innerHTML = rr.ferrari && rr.ferrari.length
     ? `<span class="k">The real ${esc(rr.name)}, ${esc(rr.date)}</span> ${rr.ferrari.map(rline).join(' · ')}${rr.winner ? ` · won by ${esc(rr.winner)}${rr.winnerTeam ? ' (' + esc(rr.winnerTeam) + ')' : ''}` : ''}${t.best ? ` · Ferrari fastest lap ${fmtLap(t.best)} (${esc(t.bestBy)})` : ''}. Pit stop data is not in the results feed, so the plans below are the model's, not what Ferrari ran.`
     : `<span class="k">${esc(rr.name)}, ${esc(rr.date)}</span> Not run yet. The plans use the model's race distance of ${L} laps.`;
+  $('#addPlan').disabled = S.plans.length >= MAXPLANS; $('#addPlan').title = S.plans.length >= MAXPLANS ? `Up to ${MAXPLANS} plans: delete one first` : '';
   $('#plans').innerHTML = S.plans.map((p, i) => {
     const r = res[i]; let lap = 0;
     const bar = p.stints.map((s, j) => `<button class="seg ${s.c}" style="flex:${s.len}" data-p="${i}" data-s="${j}" aria-label="Stint ${j + 1}: ${TY[s.c].n}, ${s.len} laps. Tap to change compound"><b>${TY[s.c].n}</b><span>${s.len} laps</span></button>`).join('');
     const pits = p.stints.slice(0, -1).map((s, j) => { lap += s.len; return `<span class="pitl">Stop ${j + 1}, lap <input type="number" min="1" max="${t.laps - 1}" value="${lap}" data-p="${i}" data-s="${j + 1}" aria-label="Plan ${i + 1}, pit stop ${j + 1} lap">${r.pits[j] && r.pits[j].sc ? ' <em class="scf">under SC</em>' : ''}</span>`; }).join('');
     const st = `</div><div class="stintbar">${bar}</div><div class="stints">${pits}`;
-    const out = !r.legal ? '<span class="res bad">Needs two different compounds</span>' : i === bi ? `<span class="res">Fastest · ${fmtRace(r.tot)}</span>` : `<span class="res">+${(r.tot - best.tot).toFixed(1)} s</span>`;
-    return `<div class="plan ${i === bi ? 'best' : ''}"><div class="ptop"><b style="color:${PCOL[i % PCOL.length]}">Plan ${String.fromCharCode(65 + i)} · ${p.stints.length - 1} stop${p.stints.length > 2 ? 's' : ''}</b>${out}</div>
+    const out = !r.legal ? '<span class="res bad">Needs two different compounds</span>' : i === bi && legal.length ? `<span class="res">Fastest · ${fmtRace(r.tot)}</span>` : `<span class="res">+${(r.tot - best.tot).toFixed(1)} s</span>`;
+    return `<div class="plan ${i === bi && r.legal ? 'best' : ''}"><div class="ptop"><b style="color:${PCOL[i % PCOL.length]}">Plan ${String.fromCharCode(65 + i)} · ${p.stints.length - 1} stop${p.stints.length > 2 ? 's' : ''}</b>${out}</div>
       <div class="stints">${st}</div>
-      <div class="row" style="margin:0"><button class="btn ghost sm" data-add="${i}">Add a stop</button>${p.stints.length > 2 ? `<button class="btn ghost sm" data-rem="${i}">Remove a stop</button>` : ''}${S.plans.length > 1 ? `<button class="btn ghost sm" data-del="${i}">Delete plan</button>` : ''}</div></div>`;
+      <div class="row" style="margin:0"><button class="btn ghost sm" data-add="${i}"${p.stints[longest(p.stints)].len < 4 ? ' disabled' : ''}>Add a stop</button>${p.stints.length > 2 ? `<button class="btn ghost sm" data-rem="${i}">Remove a stop</button>` : ''}${S.plans.length > 1 ? `<button class="btn ghost sm" data-del="${i}">Delete plan</button>` : ''}</div></div>`;
   }).join('');
   const svg = $('#gap'), W = svg.clientWidth || 800, H = 320, pl = 46, pr = 40, pt = 14, pb = 28;
   const gaps = res.map(r => r.arr.map((x, k) => x - best.arr[k]));
@@ -609,12 +635,12 @@ function strategy() {
   g += `<text x="4" y="${Y(-mx) + 12}" fill="var(--mute)" font-size="13">ahead</text><text x="4" y="${Y(mx) - 4}" fill="var(--mute)" font-size="13">behind</text>`;
   for (let k = 10; k < t.laps; k += 10) g += `<text x="${X(k - 1) - 8}" y="${H - 8}" fill="var(--mute)" font-size="13">L${k}</text>`;
   gaps.forEach((gp, i) => {
-    const pts = gp.map((v, k) => X(k).toFixed(1) + ',' + Y(-v).toFixed(1)).join(' ');
-    g += `<polyline class="draw" pathLength="1" style="animation-delay:${i * 90}ms" points="${pts}" fill="none" stroke="${PCOL[i % PCOL.length]}" stroke-width="${i === bi ? 3 : 2}"/><text x="${W - pr + 6}" y="${Y(-gp[gp.length - 1]) + 4}" fill="${PCOL[i % PCOL.length]}" font-size="14" font-weight="700">${String.fromCharCode(65 + i)}</text>`;
+    const pts = gp.map((v, k) => X(k).toFixed(1) + ',' + Y(v).toFixed(1)).join(' '); // positive gap = behind, drawn below the line
+    g += `<polyline class="draw" pathLength="1" style="animation-delay:${i * 90}ms" points="${pts}" fill="none" stroke="${PCOL[i % PCOL.length]}" stroke-width="${i === bi ? 3 : 2}"/><text x="${W - pr + 6}" y="${Y(gp[gp.length - 1]) + 4}" fill="${PCOL[i % PCOL.length]}" font-size="14" font-weight="700">${String.fromCharCode(65 + i)}</text>`;
   });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
   stratCharts(t, base, ds, sc, res, bi, win, scBand);
-  $('#tyreInfo').innerHTML = Object.entries(TY).map(([k, y]) => `<div><button class="tyre ${k}" tabindex="-1" aria-hidden="true">${k}</button> <b>${y.n}</b><br>${y.off < 0 ? (-y.off).toFixed(2) + ' s faster' : y.off > 0 ? y.off.toFixed(2) + ' s slower' : 'Reference pace'} than the medium · loses ${(y.deg * ds).toFixed(3)} s a lap here · falls off after about ${y.cliff} laps</div>`).join('');
+  $('#tyreInfo').innerHTML = Object.entries(TY).map(([k, y]) => `<div><button class="tyre ${k}" tabindex="-1" aria-hidden="true">${k}</button> <b>${y.n}</b><br>${y.off < 0 ? (-y.off).toFixed(2) + ' s faster than the medium' : y.off > 0 ? y.off.toFixed(2) + ' s slower than the medium' : 'The reference pace'} · loses ${(y.deg * ds).toFixed(3)} s a lap here · falls off after about ${y.cliff} laps</div>`).join('');
 }
 function stratCharts(t, base, ds, sc, res, bi, win, scBand) {
   const L = t.laps, TC = { S: 'var(--tS)', M: 'var(--tM)', H: 'var(--tH)' }, txt = (x, y, s, a = '') => `<text x="${x}" y="${y}" fill="var(--mute)" font-size="12"${a}>${s}</text>`;
@@ -675,7 +701,7 @@ function optimise() {
   const best = b1.r.tot <= b2.r.tot ? b1 : b2, other = best === b1 ? b2 : b1;
   const desc = x => x.st.map(s => TY[s.c].n).join(' → ') + ', pit on lap ' + x.st.slice(0, -1).reduce((a, s) => (a.push((a.length ? a[a.length - 1] : 0) + s.len), a), []).join(' and ');
   $('#optOut').textContent = `Fastest found: ${desc(best)}. Best ${other === b2 ? 'two' : 'one'}-stop is ${(other.r.tot - best.r.tot).toFixed(1)} s slower (${desc(other)}). Both added as new plans.`;
-  S.plans = [...(S.plans || []), { stints: best.st }, { stints: other.st }].slice(-6);
+  S.plans = [...(S.plans || []), { stints: best.st }, { stints: other.st }].slice(-MAXPLANS);
   strategy(); save();
 }
 
@@ -689,7 +715,8 @@ function season() {
   const per = (r, c) => { const f = r.ferrari.find(x => x.code === c), s = (r.sprint || []).find(x => x.code === c); return (f ? +f.points : 0) + (s ? +s.points : 0); };
   const total = sum(rs.map(pts));
   const wins = rs.flatMap(r => r.ferrari.filter(f => f.pos == 1).map(f => [f.code, r]));
-  const pods = rs.flatMap(r => r.ferrari.filter(f => +f.pos <= 3)).length;
+  const podium = f => f && +f.pos >= 1 && +f.pos <= 3; // a retired car can have no position at all
+  const pods = rs.flatMap(r => r.ferrari.filter(podium)).length;
   const dn = rs.flatMap(r => r.ferrari.filter(dnf));
   const fls = rs.flatMap(r => r.ferrari.filter(f => f.fastestLapRank == 1)).length;
   $('#sTitle').textContent = !rs.length ? `${D.season}: no races yet` : fer ? `Ferrari ${D.roundsCompleted < (D.calendar || []).length ? 'are' : 'finished'} P${fer.pos} in ${D.season}, ${fer.points} points` : `Ferrari in ${D.season}`;
@@ -702,7 +729,8 @@ function season() {
   const ins = [];
   if (fer) {
     const lead = D.constructors[0], nxt = D.constructors[fer.pos] || null, prv = D.constructors[fer.pos - 2];
-    ins.push(fer.pos === 1 ? `<b>Champions</b>, ${nxt ? fer.points - nxt.points + ' points clear of ' + esc(nxt.name) : ''}.` : `<b>P${fer.pos}</b>, ${prv.points - fer.points} points behind ${esc(prv.name)}${prv !== lead ? ` and ${lead.points - fer.points} off the lead` : ''}${nxt ? `, ${fer.points - nxt.points} ahead of ${esc(nxt.name)}` : ''}.`);
+    const over = !(D.calendar || []).length || D.roundsCompleted >= D.calendar.length;
+    ins.push(fer.pos === 1 ? `<b>${over ? 'Champions' : 'Leading'}</b>${nxt ? `, ${fer.points - nxt.points} points clear of ${esc(nxt.name)}` : ''}.` : `<b>P${fer.pos}</b>, ${prv.points - fer.points} points behind ${esc(prv.name)}${prv !== lead ? ` and ${lead.points - fer.points} off the lead` : ''}${nxt ? `, ${fer.points - nxt.points} ahead of ${esc(nxt.name)}` : ''}.`);
   }
   if (wins.length) ins.push(`<b>${wins.length} win${wins.length > 1 ? 's' : ''}</b>: ${wins.map(([c, r]) => `${NM[c] || esc(c)} at the ${esc(r.name)}`).join(', ')}.`);
   const dr = codes.map(c => D.drivers.find(d => d.code === c)).filter(Boolean).sort((a, b) => a.pos - b.pos);
@@ -713,7 +741,7 @@ function season() {
     const srt = [...rs].sort((x, y) => pts(y) - pts(x));
     ins.push(`Best weekend: <b>${esc(srt[0].name)}</b>, ${pts(srt[0])} points. Weakest: ${esc(srt[srt.length - 1].name)}, ${pts(srt[srt.length - 1])}.`);
   }
-  if (dn.length) ins.push(`<b>${dn.length} retirements</b>: ${codes.map(c => `${NM[c] || esc(c)} ${dn.filter(f => f.code === c).length}`).join(', ')}.`);
+  if (dn.length) ins.push(`<b>${dn.length} retirement${dn.length > 1 ? 's' : ''}</b>: ${codes.map(c => `${NM[c] || esc(c)} ${dn.filter(f => f.code === c).length}`).join(', ')}.`);
   codes.forEach(c => {
     const fin = rs.map(r => r.ferrari.find(f => f.code === c)).filter(f => f && !dnf(f) && +f.grid > 0);
     if (fin.length) { const g = sum(fin.map(f => f.grid - f.pos)) / fin.length; ins.push(`${NM[c] || esc(c)} made up <b>${g >= 0 ? '+' : ''}${g.toFixed(1)} places</b> on average from grid to flag when he finished.`); }
@@ -721,7 +749,7 @@ function season() {
   if (fer && total !== +fer.points) ins.push(`Race and sprint results add up to ${total} points; the official table says ${fer.points}.`);
   $('#insights').innerHTML = ins.map(x => `<li>${x}</li>`).join('');
   const pmax = Math.max(1, ...rs.map(pts));
-  $('#weekends').innerHTML = rs.map(r => `<div class="col${r.round == S.track ? ' sel' : ''}" title="${esc(r.name)}: Leclerc ${per(r, 'LEC')}, Hamilton ${per(r, 'HAM')}" aria-label="Round ${r.round} ${esc(r.name)}: ${pts(r)} points"><i class="h" style="height:calc((100% - 20px) * ${(per(r, 'HAM') / pmax).toFixed(3)})"></i><i class="l" style="height:calc((100% - 20px) * ${(per(r, 'LEC') / pmax).toFixed(3)})"></i><small>${r.round}</small></div>`).join('');
+  $('#weekends').innerHTML = rs.map(r => `<button type="button" class="col${r.round == S.track ? ' sel' : ''}" data-round="${esc(r.round)}" title="${esc(r.name)}: Leclerc ${per(r, 'LEC')}, Hamilton ${per(r, 'HAM')}. Open in Strategy" aria-label="Round ${esc(r.round)}, ${esc(r.name)}: Leclerc ${per(r, 'LEC')}, Hamilton ${per(r, 'HAM')} points. Open in Strategy"><i class="h" style="height:calc((100% - 20px) * ${(per(r, 'HAM') / pmax).toFixed(3)})"></i><i class="l" style="height:calc((100% - 20px) * ${(per(r, 'LEC') / pmax).toFixed(3)})"></i><small>${r.round}</small></button>`).join('');
   if (codes.includes('LEC') && codes.includes('HAM')) {
     const both = rs.map(r => [r.ferrari.find(f => f.code === 'LEC'), r.ferrari.find(f => f.code === 'HAM')]).filter(x => x[0] && x[1]);
     const q = both.filter(([l, h]) => +l.grid && +h.grid);
@@ -731,7 +759,7 @@ function season() {
       ['Started ahead', q.filter(([l, h]) => +l.grid < +h.grid).length, q.filter(([l, h]) => +h.grid < +l.grid).length],
       ['Finished ahead', race.filter(ahead).length, race.filter(x => !ahead(x)).length],
       ['Points', rs.reduce((a, r) => a + per(r, 'LEC'), 0), rs.reduce((a, r) => a + per(r, 'HAM'), 0)],
-      ['Podiums', rs.filter(r => +(r.ferrari.find(f => f.code === 'LEC') || {}).pos <= 3).length, rs.filter(r => +(r.ferrari.find(f => f.code === 'HAM') || {}).pos <= 3).length],
+      ['Podiums', rs.filter(r => podium(r.ferrari.find(f => f.code === 'LEC'))).length, rs.filter(r => podium(r.ferrari.find(f => f.code === 'HAM'))).length],
       ['Retirements', dn.filter(f => f.code === 'LEC').length, dn.filter(f => f.code === 'HAM').length]
     ];
     $('#h2h').innerHTML = rows.map(([k, a, b]) => { const t = Math.max(1, a + b); return `<div class="br"><span class="lbl">${k}</span><span class="v">${a}</span><div class="tr"><i style="width:${(a / t * 100).toFixed(1)}%;background:var(--lec)"></i><i style="width:${(b / t * 100).toFixed(1)}%;background:var(--ham)"></i></div><span class="v">${b}</span></div>`; }).join('') + '<p class="note">Leclerc on the left, Hamilton on the right. Grid positions include penalties.</p>';
@@ -768,27 +796,31 @@ function fillTracks() {
 async function loadSeason(year) {
   const s = SEASONS.find(x => x.year === year) || SEASONS[SEASONS.length - 1];
   DATA = await (await fetch('data/' + s.file)).json();
-  S.season = s.year; fillTracks();
+  S.season = s.year; $('#seasonTag').textContent = s.year + ' season'; fillTracks();
 }
 
 function bind() {
   $('#sliders').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S.setup[k] = +e.target.value; render(); });
-  $('#sliders').addEventListener('change', () => { hist.push(last); last = { ...S.setup }; save(); });
+  $('#sliders').addEventListener('change', () => { hist.push(last); last = { ...S.setup }; $('#undo').disabled = false; save(); });
   $('#undo').onclick = () => { if (!hist.length) return; S.setup = hist.pop(); last = { ...S.setup }; render(); save(); };
   $('#reset').onclick = () => { hist.push({ ...S.setup }); S.setup = { ...DEF }; last = { ...DEF }; render(); save(); };
+  $('#share').onclick = async () => {
+    const link = shareLink(), out = $('#shareMsg');
+    try { await navigator.clipboard.writeText(link); out.textContent = 'Link copied. Anyone who opens it gets this setup at this circuit.'; }
+    catch (e) { out.innerHTML = `Copy this link: <input readonly value="${esc(link)}" aria-label="Setup link" onfocus="this.select()">`; out.querySelector('input').focus(); }
+  };
   $('#best').onclick = () => { $('#best').textContent = 'Working…'; setTimeout(() => { hist.push({ ...S.setup }); S.setup = bestSetup(); last = { ...S.setup }; $('#best').textContent = 'Find a good setup'; render(); save(); }, 20); };
   $('#ws').oninput = e => { S.ws = +e.target.value; drawCar(); save(); };
   $('#track').onchange = e => { S.track = +e.target.value; S.plans = null; $('#optOut').textContent = ''; render(); save(); };
   $('#seasonSel').onchange = async e => { await loadSeason(e.target.value); S.plans = null; render(); save(); };
   $('#plans').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    const t = trk();
     if (b.classList.contains('seg')) { const s = S.plans[b.dataset.p].stints[b.dataset.s]; s.c = { S: 'M', M: 'H', H: 'S' }[s.c]; }
-    else if (b.dataset.add) { const st = S.plans[b.dataset.add].stints, l = st[st.length - 1]; if (l.len < 4) return; const h = Math.floor(l.len / 2); l.len -= h; st.push({ c: l.c === 'H' ? 'M' : 'H', len: h }); }
+    else if (b.dataset.add) { const st = S.plans[b.dataset.add].stints, k = longest(st), l = st[k]; if (l.len < 4) return; const h = Math.floor(l.len / 2); l.len -= h; st.splice(k + 1, 0, { c: l.c === 'H' ? 'M' : 'H', len: h }); }
     else if (b.dataset.rem) { const st = S.plans[b.dataset.rem].stints, l = st.pop(); st[st.length - 1].len += l.len; }
     else if (b.dataset.del) S.plans.splice(+b.dataset.del, 1);
     else return;
-    strategy(); save(); if (t) {}
+    strategy(); save();
   });
   $('#plans').addEventListener('change', e => {
     const i = e.target; if (i.tagName !== 'INPUT') return;
@@ -803,8 +835,9 @@ function bind() {
   // a race row in the season table opens that circuit's strategy
   const openRound = tr => { if (!tr) return; S.track = +tr.dataset.round; S.plans = null; S.sc = 0; $('#track').value = S.track; $('#optOut').textContent = ''; save(); if (location.hash === '#strategy') render('strategy'); else location.hash = 'strategy'; };
   $('#races').addEventListener('click', e => openRound(e.target.closest('tr[data-round]')));
+  $('#weekends').addEventListener('click', e => openRound(e.target.closest('[data-round]')));
   $('#races').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const tr = e.target.closest('tr[data-round]'); if (tr) { e.preventDefault(); openRound(tr); } } });
-  $('#addPlan').onclick =() => { const t = trk(); S.plans.push(defPlans(t.laps)[S.plans.length % 4]); strategy(); save(); };
+  $('#addPlan').onclick = () => { if (S.plans.length >= MAXPLANS) return; const t = trk(); S.plans.push(defPlans(t.laps)[S.plans.length % 4]); strategy(); save(); };
   $('#opt').onclick = () => { $('#opt').textContent = 'Working…'; setTimeout(() => { optimise(); $('#opt').textContent = 'Find the fastest strategy'; }, 20); };
   $('#play').onclick = playLap;
   document.querySelectorAll('.mapctl .seg-sw button').forEach(b => (b.onclick = () => {
@@ -818,10 +851,11 @@ function bind() {
   syncViz();
   addEventListener('hashchange', show);
   let lastW = 0; // redraw charts on width changes only, so a running replay is not cut short by height changes
-  const ro = new ResizeObserver(() => { const w = $('main').clientWidth; if (w === lastW) return; lastW = w; const v = location.hash.slice(1); if (v === 'telemetry') telemetry(); if (v === 'strategy') strategy(); });
+  const ro = new ResizeObserver(() => { const w = $('main').clientWidth; if (w === lastW) return; lastW = w; const v = location.hash.slice(1); if (v === 'telemetry') telemetry(); else if (v === 'strategy') strategy(); else if (!$('#v-garage').hidden) { const t = trk(); balance(t, car(S.setup, t)); } });
   ro.observe($('main'));
 }
 
+let sharedNote = false;
 async function start(saved) {
   try { const ls = JSON.parse(localStorage.getItem('pitwall') || 'null'); if (ls) Object.assign(S, ls); } catch (e) {}
   if (saved && saved.setup) Object.assign(S, saved);
@@ -832,9 +866,19 @@ async function start(saved) {
     CIRC = await cf;
     const newest = SEASONS[SEASONS.length - 1].year; // a newly added season opens first, once
     if (S.latestSeen !== newest) { S.season = newest; S.latestSeen = newest; S.track = null; S.plans = null; }
+    const qs = new URLSearchParams(location.search), shared = decSetup(qs.get('setup')); // opened from a setup link
+    if (shared) {
+      hist.push({ ...S.setup }); S.setup = { ...DEF, ...shared }; last = { ...S.setup };
+      if (SEASONS.some(x => x.year === qs.get('season'))) S.season = qs.get('season');
+      if (+qs.get('round') > 0) { S.track = +qs.get('round'); S.plans = null; }
+      ['setup', 'season', 'round'].forEach(k => qs.delete(k));
+      history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
+      sharedNote = true;
+    }
     if (SEASONS.length > 1) { $('#seasonPick').hidden = false; $('#seasonSel').innerHTML = SEASONS.map(s => `<option>${esc(s.year)}</option>`).join(''); }
     await loadSeason(S.season);
     $('#seasonSel').value = S.season;
+    if (sharedNote) save();
   } catch (e) {
     document.querySelector('main').insertAdjacentHTML('afterbegin', `<p class="band note" role="alert">Season data could not load${location.protocol === 'file:' ? ': this page was opened straight from disk, and browsers block its data files there. Open it with run.cmd (it starts a small local server).' : ` (${esc(e.message || e)}). Reload to try again.`}</p>`);
     return;
@@ -842,6 +886,7 @@ async function start(saved) {
   $('#ws').value = S.ws;
   if (window.Car3D && Car3D.init($('#c3'))) { $('#c3wrap').hidden = false; $('#car').setAttribute('hidden', ''); } // 3D wind tunnel; the drawing stays as the fallback
   drawSliders(); bind(); show();
+  if (sharedNote) $('#shareMsg').textContent = 'Setup loaded from a link. Undo brings back your own.';
   window.claude?.hot?.snapshot?.(() => S);
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

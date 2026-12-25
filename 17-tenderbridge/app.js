@@ -17,7 +17,7 @@
   }
   function fresh() { s = SEED.build(); save(); }
   // first visit: the sample sits underneath, and a welcome asks whether to set up your own company (?demo=1 skips it)
-  const firstRun = !s, demo = /[?&]demo=1/.test(location.search);
+  const firstRun = !s, demo = /[?&]demo=1\b/.test(location.search);
   if (!s) fresh();
   if (firstRun && !demo) { try { localStorage.setItem('fp-help-seen-tenderbridge', '1'); } catch (e) { /* storage blocked */ } setTimeout(welcome, 250); }
 
@@ -88,7 +88,10 @@
   }
 
   /* ---------- routing ---------- */
-  function go(view, extra) { route = Object.assign({ view }, extra || {}); const h = '#' + [view, route.id, route.tab].filter(Boolean).join('/'); if (location.hash !== h) history.replaceState(null, '', h); render(); window.scrollTo(0, 0); }
+  function go(view, extra) { route = Object.assign({ view }, extra || {}); const h = '#' + [view, route.id, route.tab].filter(Boolean).join('/'); if (location.hash !== h) history.pushState(null, '', h); render(); window.scrollTo(0, 0); }
+  // each screen is a history entry: the browser's Back button returns to the previous screen, and a typed #link opens it
+  const onHash = () => { const r = fromHash(), h = '#' + [r.view, r.id, r.tab].filter(Boolean).join('/'); if (h === '#' + [route.view, route.id, route.tab].filter(Boolean).join('/')) return; route = r; render(); window.scrollTo(0, 0); };
+  window.addEventListener('popstate', onHash); window.addEventListener('hashchange', onHash);
   function fromHash() {
     const [v, id, tab] = location.hash.slice(1).split('/');
     if (v === 'tender' && id && C.tender(s, id)) return { view: 'tender', id, tab: tab || 'overview' };
@@ -408,7 +411,7 @@
       '<section class="card"><h3>Price</h3><div class="calc"><span>Materials</span><span>' + money(sh.material) + '</span><span>Freight</span><span>' + money(sh.freight) + '</span><span>Other costs</span><span>' + money(sh.otherCosts) + '</span><span>Cost of the ' + term('EMD') + ' (' + E(p.emdMode === 'bg' ? 'bank guarantee fee' : p.emdMode === 'online' ? 'money locked' : 'exempt') + ')</span><span>' + money(sh.emdCost) + '</span>' +
       '<span class="sum">Total cost</span><span class="sum">' + money(sh.cost) + '</span><span>Margin ' + E(p.marginPct) + '%</span><span>' + money(sh.marginAmt) + '</span><span>Price before GST</span><span>' + money(sh.priceEx) + '</span><span>' + (sh.mixedGst ? 'GST by item (about ' + E(sh.gstRatePct) + '% overall, assumed)' : 'GST ' + E(p.gstPct) + '% (assumed)') + '</span><span>' + money(sh.gst) + '</span></div>' +
       '<p style="margin-top:.6rem">Quote <span class="quote">' + money(sh.quote) + '</span></p>' +
-      (p.lines.length ? '<details class="fold" open><summary>What if? <span class="muted">sensitivity</span></summary>' + (rk.sensitivity ? '<p class="small">' + E(rk.sensitivity) + '</p>' : '') + (bench.text ? '<p class="small"><b>Your past results:</b> ' + E(bench.text) + ' <button class="link small" data-act="nav" data-to="insights">See them</button></p>' : '') + '<table class="tbl"><tbody>' + sh.scenarios.map(x => '<tr><td>' + E(x.label) + '</td><td class="num">' + money(x.quote) + '</td><td class="num ' + (x.marginPct < 5 ? 'bad' : '') + '">' + x.marginPct + '% margin</td></tr>').join('') + '</tbody></table><p class="tiny muted">Margin here is the share of the price before GST that you keep.</p></details>' : '') +
+      (p.lines.length ? '<details class="fold" open><summary>What if? <span class="muted">sensitivity</span></summary>' + (rk.sensitivity ? '<p class="small">' + E(rk.sensitivity) + '</p>' : '') + (bench.text ? '<p class="small"><b>Your past results:</b> ' + E(bench.text) + ' <button class="link small" data-act="nav" data-to="insights">See them</button></p>' : '') + '<table class="tbl"><tbody>' + sh.scenarios.map(x => '<tr><td>' + E(x.label) + '</td><td class="num">' + money(x.quote) + '</td><td class="num ' + (x.marginPct < 5 ? 'bad' : '') + '">' + x.marginPct + '% margin</td></tr>').join('') + '</tbody></table><p class="tiny muted">Margin here is the share of the price before GST that you keep: ' + E(p.marginPct) + '% on cost is ' + sh.scenarios[0].marginPct + '% of the price.</p></details>' : '') +
       (p.lines.length ? boqBlock(t) + riskBlock(rk) : '') +
       '<h3 style="margin-top:1rem">Approval</h3>' + approvalBlock(t, sh, needs) + '</section></div>';
   }

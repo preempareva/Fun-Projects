@@ -22,7 +22,8 @@
       const draw = () => {
         const list = S().posts.filter(p => p.date && p.status !== 'idea').sort((a, b) => (a.date + a.time) < (b.date + b.time) ? -1 : 1);
         const today = App.iso(new Date());
-        const upcoming = list.filter(p => p.date >= today && p.status !== 'posted');
+        // not posted yet, overdue ones included: a post planned for yesterday used to vanish from this page, so it could not be marked posted
+        const upcoming = list.filter(p => p.status !== 'posted');
         const d = new Date(); d.setDate(d.getDate() + 1);
         root.innerHTML = `${App.head('Schedule', 'nothing posts without your yes', upcoming.some(p => !p.approved) ? 'Approve each post below. Changing the caption, video or time after your yes means approving again.' : 'Add your next post to the list.')}
           <div class="cols-3">
@@ -43,7 +44,7 @@
             <div class="row end"><button class="primary">Add to my list</button></div>
           </form>
           <div class="row" style="margin-top:1.2rem"><h2 style="margin:0">Your by-hand list</h2><span class="spacer"></span><button id="sc-ics">Calendar file (.ics)</button><button id="sc-csv">Planner .csv</button></div>
-          <div style="margin-top:.6rem">${upcoming.map(p => `<div class="list-item" data-id="${p.id}"><div class="row"><b style="flex:1">${esc(p.title)}</b><span class="badge ${p.trial ? 'trial' : ''}">${esc(KIND[kindOf(p)])}</span><span class="badge">${App.fmtDay(p.date)} ${esc(p.time)}</span>${p.approved ? '<span class="badge good">approved</span>' : ''}</div>
+          <div style="margin-top:.6rem">${upcoming.map(p => `<div class="list-item" data-id="${p.id}"><div class="row"><b style="flex:1">${esc(p.title)}</b><span class="badge ${p.trial ? 'trial' : ''}">${esc(KIND[kindOf(p)])}</span><span class="badge ${p.date < today ? 'trial' : ''}">${p.date < today ? 'overdue · ' : ''}${App.fmtDay(p.date)} ${esc(p.time)}</span>${p.approved ? '<span class="badge good">approved</span>' : ''}</div>
             <textarea data-cap="${p.id}" style="min-height:3.5em;margin-top:.4rem" placeholder="Caption">${esc(p.caption)}</textarea>
             <div class="mini"><div><label>Day</label><input type="date" data-date="${p.id}" value="${p.date}"></div><div><label>Time</label><input type="time" data-time="${p.id}" value="${p.time}"></div></div>
             <div class="row" style="margin-top:.4rem"><label><input type="checkbox" data-ok="${p.id}" ${p.approved ? 'checked' : ''}> I approve this exact post</label><span class="spacer"></span><button class="ghost" data-copy="${p.id}" ${p.approved ? '' : 'disabled'}>Copy caption</button>${p.projectId ? `<button class="ghost" data-open="${p.projectId}">Open ${S().projects.find(x => x.id === p.projectId)?.type === 'carousel' ? 'carousel' : 'reel'}</button>` : ''}<button class="ghost" data-posted="${p.id}">Mark posted</button><button class="ghost" data-del="${p.id}">Remove</button></div></div>`).join('') || '<div class="empty">Nothing waiting. Add a post above.</div>'}</div>
@@ -97,7 +98,7 @@
         const todayIso = App.iso(new Date());
         root.innerHTML = `<div class="row"><h1 class="title" style="margin:0">${month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h1><span class="spacer"></span>
             <div class="chips">${[['all', 'All'], ['posts', 'Posts'], ['trial', 'Trial reels']].map(f => `<button class="chip ${filter === f[0] ? 'on' : ''}" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
-            <button class="ghost icon" id="cal-prev" aria-label="Previous month">&lsaquo;</button><button id="cal-today">Today</button><button class="ghost icon" id="cal-next" aria-label="Next month">&rsaquo;</button></div>
+            <span class="row" style="gap:.3rem;flex-wrap:nowrap"><button class="ghost icon" id="cal-prev" aria-label="Previous month">&lsaquo;</button><button id="cal-today">Today</button><button class="ghost icon" id="cal-next" aria-label="Next month">&rsaquo;</button></span></div>
           <p class="tiny">Drag an idea onto a day, or tap it and then tap a day. Tap a post to change its status, day or title.${picked ? ` <b>Moving "${esc(S().posts.find(p => p.id === picked)?.title || '')}": tap a day.</b> <button class="ghost" id="cal-cancel">Cancel</button>` : ''}</p>
           <div class="cal">
             <div class="month">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="dow">${d}</div>`).join('')}

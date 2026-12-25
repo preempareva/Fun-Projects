@@ -30,9 +30,20 @@
     if (FP.inClaude) $('unsupported').innerHTML = 'Inside Claude, Media Sorter reads your photos here and gives you a <b>sorted copy as a zip</b>; the originals are not touched. To move files in place, open it on your computer in Chrome or Edge.';
     $('drop-note').textContent = 'Pick a folder or some photos. You get a sorted copy as a zip download; your originals stay as they are. The demo builds sample photos in this browser.';
   }
+  // options are remembered in this browser, so a second visit sorts the same way
+  const OPTS = 'media-sorter.options', OPT_IDS = ['layout', 'dups', 'thr', 'gap', 'recurse', 'review', 'rename', 'tidy'];
+  try { const o = JSON.parse(localStorage.getItem(OPTS) || '{}'); OPT_IDS.forEach(id => { if (!(id in o)) return; const el = $(id); if (el.type === 'checkbox') el.checked = !!o[id]; else if (el.tagName !== 'SELECT' || [...el.options].some(x => x.value === String(o[id]))) el.value = o[id]; }); } catch { /* bad or blocked storage: defaults */ }
+  const saveOpts = () => { const o = {}; OPT_IDS.forEach(id => { const el = $(id); o[id] = el.type === 'checkbox' ? el.checked : el.value; }); try { localStorage.setItem(OPTS, JSON.stringify(o)); } catch { /* storage blocked */ } };
+  OPT_IDS.forEach(id => $(id).addEventListener('change', saveOpts));
+  const hasSource = () => !!(rootDir || sourceEntries);
+  // "every folder inside" changes which files are read, so it needs a new scan, not just a new plan
+  $('recurse').onchange = () => { if (hasSource() && !busy) scan(); };
   $('thr').oninput = () => { const v = +$('thr').value; $('v-thr').textContent = v <= 4 ? 'nearly identical only' : v <= 8 ? 'normal' : 'loose'; if (items.length) buildPlan(); };
   $('thr').oninput();
-  ['layout', 'dups', 'gap', 'review', 'rename'].forEach(id => $(id).onchange = () => { if (items.length) buildPlan(); });
+  ['layout', 'gap', 'review', 'rename'].forEach(id => $(id).onchange = () => { if (items.length) buildPlan(); });
+  // turning duplicates back on after a scan with them off: those files were never fingerprinted, so read them again
+  // (quick: dates and pictures already read are remembered)
+  $('dups').onchange = () => { if (!items.length) return; if ($('dups').value !== 'off' && items.some(i => !i.fp) && !busy) scan(); else buildPlan(); };
 
   /* ---------- progress ---------- */
   function progress(label, i, n) {
@@ -261,7 +272,7 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     const summary = `Found ${n(photos, 'photo', 'photos')}${videos ? ' and ' + n(videos, 'video', 'videos') : ''} in ${n(scanInfo.folders, 'folder', 'folders')}` +
       `${bigEv ? ', from ' + n(bigEv, 'event', 'events') : ''}. Mostly ${topCats.slice(0, 3).map(c => esc(c).toLowerCase()).join(', ') || 'unsorted files'}.` +
       ` Nothing is deleted: duplicates go to a <span class="kbd">_duplicates</span> folder and you can undo the whole run.`;
-    $('stats').innerHTML = `<p class="summary">${summary}</p>` +
+    $('stats').innerHTML = `<p class="summary">${items.length ? summary : `No photos or videos found in ${n(scanInfo.folders, 'folder', 'folders')}.`}</p>` +
       [['Files to move', plan.moves.length], ['New folders', plan.folders.length], ['Duplicates', exact + similar ? `${exact + similar} <small class="muted">(${mb(dupBytes)})</small>` : 0], ['Blurry, blank or dark', review]]
       .concat(lastRun ? [['Folders created (last run)', lastRun.folders], ['Files moved (last run)', lastRun.moved]] : [])
       .map(([l, v]) => `<div class="card stat"><div class="muted">${l}</div><b>${v}</b></div>`).join('');
@@ -289,8 +300,8 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
     $('shown').textContent = list.length === plan.moves.length ? '' : `${list.length} of ${plan.moves.length}`;
     const what = it => `<span class="cat">${esc(it.cat)}</span>${it.ai && it.ai.caption && useAi() ? ' ' + esc(it.ai.caption) : ''}${reviewWhy(it) ? ` <span class="flag">${reviewWhy(it).toLowerCase()}</span>` : ''}`;
     $('moves').innerHTML = '<tr><th></th><th>File</th><th>Date</th><th>Moves to</th></tr>' + list.slice(0, 1500).map(m => `<tr><td class="th">${m.it.vis ? `<img src="${m.it.vis.thumb}" alt="" loading="lazy">` : `<span class="vid">${m.it.kind === 'video' ? '&#9654;' : ''}</span>`}</td><td>${esc(m.it.name)}<div class="src">${esc(['.', ...m.it.path].join('/'))} · ${mb(m.it.size)}</div><div class="src">${what(m.it)}</div></td>
-      <td>${m.it.date.toLocaleDateString()}<div class="src">${m.it.dateSource}</div></td><td class="to">${esc(m.dir.join('/') + '/' + m.name)}${m.dup ? ` <span class="pill">${m.dup.kind}</span>` : ''}</td></tr>`).join('') +
-      (list.length > 1500 ? `<tr><td colspan="4" class="muted">...and ${list.length - 1500} more</td></tr>` : '') + (plan.moves.length ? (list.length ? '' : '<tr><td colspan="4" class="muted">Nothing matches the filter.</td></tr>') : '<tr><td colspan="4" class="muted">Everything is already sorted.</td></tr>');
+      <td class="date">${m.it.date.toLocaleDateString()}<div class="src">${m.it.dateSource}</div></td><td class="to">${esc(m.dir.join('/') + '/' + m.name)}${m.dup ? ` <span class="pill">${m.dup.kind}</span>` : ''}</td></tr>`).join('') +
+      (list.length > 1500 ? `<tr><td colspan="4" class="muted">...and ${list.length - 1500} more</td></tr>` : '') + (plan.moves.length ? (list.length ? '' : '<tr><td colspan="4" class="muted">Nothing matches the filter.</td></tr>') : `<tr><td colspan="4" class="muted">${items.length ? 'Everything is already sorted.' : 'No photos or videos were found here.' + ($('recurse').checked ? ' Pick another folder.' : ' Tick "Include every folder inside it" in Options to look in the folders inside it too.')}</td></tr>`);
   }
   $('q').oninput = () => plan && renderMoves();
   $('kind').onchange = () => plan && renderMoves();
@@ -412,8 +423,11 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
       if (ok) toast(`Sorted copy ready: ${list.length} files in ${plan.folders.length} folders (${mb(blob.size)}). Your originals were not changed.`, 6000);
     } catch (e) { toast('Could not make the zip: ' + e.message, 6000); } finally { busy = false; done(); }
   };
+  // the More menu closes after a choice or a click anywhere else
+  document.addEventListener('click', e => { const m = document.querySelector('details.more[open]'); if (m && !m.contains(e.target)) m.open = false; });
   $('btn-csv').onclick = () => {
     if (!plan) return;
+    document.querySelector('details.more').open = false;
     const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
     const byId = new Map(plan.moves.map(m => [m.it.id, m]));
     const rows = [['file', 'from', 'to', 'date', 'date from', 'category', 'caption', 'tags', 'duplicate', 'review']].concat(items.map(it => { const m = byId.get(it.id); return [it.name, ['.', ...it.path].join('/'), m ? m.dir.concat(m.name).join('/') : '(stays)', it.date.toISOString(), it.dateSource, it.cat, it.ai ? it.ai.caption : '', it.ai ? it.ai.tags.join(' ') : '', m && m.dup ? m.dup.kind : '', reviewWhy(it)]; }));
@@ -515,14 +529,19 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
   };
 
   /* ---------- watch mode ---------- */
-  let watchTimer = null;
-  $('watch').onchange = e => {
+  // only files that arrive in the top folder after watching starts are sorted by it: the ones already there wait for "Sort now"
+  let watchTimer = null, watchSeen = null;
+  function stopWatch() { clearInterval(watchTimer); watchTimer = null; watchSeen = null; $('watch').checked = false; $('watch-status').textContent = ''; }
+  $('watch').onchange = async e => {
     clearInterval(watchTimer);
-    if (!e.target.checked) { $('watch-status').textContent = ''; return; }
+    if (!e.target.checked || !rootDir) { stopWatch(); return; }
+    const top = async () => { const keep = scanInfo; scanInfo = { folders: 0, unreadable: [] }; try { return await walk(rootDir, [], false, []); } finally { scanInfo = keep; } };
+    watchSeen = new Set((await top()).map(en => en.name));
+    $('watch-status').textContent = 'Watching for new files (checks every 30 s)';
     const tick = async () => {
-      if (busy || !rootDir) return;
-      const keep = scanInfo; scanInfo = { folders: 0, unreadable: [] };
-      const entries = await walk(rootDir, [], false, []); scanInfo = keep;
+      if (busy || !rootDir || !watchSeen) return;
+      const entries = (await top()).filter(en => !watchSeen.has(en.name));
+      entries.forEach(en => watchSeen.add(en.name)); // tried once: a file that could not be moved is not retried every 30 s
       if (!entries.length) { $('watch-status').textContent = 'Watching: nothing new at ' + new Date().toLocaleTimeString(); return; }
       const fresh = []; for (const en of entries) { try { fresh.push(await analyse(en)); } catch { /* skip */ } }
       fresh.forEach(i => { i.cat = catOf(i); });
@@ -532,11 +551,11 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
       // refresh the plan and counts so they match the folder again (quick: files already looked at are remembered)
       if (n) await scan();
     };
-    tick(); watchTimer = setInterval(tick, 30000);
+    watchTimer = setInterval(tick, 30000);
   };
 
   /* ---------- tabs + open ---------- */
-  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('#plan [data-view]').forEach(v => v.classList.toggle('hidden', v.dataset.view !== b.dataset.tab)); };
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-selected', x === b); }); document.querySelectorAll('#plan [data-view]').forEach(v => v.classList.toggle('hidden', v.dataset.view !== b.dataset.tab)); };
   function setMode(m) {
     mode = m;
     $('btn-apply').hidden = m !== 'folder'; $('btn-undo').hidden = m !== 'folder'; $('watch-wrap').hidden = m !== 'folder';
@@ -544,14 +563,14 @@ Reply as JSON: {"photos":[{"i":1,"category":"...","tags":["..."],"caption":"..."
   }
   async function open(dir, label) {
     if (dir.queryPermission && (await dir.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Write permission is needed to sort.');
-    rootDir = dir; sourceEntries = null; setMode('folder');
+    stopWatch(); rootDir = dir; sourceEntries = null; setMode('folder');
     $('folder-name').textContent = label || 'Folder: ' + dir.name; $('drop').classList.add('compact');
     groups = []; lastRun = null; await scan();
   }
   async function openFiles(entries, label) {
     entries = entries.filter(e => PHOTO.test(e.name) || VIDEO.test(e.name));
     if (!entries.length) return toast('No photos or videos there.');
-    rootDir = null; sourceEntries = entries; setMode('files');
+    stopWatch(); rootDir = null; sourceEntries = entries; setMode('files');
     $('folder-name').textContent = label + ' (sorted copy)'; $('drop').classList.add('compact');
     groups = []; lastRun = null; await scan();
   }

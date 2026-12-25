@@ -216,7 +216,7 @@ async function run() {
       const cartN = $(w, 'cart-n').textContent; click($(w, 'btn-cart')); await sleep(50);
       const est = $(w, 'cart-body').textContent.match(/Estimated total\D*([\d,]+)/);
       click($(w, 'btn-checkout')); await sleep(300); click(w.document.querySelector('#dlg-cart [data-close]'));
-      click(w.document.querySelector('.item[data-id=cake]')); await sleep(50); $(w, 'alert-at').value = 99999; click(w.document.querySelector('[data-alert]')); await sleep(50); click(w.document.querySelector('#item-detail [data-close]'));
+      click(w.document.querySelector('.item[data-id=cake]')); await sleep(50); $(w, 'alert-at').value = 1; click(w.document.querySelector('[data-alert]')); await sleep(50); click(w.document.querySelector('#item-detail [data-close]'));
       const bell = !!w.document.querySelector('.item[data-id=cake] .bell');
       click(w.document.querySelector('#tabs [data-tab=owned]')); await sleep(100);
       const owned2 = w.document.querySelectorAll('#owned .item').length;

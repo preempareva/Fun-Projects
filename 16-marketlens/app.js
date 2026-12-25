@@ -23,7 +23,7 @@
   /* ---------- storage ---------- */
   function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && x.v === 1) return x; } catch (e) { /* fall through */ } return null; }
   let warnedFull = false, liveBack = false;
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { if (!warnedFull) { warnedFull = true; FP.toast('This browser will not keep more data. Save a backup from the Data menu.', 6000); } } }
+  function save() { try { saveDay(); } catch (e) { /* not ready during start-up */ } try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { if (!warnedFull) { warnedFull = true; FP.toast('This browser will not keep more data. Save a backup from the Data menu.', 6000); } } }
   function fresh() { s = SEED.build(); upgrade(); save(); }
   /** Fields added with the live-data version. */
   function upgrade() {
@@ -285,7 +285,7 @@
   /** Alerts and open simulated orders are checked against the latest prices on every draw. */
   function runChecks() {
     const fired = C.checkAlerts(s.alerts, barsOf);
-    if (fired.length) { s.notifications.push(...fired); log('alert.fire', fired.map(f => f.text).join('; ')); save(); fired.forEach(f => ring({ text: f.text, symbol: f.symbol, important: false }, true)); }
+    if (fired.length) { s.notifications.push(...fired); log('alert.fire', fired.map(f => f.text).join('; ')); save(); fired.forEach(f => ring({ text: f.text + ', close of ' + niceDate(f.dataTime), symbol: f.symbol, important: false }, true)); }
     checkPriceAlerts();
     const fills = C.processOpenOrders(s.paper, s.settings.risk, priceOf, lastDay());
     if (fills.length) { fills.forEach(journalStub); log('paper.fill', fills.map(f => f.symbol + ' ' + f.side + ' ' + f.qty).join('; ')); save(); }
@@ -487,7 +487,7 @@
   /* ---------- Today ---------- */
   function needsYou() {
     const out = []; const add = (sev, title, text, label, fn, why) => out.push({ sev, title, text, label, fn, why });
-    s.rang.filter(r => !r.seen && C.daysBetween(r.at.slice(0, 10), C.today()) <= 1).slice(-5).reverse().forEach(r => add(r.important ? 'high' : 'medium', 'Alert rang' + (r.symbol ? ': ' + r.symbol : ''), r.text + ' · ' + new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'Alerts', () => go('alerts'), 'You asked to be told. An alert is a fact about a price or the clock; nothing was bought or sold.'));
+    s.rang.filter(r => !r.seen && !/^close:/.test(r.id || '') && C.daysBetween(r.at.slice(0, 10), C.today()) <= 1).slice(-5).reverse().forEach(r => add(r.important ? 'high' : 'medium', 'Alert rang' + (r.symbol ? ': ' + r.symbol : ''), r.text + ' · ' + new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'Alerts', () => go('alerts'), 'You asked to be told. An alert is a fact about a price or the clock; nothing was bought or sold.'));
     if (s.settings.risk.killSwitch) add('high', 'Kill switch is on', 'No new practice orders can be placed. Open orders are frozen for your review.', 'Review', () => go('paper'), 'You cannot practise new trades until you turn it off.');
     const day = lastDay();
     s.notifications.filter(n => n.dataTime === day).forEach(n => add('medium', 'Alert: ' + n.symbol, n.text + ' · close of ' + niceDate(n.dataTime), 'Research', () => go('research', { sym: n.symbol }), 'You asked to hear about this move. Check whether it changes your reason for watching or owning it.'));
@@ -525,7 +525,8 @@
     const pf = portfolio(), idx = facts(C.INDEX.symbol), day = lastDay(), needs = needsYou();
     loadMarket();
     const uni = mkt.rows && mkt.rows.length ? mkt.rows.filter(r => r.ok) : C.UNIVERSE.map(u => facts(u.symbol)).filter(f => f.chg1d != null);
-    const up = uni.filter(f => f.chg1d > 0).length;
+    // the same thresholds as Markets (a move under 0.05% either way is flat), so both screens give the same count
+    const brd = I.breadth(uni.map(f => ({ ok: true, chg1d: f.chg1d }))), up = brd.adv, down = brd.dec, flat = brd.unch;
     const pfDay = (pf.holdings || []).reduce((a, h) => { const b = barsOf(h.symbol); return a + (b && b.length > 1 ? h.qty * (b[b.length - 1].c - b[b.length - 2].c) : 0); }, 0);
     const wl = s.watchlist.map(facts), wsum = C.watchSummary(wl);
     const movers = wl.filter(f => f.chg1d != null).sort((a, b) => Math.abs(b.chg1d) - Math.abs(a.chg1d)).slice(0, 5);
@@ -539,10 +540,10 @@
       (demo ? '<div class="note demo-note" id="t-demo"><b>Demo portfolio.</b> The holdings, theses and trades here are made up' + (LIVE ? ', priced at real NSE closes' : '') + ' so every screen has something in it. <button class="link" data-cmd-empty>Start my own (empty)</button> · <button class="link" data-open-cmdk>Find a stock</button></div>' : '') +
       (LIVE ? indexStrip() : "") +
       '<div class="kpi-row">' +
-      kpi(pf.error ? '-' : money(pf.total, 0), 'Account value', pf.error ? 'fix your transactions' : sigMoney(pfDay) + ' on the last day', 'portfolio') +
+      kpi(pf.error ? '-' : money(pf.total, 0), 'Account value', pf.error ? 'fix your transactions' : sigMoney(pfDay, 0) + ' on the last day', 'portfolio') +
       kpi(pf.error ? '-' : sigMoney(pf.unrealized, 0), 'Unrealised gain or loss', 'on shares you still hold', 'portfolio') +
       kpi(num(idx.price, 0), IDX_NAME, sigPct(idx.chg1d, 2) + (LIVE ? ' · ' + E(L.istHHMM((L.quotes[C.INDEX.symbol] || {}).marketTime)) : ' on the day'), '') +
-      kpi(up + ' up / ' + (uni.length - up) + ' down', 'Market breadth', 'of ' + uni.length + (LIVE ? (mkt.rows && mkt.rowsList === 'nifty50' ? ' NIFTY 50 stocks' : ' stocks tracked here') : ' sample large caps'), 'markets') +
+      kpi(up + ' up / ' + down + ' down', 'Market breadth', (flat ? flat + ' flat, ' : '') + 'of ' + uni.length + (LIVE ? (mkt.rows && mkt.rowsList === 'nifty50' ? ' NIFTY 50 stocks' : ' stocks tracked here') : ' sample large caps'), 'markets') +
       kpi(needs.length, 'Things to look at', needs.filter(n => n.sev === 'high').length + ' important', '', needs.some(n => n.sev === 'high')) +
       '</div>' +
       '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Needs you now</h3><span class="spacer"></span><small class="muted">most important first</small></div><div id="t-needs"></div></div>' +
@@ -632,9 +633,9 @@
         : '<div class="empty">No price alerts yet. Press New alert, or Alert next to a stock.</div>') + '</div>' +
       '<div class="grid two-col"><div class="card"><h3 class="mt0">Daily-close alerts</h3><p class="small muted">Checked on each daily close (close above or below, 1-day move, RSI). Each tells you once per close.</p>' +
       (s.alerts.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>When</th><th></th></tr></thead><tbody>' + s.alerts.map(a => '<tr><td><b>' + E(a.symbol) + '</b></td><td>' + E(C.ALERT_KINDS[a.kind].label) + ' ' + E(a.kind === 'above' || a.kind === 'below' ? money(a.value) : a.value + C.ALERT_KINDS[a.kind].unit) + (a.lastBar ? '<br><small class="muted">last told you: close of ' + E(niceDate(a.lastBar)) + '</small>' : '') + '</td><td class="nowrap"><label class="small" style="display:inline-flex"><input type="checkbox" data-al-on="' + a.id + '"' + (a.active ? ' checked' : '') + '> on</label> <button class="ghost" data-al-del="' + a.id + '" aria-label="Delete alert">✕</button></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">None.</div>') + '</div>' +
-      '<div class="card"><div class="row"><h3 class="mt0">What rang</h3><span class="spacer"></span>' + (s.rang.some(r => !r.seen) ? '<button class="ghost" id="al-seen">Mark all read</button>' : '') + '</div>' + (s.rang.length || s.notifications.length ? '<ul class="feed">' +
+      '<div class="card"><div class="row"><h3 class="mt0">What rang</h3><span class="spacer"></span>' + (s.rang.some(r => !r.seen) ? '<button class="ghost" id="al-seen">Mark all read</button>' : '') + '</div>' + (s.rang.length ? '<ul class="feed">' +
         s.rang.slice(-20).reverse().map(r => '<li class="' + (r.seen ? '' : 'unseen') + '"><span class="muted small">' + E(new Date(r.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</span> ' + E(r.text) + '</li>').join('') +
-        s.notifications.slice(-8).reverse().map(n => '<li><span class="muted small">close of ' + E(niceDate(n.dataTime)) + '</span> ' + E(n.text) + '</li>').join('') + '</ul>' : '<div class="empty">Nothing yet.</div>') + '</div></div>';
+        '</ul>' : '<div class="empty">Nothing yet.</div>') + '</div></div>';
     $('al-new').onclick = () => alertDialog(researchSym || s.watchlist[0]);
     $('al-bell').onclick = () => act(() => { ['pre_open', 'opening_bell'].forEach(t => { if (!s.priceAlerts.some(r => r.type === t)) s.priceAlerts.push(AL.makeRule({ type: t, id: 'nse-' + t })); }); }, 'Pre-open (09:00) and opening bell (09:15) alerts on, once each trading day');
     if ($('al-perm')) $('al-perm').onclick = () => Notification.requestPermission().then(() => render());
@@ -768,7 +769,8 @@
   }
   function renderResearch() {
     const syms = symbols();
-    if (!researchSym) researchSym = s.watchlist[0] || syms[0];
+    // after a reload, the stock you last opened (s.recent[0]) is still the current one
+    if (!researchSym) researchSym = (s.recent || [])[0] || s.watchlist[0] || syms[0];
     const sym = researchSym;
     if (!barsOf(sym)) {
       $('v-research').innerHTML = '<div class="card"><div class="empty"><span class="pulse"></span> Loading ' + E(sym) + '…</div></div>';
@@ -1316,7 +1318,7 @@
       '<div class="sim-banner"><b>SIMULATED.</b> These are practice orders and fills, not real trades. Results here say nothing about what a real broker would fill.</div>' +
       '<div class="card kill' + (risk.killSwitch ? ' on' : '') + '"><div style="flex:1;min-width:220px"><b>Kill switch' + tip('kill switch') + ': ' + (risk.killSwitch ? '<span class="down">ON</span>' : 'off') + '</b><br><small class="muted">' + (risk.killSwitch ? 'Every new order is blocked' + (risk.killReason ? ' (' + E(risk.killReason) + ')' : '') + '. Open orders are frozen below for your review.' : 'One press blocks every new practice order.') + '</small></div>' +
       '<button id="kill" class="' + (risk.killSwitch ? '' : 'danger') + '">' + (risk.killSwitch ? 'Turn off' : 'Stop all new orders') + '</button></div>' +
-      '<div class="kpi-row" style="margin-top:1rem">' + kpi(money(eq, 0), 'Practice account', 'started with ' + money(p.startCash, 0)) + kpi(money(p.cash, 0), 'Cash', '') + kpi(sigPct(eq / p.startCash - 1), 'Since start', '') + kpi(sigPct((eq - ds) / ds, 2), 'Today', 'limit -' + risk.dailyLossPct + '%') + '</div>' +
+      '<div class="kpi-row" style="margin-top:1rem">' + kpi(money(eq, 0), 'Practice account', 'started with ' + money(p.startCash, 0)) + kpi(money(p.cash, 0), 'Cash', '') + kpi(sigPct(eq / p.startCash - 1, 2), 'Since start', sigMoney(eq - p.startCash, 0)) + kpi(sigPct((eq - ds) / ds, 2), 'Today', 'limit -' + risk.dailyLossPct + '%') + '</div>' +
       dayTradesCard(pos) +
       '<div class="grid two-col"><div class="card"><h3>New practice order</h3><form id="tk" autocomplete="off"><div class="form-grid">' +
       '<div><label for="tk-sym">Stock</label><select id="tk-sym">' + symOptions(sym) + '</select></div>' +
@@ -1475,6 +1477,21 @@
 
   /* ---------- the day-trading screens (daytrade.js) get the app's helpers through this ---------- */
   const dayCtx = { symbol: null, plan: null };
+  // the day-trade steps (current stock, plan, stop and target choices, replay clock) survive a reload of this tab
+  const DAY_KEY = 'marketlens.day.' + (LIVE ? 'live' : 'sample');
+  function saveDay() {
+    try { const d = window.MLDay && window.MLDay.state; sessionStorage.setItem(DAY_KEY, JSON.stringify({ day: dayCtx, clock: d && d.clock, entry: d && d.entry, trade: d && d.trade, seed: d && d.tm.seed, scanList: d && d.scan.list, scanCustom: d && d.scan.custom })); } catch (e) { /* storage blocked: the steps start fresh */ }
+  }
+  (function restoreDay() {
+    try {
+      const x = JSON.parse(sessionStorage.getItem(DAY_KEY) || 'null'), d = window.MLDay && window.MLDay.state; if (!x || !d) return;
+      if (x.day) Object.assign(dayCtx, x.day);
+      ['clock', 'entry', 'trade'].forEach(k => { if (x[k]) Object.assign(d[k], x[k]); });
+      if (x.seed) d.tm.seed = x.seed; if (x.scanList) d.scan.list = x.scanList; if (x.scanCustom) d.scan.custom = x.scanCustom;
+      if (dayCtx.symbol) { d.news.symbol = dayCtx.symbol; d.insiders.symbol = dayCtx.symbol; }
+    } catch (e) { /* a bad copy is ignored */ }
+  })();
+  window.addEventListener('pagehide', saveDay); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveDay(); });
   const ctx = {
     get s() { return s; }, C, T, L, E, LIVE, act, save, log, nextId, go, render, softRender, ask,
     priceOf, barsOf, lastBar, symbols, nameOf, sectorOf, srcTag, holdingsSyms, symOptions, kpi, lineChart, sigPct, sigMoney, money, pct, num, niceDate, SIM, tip, day: dayCtx,

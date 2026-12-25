@@ -193,7 +193,7 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
               <div><label>Speed</label><select data-f="speed" data-i="${i}">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(s => `<option value="${s}" ${+x.speed === s ? 'selected' : ''}>${s}x</option>`).join('')}</select></div>
               <div><label>Move</label><select data-f="move" data-i="${i}">${Reel.MOVES.map(s => `<option ${x.move === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
             <div class="mini"><div><label>Time (optional)</label><input data-f="time" data-i="${i}" value="${esc(x.time || '')}" placeholder="7:15 am"></div><div style="grid-column:span 2"><label>Text on screen</label><input data-f="text" data-i="${i}" value="${esc(x.text || '')}"></div></div>
-            ${md && md.type === 'video' ? `<small class="tiny">${md.name}: ${fmt(md.duration)} long${x.to > md.duration ? ' · "To" is past the end' : ''}</small>` : ''}</div></div>`; }).join('') || '<div class="empty">No moments yet. Add clips and press Make my reel.</div>'}`;
+            ${md && md.type === 'video' ? `<small class="tiny">${esc(md.name)}: ${fmt(md.duration)} long${x.to > md.duration ? ' · "To" is past the end' : ''}</small>` : ''}</div></div>`; }).join('') || '<div class="empty">No moments yet. Add clips and press Make my reel.</div>'}`;
         if (tab === 'look') { P.innerHTML = `<h2>Pick a look</h2><p class="tiny">Colour and light for the whole reel. Tap to try it on the preview.</p><div class="look-grid" id="e-looks">${Object.entries(Reel.LOOKS).map(([k, v]) => `<button data-look="${k}" class="${R.look === k ? 'on' : ''}"><canvas width="90" height="120"></canvas><span class="tiny">${v.name}</span></button>`).join('')}</div>`; lookThumbs(); }
         if (tab === 'text') P.innerHTML = `<h2>Text</h2><div class="look-grid">${Object.entries(Reel.TEXT_STYLES).map(([k, v]) => `<button data-ts="${k}" class="${R.textStyle === k ? 'on' : ''}"><span style="padding:.5rem 0">${v.name}</span></button>`).join('')}</div>
           <label for="e-tsize">Text size</label><input type="range" id="e-tsize" min="0.6" max="1.8" step="0.05" value="${R.textSize || 1}">
@@ -865,7 +865,7 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
         on('#c-delsl', () => { C.slides.splice(cur, 1); cur = Math.max(0, cur - 1); touch(); render(); photos(); panel(); });
         const exportSlide = async i => { const [w, h] = RATIOS[C.ratio]; const c = document.createElement('canvas'); c.width = w; c.height = h; drawSlide(c.getContext('2d'), C, C.slides[i], els, w, h); return new Promise(r => c.toBlob(r, 'image/png')); };
         const saveThumb = async () => { const [w, h] = RATIOS[C.ratio]; const c = document.createElement('canvas'); c.width = 320; c.height = Math.round(320 * h / w); const x = c.getContext('2d'); x.setTransform(320 / w, 0, 0, 320 / w, 0, 0); drawSlide(x, C, C.slides[0], els, w, h); p.thumb = c.toDataURL('image/jpeg', 0.75); touch(); };
-        on('#c-zip', async () => { const files = []; for (let i = 0; i < C.slides.length; i++) files.push({ name: `${String(i + 1).padStart(2, '0')}.png`, data: await exportSlide(i) }); await saveThumb(); await App.saveFile(`${p.name.replace(/[^\w -]+/g, '')}.zip`, await Reel.zip(files), 'application/zip'); });
+        on('#c-zip', async () => { if (!C.slides.length) return toast('Add a slide first.'); const files = []; for (let i = 0; i < C.slides.length; i++) files.push({ name: `${String(i + 1).padStart(2, '0')}.png`, data: await exportSlide(i) }); await saveThumb(); await App.saveFile(`${p.name.replace(/[^\w -]+/g, '')}.zip`, await Reel.zip(files), 'application/zip'); });
         on('#c-one', async () => App.saveFile(`${p.name.replace(/[^\w -]+/g, '')} ${cur + 1}.png`, await exportSlide(cur), 'image/png'));
         on('#c-saveproj', async () => { await saveThumb(); toast('Saved to My projects.'); });
         on('#c-cap', e => { C.caption = e.target.value; touch(); }, 'input');
@@ -875,7 +875,13 @@ Return JSON {"look":string?,"textStyle":string?,"textSize":number?(0.6-1.8),"mov
           C.caption = String((r.data && r.data.caption) || fb()); touch(); panel();
         });
         on('#c-capc', () => App.copy(C.caption || ''));
-        on('#c-plan', async () => { await saveThumb(); App.addPost({ title: 'Carousel: ' + (C.slides[0] && C.slides[0].text || p.name), kind: 'carousel', status: 'ready', caption: C.caption || '', projectId: p.id }); toast('Added to your ideas. Drag it onto a day in Calendar.'); });
+        on('#c-plan', async () => {
+          if (!C.slides.length) return toast('Add a slide first.');
+          await saveThumb(); const title = 'Carousel: ' + (C.slides[0] && C.slides[0].text || p.name);
+          const had = S().posts.find(x => x.projectId === p.id && x.status !== 'posted');
+          if (had) { had.title = title; had.caption = C.caption || had.caption; Store.save(); return toast(had.date ? `Already planned for ${App.fmtDay(had.date)}. Title and caption updated.` : 'Already in your ideas. Title and caption updated. Drag it onto a day in Calendar.'); }
+          App.addPost({ title, kind: 'carousel', status: 'ready', caption: C.caption || '', projectId: p.id }); toast('Added to your ideas. Drag it onto a day in Calendar.');
+        });
       }
       load().then(() => { if (App.current.script && !C.slides.some(x => x.text)) { const sel = q(root, '#c-script'); if (sel) { sel.value = App.current.script.id; } } });
     },

@@ -45,7 +45,7 @@ function vHome(){
   const C=100,R=80,pt=a=>[C+R*Math.cos(a*Math.PI/180),C+R*Math.sin(a*Math.PI/180)].map(v=>v.toFixed(1)).join(' ');
   const arcs=habits.map(([k,l,on,col],i)=>{const st=360/habits.length,a0=-90+i*st+5,a1=a0+st-10;
     return `<path d="M ${pt(a0)} A ${R} ${R} 0 0 1 ${pt(a1)}" class="arc ${on?'on':''}" style="--c:${col}" onclick="habitTap('${k}')"><title>${l}</title></path>`}).join('');
-  const goalPct=Math.max(2,Math.min(100,Math.round((1-goalLeft/daysBetween('2026-12-01',ME.goalDate))*100)));
+  const goalPct=Math.max(2,Math.min(100,Math.round((1-goalLeft/Math.max(1,daysBetween(ME.goalStart||'2026-12-01',ME.goalDate)))*100)));
   // a missing measurement shows a dash and the cell opens the measurement form (it used to read "Log" as if it were a value)
   const stats=[[Math.max(0,Math.ceil(goalLeft/7)),'weeks to goal',''],[last&&last.kg?last.kg:'–','kg',first&&last&&first!==last&&first.kg&&last.kg?((last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)+' since '+short(first.date)):(last&&last.kg?'weight':'tap to log'),last&&last.kg?'':'logBody()'],
     [last&&last.waist?last.waist:'–','cm waist',last&&last.waist?'':'tap to log',last&&last.waist?'':'logBody()'],[absWk+'/3','abs this week',absWk>=3?'on track':''],[kmWk.toFixed(1),'km run',''],[fmtMin(studyWk),'studied','']];
@@ -83,7 +83,7 @@ function vHome(){
 
   <div class="grid">
     <div class="card full">
-      <div class="chead"><div class="lbl v">Lean by end of May · ${short(ME.goalDate)} 2027</div><div class="pill">${goalPct}% of the way</div></div>
+      <div class="chead"><div class="lbl v">${esc(ME.goalText||'Goal')} · ${short(ME.goalDate)} ${ME.goalDate.slice(0,4)}</div><div class="pill">${goalPct}% of the way</div></div>
       <div class="bar o" style="height:10px"><i style="width:${goalPct}%"></i></div>
       <div class="row" style="margin-top:12px;gap:7px"><button class="btn sm" onclick="logBody()">Log weight / waist</button><button class="btn sm gh" onclick="go('gym')">Gym →</button></div>
     </div>
@@ -104,7 +104,7 @@ function vHome(){
 
     <div class="card half">
       <div class="chead"><div class="lbl v">Agenda</div><div class="row" style="gap:6px"><button class="btn sm" onclick="addEvent('${t}')">+ Event</button><button class="btn sm gh" onclick="go('calendar')">Calendar →</button></div></div>
-      ${agendaDays.length?agendaDays.slice(0,4).map(([ds,ev])=>`<div class="hint" style="margin:6px 0 2px">${ds===t?'Today':ds===addDays(t,1)?'Tomorrow':esc(nice(ds))}</div>`+ev.map(agRow).join('')).join('')
+      ${agendaDays.length?agendaDays.slice(0,4).map(([ds,ev])=>`<div class="hint" style="margin:6px 0 2px">${ds===t?'Today':ds===addDays(t,1)?'Tomorrow':esc(nice(ds))}</div>`+ev.map(e=>agRow(e,ds)).join('')).join('')
        :`<div class="sub">Nothing in the next 10 days. Add standups, gym slots, study blocks or gigs.</div>`}
     </div>
 
@@ -126,18 +126,19 @@ function vHome(){
     <div class="card half">
       <div class="chead"><div class="lbl">Open loops</div><div class="pill ${tasks.filter(x=>daysBetween(iso(new Date(x.c||now())),t)>=3).length?'r':''}">${tasks.length} open</div></div>
       ${tasks.length?tasks.slice(0,4).map(x=>{const age=daysBetween(iso(new Date(x.c||now())),t);
-        return `<div class="item"><button class="tick" onclick="togTask('${x.id}')" aria-label="Done"></button>
+        return `<div class="item"><button class="tick" onclick="togTask('${x.id}')" aria-label="Mark done: ${esc(x.title)}"></button>
           <div class="t">${esc(x.title)}${x.proj?` <span class="hint">· ${esc((one('projects',x.proj)||{}).name||'')}</span>`:''}</div>
           <div class="pill ${age>=3?'r':''}">${age}d</div></div>`}).join(''):`<div class="sub">Nothing open.</div>`}
       <div class="row" style="margin-top:10px;gap:7px"><input id="qadd" placeholder="Capture a task…" onkeydown="if(event.key==='Enter')quickAdd()"><button class="btn p" onclick="quickAdd()">Add</button></div>
     </div>
   </div>`;
 }
-function agRow(e){
+// ds: the day this row is shown on, so "Skip" in the edit form skips that occurrence (it used the calendar's selected day)
+function agRow(e,ds){
   const col=CATS[e.cat]||'#8FD3FF';
   return `<div class="ag"><div class="tm">${esc(e.time||'all day')}${e.end?'<br>'+esc(e.end):''}</div>
     <div class="sw" style="border-color:${col}"><div style="font-size:14px">${esc(e.title)}</div><div class="hint">${esc(e.cat||'')}${e.rec?' · repeats '+esc(e.repeat):''}${e.note?' · '+esc(e.note):''}</div></div>
-    ${e.auto?'<span></span>':`<button class="x" onclick="editEvent('${e.id}')" aria-label="Edit">✎</button>`}</div>`;
+    ${e.auto?'<span></span>':`<button class="x" onclick="editEvent('${e.id}','${esc(ds||'')}')" aria-label="Edit ${esc(e.title)}">✎</button>`}</div>`;
 }
 function habitTap(k){
   const t=today();
@@ -176,7 +177,7 @@ function vCalendar(){
     <div class="card full glow">
       <div class="chead"><div class="lbl v">${esc(nice(CALSEL))}</div><div class="row" style="gap:6px"><button class="btn sm" onclick="addLeave('${CALSEL}')">+ Leave</button><button class="btn sm p" onclick="addEvent('${CALSEL}')">+ Event</button></div></div>
       <div class="pill" style="margin-bottom:8px;border-color:${WDC[workDay(CALSEL).k]==='transparent'?'var(--line)':WDC[workDay(CALSEL).k]}">${esc(workDay(CALSEL).l)}</div>
-      ${selEv.length?selEv.map(agRow).join(''):'<div class="sub">No events.</div>'}
+      ${selEv.length?selEv.map(e=>agRow(e,CALSEL)).join(''):'<div class="sub">No events.</div>'}
       <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
         <div class="lbl m" style="margin-bottom:6px">Logged</div>
         ${sd.gym?`<div class="item"><span class="pill o">Gym</span><div class="t">${esc(musclesOf(sd).map(m=>MN[m]).join(' + ')||sd.split||'Session')}${sd.mins?' · '+sd.mins+' min':''}</div><button class="x" onclick="logGym('${CALSEL}')">✎</button></div>`:''}
@@ -206,11 +207,11 @@ const readEvent=()=>({title:$('#eT').value.trim()||'Event',date:$('#eD').value||
 function addEvent(ds){
   sheet(sheetHead('New event')+eventForm({},ds)+`<button class="btn p" style="width:100%;margin-top:14px" onclick="put('events',uid(),readEvent());closeSheet();render();toast('Added')">Save</button>`);
 }
-function editEvent(id){
-  const e=one('events',id);if(!e)return;
+function editEvent(id,ds){
+  const e=one('events',id);if(!e)return;const on=ds||CALSEL||today();
   sheet(sheetHead('Edit event')+eventForm(e)+`<div class="row" style="gap:8px;margin-top:14px">
      <button class="btn p" style="flex:1" onclick="put('events','${id}',readEvent());closeSheet();render();toast('Saved')">Save</button>
-     ${e.repeat&&e.repeat!=='none'?`<button class="btn" onclick="skipOcc('${id}')">Skip ${short(CALSEL||today())}</button>`:''}
+     ${e.repeat&&e.repeat!=='none'?`<button class="btn" onclick="skipOcc('${id}','${on}')">Skip ${short(on)}</button>`:''}
      <button class="btn" onclick="confirmDel('events','${id}','Delete this event${e.repeat&&e.repeat!=='none'?' and all its repeats':''}?')">Delete</button></div>`);
 }
 function addLeave(ds){
@@ -224,7 +225,7 @@ function saveLeave(){
   put('events',uid(),{title:'Leave',cat:'Leave',date:f,repeat:to>f?'daily':'none',until:to>f?to:'',note:$('#lN').value.trim()});
   closeSheet();render();toast('Leave added');
 }
-function skipOcc(id){const e=one('events',id);const ds=CALSEL||today();put('events',id,{skip:[...(e.skip||[]),ds]});closeSheet();render();toast('Skipped '+short(ds))}
+function skipOcc(id,on){const e=one('events',id);const ds=on||CALSEL||today();put('events',id,{skip:[...(e.skip||[]),ds]});closeSheet();render();toast('Skipped '+short(ds))}
 function confirmDel(col,id,msg){
   sheet(sheetHead('Are you sure?','m')+`<div class="sub">${esc(msg)}</div><div class="row" style="gap:8px;margin-top:14px">
     <button class="btn" style="flex:1;background:var(--red-fill);color:#1a0606;border:0;font-weight:700" onclick="drop('${col}','${id}');closeSheet();render();toast('Deleted')">Delete</button>

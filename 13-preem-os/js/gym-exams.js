@@ -130,7 +130,7 @@ function saveBody(){
 }
 function setGoal(){
   const g=meta('goal',{kg:'',waist:''});
-  sheet(sheetHead('Targets for '+short(ME.goalDate)+' 2027','o')+`
+  sheet(sheetHead('Targets for '+short(ME.goalDate)+' '+ME.goalDate.slice(0,4),'o')+`
    <div class="f2"><div><div class="fl">Target weight kg</div><input id="tK" type="number" inputmode="decimal" value="${esc(g.kg)}"></div>
      <div><div class="fl">Target waist cm</div><input id="tW" type="number" inputmode="decimal" value="${esc(g.waist)}"></div></div>
    <button class="btn o" style="width:100%;margin-top:14px" onclick="put('meta','goal',{kg:$('#tK').value,waist:$('#tW').value});closeSheet();render();toast('Saved')">Save</button>`);
@@ -170,9 +170,9 @@ function vExams(){
       ${secs.map(s=>`<details class="syl" ${SYOPEN.has(s.name)?'open':''} ontoggle="this.open?SYOPEN.add(${esc(JSON.stringify(s.name))}):SYOPEN.delete(${esc(JSON.stringify(s.name))})">
         <summary><span style="color:${tx(s.col)};font-weight:650">${esc(s.name)}</span>${s.note?` <span class="hint">· ${esc(s.note)}</span>`:''}<span class="pill ${s.done===s.n?'g':''}" style="margin-left:auto">${s.done}/${s.n}</span></summary>
         ${s.gs.map(g=>`${g.g?`<div class="lbl m" style="margin:12px 0 4px">${esc(g.g)}</div>`:''}<div class="hint" style="margin:${g.g?'0':'8px'} 0 4px">${exLbl(g.ex)}</div>
-          ${g.tops.map(({x,id})=>{const r=one('cet',id)||{},d=topicDone(id);return `<div class="item ${d?'done':''}"><button class="tick ${d?'on':''}" onclick="togTopic('${id}')" aria-label="Done"></button>
+          ${g.tops.map(({x,id})=>{const r=one('cet',id)||{},d=topicDone(id);return `<div class="item ${d?'done':''}"><button class="tick ${d?'on':''}" onclick="togTopic('${id}')" aria-label="Done: ${esc(x)}" aria-pressed="${d}"></button>
             <div class="t">${esc(x)}${r.note?`<div class="hint" style="margin-top:3px">${esc(r.note)}</div>`:''}</div>
-            <button class="x" onclick="noteTopic('${id}')" aria-label="Note">✎</button></div>`}).join('')}`).join('')}
+            <button class="x" onclick="noteTopic('${id}')" aria-label="Note for ${esc(x)}">✎</button></div>`}).join('')}`).join('')}
       </details>`).join('')}
       <div class="hint" style="margin-top:9px">Tap a heading to open it, tick a topic when it is done.${np?` From your Notion page <a href="${esc(np[2])}" target="_blank" rel="noopener">${esc(np[0])}</a>.`:''}</div>
     </div>

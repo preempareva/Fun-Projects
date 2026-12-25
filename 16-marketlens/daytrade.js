@@ -366,7 +366,7 @@
       setTimeout(() => {
         try {
           const sessions = [...groupDays(c.data.bars).values()], t0 = performance.now();
-          const mc = T.monteCarlo({ sessions, entry: m.entry, stop: m.ex.stop, target: m.ex.target, entryTime: m.p.entryTime || '09:50', n: 10000, seed: tm.seed, day: m.p.day, cas: m.cas });
+          const mc = T.monteCarlo({ sessions, entry: m.entry, stop: m.ex.stop, target: m.ex.target, entryTime: m.p.entryTime || '09:50', n: 10000, seed: tm.seed, day: m.p.day, cas: m.cas, qty: m.size && m.size.ok ? m.size.qty : undefined });
           const rp = T.replay({ sessions, setup: 'orb', orMinutes: 15, stopMode: st.trade.stopMode === 'low' ? 'low' : 'mid', targetR: m.ex.targetR, cas: m.cas });
           tm.result = { key, mc, rp, ms: Math.round(performance.now() - t0) };
         } catch (e) { tm.error = e.message; }

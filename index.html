@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://preem-projects.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Preem's Projects: 16 apps, 7 dashboards, 6 case studies">
+<meta property="og:image:alt" content="Preem's Projects: 1 paper, 7 dashboards, 6 case studies, 16 apps">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Preem's Projects">
 <meta name="twitter:description" content="Browser apps, Power BI dashboards and work case studies, all in one place.">
@@ -33,9 +33,6 @@
 <link rel="stylesheet" href="shared/site.css">
 <style>
   .page { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem 2.5rem; }
-  .skip { position: absolute; left: 1rem; top: -3rem; z-index: 100; padding: .5em 1em; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
-  .skip:focus { top: 1rem; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .hero { padding: clamp(2.2rem, 7vw, 4.5rem) 0 .5rem; }
   .hero h1 { font-size: clamp(2.6rem, 8vw, 5rem); line-height: 1.02; letter-spacing: -.035em; margin: 0 0 1.1rem; }
   .hero p { max-width: 620px; font-size: 1.1rem; color: var(--muted); margin: 0; }
@@ -157,12 +154,12 @@
   <h2>Things I <em>made.</em> <span class="count"></span></h2>
   <p class="sub">Sixteen browser apps. Every app works without AI; turn it on for better writing and photo reading, inside Claude, with Ollama on your computer, or with your own Claude key.</p>
   <div class="apps">
-    <a class="app" style="--c:#338ced" href="16-marketlens/" data-t="tools offline"><div class="ico" aria-hidden="true">📈</div><div><h3>MarketLens <span class="num">16</span></h3><p>Research Indian shares on live NSE prices, track why you own them, scan charts and time, size and risk-check practice day trades. Paper trades only, never advice.</p><div class="tags"><span>investing</span><span>backtesting</span></div></div></a>
-    <a class="app" style="--c:#1f6f5c" href="17-tenderbridge/" data-t="tools offline"><div class="ico" aria-hidden="true">📜</div><div><h3>TenderBridge <span class="num">17</span></h3><p>Tenders, bids and contracts for a small manufacturer. Reads each tender with page-cited clauses, checks eligibility against your documents, and tracks the bid, the contract and the payments.</p><div class="tags"><span>tenders</span><span>contracts</span></div></div></a>
-    <a class="app" style="--c:#4fb3a9" href="15-opspilot/" data-t="tools offline"><div class="ico" aria-hidden="true">📦</div><div><h3>OpsPilot <span class="num">15</span></h3><p>Orders, stock and exceptions for a small manufacturer. Reads POs from PDFs, email and WhatsApp, and a person checks every field.</p><div class="tags"><span>operations</span><span>inventory</span></div></div></a>
+    <a class="app" style="--c:#338ced" href="16-marketlens/" data-t="tools offline backtesting stocks nse"><div class="ico" aria-hidden="true">📈</div><div><h3>MarketLens <span class="num">16</span></h3><p>Indian shares on live NSE prices: research a stock, track why you own it, set alerts and practise a day trade in four steps, from scan to the odds. Paper trades only, never advice.</p><div class="tags"><span>investing</span><span>day trading</span></div></div></a>
+    <a class="app" style="--c:#1f6f5c" href="17-tenderbridge/" data-t="tools offline"><div class="ico" aria-hidden="true">📜</div><div><h3>TenderBridge <span class="num">17</span></h3><p>Tenders, bids and contracts for a small manufacturer. Finds tenders that match what you sell, reads each one with page-cited clauses, scores the bid, and tracks the contract, payments and deposits.</p><div class="tags"><span>tenders</span><span>contracts</span></div></div></a>
+    <a class="app" style="--c:#4fb3a9" href="15-opspilot/" data-t="tools offline inventory"><div class="ico" aria-hidden="true">📦</div><div><h3>OpsPilot <span class="num">15</span></h3><p>Orders, stock and money for a small manufacturer. Reads POs from PDFs, email and WhatsApp for a person to check, plans what to buy, prints GST invoices and ages what customers owe.</p><div class="tags"><span>operations</span><span>GST invoices</span></div></div></a>
     <a class="app" style="--c:#e8002d" href="14-pit-wall/" data-t="play offline"><div class="ico" aria-hidden="true">🏎️</div><div><h3>Ferrari Pit Wall <span class="num">14</span></h3><p>F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results.</p><div class="tags"><span>3D</span><span>F1</span></div></div></a>
     <a class="app" style="--c:#7c7cf5" href="13-preem-os/" data-t="create offline"><div class="ico" aria-hidden="true">🗓️</div><div><h3>Preem OS <span class="num">13</span></h3><p>Personal dashboard: calendar with office days and leave, gym and runs, CAT / CET / GMAT syllabus ticks, projects and a concert ticklist.</p><div class="tags"><span>dashboard</span><span>tracker</span></div></div></a>
-    <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico" aria-hidden="true">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth tools</span></div></div></a>
+    <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico" aria-hidden="true">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth</span></div></div></a>
     <a class="app" style="--c:#ff7f50" href="12-reel-lab/" data-t="create offline"><div class="ico" aria-hidden="true">🎬</div><div><h3>Reel Lab <span class="num">12</span></h3><p>Your content team: scripts, hooks, an editor that saves MP4s, trial-reel versions, carousels and a calendar.</p><div class="tags"><span>video</span><span>carousel</span></div></div></a>
     <a class="app" style="--c:#f5a524" href="09-project-planner/" data-t="tools offline"><div class="ico" aria-hidden="true">📐</div><div><h3>Project Planner <span class="num">09</span></h3><p>One line to a schedule: critical path, Gantt chart, team load and what-if slips.</p><div class="tags"><span>Gantt</span><span>export</span></div></div></a>
     <a class="app" style="--c:#38bdf8" href="02-media-sorter/" data-t="tools offline"><div class="ico" aria-hidden="true">🗂️</div><div><h3>Media Sorter <span class="num">02</span></h3><p>Sees what is in each photo, groups events, finds duplicates, and sorts the folder, with undo or a zip copy.</p><div class="tags"><span>files</span><span>vision</span><span>duplicates</span></div></div></a>
@@ -213,7 +210,7 @@
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q.focus(); q.select(); }
     if (e.key === 'Escape' && document.activeElement === q && q.value) { q.value = ''; filter(); }
-    if (e.key === 'Enter' && document.activeElement === q) { const first = apps.find(a => !a.classList.contains('none')); if (first) first.target === '_blank' ? open(first.href, '_blank', 'noopener') : (location.href = first.href); }
+    if (e.key === 'Enter' && document.activeElement === q && q.value.trim()) { const first = apps.find(a => !a.classList.contains('none')); if (first) first.target === '_blank' ? open(first.href, '_blank', 'noopener') : (location.href = first.href); }
   });
   // a hairline under the search bar once it sticks to the top
   if ('IntersectionObserver' in window) {

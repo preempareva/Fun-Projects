@@ -22,6 +22,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Off route: the pod shows "Off route · rerouting...", only one reroute at a time, the view stays on the rider, and a failed reroute keeps the old route (no made-up demo route mid-ride) | BUILT (needs a real ride) |
 | During a ride: Route and a second Start ride are blocked; rides under 30 m are not saved; refused location permission ends the ride with a clear message | BUILT+TESTED (smoke: blocked route, locked Start, short ride skipped; permission path by hand) |
 | Map library offline: a plain "needs an internet connection" message instead of a broken page; Enter in From also routes; turn list works from the keyboard | BUILT |
+| Coordinates in either box ("18.52, 73.85", or a dropped pin left in a box after Swap) are used as they are, not searched | BUILT+TESTED (unit; Swap after a dropped pin checked in headless Edge) |
+| Empty "From": asks for one GPS fix (gives up after 6 s), else starts from the middle of the map and says so. Empty "Where to?" asks for a destination instead of routing somewhere made up | BUILT (checked in headless Edge) |
+| Practice ride on/off, its speed and "Switch by itself" are remembered in this browser; "Defaults" in Route options only fills the form until you press Save | BUILT (checked in headless Edge) |
 | Screen kept awake during a ride (Wake Lock API) | BUILT (Chrome / Edge / Safari 16.4+; silently skipped elsewhere) |
 | `ble/` decode, scan, log and replay scripts | BUILT (decoder checked once on a synthetic log; nothing tried on the real pod yet) |
 | Web app sending data to the real pod over Bluetooth | PLANNED |

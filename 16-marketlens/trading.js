@@ -953,7 +953,7 @@
     if (ss.full.length < TM_MIN_SESSIONS) throw new Error(`only ${ss.full.length} full session(s) before ${o.day || 'the plan day'} in the data; the time machine needs at least ${TM_MIN_SESSIONS}`);
     const risk = entry - stop;
     let qty, qtyFrom;
-    if (o.qty != null) { qty = o.qty; qtyFrom = `${qty} shares (given)`; }
+    if (o.qty != null) { qty = o.qty; qtyFrom = `${qty} shares (the plan's size)`; }
     else { const b = o.riskInr != null ? o.riskInr : 500; const q = Math.floor(b / pyRound(risk, 2) + 1e-9); qty = Math.max(1, q); qtyFrom = q >= 1 ? `${q} shares (${inr(b)} risk at the stop / ${inr(pyRound(risk, 2))} a share)` : `1 share (${inr(b)} of risk does not cover one share's ${inr(risk)} risk)`; }
     const pool = Array.from({ length: TM_SESSION_BARS }, () => []);
     for (const [, D] of ss.full) for (let i = 1; i < D.length; i++) { const pc = D[i - 1].c; pool[i].push([D[i].o / pc, D[i].h / pc, D[i].l / pc, D[i].c / pc]); }

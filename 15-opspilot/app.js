@@ -208,7 +208,7 @@
   const SEV_WORD = { high: 'Urgent', medium: 'Soon', low: 'When you can' };
   function excRow(e, compact) {
     const div = document.createElement('div'); div.className = 'exc sev-' + e.sev + (e.status !== 'open' ? ' done' : '');
-    div.innerHTML = '<div class="exc-head"><span class="sev">' + E(SEV_WORD[e.sev] || e.sev) + '</span><b>' + E(e.title) + '</b>' + (e.ref ? '<span class="muted">' + E(e.ref) + '</span>' : '') + '<span class="spacer"></span><small class="muted">' + E(ago(e.created)) + '</small></div>' +
+    div.innerHTML = '<div class="exc-head"><span class="sev">' + E(SEV_WORD[e.sev] || e.sev) + '</span><b>' + E(e.title) + '</b>' + (e.ref ? '<span class="muted">' + E((C.sku(s, e.ref) || {}).code || e.ref) + '</span>' : '') + '<span class="spacer"></span><small class="muted">' + E(ago(e.created)) + '</small></div>' +
       '<p>' + E(e.detail) + '</p>' + (e.status !== 'open' ? '<small class="muted">Resolved by ' + E(e.resolvedBy) + ' ' + E(stamp(e.resolvedAt)) + (e.note ? ': ' + E(e.note) : '') + '</small>' : '') + '<div class="row acts"></div>';
     const acts = div.querySelector('.acts');
     excActions(e).slice(0, compact ? 3 : 9).forEach(a => { const b = document.createElement('button'); b.textContent = a.label; if (a.cls) b.className = a.cls; b.onclick = a.fn; acts.appendChild(b); });
@@ -235,7 +235,9 @@
     'exception.raise': 'flagged', 'exception.resolve': 'cleared', 'order.create': 'created order', 'order.status': 'moved order',
     'order.approve': 'approved order', 'order.edit': 'changed order', 'stock.import': 'imported a stock sheet', 'stock.block': 'blocked stock of',
     'purchase.request': 'asked to buy', 'purchase.receive': 'received part of', 'purchase.redate': 'changed the date of', 'capture.call': 'logged a call from',
-    'capture.complaint': 'logged a complaint from', 'capture.payment': 'logged a payment from', 'capture.note': 'logged a note about', 'payment.claim': 'recorded a payment claim',
+    'capture.complaint': 'logged a complaint from', 'capture.payment': 'logged a payment from', 'capture.note': 'logged a note about',
+    'capture.walkin': 'logged a walk-in:', 'capture.meeting': 'logged a meeting with', 'capture.verbal_order': 'logged a verbal order from', 'capture.payment_claim': 'logged a payment claim from', 'capture.delivery_note': 'logged a delivery note for',
+    'print.invoice': 'printed the invoice for', 'print.challan': 'printed the challan for', 'settings.company': 'changed the company details', 'payment.claim': 'recorded a payment claim',
     'doc.upload': 'uploaded', 'doc.extract': 'read', 'doc.review': 'checked', 'doc.reject': 'rejected', 'settings.change': 'changed the rule', 'workspace.create': 'started the company',
     'customer.create': 'added customer', 'sku.create': 'added product', 'customer.edit': 'changed customer', 'sku.edit': 'changed product',
     'invoice.create': 'raised an invoice for order', 'order.transport': 'added transport details to', 'order.credit_ok': 'allowed past the credit limit:',
@@ -376,7 +378,7 @@
     const reserved = s.reservations.filter(r => r.orderId === o.id && r.status === 'active');
     const gone = ['Dispatched', 'Delivered', 'Closed', 'Cancelled'].includes(o.status);
     const steps = C.nextSteps(s, o).map(t => o.status === 'Backordered' && t === 'Allocated' ? [t, 'Try reserving again'] : [t, STEP_LABEL[t] || t]);
-    const tx = C.taxOf(s, o), ewbWarn = C.ewbNeeded(s, o) && !(o.transport && o.transport.ewb) && C.DISPATCH_PENDING.includes(o.status);
+    const tx = (o.invoice && o.invoice.detail) || C.taxOf(s, o), ewbWarn = C.ewbNeeded(s, o) && !(o.transport && o.transport.ewb) && C.DISPATCH_PENDING.includes(o.status);
     d.innerHTML = '<div class="row"><h2 style="margin:0">' + E(cust(o.customerId).name) + '</h2><span class="pill ' + statusClass(o.status) + '">' + E(o.status) + '</span><span class="spacer"></span><button class="ghost icon" data-close title="Close">✕</button></div>' +
       '<p class="muted">' + E(o.id) + (o.poNumber ? ' · PO ' + E(o.poNumber) : ' · no PO number') + (o.poDate ? ' dated ' + E(o.poDate) : '') + (o.due ? ' · due <b>' + E(o.due) + '</b>' : '') + ' · came by ' + E(o.channel) + ' · created ' + E(stamp(o.created)) + ' by ' + E(o.createdBy) + '</p>' +
       '<p><span class="pill cert-pill">' + E(o.certainty) + '</span>' + (o.approvedBy ? ' <span class="pill">Approved by ' + E(o.approvedBy) + '</span>' : '') + (doc ? ' <button class="link" data-doc="' + doc.id + '">Source: ' + E(doc.name) + '</button>' : '') + '</p>' +
@@ -439,7 +441,7 @@
   const rs = n => (+n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function printDoc(kind, o) {
     if (!o) return;
-    const c = cust(o.customerId), co = s.company, tx = C.taxOf(s, o), inv = o.invoice, tr = o.transport || {};
+    const c = cust(o.customerId), co = s.company, inv = o.invoice, tx = (inv && inv.detail) || C.taxOf(s, o), tr = o.transport || {};
     const st = code => code ? code + ' ' + (C.STATES[code] || '') : '';
     const isInv = kind === 'invoice';
     const head = '<div class="p-head"><div><h1>' + E(co.name || 'Your company') + '</h1><p>' + E([co.address, co.city].filter(Boolean).join(', ')) + '</p><p>' + (co.gstin ? 'GSTIN ' + E(co.gstin) + ' · State ' + E(st(C.companyState(s))) : '<i>GSTIN not set (Setup › Company)</i>') + (co.phone ? ' · ' + E(co.phone) : '') + '</p></div>' +
@@ -802,7 +804,7 @@
     const when = $('c-when').value ? new Date($('c-when').value).toISOString() : C.now();
     const data = { kind: capKind, customerId: $('c-cust').value || null, who: $('c-who').value, happenedAt: when, note: $('c-note').value };
     if (capKind === 'payment_claim') Object.assign(data, { amount: $('c-amt').value, mode: $('c-mode').value, ref: $('c-ref').value });
-    if (capKind === 'verbal_order') { if (!data.customerId) { FP.toast('Pick the customer, or add them first in Customers & products.'); return; } const lines = readLines($('c-lines')).filter(l => l.sku && l.qty > 0); if (!lines.length) { FP.toast('Add at least one product with a quantity, or log it as a call.'); return; } Object.assign(data, { lines, channel: $('c-ch').value }); }
+    if (capKind === 'verbal_order') { if (!data.customerId) { FP.toast('Pick the customer, or add them first in Setup.'); return; } const lines = readLines($('c-lines')).filter(l => l.sku && l.qty > 0); if (!lines.length) { FP.toast('Add at least one product with a quantity, or log it as a call.'); return; } Object.assign(data, { lines, channel: $('c-ch').value }); }
     const r = act(() => C.capture(s, data), r => r.order ? 'Saved, and ' + r.order.id + ' drafted (staff-reported, needs confirming)' : 'Saved');
     if (r) { $('capture-form').dataset.ready = ''; render(); }
   });

@@ -31,9 +31,10 @@ svg text { fill: var(--muted); font-size: 11px; }
 #chart-cal text { font-size: 8px; }
 .spread-row { display: grid; grid-template-columns: 6.5rem 1fr 1fr; gap: .5rem; align-items: center; margin: .35rem 0; font-size: .85rem; }
 .spread-row > span { color: var(--muted); }
-.spread-row .b { height: 14px; background: var(--panel-2); border-radius: 4px; overflow: hidden; position: relative; }
-.spread-row .b div { height: 100%; }
-.spread-row .b small { position: absolute; left: 6px; top: -1px; font-size: .72rem; color: var(--text); }
+.spread-row .b { display: grid; grid-template-columns: 1fr 2.4rem; gap: .35rem; align-items: center; }
+.spread-row .b .t { height: 14px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+.spread-row .b .t div { height: 100%; }
+.spread-row .b small { font-size: .72rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .spread-head { display: grid; grid-template-columns: 6.5rem 1fr 1fr; gap: .5rem; font-size: .8rem; font-weight: 700; }
 .week-heat { display: grid; grid-template-columns: 2.4rem repeat(24, 1fr); gap: 3px; font-size: .7rem; color: var(--muted); align-items: center; }
 .week-heat div { aspect-ratio: 1.4; border-radius: 3px; background: var(--panel-2); }
@@ -68,4 +69,3 @@ svg text { fill: var(--muted); font-size: 11px; }
 :root[data-theme=light] .privacy { border-color: #ecd8ad; background: #fdf6e7; }
 :root[data-theme=light] .drop.over, :root[data-theme=light] .drop:hover { background: #fff6e8; }
 :root[data-theme=light] dialog::backdrop { background: rgba(27,26,23,.35); }
-:root[data-theme=light] .spread-row .b small { text-shadow: 0 0 3px #fff, 0 0 2px #fff; font-weight: 600; }

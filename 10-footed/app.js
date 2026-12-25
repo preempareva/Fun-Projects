@@ -76,7 +76,8 @@
   const YES = ['Fine. Wiring it before I change my mind.', 'This amuses me. Done.', 'I have spent more on a single grape. Approved.', 'My accountant will weep. Footed.', 'You had me at "{where}".', 'Consider it a rounding error.'];
   const NO = ['I did not become rich by paying for {where}.', 'Pitch needs more drama. Pass.', 'I only fund things that make me laugh or cry. Neither.', 'My yacht needs new curtains. Pass.', 'Bold. Wrong, but bold. Pass.', '{name}, I respect the hustle. Still no.'];
   const fillLine = (s, r) => s.replace('{where}', r.where).replace('{name}', r.name);
-  async function react(per, r, yes) {
+  // one panel never repeats the same written line (two judges saying "Pitch needs more drama" read as a bug)
+  async function react(per, r, yes, used = new Set()) {
     if (AI.enabled) {
       try {
         const d = await AI.json({
@@ -87,7 +88,9 @@
         if (d && d.line) return String(d.line);
       } catch { /* offline line below */ }
     }
-    return fillLine(rand(yes ? YES : NO), r);
+    const bank = (yes ? YES : NO).filter(l => !used.has(l)), line = rand(bank.length ? bank : yes ? YES : NO);
+    used.add(line);
+    return fillLine(line, r);
   }
 
   /* ---------- state ---------- */
@@ -116,7 +119,7 @@
   const fresh = () => ({ worth: 0, wired: 0, footed: 0, passed: 0, persona: null, queue: [], mine: [], board: [], history: [] });
   let S = Object.assign(fresh(), (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })() || {});
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-  const money = n => '$' + (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  const money = n => '$' + (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : Number(n).toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })); // $3.40, not $3.4
 
   function view(id) { ['v-role', 'v-verify', 'v-rich', 'v-poor'].forEach(v => $(v).classList.toggle('hidden', v !== id)); }
   document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
@@ -125,6 +128,7 @@
   });
   $('btn-home').onclick = () => view('v-role');
   $('btn-187').onclick = () => { $('networth').value = 187; };
+  $('networth').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btn-verify').click(); } });
   $('btn-verify').onclick = () => {
     const b = +$('networth').value; if (!b || b < 1) return toast('Billionaires only. At least $1B, please.');
     S.persona = persona(b); S.worth = b * 1e9; save(); startRich();
@@ -265,7 +269,8 @@
   $('btn-pass').onclick = () => swipe(-1);
   $('btn-rewind').onclick = rewind;
   document.addEventListener('keydown', e => {
-    if ($('v-rich').classList.contains('hidden') || e.target.closest('input,textarea')) return;
+    // not while typing, and not behind an open dialog (the leaderboard)
+    if ($('v-rich').classList.contains('hidden') || (e.target.closest && e.target.closest('input,textarea,select')) || document.querySelector('dialog[open]')) return;
     if (e.key === 'ArrowRight') swipe(1); if (e.key === 'ArrowLeft') swipe(-1);
     if (e.key === 'Backspace' || (e.key === 'z' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); rewind(); }
   });
@@ -293,7 +298,7 @@
   }
   $('r-pitch').oninput = coach; $('r-total').addEventListener('input', coach);
   let photoData = null;
-  $('r-photo').onchange = async e => { const f = e.target.files[0]; if (!f) return; const img = await window.FP.imageToBase64(f, 500, 0.75); photoData = 'data:image/jpeg;base64,' + img.data; };
+  $('r-photo').onchange = async e => { const f = e.target.files[0]; if (!f) { photoData = null; return; } const img = await window.FP.imageToBase64(f, 500, 0.75); photoData = 'data:image/jpeg;base64,' + img.data; };
   let judging = false;
   $('receipt-form').onsubmit = async e => {
     e.preventDefault();
@@ -303,12 +308,12 @@
     const btn = $('receipt-form').querySelector('[type=submit]');
     judging = true; btn.disabled = true; btn.textContent = 'The panel is reading...';
     panel = [persona(), persona(), persona()];
-    const results = [null, null, null]; renderPanel(results);
+    const results = [null, null, null], used = new Set(); renderPanel(results);
     $('result').classList.add('hidden');
     try {
       for (let i = 0; i < panel.length; i++) {
         const yes = decide(panel[i], r);
-        results[i] = { yes, line: await react(panel[i], r, yes) };
+        results[i] = { yes, line: await react(panel[i], r, yes, used) };
         renderPanel(results);
         await new Promise(res => setTimeout(res, 500));
       }
@@ -322,6 +327,7 @@
     const footer = results.find(x => x.yes) ? panel[results.findIndex(x => x.yes)] : null;
     $('result').classList.remove('hidden');
     $('result').innerHTML = yesCount ? `<h2>You got footed! &#127881;</h2><p>${yesCount} of 3 would pay your ${money(r.total)}. ${esc(footer.name)} wired it first (in play money).</p>
+      ${r.photo ? `<img class="result-photo" src="${r.photo}" alt="Your receipt photo">` : ''}
       <p class="muted">Pitch score ${sc}/100. Your receipt is now in the billionaire deck on this device.</p><button class="primary" id="btn-share">Download "I got footed" card</button>`
       : `<h2>Nobody bit.</h2><p class="muted">Pitch score ${sc}/100. Try something more specific, funnier, or about a pet. Cheaper helps too.</p>`;
     const sb = $('btn-share'); if (sb) sb.onclick = () => shareCard(r, footer, yesCount, sc);
@@ -352,15 +358,22 @@
       save();
     }
   }
-  function shareCard(r, per, yes, sc) {
+  async function shareCard(r, per, yes, sc) {
+    // the receipt photo, when there is one, goes in the corner of the card
+    const photo = r.photo ? await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = r.photo; }) : null;
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1080; const g = c.getContext('2d');
     g.fillStyle = '#06160e'; g.fillRect(0, 0, 1080, 1080);
     g.fillStyle = '#3ddc84'; g.font = '900 96px Segoe UI, sans-serif'; g.fillText('I GOT FOOTED', 70, 170);
     g.fillStyle = '#f6f3ea'; g.fillRect(70, 230, 940, 560);
-    g.fillStyle = '#1d1d1d'; g.font = '700 44px Consolas, monospace'; g.fillText(r.where.toUpperCase().slice(0, 30), 110, 310);
+    g.fillStyle = '#1d1d1d'; g.font = '700 44px Consolas, monospace'; g.fillText(r.where.toUpperCase().slice(0, photo ? 26 : 30), 110, 310);
     g.font = '800 110px Consolas, monospace'; g.fillText(money(r.total), 110, 450);
     g.font = '34px Segoe UI, sans-serif';
     wrap(g, '"' + r.pitch + '"', 110, 530, 860, 44, 5);
+    if (photo) {
+      // right of the big total, between the "where" line and the pitch
+      const s = Math.min(160 / photo.width, 150 / photo.height), w = photo.width * s, h = photo.height * s;
+      g.save(); g.translate(905, 410); g.rotate(0.06); g.fillStyle = '#fff'; g.fillRect(-w / 2 - 8, -h / 2 - 8, w + 16, h + 16); g.drawImage(photo, -w / 2, -h / 2, w, h); g.restore();
+    }
     g.fillStyle = '#3ddc84'; g.font = '600 38px Segoe UI, sans-serif';
     g.fillText(`Footed by ${per.name}. ${yes}/3 judges said yes.`, 70, 880);
     g.fillStyle = '#8a9a8a'; g.font = '28px Segoe UI, sans-serif'; g.fillText(`Pitch score ${sc}/100. Satire: play money, fictional billionaires.`, 70, 1000);

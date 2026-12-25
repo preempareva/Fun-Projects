@@ -22,8 +22,8 @@
     <div class="phone-screen">
       <div class="ph-top">
         <div class="search">
-          <div class="field"><span class="dot from"></span><input id="from" placeholder="From: current location" list="places" autocomplete="off"><button id="btn-gps" class="icon ghost" title="Use my GPS location" aria-label="Use my GPS location"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button></div>
-          <div class="field"><span class="dot to"></span><input id="to" placeholder="Where to?" list="places" autocomplete="off"><button id="btn-swap" class="icon ghost" title="Swap start and destination" aria-label="Swap">&#8645;</button></div>
+          <div class="field"><span class="dot from"></span><input id="from" placeholder="From: my location" aria-label="Start: leave empty to use your location" list="places" autocomplete="off"><button id="btn-gps" class="icon ghost" title="Use my GPS location" aria-label="Use my GPS location"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button></div>
+          <div class="field"><span class="dot to"></span><input id="to" placeholder="Where to?" aria-label="Destination: a place name, or coordinates like 18.52, 73.85" title="A place name, or coordinates like 18.52, 73.85" list="places" autocomplete="off"><button id="btn-swap" class="icon ghost" title="Swap start and destination" aria-label="Swap">&#8645;</button></div>
           <datalist id="places"></datalist>
         </div>
         <div class="row tools small"><button id="btn-route" class="primary">Route</button><button id="btn-routing" type="button" class="ghost" title="Car or motorcycle, and which route service to use">&#9881; Route options</button>
@@ -37,7 +37,7 @@
         <div class="map-hint" id="map-hint">Tip: long-press or right-click the map to route there.</div>
       </div>
       <div class="ph-bottom">
-        <div class="summary"><b id="r-summary">Search a destination to plan a route.</b><span id="r-arrive" class="arrive"></span></div>
+        <div class="summary"><b id="r-summary" aria-live="polite">Search a destination to plan a route.</b><span id="r-arrive" class="arrive"></span></div>
         <small id="r-engine" class="engine-note"></small>
         <div class="row"><button id="btn-ride" class="primary" disabled>&#9654; Start ride</button><button id="btn-stop" disabled>End ride</button><span class="spacer"></span><button id="btn-logs" class="ghost">Ride logs</button></div>
         <ol id="steps" class="steps"></ol>
@@ -67,8 +67,8 @@
       </div>
     </div>
     <div class="row pod-controls">
-      <button data-screen-btn="cruise" class="primary">Cruise</button>
-      <button data-screen-btn="nav">Navigation</button>
+      <button data-screen-btn="cruise" class="primary" aria-pressed="true">Cruise</button>
+      <button data-screen-btn="nav" aria-pressed="false">Navigation</button>
       <label class="row" style="margin:0"><input type="checkbox" id="auto-screen" checked> Switch by itself when riding</label>
     </div>
     <p class="muted small pod-note-plain">This round screen shows what the navigation pod on your handlebar would show. It switches to Navigation when a ride starts.</p>

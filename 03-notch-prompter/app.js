@@ -3,6 +3,8 @@
   // cached lookups: the notch can move into the pop-out window's document, so ids must resolve once
   const cache = {};
   const $ = id => cache[id] || (cache[id] = document.getElementById(id));
+  // everything inside the notch is looked up now, while it is still in this document (after a pop-out it is not)
+  document.querySelectorAll('#notch [id]').forEach(el => { cache[el.id] = el; });
   const { toast, esc } = window.FP;
   const KEY = 'notch-prompter.v2', SKEY = 'notch-prompter.scripts';
   AI.mountSettings();
@@ -29,6 +31,13 @@ Thanks. Let's open it up for questions.`;
   const st = Object.assign({ speed: 45, font: 26, family: 'system', width: 560, height: 170, opacity: 92, pos: 'top-center', mirror: false, hl: true, voice: 'off', sens: 18, countdown: true, target: 0 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
   const FAMILIES = { system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', georgia: 'Georgia, "Times New Roman", serif', consolas: 'Consolas, "Cascadia Mono", Menlo, monospace' };
   const saveSt = () => localStorage.setItem(KEY, JSON.stringify(st));
+  /** Puts new text in the script box as one edit, so Ctrl+Z in the box brings the old text back. */
+  function setScript(text) {
+    const box = $('text');
+    box.focus(); box.select();
+    let ok = false; try { ok = document.execCommand('insertText', false, text); } catch { /* not supported */ }
+    if (!ok || box.value !== text) box.value = text;
+  }
 
   /* ---------- script rendering ---------- */
   let words = [], wordEls = [], cueEls = [], secEls = [], paraEls = [], y = 0, running = false, curWord = 0;
@@ -166,6 +175,7 @@ Thanks. Let's open it up for questions.`;
   let counting = 0;
   function start() {
     if (counting) return;
+    if (!words.length) { $('text').focus(); return toast('The script is empty. Write or paste one first.'); }
     if (words.length && y > 0 && y >= maxScroll() - 1) reset(); // at the end: start again from the top
     if (st.countdown && elapsed < 0.5 && y < 1) {
       // 3-2-1 before the first start (not after a pause)
@@ -290,10 +300,11 @@ Thanks. Let's open it up for questions.`;
     const secs = +kind;
     let prompt, offline;
     if (secs) {
-      if (!topic && !mine) return toast('Write a topic first.');
+      // offline, the topic is the subject of the sentences; the script itself would read as nonsense there
+      if (!topic && (!mine || !AI.enabled)) { $('topic').focus(); return toast('Type a topic first, e.g. "quarterly results".'); }
       const words = Math.round(secs * 2.5);
       prompt = `Write a ${secs}-second spoken script (about ${words} words) about: ${topic || mine.slice(0, 500)}. Strong first line, one idea per paragraph, clear close.`;
-      offline = () => offlineScript(topic || mine.split('\n')[0], words);
+      offline = () => offlineScript(topic || 'this', words);
     } else {
       if (!mine) return toast('Write or paste a script first.');
       if (kind === 'points') { prompt = 'Turn this script into 4 to 8 short talking points, one per paragraph, each starting with "- ":\n\n' + mine; offline = () => talkingPoints(mine); }
@@ -304,7 +315,8 @@ Thanks. Let's open it up for questions.`;
     let out = null;
     if (AI.enabled) { try { out = (await AI.chat({ system: SYS, prompt, maxTokens: 1200, temperature: 0.7 })).trim(); } catch (e) { toast('AI failed, used offline version: ' + e.message.slice(0, 60)); } }
     if (!out) out = offline();
-    $('text').value = out; $('ai-status').textContent = (AI.enabled ? 'Done.' : 'Done (offline). Turn on AI for better writing.') + ' Press Ctrl+Z in the box to undo.';
+    if (!out) return toast('Nothing came back. Try again.');
+    setScript(out); $('ai-status').textContent = (AI.enabled ? 'Done.' : 'Done (offline). Turn on AI for better writing.') + ' Press Ctrl+Z in the box to undo.';
     renderScript(); reset();
   }
   function sentences(t) { return t.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]*/g) || []; }
@@ -319,6 +331,7 @@ Thanks. Let's open it up for questions.`;
     return out.replace(/,\s+(and|but|so)\s+/g, '. $1 ').replace(/\. (and|but|so) /g, (m, w) => '. ' + w[0].toUpperCase() + w.slice(1) + ' ');
   }
   function offlineScript(topic, n) {
+    topic = topic.replace(/[\s.!?,;:]+$/, '') || 'this';
     const parts = [`Hi everyone. Today I want to talk about ${topic}.`, `Here's why it matters. ${topic[0].toUpperCase() + topic.slice(1)} affects how we work every single day.`, 'The first thing to know is what has changed, and what has not.', 'The second thing is what it means for you, starting this week.', 'And the third thing is how we will measure whether it is working.', 'If you remember one thing, remember this: small steps, done consistently, beat big plans.', `That's ${topic} in a nutshell. Thanks for listening, and I'm happy to take questions.`];
     const out = []; let count = 0;
     for (const p of parts) { out.push(p); count += p.split(' ').length; if (count >= n && out.length >= 3) break; }
@@ -451,7 +464,7 @@ Thanks. Let's open it up for questions.`;
     if (i >= 0) list[i] = item; else list.unshift(item);
     localStorage.setItem(SKEY, JSON.stringify(list)); $('title').value = title; renderSaved(i >= 0 ? i : 0); toast('Saved');
   };
-  $('saved').onchange = e => { const s = scripts()[+e.target.value]; if (!s) return; $('title').value = s.title; $('text').value = s.text; renderScript(); reset(); };
+  $('saved').onchange = e => { const s = scripts()[+e.target.value]; if (!s) return; $('title').value = s.title; setScript(s.text); renderScript(); reset(); };
   $('btn-del').onclick = () => {
     if ($('saved').value === '') return toast('Pick a saved script to delete first.');
     const i = +$('saved').value, l = scripts(); if (!l[i]) return;
@@ -467,10 +480,29 @@ Thanks. Let's open it up for questions.`;
     const box = $('text'); box.focus(); box.select();
     if (!clip) return toast('Script selected: paste or type to replace it.');
     if (!document.execCommand('insertText', false, clip)) box.value = clip;
-    $('title').value = ''; localStorage.setItem(KEY + '.draft', box.value); renderScript(); reset();
+    $('title').value = ''; $('saved').value = ''; localStorage.setItem(KEY + '.draft', box.value); renderScript(); reset();
     toast('Script replaced from the clipboard. Ctrl+Z in the box brings the old one back.');
   };
-  $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('text').value = await f.text(); $('title').value = f.name.replace(/\.\w+$/, ''); renderScript(); reset(); };
+  $('file').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    e.target.value = ''; // the same file can be opened again
+    let txt; try { txt = await f.text(); } catch { return toast('Could not read that file.'); }
+    setScript(txt); $('title').value = f.name.replace(/\.\w+$/, ''); $('saved').value = ''; renderScript(); reset();
+    toast(`Opened ${f.name}. Ctrl+Z in the box brings the old script back.`);
+  };
+  // the counterpart of Open .txt: the script as a plain text file
+  $('btn-download').onclick = () => {
+    const txt = $('text').value; if (!txt.trim()) return toast('The script is empty.');
+    const name = ($('title').value.trim() || 'script').replace(/[\/:*?"<>|]+/g, '-').slice(0, 60);
+    FP.download(name + '.txt', txt, 'text/plain');
+  };
+  // the Open .txt label is focusable: Enter or Space opens the file picker
+  $('lbl-file').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+  $('btn-new').onclick = () => {
+    if (!$('text').value.trim()) return $('text').focus();
+    setScript(''); $('title').value = ''; $('saved').value = ''; renderScript(); reset();
+    toast('New empty script. Ctrl+Z in the box brings the old one back.');
+  };
 
   /* ---------- controls ---------- */
   ['speed', 'font', 'width', 'height', 'opacity', 'sens'].forEach(k => $(k).addEventListener('input', e => { st[k] = +e.target.value; saveSt(); apply(); }));
@@ -487,7 +519,9 @@ Thanks. Let's open it up for questions.`;
   // tap or click the text to pause / resume, like most teleprompter apps
   $('viewport').addEventListener('click', () => (running || counting ? stop() : start()));
   function keys(e) {
-    if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+    // Ctrl / Cmd / Alt shortcuts belong to the browser (Ctrl+A selects all, Ctrl+R reloads)
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     // Space on a focused button presses that button (the browser does that); handling it here too would toggle twice
     if ((e.code === 'Space' || e.key === 'Enter') && e.target.closest && e.target.closest('button,summary,a,label')) return;
     if (e.code === 'Space') { e.preventDefault(); running ? stop() : start(); }

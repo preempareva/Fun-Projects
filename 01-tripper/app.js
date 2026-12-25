@@ -37,7 +37,7 @@
   $('btn-gps').onclick = () => {
     if (!navigator.geolocation) return toast('This browser has no GPS access.');
     navigator.geolocation.getCurrentPosition(p => {
-      gpsFix = [p.coords.latitude, p.coords.longitude]; $('from').value = 'My location'; map.setView(gpsFix, 15); me.setLatLng(gpsFix);
+      gpsFix = [p.coords.latitude, p.coords.longitude]; locateTried = true; $('from').value = 'My location'; map.setView(gpsFix, 15); me.setLatLng(gpsFix);
     }, e => toast('GPS unavailable: ' + e.message), { enableHighAccuracy: true, timeout: 10000 });
   };
   $('btn-swap').onclick = () => { const f = $('from').value; $('from').value = $('to').value; $('to').value = f === 'My location' ? '' : f; };
@@ -67,7 +67,7 @@
     $('to').value = `Dropped pin ${to[0].toFixed(5)}, ${to[1].toFixed(5)}`;
     const fq = $('from').value.trim();
     const go = async () => {
-      const from = (!fq || fq === 'My location') ? (gpsFix || [me.getLatLng().lat, me.getLatLng().lng]) : (await geocode(fq)).slice(0, 2);
+      const from = (!fq || fq === 'My location') ? (gpsFix || [me.getLatLng().lat, me.getLatLng().lng]) : (await place(fq)).slice(0, 2);
       await routeBetween(from, to, 'Dropped pin');
     };
     $('r-summary').textContent = 'Routing...';
@@ -77,6 +77,17 @@
 
   // Nominatim: the geocoder spaces requests 1 s apart and caches answers, so repeat searches cost nothing.
   function geocode(q) { const c = map.getCenter(); return geocoder.search(q, [c.lat, c.lng], navigator.language); }
+  // typed coordinates (or a dropped pin left in a box after Swap) are used as they are, never searched
+  async function place(q) { const ll = G.parseLatLon(q); return ll ? [ll[0], ll[1], 'Dropped pin'] : geocode(q); }
+  // one GPS fix for an empty "From", given up after a few seconds (no answer, refused, or no GPS)
+  function locate(ms = 6000) {
+    return new Promise(res => {
+      if (!navigator.geolocation) return res(null);
+      let over = false; const t = setTimeout(() => { over = true; res(null); }, ms);
+      navigator.geolocation.getCurrentPosition(p => { if (over) return; clearTimeout(t); res([p.coords.latitude, p.coords.longitude]); },
+        () => { if (over) return; clearTimeout(t); res(null); }, { enableHighAccuracy: true, timeout: ms, maximumAge: 60000 });
+    });
+  }
 
   /* ---------- routing ---------- */
   function showEngine() {
@@ -103,19 +114,23 @@
     steps.push({ type: 'arrive', mod: '', name: '', loc: [lat, lon], dist: 0 });
     return { line, duration: 1500 / 6, distance: 1500, steps, demo: true };
   }
-  let demoNoted = false;
+  let demoNoted = false, locateTried = false;
   async function plan() {
     if (ride) return toast('End the ride before planning a new route.');
     if (planning) return; // one search at a time: keeps us inside Nominatim's 1 request per second
+    const tq = $('to').value.trim();
+    if (!tq) { $('r-summary').textContent = 'Type where you want to go in "Where to?" first.'; $('to').focus(); return; }
     planning = true; $('btn-route').disabled = true;
     let from;
     try {
       $('r-summary').textContent = 'Routing...';
       const fq = $('from').value.trim();
-      if (!fq || fq === 'My location') from = gpsFix || [map.getCenter().lat, map.getCenter().lng];
-      else from = (await geocode(fq)).slice(0, 2);
-      const tq = $('to').value.trim() || 'Shaniwar Wada, Pune';
-      const to = await geocode(tq);
+      if (!fq || fq === 'My location') {
+        if (!gpsFix && !locateTried) { locateTried = true; $('r-summary').textContent = 'Finding your location...'; gpsFix = await locate(); if (gpsFix) me.setLatLng(gpsFix); $('r-summary').textContent = 'Routing...'; }
+        if (gpsFix) from = gpsFix;
+        else { from = [map.getCenter().lat, map.getCenter().lng]; toast('Your location is not available, so the route starts from the middle of the map. Type a start in "From" to choose.', 6000); }
+      } else from = (await place(fq)).slice(0, 2);
+      const to = await place(tq);
       await routeBetween(from, to.slice(0, 2), to[2]);
       remember(tq);
     } catch (e) {
@@ -179,6 +194,14 @@
     else if (ahead <= early && ahead > 120 && !spoken.has(key('early'))) { spoken.add(key('early')); say(`In ${G.spokenDist(ahead)}, ${what}${thenTxt}.`); }
   }
   $('voice').checked = localStorage.getItem('tripper.voice') !== '0';
+  // the other ride switches are remembered too, so a rider who turned off Practice ride does not have to do it every visit
+  const PREFS = 'tripper.prefs';
+  const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}'); } catch { return {}; } })();
+  if (typeof prefs.sim === 'boolean') $('sim').checked = prefs.sim;
+  if (typeof prefs.auto === 'boolean') $('auto-screen').checked = prefs.auto;
+  if ([...$('simspeed').options].some(o => o.value === prefs.speed)) $('simspeed').value = prefs.speed;
+  const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ sim: $('sim').checked, auto: $('auto-screen').checked, speed: $('simspeed').value })); } catch { /* storage full */ } };
+  ['sim', 'auto-screen', 'simspeed'].forEach(id => $(id).addEventListener('change', savePrefs));
   $('voice').onchange = () => { localStorage.setItem('tripper.voice', $('voice').checked ? '1' : '0'); if (!$('voice').checked && 'speechSynthesis' in window) speechSynthesis.cancel(); };
 
   /* ---------- keep the screen awake while riding ---------- */
@@ -199,13 +222,12 @@
     const e = $('c-engine').value;
     document.querySelectorAll('#dlg-routing [data-for]').forEach(s => s.classList.toggle('hidden', s.dataset.for !== e));
   }
-  $('btn-routing').onclick = () => {
-    F.forEach(k => { const el = $('c-' + k); if (el.type === 'checkbox') el.checked = !!cfg[k]; else el.value = cfg[k]; });
-    syncCfgForm(); $('dlg-routing').showModal();
-  };
+  const fillCfgForm = c => F.forEach(k => { const el = $('c-' + k); if (el.type === 'checkbox') el.checked = !!c[k]; else el.value = c[k]; });
+  $('btn-routing').onclick = () => { fillCfgForm(cfg); syncCfgForm(); $('dlg-routing').showModal(); };
   $('c-engine').onchange = syncCfgForm;
   $('c-cancel').onclick = () => $('dlg-routing').close();
-  $('c-reset').onclick = () => { cfg = Object.assign({}, R.DEFAULTS); F.forEach(k => { const el = $('c-' + k); if (el.type === 'checkbox') el.checked = !!cfg[k]; else el.value = cfg[k]; }); syncCfgForm(); };
+  // Defaults only fills in the form: nothing changes until Save, so Cancel still keeps your settings
+  $('c-reset').onclick = () => { fillCfgForm(R.DEFAULTS); syncCfgForm(); };
   $('c-save').onclick = () => {
     F.forEach(k => { const el = $('c-' + k); cfg[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); });
     localStorage.setItem(CFG, JSON.stringify(cfg)); $('dlg-routing').close(); showEngine();
@@ -370,7 +392,7 @@
     const top = logs.reduce((a, l) => Math.max(a, l.max || 0), 0);
     $('log-totals').innerHTML = logs.length ? `<div class="kpi"><b>${logs.length}</b><span>rides</span></div><div class="kpi"><b>${km.toFixed(1)}</b><span>km in total</span></div><div class="kpi"><b>${fmtMin(secs)}</b><span>riding time</span></div><div class="kpi"><b>${top.toFixed(0)}</b><span>top km/h</span></div>` : '';
     const sampleNote = logs.some(l => l.sample) ? '<div class="log-row"><small class="muted" style="flex:1">Sample rides are shown so you can look around.</small><button data-clear-sample="1">Clear sample data</button></div>' : '';
-    $('logs').innerHTML = logs.length ? sampleNote + logs.map(l => `<div class="log-row"><div style="flex:1"><b>${esc(l.to)}</b>${l.sim ? ' <span class="pill">simulated</span>' : ''}${l.sample ? ' <span class="pill">sample</span>' : ''}<br><small class="muted">${new Date(l.at).toLocaleString()} · ${(l.dist / 1000).toFixed(1)} km · ${Math.round(l.secs / 60)} min · avg ${l.avg.toFixed(0)} / max ${l.max.toFixed(0)} km/h</small></div><div class="acts"><button data-show="${l.id}" ${l.track.length < 2 ? 'disabled' : ''}>Map</button><button data-gpx="${l.id}">GPX</button><button data-del="${l.id}" class="ghost" title="Delete" aria-label="Delete ride">&#10005;</button></div></div>`).join('') : '<div class="empty"><span class="big">&#127949;</span>No rides yet. Plan a route and press Start ride.</div>';
+    $('logs').innerHTML = logs.length ? sampleNote + logs.map(l => `<div class="log-row"><div style="flex:1"><b>${esc(l.to)}</b>${l.sim ? ' <span class="pill">simulated</span>' : ''}${l.sample ? ' <span class="pill">sample</span>' : ''}<br><small class="muted">${new Date(l.at).toLocaleString()} · ${(l.dist / 1000).toFixed(1)} km · ${Math.round(l.secs / 60)} min · avg ${l.avg.toFixed(0)} / max ${l.max.toFixed(0)} km/h</small></div><div class="acts"><button data-show="${l.id}" ${l.track.length < 2 ? 'disabled' : ''} title="Show this ride on a map">Map</button><button data-gpx="${l.id}" ${l.track.length < 2 ? 'disabled title="Too few GPS points were recorded"' : 'title="Download this ride as a GPX file"'}>GPX</button><button data-del="${l.id}" class="ghost" title="Delete" aria-label="Delete ride">&#10005;</button></div></div>`).join('') : '<div class="empty"><span class="big">&#127949;</span>No rides yet. Plan a route and press Start ride.</div>';
   }
   $('btn-logs').onclick = () => { $('log-map').classList.add('hidden'); renderLogs(); $('dlg-logs').showModal(); };
   $('logs').onclick = e => {
@@ -403,7 +425,7 @@
   /* ---------- pod screens ---------- */
   function show(name) {
     document.querySelectorAll('.pod-screen').forEach(s => s.classList.toggle('hidden', s.dataset.screen !== name));
-    document.querySelectorAll('[data-screen-btn]').forEach(b => b.classList.toggle('primary', b.dataset.screenBtn === name));
+    document.querySelectorAll('[data-screen-btn]').forEach(b => { b.classList.toggle('primary', b.dataset.screenBtn === name); b.setAttribute('aria-pressed', b.dataset.screenBtn === name); });
     if (name === 'nav') setTimeout(() => podmap.invalidateSize(), 50);
   }
   document.querySelectorAll('[data-screen-btn]').forEach(b => b.onclick = () => show(b.dataset.screenBtn));

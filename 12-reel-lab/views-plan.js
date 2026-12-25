@@ -179,7 +179,7 @@
         try { const obj = JSON.parse(await f.text()); if (!obj || typeof obj !== 'object' || !obj.brain) throw new Error('not a Reel Lab backup'); Store.replace(obj); toast('Backup restored.'); App.route(); }
         catch (e) { toast('Could not restore: ' + e.message); }
       };
-      q(root, '#b-clear').onclick = async () => { if (await confirm('Delete every idea, script, hook, plan and project in this browser?', { ok: 'Delete everything', danger: true })) { Store.reset(); toast('Cleared.'); App.route(); } };
+      q(root, '#b-clear').onclick = async () => { if (await confirm('Delete every idea, script, hook, plan, project, clip and photo in this browser?', { ok: 'Delete everything', danger: true })) { Store.reset(); await Store.clearMedia(); toast('Cleared.'); App.route(); } };
     },
     loadSample() {
       const now = new Date(), d = n => { const x = new Date(now); x.setDate(x.getDate() + n); return App.iso(x); };
@@ -306,6 +306,7 @@
           if (url && !p.ok) return toast('That does not look like a link. Paste the full https:// address, or leave it empty and type the details.');
           more.classList.remove('hidden'); if (p.handle) q(root, '#in-handle').value = p.handle; q(root, '#in-title').focus();
         };
+        q(root, '#in-url').onkeydown = e => { if (e.key === 'Enter' && more.classList.contains('hidden')) { e.preventDefault(); q(root, '#in-use').click(); } };
         q(root, '#in-form').onsubmit = e => {
           e.preventDefault(); const v = id => q(root, '#' + id).value.trim();
           if (!v('in-title')) return toast('Add the hook or first line.');
@@ -439,7 +440,9 @@
         saveScript(s);
         const taken = new Set(S().posts.map(p => p.date)); const d = new Date(); let day;
         for (let i = 1; i < 60; i++) { d.setDate(d.getDate() + 1); if (!taken.has(App.iso(d))) { day = App.iso(d); break; } }
-        if (idea && !idea.date) { idea.date = day; idea.status = 'scripted'; idea.note = s.beats.join('\n'); Store.save(); }
+        if (!day) { const x = new Date(); x.setDate(x.getDate() + 1); day = App.iso(x); }
+        // the idea you came from gets the script (it used to get a second post when it already had a day)
+        if (idea && S().posts.includes(idea) && idea.status !== 'posted') { if (!idea.date) idea.date = day; else day = idea.date; if (idea.status === 'idea') idea.status = 'scripted'; idea.note = s.beats.join('\n'); if (!idea.caption) idea.caption = s.beats[0] + `\n\nComment ${s.cta} and I will send it to you.`; Store.save(); }
         else App.addPost({ title: s.title, status: 'scripted', date: day, note: s.beats.join('\n'), caption: s.beats[0] + `\n\nComment ${s.cta} and I will send it to you.` });
         toast(`On the calendar for ${App.fmtDay(day)}.`);
       };

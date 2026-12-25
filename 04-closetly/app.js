@@ -8,10 +8,11 @@
   AI.mountSettings();
   FP.help({ key: 'closetly', title: 'How Closetly works', steps: [
     'Press "+ Add item" and take or pick a photo of a piece of clothing. The background is removed for you.',
-    'Today picks an outfit for the weather. Set your city on the right, then press "I wore this" so it does not repeat clothes too soon.',
+    'Today picks an outfit for the weather. Set your city under "Weather location", then press "I wore this" so it does not repeat clothes too soon. Worn tops and dresses go to the laundry until you mark them clean.',
     'Outfit builder, Trip packing and Shopping check (does a new buy go with what you own?) are in the tabs at the top.'],
     note: 'Sample clothes are loaded so you can look around. Delete them from the Closet tab.' });
   const CATS = ['Tops', 'Bottoms', 'Dresses', 'Outerwear', 'Shoes', 'Accessories'];
+  const ONE = { Tops: 'top', Bottoms: 'bottom', Dresses: 'dress', Outerwear: 'layer', Shoes: 'shoes', Accessories: 'accessory' }; // one item, in words
   const SLOT = { Tops: 'top', Bottoms: 'bottom', Dresses: 'dress', Outerwear: 'outer', Shoes: 'shoes', Accessories: 'acc' };
   // where each slot sits on the 300x520 avatar, and its stacking order
   const BOX = { acc: [105, 8, 90, 80, 6], outer: [48, 92, 204, 230, 5], top: [66, 96, 168, 170, 4], dress: [62, 96, 176, 330, 3], bottom: [84, 252, 132, 205, 2], shoes: [80, 452, 140, 62, 1] };
@@ -50,11 +51,15 @@
   async function reload() { items = (await allItems()).sort((a, b) => b.added - a.added); render(); }
 
   /* ---------- add / edit ---------- */
-  let editing = null, srcPhoto = null, cut = null;
+  let editing = null, srcPhoto = null, cut = null, autoName = '';
+  /** a name from the colour and category, e.g. "Navy bottom"; replaced as long as the user has not typed their own */
+  const nameFor = () => (V.colorName((cut && cut.colors[0]) || '#888888') + ' ' + ONE[$('i-cat').value]).replace(/^\w/, c => c.toUpperCase());
+  function refreshAutoName() { if (cut && (!$('i-name').value || $('i-name').value === autoName)) $('i-name').value = autoName = nameFor(); }
+  $('i-cat').addEventListener('change', refreshAutoName);
   $('i-cat').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
   $('shop-cat').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
   function openEditor(it) {
-    editing = it || null; srcPhoto = null; cut = it ? { blob: it.image, colors: it.colors } : null;
+    editing = it || null; srcPhoto = null; cut = it ? { blob: it.image, colors: it.colors } : null; autoName = '';
     $('item-title').textContent = it ? 'Edit item' : 'Add item';
     $('i-name').value = it ? it.name : ''; $('i-cat').value = it ? it.category : 'Tops'; $('i-warm').value = it ? it.warmth : 3;
     $('i-season').value = it ? it.season : 'all-year'; $('i-occ').value = it ? it.occasion : 'casual';
@@ -124,15 +129,20 @@
     const pv = document.createElement('canvas'), s = Math.min(1, 600 / Math.max(srcPhoto.width, srcPhoto.height));
     pv.width = Math.round(srcPhoto.width * s); pv.height = Math.round(srcPhoto.height * s); pv.getContext('2d').drawImage(srcPhoto, 0, 0, pv.width, pv.height);
     pv.style.opacity = '.45'; $('cutout').innerHTML = ''; $('cutout').appendChild(pv);
-    try { await recut(); } finally { cutting = false; } if (!$('i-name').value) $('i-name').value = (V.colorName(cut.colors[0] || '#888888') + ' ' + $('i-cat').value.replace(/s$/, '').toLowerCase()).replace(/^\w/, c => c.toUpperCase()); };
+    try { await recut(); } finally { cutting = false; } refreshAutoName(); };
   let tt; $('i-tol').oninput = () => { $('v-tol').textContent = $('i-tol').value; clearTimeout(tt); tt = setTimeout(recut, 150); };
   $('v-tol').textContent = $('i-tol').value;
+  // Enter in a field saves (the form's first button is Cancel, so the browser would otherwise close it unsaved)
+  $('item-form').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input:not([type=file]):not([type=range])')) return;
+    e.preventDefault(); $('btn-save-item').click();
+  });
   $('btn-save-item').onclick = async () => {
     if (cutting) return toast('Still removing the background. A few seconds more.');
     if (!cut) return toast('Add a photo first.');
     const it = Object.assign(editing || { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), wears: [], added: Date.now() }, {
       name: $('i-name').value.trim() || 'Item', category: $('i-cat').value, warmth: +$('i-warm').value, season: $('i-season').value, occasion: $('i-occ').value,
-      price: $('i-price').value === '' ? null : +$('i-price').value, brand: $('i-brand').value.trim(), image: cut.blob, colors: cut.colors, v: Date.now(),
+      price: $('i-price').value === '' || !isFinite(+$('i-price').value) ? null : Math.max(0, +$('i-price').value), brand: $('i-brand').value.trim(), image: cut.blob, colors: cut.colors, v: Date.now(),
     });
     await putItem(it); $('dlg-item').close(); await reload(); toast('Saved ' + it.name);
   };
@@ -223,15 +233,27 @@
     } catch { $('weather').textContent = 'Weather unavailable (offline?). Using 26°C.'; }
     suggest();
   }
+  /** Open-Meteo place search; an exact name match wins over a bigger place with a similar name ("Goa" is not Genoa) */
+  // "Name, Country" narrows it down: "Panaji, IN", "Portland, Oregon"
+  async function geocode(q) {
+    const [name, ...rest] = q.split(','), where = rest.join(',').trim().toLowerCase();
+    const d = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&name=' + encodeURIComponent(name.trim()))).json();
+    let rs = (d && d.results) || [];
+    if (where) rs = rs.filter(r => [r.country_code, r.country, r.admin1].some(v => v && String(v).toLowerCase() === where));
+    const key = name.trim().toLowerCase();
+    return rs.find(r => String(r.name).toLowerCase() === key) || rs[0] || null;
+  }
+  const placeName = r => [r.name, r.admin1 && r.admin1 !== r.name ? r.admin1 : '', r.country_code].filter(Boolean).join(', ');
   $('btn-city').onclick = async () => {
-    const q = $('city').value.trim(); if (!q) return;
+    const q = $('city').value.trim(); if (!q) return toast('Type a city first.');
     try {
-      const d = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(q))).json();
-      const r = d.results && d.results[0]; if (!r) return toast('City not found');
-      Object.assign(prefs, { lat: r.latitude, lon: r.longitude, place: r.name + (r.country_code ? ', ' + r.country_code : '') }); savePrefs(); loadWeather();
+      const r = await geocode(q); if (!r) return toast(`"${q}" was not found. Check the spelling.`);
+      Object.assign(prefs, { lat: r.latitude, lon: r.longitude, place: placeName(r) }); savePrefs(); loadWeather();
     } catch { toast('Could not reach the weather service'); }
   };
-  $('btn-geo').onclick = () => navigator.geolocation.getCurrentPosition(p => { Object.assign(prefs, { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), place: 'Your location' }); savePrefs(); loadWeather(); }, () => toast('Location blocked'));
+  $('city').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btn-city').click(); } });
+  if (prefs.place && prefs.place !== 'Your location') $('city').value = prefs.place.split(',')[0];
+  $('btn-geo').onclick = () => !navigator.geolocation ? toast('This browser cannot share your location. Type a city.') : navigator.geolocation.getCurrentPosition(p => { Object.assign(prefs, { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), place: 'Your location' }); savePrefs(); loadWeather(); }, () => toast('Location blocked'));
 
   function suggest() {
     const temp = weather ? (weather.max * 0.6 + weather.min * 0.4) : 26;
@@ -260,7 +282,7 @@
     reasons.push(`Picked for about ${Math.round(temp)}°C (${target <= 1.5 ? 'very light clothes' : target <= 2.5 ? 'light clothes' : target <= 3.5 ? 'a light layer' : target <= 4.5 ? 'warm layers' : 'very warm layers'})${occ ? ' and ' + occ : ''}, favouring things you have not worn in the last 3 days.`);
     todayPick = pick;
     const slots = Object.entries(pick).filter(([, v]) => v);
-    $('suggest').innerHTML = slots.length ? slots.map(([s, it]) => `<div class="slot fade-in"><img src="${img(it)}" alt=""><b>${esc(it.name)}</b><small>${agoText(it)}</small></div>`).join('') : `<div class="empty" style="width:100%"><span class="big">&#128087;</span>Add a few tops, bottoms and shoes to get daily picks.${items.length ? '' : '<br>' + sampleBtn}</div>`;
+    $('suggest').innerHTML = slots.length ? slots.map(([s, it]) => `<div class="slot fade-in"><img src="${img(it)}" alt=""><b>${esc(it.name)}</b><small>${agoText(it)}</small></div>`).join('') : `<div class="empty" style="width:100%"><span class="big">&#128087;</span>${items.some(i => i.laundry) && !items.some(i => !i.laundry && ['Tops', 'Dresses'].includes(i.category)) ? 'Everything to wear on top is in the laundry. Mark some clean below.' : 'Add a few tops, bottoms and shoes to get daily picks.'}${items.length ? '' : '<br>' + sampleBtn}</div>`;
     $('reasons').innerHTML = slots.length ? reasons.map(r => `<li>${esc(r)}</li>`).join('') : '';
     const dirty = items.filter(i => i.laundry);
     $('laundry-box').classList.toggle('hidden', !dirty.length);
@@ -269,7 +291,7 @@
   }
   $('btn-shuffle').onclick = () => { shuffleSeed++; suggest(); };
   $('occasion').onchange = suggest;
-  $('btn-wear-today').onclick = () => { const ids = Object.values(todayPick).filter(Boolean).map(i => i.id); if (ids.length) logWear(ids); };
+  $('btn-wear-today').onclick = () => { const ids = Object.values(todayPick).filter(Boolean).map(i => i.id); if (ids.length) logWear(ids); else toast('No outfit to log yet. Add some clothes first.'); };
 
   /* ---------- closet ---------- */
   $('f-cat').innerHTML = '<option value="">All categories</option>' + CATS.map(c => `<option>${c}</option>`).join('');
@@ -291,7 +313,7 @@
     $('closet').innerHTML = list.map(it => `<div class="card tile${it.laundry ? ' dirty' : ''}" data-id="${it.id}" tabindex="0" role="button" aria-label="Edit ${esc(it.name)}"><img src="${img(it)}" alt="">${it.laundry ? '<span class="wash" title="In the laundry">&#129530;</span>' : ''}
       <div class="nm">${esc(it.name)}</div><div class="dots">${it.colors.map(c => `<span style="background:${c}"></span>`).join('')}</div>
       <div class="meta"><span>${it.wears.length ? 'worn ' + it.wears.length + 'x' : '<span class="badge">never worn</span>'}</span><span>${cpw(it) != null ? cpw(it).toFixed(0) + '/wear' : ''}</span></div>
-      <div class="row" style="margin-top:.4rem"><button data-wear="${it.id}" style="flex:1">Wore it today</button></div></div>`).join('') ||
+      <div class="row" style="margin-top:.4rem"><button data-wear="${it.id}" style="flex:1">Wore it today</button>${it.laundry ? `<button data-cleanone="${it.id}" title="Out of the laundry" aria-label="Mark ${esc(it.name)} clean">Clean</button>` : ''}</div></div>`).join('') ||
       (items.length ? `<div class="empty">Nothing matches these filters. <button class="ghost" id="btn-reset-filters">Show everything</button></div>`
         : `<div class="empty"><span class="big">&#128090;</span>No items yet. Tap "+ Add item" and snap a photo, or try the app with sample clothes.<br>${sampleBtn}</div>`);
   }
@@ -306,7 +328,8 @@
     if (!t || t !== e.target) return;
     e.preventDefault(); t.click();
   });
-  $('closet').onclick = e => { const w = e.target.dataset.wear; if (w) return logWear([w]); const t = e.target.closest('.tile'); if (t) openEditor(items.find(i => i.id === t.dataset.id)); };
+  $('closet').onclick = async e => { const w = e.target.dataset.wear; if (w) return logWear([w]);
+    const c = e.target.dataset.cleanone; if (c) { const it = items.find(i => i.id === c); if (it) { await setClean([it]); toast(it.name + ' is back in the closet.'); } return; } const t = e.target.closest('.tile'); if (t) openEditor(items.find(i => i.id === t.dataset.id)); };
 
   /* ---------- outfit builder ---------- */
   let bCat = 'Tops', building = {};
@@ -315,7 +338,11 @@
     const sel = new Set(Object.values(building).filter(Boolean).map(i => i.id));
     $('b-items').innerHTML = items.filter(i => i.category === bCat).map(i => `<div class="mini ${sel.has(i.id) ? 'on' : ''}" data-bid="${i.id}" tabindex="0" role="button" aria-pressed="${sel.has(i.id)}" aria-label="${esc(i.name)}"><img src="${img(i)}" alt="" title="${esc(i.name)}"></div>`).join('') || '<small class="muted">Nothing in this category yet.</small>';
     drawAvatar($('avatar'), building);
-    $('saved-outfits').innerHTML = outfits().map((o, k) => `<div class="outfit" data-ok="${k}" tabindex="0" role="button" aria-label="Put on saved outfit ${k + 1}">${o.ids.map(id => items.find(i => i.id === id)).filter(Boolean).map(i => `<img src="${img(i)}" alt="">`).join('')}<button data-odel="${k}" class="ghost">&times;</button></div>`).join('') || '<small class="muted">Saved outfits show here.</small>';
+    $('saved-outfits').innerHTML = outfits().map((o, k) => {
+      const have = o.ids.map(id => items.find(i => i.id === id)).filter(Boolean);
+      if (!have.length) return ''; // every piece was deleted
+      return `<div class="outfit" data-ok="${k}" tabindex="0" role="button" aria-label="Put on saved outfit: ${esc(have.map(i => i.name).join(', '))}" title="${esc(have.map(i => i.name).join(', '))}">${have.map(i => `<img src="${img(i)}" alt="">`).join('')}<button data-odel="${k}" class="ghost" aria-label="Delete this saved outfit" title="Delete this saved outfit">&times;</button></div>`;
+    }).join('') || '<small class="muted">Saved outfits show here. Put some clothes on the figure and press Save outfit.</small>';
   }
   $('b-cats').onclick = e => { if (e.target.dataset.bcat) { bCat = e.target.dataset.bcat; renderBuilder(); } };
   $('b-items').onclick = e => {
@@ -327,10 +354,13 @@
     renderBuilder();
   };
   $('btn-clear-outfit').onclick = () => { building = {}; renderBuilder(); };
-  $('btn-save-outfit').onclick = () => { const ids = Object.values(building).filter(Boolean).map(i => i.id); if (!ids.length) return; const o = outfits(); o.unshift({ ids, at: Date.now() }); localStorage.setItem(outfitsKey, JSON.stringify(o.slice(0, 60))); renderBuilder(); toast('Outfit saved'); };
-  $('btn-wear-outfit').onclick = () => { const ids = Object.values(building).filter(Boolean).map(i => i.id); if (ids.length) logWear(ids); };
+  $('btn-save-outfit').onclick = () => { const ids = Object.values(building).filter(Boolean).map(i => i.id); if (!ids.length) return toast('Tap a few items to put them on first.'); const o = outfits(); o.unshift({ ids, at: Date.now() }); localStorage.setItem(outfitsKey, JSON.stringify(o.slice(0, 60))); renderBuilder(); toast('Outfit saved'); };
+  $('btn-wear-outfit').onclick = () => { const ids = Object.values(building).filter(Boolean).map(i => i.id); if (ids.length) logWear(ids); else toast('Tap a few items to put them on first.'); };
   $('saved-outfits').onclick = e => {
-    if (e.target.dataset.odel != null) { const o = outfits(); o.splice(+e.target.dataset.odel, 1); localStorage.setItem(outfitsKey, JSON.stringify(o)); return renderBuilder(); }
+    if (e.target.dataset.odel != null) {
+      const o = outfits(), k = +e.target.dataset.odel, [gone] = o.splice(k, 1); localStorage.setItem(outfitsKey, JSON.stringify(o)); renderBuilder();
+      return toast('Outfit deleted', { action: 'Undo', onAction: () => { const now = outfits(); now.splice(k, 0, gone); localStorage.setItem(outfitsKey, JSON.stringify(now)); renderBuilder(); } });
+    }
     const el = e.target.closest('[data-ok]'); if (!el) return;
     building = {}; outfits()[+el.dataset.ok].ids.forEach(id => { const it = items.find(i => i.id === id); if (it) building[SLOT[it.category]] = it; }); renderBuilder();
   };
@@ -360,7 +390,7 @@
     const sc = pool.length ? Math.round(goes.length / pool.length * 100 - similar.length * 12) : 50;
     const price = +$('shop-price').value || 0;
     const verdict = !pool.length ? `Add some ${partners.join(' and ').toLowerCase()} to your closet first, so there is something to pair it with.` : similar.length >= 2 ? 'You already own a few like this. Skip, or replace one.' : sc >= 60 ? 'Works with a lot of what you own. Good buy.' : sc >= 35 ? 'Works with some of your closet.' : 'Hard to style with what you own.';
-    $('shop-result').innerHTML = `<div class="row"><div class="score">${Math.max(0, Math.min(100, sc))}</div><div><b>${verdict}</b><div class="muted small">${V.colorName(main)} ${cat.toLowerCase().replace(/s$/, '')}. Goes with ${goes.length} of your ${pool.length} ${partners.join('/').toLowerCase()}.</div></div></div>
+    $('shop-result').innerHTML = `<div class="row"><div class="score" title="How well it goes with what you own, out of 100">${pool.length ? Math.max(0, Math.min(100, sc)) : '&ndash;'}</div><div><b>${verdict}</b><div class="muted small">${V.colorName(main)} ${ONE[cat]}.${pool.length ? ` Goes with ${goes.length} of your ${pool.length} ${partners.join('/').toLowerCase()}.` : ''}</div></div></div>
       ${similar.length ? `<p class="small">Similar items you own: ${similar.map(i => esc(i.name)).join(', ')}.</p>` : ''}
       ${price && goes.length ? `<p class="small muted">If you wear it with each matching piece twice, that is about ${(price / Math.max(1, goes.length * 2)).toFixed(0)} per wear.</p>` : ''}`;
     if (!c.url) c.url = URL.createObjectURL(c.blob);
@@ -373,15 +403,18 @@
   const addDays = W.addDays;
   let tripLoc = null, lastTrip = null;
   $('t-start').value = addDays(today(), 1);
-  $('t-find').onclick = async () => {
-    const q = $('t-city').value.trim(); if (!q) return;
+  /** looks up the destination typed in the box; true when it was found */
+  async function findTrip() {
+    const q = $('t-city').value.trim(); if (!q) { tripLoc = null; return false; }
     try {
-      const d = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(q))).json();
-      const r = d.results && d.results[0]; if (!r) return toast('Place not found');
-      tripLoc = { lat: r.latitude, lon: r.longitude, place: r.name + (r.country_code ? ', ' + r.country_code : '') };
+      const r = await geocode(q); if (!r) { tripLoc = null; toast(`"${q}" was not found. Check the spelling.`); return false; }
+      tripLoc = { q, lat: r.latitude, lon: r.longitude, place: placeName(r) };
       $('t-place').textContent = 'Forecast for ' + tripLoc.place + '.';
-    } catch { toast('Could not reach the weather service'); }
-  };
+      return true;
+    } catch { tripLoc = null; toast('Could not reach the weather service'); return false; }
+  }
+  $('t-find').onclick = findTrip;
+  $('t-city').addEventListener('input', () => { if (tripLoc && tripLoc.q !== $('t-city').value.trim()) { tripLoc = null; $('t-place').textContent = 'Press Find, or just plan: the place is looked up then.'; } });
   $('t-city').addEventListener('keydown', e => { if (e.key === 'Enter') $('t-find').click(); });
   async function forecastDays(loc, start, n) {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${start}&end_date=${addDays(start, n - 1)}`;
@@ -391,7 +424,10 @@
   }
   $('t-plan').onclick = async () => {
     if (!items.length) return toast('Add clothes first, or load the sample closet.');
-    const n = Math.max(1, Math.min(14, +$('t-days').value || 4)), start = $('t-start').value || addDays(today(), 1);
+    const n = Math.max(1, Math.min(14, Math.round(+$('t-days').value) || 4)), start = $('t-start').value || addDays(today(), 1);
+    if (String(n) !== $('t-days').value) { $('t-days').value = n; toast(`Planning ${n} day${n > 1 ? 's' : ''} (1 to 14).`); }
+    // a destination typed but not looked up yet: look it up now
+    if ($('t-city').value.trim() && !tripLoc && !(await findTrip())) return;
     const loc = tripLoc || (prefs.lat != null ? { lat: prefs.lat, lon: prefs.lon, place: prefs.place } : null);
     let days = null, note = '';
     if (loc) {
@@ -407,7 +443,7 @@
     const pieces = t.pack.length;
     $('t-count').textContent = `${pieces} piece${pieces === 1 ? '' : 's'} for ${t.days.length} day${t.days.length === 1 ? '' : 's'}`;
     const groups = {}; t.pack.forEach(p => { (groups[p.item.category] = groups[p.item.category] || []).push(p); });
-    $('t-list').innerHTML = `<p class="muted small">${esc(note)}${t.rainy ? ` Rain likely on ${t.rainy} day${t.rainy > 1 ? 's' : ''}: pack an umbrella.` : ''}${t.missing.length ? ` <b>Your closet has no ${t.missing.join(' or ')} for this trip.</b>` : ''}</p>` +
+    $('t-list').innerHTML = `<p class="muted small">${esc(note)}${t.rainy ? ` Rain likely on ${t.rainy} day${t.rainy > 1 ? 's' : ''}: pack an umbrella.` : ''}${t.missing.length ? ` <b>Nothing in your closet for: ${t.missing.join(', ')}.</b>` : ''}</p>` +
       Object.entries(groups).map(([cat, list]) => `<h4>${cat}</h4>` + list.map(p => `<label class="pack"><input type="checkbox"><img src="${img(p.item)}" alt=""><span>${esc(p.item.name)}</span><small class="muted">${p.days} day${p.days > 1 ? 's' : ''}</small>${p.item.laundry ? '<small class="badge">wash first</small>' : ''}</label>`).join('')).join('') +
       (t.rainy ? '<h4>Extras</h4><label class="pack"><input type="checkbox"><span class="emo">&#9748;</span><span>Umbrella</span></label>' : '');
     const icon = d => (d.rain || 0) > 50 ? '&#127783;' : d.temp >= 28 ? '&#9728;' : d.temp < 12 ? '&#10052;' : '&#9925;';
@@ -461,7 +497,7 @@
   $('file-import').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const data = JSON.parse(await f.text());
+      let data; try { data = JSON.parse(await f.text()); } catch { throw new Error('this file is not a Closetly backup (it is not JSON)'); }
       if (!data || !Array.isArray(data.items)) throw new Error('this is not a Closetly backup (no items list)');
       let ok = 0, skipped = 0;
       for (const raw of data.items) {

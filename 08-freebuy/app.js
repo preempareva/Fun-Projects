@@ -292,19 +292,23 @@
     queue.then(() => E.verify(S.ledger)).then(b => { broken = b; showChain(); });
     $('ledger').innerHTML = '<tr><th>#</th><th>When</th><th>Type</th><th>Amount</th><th>Note</th><th>Hash</th></tr>' + S.ledger.slice().reverse().slice(0, 200).map(e =>
       `<tr><td>${e.i}</td><td>${new Date(e.ts).toLocaleString()}</td><td>${e.type}</td><td class="${e.amount < 0 ? 'up' : 'down'}">${e.amount > 0 ? '+' : ''}${e.amount.toLocaleString()}</td><td>${esc(e.note)}</td><td class="hash" title="${e.hash}">${e.hash.slice(0, 16)}</td></tr>`).join('');
-    $('pricelog').innerHTML = '<tr><th>When</th><th>Item</th><th>From</th><th>To</th><th>Why</th></tr>' + S.priceLog.slice(0, 100).map(l =>
-      `<tr><td>${new Date(l.ts).toLocaleString()}</td><td>${byId[l.id].emoji} ${esc(byId[l.id].name)}</td><td>${l.from.toLocaleString()}</td><td class="${l.to > l.from ? 'up' : 'down'}">${l.to.toLocaleString()}</td><td>${esc(l.reason)}</td></tr>`).join('');
+    $('pricelog').innerHTML = '<tr><th>When</th><th>Item</th><th>From</th><th>To</th><th>Why</th></tr>' + (S.priceLog.slice(0, 100).map(l =>
+      `<tr><td>${new Date(l.ts).toLocaleString()}</td><td>${byId[l.id].emoji} ${esc(byId[l.id].name)}</td><td>${l.from.toLocaleString()}</td><td class="${l.to > l.from ? 'up' : 'down'}">${l.to.toLocaleString()}</td><td>${esc(l.reason)}</td></tr>`).join('') ||
+      '<tr><td colspan="5" class="muted">No price changes logged yet. A change of 3% or more shows here: when you buy or sell, and every few minutes as other shoppers move the market.</td></tr>');
   }
   let chartDays = 1;
   function openItem(id) {
     const it = byId[id], p = price(id);
     const next = E.priceOf(it.base, dItem(id) + E.BUY_DEMAND + E.mood(id, Date.now()), dCat(it.cat) + E.BUY_CAT_DEMAND, flashItem() === id);
     const ser = series(id, 24 * 7, 7 * 24).map(x => x[1]), lo = Math.min(...ser), hi = Math.max(...ser);
+    // the suggested alert must sit under today's price, or it would ring straight away
+    const alertAt = S.alerts[id] || Math.max(1, Math.min(Math.round(lo), Math.round(p * 0.95)));
+    const flashNote = flashItem() === id ? ` Flash price: normally ${basePrice(id).toLocaleString()}.` : '';
     $('item-detail').innerHTML = `<div class="detail-emo">${it.emoji}</div><h2>${esc(it.name)}</h2><p class="muted">${esc(it.pitch)}</p>
-      <p><span class="coin">&#9679;</span> <b style="font-size:1.4rem">${p.toLocaleString()}</b> <small class="muted">${esc(it.cat)}. After you buy, the price goes to about ${next.toLocaleString()}.</small></p>
+      <p><span class="coin">&#9679;</span> <b style="font-size:1.4rem">${p.toLocaleString()}</b> <small class="muted">${esc(it.cat)}.${flashNote} After you buy, the price goes to about ${next.toLocaleString()}.</small></p>
       <div class="row"><small class="muted">7-day range ${lo.toLocaleString()} to ${hi.toLocaleString()}</small><span class="spacer"></span><div class="seg"><button data-days="1" class="${chartDays === 1 ? 'on' : ''}">24h</button><button data-days="7" class="${chartDays === 7 ? 'on' : ''}">7d</button></div></div>
       ${bigChart(id, chartDays)}
-      <div class="row alert-row"><span>🔔 Alert me when it drops to</span><input id="alert-at" type="number" min="1" value="${S.alerts[id] || Math.round(lo)}" style="width:7rem"><button data-alert="${id}">${S.alerts[id] ? 'Update' : 'Set alert'}</button>${S.alerts[id] ? `<button class="ghost" data-unalert="${id}">Remove</button>` : ''}</div>
+      <div class="row alert-row"><span>🔔 Alert me when it drops to</span><input id="alert-at" type="number" min="1" step="1" value="${alertAt}" style="width:7rem" aria-label="Alert price in coins"><button data-alert="${id}">${S.alerts[id] ? 'Update' : 'Set alert'}</button>${S.alerts[id] ? `<button class="ghost" data-unalert="${id}">Remove</button>` : ''}</div>
       <div class="row" style="margin-top:1rem"><button data-wish="${id}">${S.wish[id] ? '★ On wishlist' : '☆ Add to wishlist'}</button><button data-cart="${id}">Add to cart</button><span class="spacer"></span><button class="ghost" data-close>Close</button><button class="primary" data-buy="${id}" ${balance() < p ? 'disabled' : ''}>Buy for ${p.toLocaleString()}</button></div>`;
     $('item-detail').dataset.id = id;
     if (!$('dlg-item').open) $('dlg-item').showModal();
@@ -324,7 +328,11 @@
     const b = e.target.closest('[data-buy]'); if (b) { buy(b.dataset.buy); $('dlg-item').close(); return; }
     const ca = e.target.closest('[data-cart]'); if (ca) { addToCart(ca.dataset.cart); $('dlg-item').close(); return; }
     const uc = e.target.closest('[data-uncart]'); if (uc) { S.cart.splice(S.cart.lastIndexOf(uc.dataset.uncart), 1); save(); renderCartCount(); openCart(); return; }
-    const al = e.target.closest('[data-alert]'); if (al) { const v = +$('alert-at').value; if (v > 0) { S.alerts[al.dataset.alert] = v; save(); toast(`Alert set: ${v.toLocaleString()}.`); openItem(al.dataset.alert); render(); } return; }
+    const al = e.target.closest('[data-alert]'); if (al) {
+      const v = Math.round(+$('alert-at').value), now = price(al.dataset.alert);
+      if (!(v > 0)) { toast('Type a price in coins, 1 or more.'); return; }
+      if (v >= now) { toast(`It is already ${now.toLocaleString()}, at or under ${v.toLocaleString()}. Pick a lower price, or buy it now.`, 5000); return; }
+      { S.alerts[al.dataset.alert] = v; save(); toast(`Alert set: ${v.toLocaleString()}.`); openItem(al.dataset.alert); render(); } return; }
     const ua = e.target.closest('[data-unalert]'); if (ua) { delete S.alerts[ua.dataset.unalert]; save(); openItem(ua.dataset.unalert); render(); return; }
     const dd = e.target.closest('[data-days]'); if (dd) { chartDays = +dd.dataset.days; openItem($('item-detail').dataset.id); return; }
     const s = e.target.closest('[data-sell]'); if (s) { e.stopPropagation(); sell(s.dataset.sell); return; }
@@ -337,6 +345,7 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('item')) { e.preventDefault(); openItem(e.target.dataset.id); }
   });
   $('flash-bar').onclick = () => openItem($('flash-bar').dataset.id);
+  $('flash-bar').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openItem($('flash-bar').dataset.id); } };
   $('btn-csv').onclick = () => {
     const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
     const rows = [['#', 'when', 'type', 'amount', 'balance', 'note', 'hash']];

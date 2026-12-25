@@ -399,12 +399,14 @@
     if (!CAPTURE_KINDS[c.kind]) throw fail('INVALID', 'Pick what happened');
     const happenedAt = c.happenedAt || now(); const loggedAt = now();
     if (Date.parse(happenedAt) > Date.parse(loggedAt) + 6e4) throw fail('INVALID', 'That time is in the future');
+    if (c.kind === 'payment_claim' && !(+c.amount > 0)) throw fail('INVALID', 'A payment needs an amount above 0');
+    if (c.kind === 'payment_claim' && !c.customerId) throw fail('INVALID', 'Pick the customer who paid');
+    if (c.kind === 'verbal_order' && c.lines && c.lines.length && !customer(s, c.customerId)) throw fail('INVALID', 'Pick the customer who ordered');
     const rec = { id: nextId(s, 'I'), kind: c.kind, customerId: c.customerId || null, who: c.who || '', happenedAt, loggedAt, by: user(s).name, note: (c.note || '').trim(), amount: c.amount ? +c.amount : null, mode: c.mode || '', ref: c.ref || '', link: null, evidence: c.evidence || 'Staff note' };
     s.captures.push(rec); audit(s, 'capture.' + c.kind, 'capture', rec.id, (customer(s, rec.customerId) || {}).name || rec.who || 'Unknown customer');
     const lagH = (Date.parse(loggedAt) - Date.parse(happenedAt)) / 36e5;
     if (lagH > s.policy.lateEntryHours) raise(s, 'LATE_ENTRY', { key: 'LATE_ENTRY:' + rec.id, ref: rec.id, detail: CAPTURE_KINDS[rec.kind] + ' logged ' + Math.round(lagH) + ' h after it happened. Confirm the details with the customer.' });
     if (c.kind === 'payment_claim') {
-      if (!(rec.amount > 0)) throw fail('INVALID', 'A payment needs an amount');
       const p = { id: nextId(s, 'P'), customerId: rec.customerId, orderId: c.orderId || null, amount: rec.amount, mode: rec.mode || 'UPI', ref: rec.ref, status: 'Payment claimed', claimedAt: happenedAt, history: [{ ts: loggedAt, to: 'Payment claimed', by: rec.by }] };
       s.payments.push(p); rec.link = p.id; audit(s, 'payment.claim', 'payment', p.id, money(p.amount) + ' ' + p.mode);
     }
@@ -876,7 +878,7 @@
     const rows = o.lines.map(l => {
       const k = sku(s, l.sku); const rate = k ? +k.gst : s.policy.defaultGst;
       const taxable = paise((+l.qty || 0) * (+l.price || 0)), tax = Math.round(taxable * rate / 100);
-      const half = Math.round(tax / 2);
+      const half = Math.floor(tax / 2);   // CGST gets the even half; an odd paisa goes to SGST
       return { sku: l.sku, code: k ? k.code : '', name: k ? k.name : l.text, hsn: k ? k.hsn : '', unit: k ? k.unit : '', qty: +l.qty, price: +l.price, rate, taxable: taxable / 100, cgst: inter ? 0 : half / 100, sgst: inter ? 0 : (tax - half) / 100, igst: inter ? tax / 100 : 0, tax: tax / 100 };
     });
     const sum = f => Math.round(rows.reduce((a, r) => a + paise(r[f]), 0)) / 100;
@@ -909,7 +911,7 @@
     if (o.invoice) return o.invoice;
     const day = today(), fy = finYear(day), n = (s.invoiceSeq[fy] || 0) + 1; s.invoiceSeq[fy] = n;
     const t = taxOf(s, o), c = customer(s, o.customerId) || {};
-    o.invoice = { no: (s.policy.invoicePrefix || 'INV') + '/' + fy + '/' + String(n).padStart(4, '0'), date: day, due: addDays(day, +c.creditDays || 0), taxable: t.taxable, tax: t.tax, total: t.total };
+    o.invoice = { no: (s.policy.invoicePrefix || 'INV') + '/' + fy + '/' + String(n).padStart(4, '0'), date: day, due: addDays(day, +c.creditDays || 0), taxable: t.taxable, tax: t.tax, total: t.total, detail: t };
     audit(s, 'invoice.create', 'order', o.id, o.invoice.no + ', ' + money(t.total) + ' incl. GST, due ' + o.invoice.due);
     return o.invoice;
   }

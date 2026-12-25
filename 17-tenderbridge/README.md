@@ -24,7 +24,7 @@ Tap any dotted word in the app for the same explanation.
 - **LD** (liquidated damages): the penalty for late delivery.
 
 ## Screens
-Today (what needs you, next 30 days, live tenders) · Find tenders · My tenders (each with Overview, Requirements, Eligibility & decision, Tasks, Pricing, Submit, Versions & changes) · Contracts · Money · Company (documents, profile, turnover, saved answers, past work) · Results · Settings (your data, rules, people, history). On a phone the sections are one row that scrolls sideways. "Acting as" only appears when there is more than one person.
+Today (what needs you, next 30 days, live tenders) · Find tenders · My tenders (each with Overview, Requirements, Eligibility & decision, Tasks, Pricing, Submit, Versions & changes) · Contracts · Money · Company (documents, profile, turnover, saved answers, past work) · Results · Settings (your data, rules, people, history). On a phone the sections are one row that scrolls sideways. Each screen and tender tab has its own address (for example `#tender/T-0065/pricing`), so the browser's Back button and bookmarks work. "Acting as" only appears when there is more than one person.
 
 ## Try this
 0. **Find tenders**: the sample pasted a GeM list and a state portal table this morning. The pump and pumping-station tenders come first ("Good match"); the solar and furniture ones are pushed down because you exclude those words. "Add as a tender" asks for the document and takes the closing date from the list if the document has none.

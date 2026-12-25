@@ -32,6 +32,14 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Sample data | The made-up sample creator (Maya: ideas, hooks, inspo, a month of plans, stats) loads from Your profile or `?demo=1`; "Clear everything" removes it for good | BUILT+TESTED (smoke: reelpro) |
 | Light and dark theme | Toggle at the top of the sidebar (in the top bar on phones); a saved choice wins over the device setting | BUILT (checked by screenshot, desktop and 390x844) |
 
+## Fixes (25 Dec 2026 audit)
+- Schedule keeps overdue posts (a day in the past, not marked posted) in the list, marked "overdue", so you can still mark them posted. Before, they vanished from the page.
+- "Clear everything" also deletes the clips, photos and songs stored in this browser. Before, the files stayed behind.
+- Writing a script from an idea that already has a day attaches the script to that idea instead of adding a second post.
+- Pressing Enter in the inspo link box on What to post opens the details form (it did nothing).
+- Carousel: "Put on calendar" twice updates the same post instead of adding a duplicate; saving with no slides says so instead of making an empty zip.
+- The Home idea box keeps its + button beside the text; the Calendar month arrows stay together on a phone; clip names are escaped in the Moments panel.
+
 ## Honest limits
 - It does not read Instagram. Instagram does not let a web page fetch posts or stats, so you paste links and type numbers (or import a CSV).
 - It never posts, DMs or comments for you. It prepares everything; you approve and post. "Instagram direct" posting would need Instagram's business API and a server, so it is listed as not here.

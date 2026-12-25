@@ -169,6 +169,13 @@
       const gid = groups[i];
       let fam = gid && famFor[gid];
       let line = null;
+      if (gid && !fam) {
+        // a new rhyme group: pick a family that still has an unused line for every line in the group,
+        // so the pair does not run dry and end on a word that does not rhyme
+        const need = groups.filter((g, k) => g === gid && !(locked && locked[k] != null)).length;
+        const free = f => f.lines.filter(l => !used.has(fill(l, d, () => 0))).length;
+        for (let k = 0; k < 20 && !fam; k++) { const f = fams[Math.floor(r() * fams.length)]; if (free(f) >= need) fam = f; }
+      }
       for (let tries = 0; tries < 12 && !line; tries++) {
         if (!fam || tries > 0) fam = fams[Math.floor(r() * fams.length)];
         line = chooseLine(fam, used, opts.syllables, opts, d, r);

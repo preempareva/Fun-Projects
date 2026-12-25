@@ -36,6 +36,9 @@
     if (people.length < 2) return loadError(`Every message in this file is from ${people[0].name}. A chat needs at least two people to compare.`);
     loadError('');
     allMsgs = kept; msgs = kept; fmt = res.format; $('range').value = '0';
+    // a range that covers the whole chat anyway would only repeat it: offer just the ones that cut something off
+    const spanDays = (kept[kept.length - 1].t - kept[0].t) / 864e5;
+    [...$('range').options].forEach(o => { o.disabled = o.hidden = +o.value > 0 && +o.value >= spanDays; });
     const first = new Date(kept[0].t).toLocaleDateString(), last = new Date(kept[kept.length - 1].t).toLocaleDateString();
     $('who-meta').textContent = `${res.format} export: ${kept.length.toLocaleString()} messages from ${first} to ${last}, ${people.length} people.`;
     $('who-buttons').innerHTML = people.slice(0, 24).map(p => `<button data-who="${esc(p.name)}">${esc(p.name)} <small class="muted">${p.n.toLocaleString()}</small></button>`).join('') +
@@ -44,13 +47,15 @@
     const b = $('who-buttons').querySelector('button'); if (b) b.focus();
   }
   $('who-buttons').onclick = e => { const b = e.target.closest('button'); if (!b) return; meName = b.dataset.who; analyse(); };
+  // picked the wrong person: choose again without loading the file again
+  $('btn-who').onclick = () => { show('step-who'); const b = [...$('who-buttons').querySelectorAll('button')].find(x => x.dataset.who === meName) || $('who-buttons').querySelector('button'); if (b) b.focus(); };
 
   const drop = $('drop');
   $('file').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); };
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
-  $('btn-restart').onclick = () => { allMsgs = []; msgs = []; M = null; meName = null; $('file').value = ''; $('phrase').value = ''; $('phrase-out').textContent = ''; loadError(''); show('step-upload'); };
+  $('btn-restart').onclick = () => { $('range').value = '0'; allMsgs = []; msgs = []; M = null; meName = null; $('file').value = ''; $('phrase').value = ''; $('phrase-out').textContent = ''; loadError(''); show('step-upload'); };
   $('btn-sample').onclick = () => ingest(sampleChat());
   setTimeout(() => { if (new URLSearchParams(location.search).has('demo')) { ingest(sampleChat()); meName = 'Alex'; analyse(); } });
 
@@ -86,6 +91,8 @@
     $('ai-out').className = 'muted';
     $('ai-out').textContent = 'Optional. Sends your scores plus about 220 messages, with names replaced, to the AI chosen with the gear button (bottom right).';
   }
+  // "2026-07" -> "Jul 26" on charts, "Jul 2026" in text
+  const monthLabel = (k, long) => new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 1).toLocaleDateString(undefined, { month: 'short', year: long ? 'numeric' : '2-digit' });
   const color = s => s >= 70 ? 'var(--good)' : s >= 45 ? 'var(--warn)' : 'var(--bad)';
 
   function chartMonths() {
@@ -95,9 +102,9 @@
     $('chart-months').innerHTML = ks.map((k, i) => {
       const m = M.months[k], x = 5 + i * bw, w = bw * 0.7;
       const hMe = m.me / max * (H - pad - 10), hTh = m.them / max * (H - pad - 10);
-      return `<rect x="${x}" y="${H - pad - hMe - hTh}" width="${w}" height="${hTh}" fill="var(--them)" rx="2"><title>${k}: them ${m.them}</title></rect>
-        <rect x="${x}" y="${H - pad - hMe}" width="${w}" height="${hMe}" fill="var(--me)" rx="2"><title>${k}: you ${m.me}</title></rect>
-        ${ks.length <= 14 || i % 2 === 0 ? `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${k.slice(2)}</text>` : ''}`;
+      return `<rect x="${x}" y="${H - pad - hMe - hTh}" width="${w}" height="${hTh}" fill="var(--them)" rx="2"><title>${monthLabel(k, true)}: them ${m.them}</title></rect>
+        <rect x="${x}" y="${H - pad - hMe}" width="${w}" height="${hMe}" fill="var(--me)" rx="2"><title>${monthLabel(k, true)}: you ${m.me}</title></rect>
+        ${ks.length <= 14 || i % 2 === 0 ? `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${monthLabel(k)}</text>` : ''}`;
     }).join('');
   }
   function line(points, color) { return `<polyline fill="none" stroke="${color}" stroke-width="2.5" points="${points.map(p => p.join(',')).join(' ')}"/>` + points.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color}"/>`).join(''); }
@@ -111,7 +118,7 @@
     const y = v => H - pad - lg(v) / max * (H - pad - 12);
     const pts = side => vals.map((v, i) => v[side] == null ? null : [x(i), y(v[side])]).filter(Boolean);
     $('chart-reply').innerHTML = line(pts(0), 'var(--me)') + line(pts(1), 'var(--them)') +
-      ks.map((k, i) => i % 2 === 0 ? `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${k.slice(2)}</text>` : '').join('');
+      ks.map((k, i) => i % 2 === 0 || ks.length <= 6 ? `<text x="${Math.min(W - 18, Math.max(18, x(i)))}" y="${H - 5}" text-anchor="middle">${monthLabel(k)}</text>` : '').join('');
   }
   function chartHours() {
     const W = 440, H = 200, pad = 20, max = Math.max(1, ...M.hours.me.map((v, i) => v + M.hours.them[i]));
@@ -155,8 +162,8 @@
     let svg = `<line x1="0" x2="${W}" y1="${y(0.5)}" y2="${y(0.5)}" stroke="var(--muted)" stroke-dasharray="4 4" opacity=".6"/>`;
     ks.forEach((k, i) => {
       const s = X.starts[k], tot = s.me + s.them, share = tot ? s.me / tot : 0.5;
-      svg += `<rect x="${x(i) - bw / 2}" y="${y(share)}" width="${bw}" height="${H - pad - 8 - y(share) + 8}" fill="var(--me)" opacity=".85" rx="2"><title>${k}: you started ${s.me} of ${tot}</title></rect>`;
-      if (ks.length <= 8 || i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${k.slice(2)}</text>`;
+      svg += `<rect x="${x(i) - bw / 2}" y="${y(share)}" width="${bw}" height="${H - pad - 8 - y(share) + 8}" fill="var(--me)" opacity=".85" rx="2"><title>${monthLabel(k, true)}: you started ${s.me} of ${tot}</title></rect>`;
+      if (ks.length <= 8 || i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${monthLabel(k)}</text>`;
     });
     svg += `<text x="2" y="${y(1) + 9}">100%</text><text x="2" y="${y(0.5) - 3}">50%</text>`;
     $('chart-starts').innerHTML = svg;
@@ -164,7 +171,7 @@
   function replySpread() {
     const me = X.replySpread.me, th = X.replySpread.them;
     const tm = Math.max(1, me.reduce((a, b) => a + b.n, 0)), tt = Math.max(1, th.reduce((a, b) => a + b.n, 0));
-    const bar = (n, tot, c) => `<div class="b"><div style="width:${n / tot * 100}%;background:${c}"></div><small>${Math.round(n / tot * 100)}%</small></div>`;
+    const bar = (n, tot, c) => `<div class="b" title="${n} repl${n === 1 ? 'y' : 'ies'}"><div class="t"><div style="width:${n / tot * 100}%;background:${c}"></div></div><small>${Math.round(n / tot * 100)}%</small></div>`;
     $('reply-spread').innerHTML = `<div class="spread-head"><span></span><span style="color:var(--me)">You</span><span style="color:var(--them)">Them</span></div>` +
       me.map((b, i) => `<div class="spread-row"><span>${b.label}</span>${bar(b.n, tm, 'var(--me)')}${bar(th[i].n, tt, 'var(--them)')}</div>`).join('') +
       '<small class="muted">Replies within a conversation. Gaps over 6 hours start a new conversation instead.</small>';
@@ -231,7 +238,7 @@
     const months = Object.keys(c.months).sort(), peak = months.reduce((a, k) => (!a || c.months[k] > c.months[a] ? k : a), null);
     out.innerHTML = `<b>${esc(q)}</b>: you <b>${c.me}</b> time${c.me === 1 ? '' : 's'}, them <b>${c.them}</b>` +
       (others.length > 1 ? ` (${others.slice(0, 5).map(([n, k]) => esc(n) + ' ' + k).join(', ')}${others.length > 5 ? ', ...' : ''})` : '') +
-      `. First on ${fmtD(c.first)}, last on ${fmtD(c.last)}` + (months.length > 1 ? `; most in ${peak} (${c.months[peak]}).` : '.');
+      `. First on ${fmtD(c.first)}, last on ${fmtD(c.last)}` + (months.length > 1 ? `; most in ${monthLabel(peak, true)} (${c.months[peak]}).` : '.');
   }
 
   /* ---------- AI read ---------- */
@@ -300,7 +307,7 @@ Do not diagnose anyone. Do not claim certainty about feelings. Say if the sample
     const lines = [];
     const you = ['hey! how was the interview?', 'lol same', 'miss you, when are you free this week?', 'sorry, was in a meeting', 'did you see the match??', 'haha that is so you', 'okay goodnight ❤️', 'coffee tomorrow?', 'proud of you btw', 'just landed', 'what are you up to?', 'ugh traffic'];
     const them = ['it went well I think!', 'hahaha', 'thursday works', 'no worries', 'yesss what a finish', 'shut up 😂', 'night!', 'sure, 10?', 'thank you, means a lot', 'nice, safe travels', 'nothing much, you?', 'classic'];
-    let t = new Date(2026, 6, 1, 9, 0).getTime();
+    let t = new Date(2026, 6, 1, 0, 0).getTime(); // midnight: each day's chat starts between 8:00 and 21:00
     let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const pad = n => String(n).padStart(2, '0');
     const fmt = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;

@@ -270,3 +270,15 @@ tr.sel td{background:rgba(232,0,45,.1)}tr.sel td:first-child{box-shadow:inset 3p
 .winband{fill:var(--gain);opacity:.12}
 .scf{font-style:normal;color:#111;background:var(--yel);border-radius:3px;padding:0 5px;font-size:11px;font-weight:700;margin-left:4px}
 @media(max-width:520px){.scpick{margin-left:0}}
+/* audit pass: phone order, disabled buttons, map legend, clickable weekend columns, screen-reader text */
+@media(max-width:900px){.garage .setup{order:-1}} /* on phones the sliders and lap time come first, the tunnel follows */
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mapleg{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mute);margin-top:6px}
+.mapleg i{display:block;width:90px;height:6px;border-radius:3px;flex:none}
+button.col{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;border-radius:2px}
+button.col:hover i{filter:brightness(1.15)}
+button.col:focus-visible{outline:2px solid var(--flow);outline-offset:2px}
+#speed:focus-visible{outline:2px solid var(--flow);outline-offset:2px}
+#shareMsg:empty{display:none}
+#shareMsg input{font:12px "JetBrains Mono",monospace;width:100%;margin-top:4px;padding:6px 8px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}

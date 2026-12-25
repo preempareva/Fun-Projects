@@ -986,6 +986,12 @@
     above: { label: 'Price closes above', unit: '₹' }, below: { label: 'Price closes below', unit: '₹' },
     move: { label: 'Moves more than (1 day, either way)', unit: '%' }, rsi_below: { label: 'RSI (14) falls below', unit: '' }, rsi_above: { label: 'RSI (14) rises above', unit: '' },
   };
+  /** The rule in plain words: "close above ₹1,250", "a 1-day move of 2% or more, either way", "RSI (14) below 30". */
+  function alertRuleText(a) {
+    if (a.kind === 'above' || a.kind === 'below') return 'close ' + a.kind + ' ' + money(a.value);
+    if (a.kind === 'move') return 'a 1-day move of ' + a.value + '% or more, either way';
+    return 'RSI (14) ' + (a.kind === 'rsi_below' ? 'below ' : 'above ') + a.value;
+  }
   /** Fires each alert at most once per bar, so a refresh never repeats a notification. */
   function checkAlerts(alerts, barsOf) {
     const fired = [];
@@ -998,7 +1004,7 @@
       if (a.kind === 'below') { hit = b.c < a.value; detail = 'closed at ' + money(b.c); }
       if (a.kind === 'move') { const ch = b.c / bars[i - 1].c - 1; hit = Math.abs(ch) * 100 >= a.value; detail = 'moved ' + pct(ch); }
       if (a.kind === 'rsi_below' || a.kind === 'rsi_above') { const r = rsi(bars.map(x => x.c), 14)[i]; hit = a.kind === 'rsi_below' ? r < a.value : r > a.value; detail = 'RSI ' + num(r, 1); }
-      if (hit) { a.lastBar = b.d; fired.push({ id: a.id + ':' + b.d, alertId: a.id, symbol: a.symbol, text: a.symbol + ' ' + detail + ' (' + ALERT_KINDS[a.kind].label.toLowerCase() + ' ' + a.value + ALERT_KINDS[a.kind].unit + ')', dataTime: b.d, at: now() }); }
+      if (hit) { a.lastBar = b.d; fired.push({ id: a.id + ':' + b.d, alertId: a.id, symbol: a.symbol, text: a.symbol + ' ' + detail + ' (your alert: ' + alertRuleText(a) + ')', dataTime: b.d, at: now() }); }
     }
     return fired;
   }
@@ -1113,7 +1119,7 @@
     positionsFrom, portfolioSummary, accountSeries, drawdownSeries, maxDrawdown,
     FUNCS, parseCondition, compileConditions, validateStrategy, TEMPLATES, fromTemplate,
     backtest, metrics, buyAndHold, splitTest, sensitivity,
-    SIGNAL_RULES, signalsFor, THESIS_METRICS, checkThesis, SCREEN_FIELDS, screen, PRESET_SCREENS, ALERT_KINDS, checkAlerts,
+    SIGNAL_RULES, signalsFor, THESIS_METRICS, checkThesis, SCREEN_FIELDS, screen, PRESET_SCREENS, ALERT_KINDS, alertRuleText, checkAlerts,
     DEFAULT_RISK, newPaper, paperPositions, paperEquity, rollDay, preTradeChecks, placePaperOrder, processOpenOrders, cancelPaperOrder,
     LIFECYCLE, moveStrategy, newVersion, freshness,
   };

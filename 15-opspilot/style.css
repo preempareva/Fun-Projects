@@ -304,6 +304,10 @@ dialog.find input { width: 100%; font-size: 1.05rem; }
   .welcome h2 { font-size: 1.25rem; }
   .facts { grid-template-columns: 1fr; gap: 0; }
   .facts dd { margin-bottom: .4rem; }
+  /* the buy list keeps what you act on (available, sells a week, reorder at, suggested buy, the button) on a phone; the product cell already names waiting orders */
+  #buy-list th:nth-child(4), #buy-list td:nth-child(4), #buy-list th:nth-child(5), #buy-list td:nth-child(5), #buy-list th:nth-child(6), #buy-list td:nth-child(6) { display: none; }
+  /* all products: reserved, blocked and on order move off a phone; available is what matters */
+  #stock-table th:nth-child(3), #stock-table td:nth-child(3), #stock-table th:nth-child(4), #stock-table td:nth-child(4), #stock-table th:nth-child(8), #stock-table td:nth-child(8) { display: none; }
 }
 
 /* ---------- printing: only the challan or invoice ---------- */

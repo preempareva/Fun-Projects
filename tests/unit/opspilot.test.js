@@ -428,6 +428,7 @@ test('GST: CGST + SGST inside the state, IGST across states, paise add up, total
   assert.equal(b.total, 12); assert.equal(b.roundOff, 0.02);
   const odd = C.taxOf(s, order(s, cu, [{ sku: bolt.id, qty: 1, price: 0.05 }], { poNumber: 'ODD' }));
   assert.equal(odd.cgst + odd.sgst, odd.tax, 'an odd paisa goes to SGST, never lost');
+  assert.ok(odd.sgst >= odd.cgst, 'the odd paisa is on SGST');
   assert.equal(C.stateOf('', 'Gujarat'), '24'); assert.equal(C.stateOf('29ABCDE1234F1Z5'), '29'); assert.equal(C.stateOf('', '7'), '07');
 });
 
@@ -446,7 +447,11 @@ test('invoice on dispatch: numbered per financial year, due after the credit day
   assert.deepEqual([C.finYear('2027-03-31'), C.finYear('2027-04-01'), C.finYear('2026-12-25')], ['26-27', '27-28', '26-27']);
   const a = order(s, far, [{ sku: bolt.id, qty: 10, price: 10 }], { poNumber: 'A' });
   ship(a);
-  assert.deepEqual(C.order(s, a.id).invoice, { no: 'INV/26-27/0001', date: '2027-01-11', due: '2027-01-26', taxable: 100, tax: 18, total: 118 });
+  const { detail, ...inv } = C.order(s, a.id).invoice;
+  assert.deepEqual(inv, { no: 'INV/26-27/0001', date: '2027-01-11', due: '2027-01-26', taxable: 100, tax: 18, total: 118 });
+  // the tax worked out at dispatch is kept, so a later change to the product's GST rate never changes the printed invoice
+  assert.equal(detail.igst, 18); C.updateSku(s, bolt.id, { gst: 12 });
+  assert.equal(C.order(s, a.id).invoice.detail.tax, 18, 'invoice keeps the rate it was raised at');
   C.setClock(() => new Date('2027-04-02T10:00:00+05:30'));
   const b = order(s, far, [{ sku: bolt.id, qty: 1, price: 10 }], { poNumber: 'B' }); ship(b);
   assert.equal(C.order(s, b.id).invoice.no, 'INV/27-28/0001', 'a new financial year starts again at 1');
@@ -547,4 +552,13 @@ test('an old saved workspace is brought up to date without losing anything', () 
   assert.equal(s.v, 2); assert.equal(s.policy.approvalLimit, 1000, 'kept'); assert.equal(s.policy.defaultGst, 18, 'added');
   assert.deepEqual([s.skus[0].gst, s.skus[0].hsn, s.customers[0].creditLimit, s.customers[0].opening], [18, '', 0, 0]);
   assert.deepEqual(s.sales, []); assert.deepEqual(C.upgrade(s), s, 'running it again changes nothing');
+});
+
+test('a payment claim or verbal order that fails its checks leaves nothing half-saved', () => {
+  const { s, far } = gstWorld();
+  const before = s.captures.length, audits = s.audit.length;
+  assert.throws(() => C.capture(s, { kind: 'payment_claim', customerId: far.id, amount: 0 }), /amount/);
+  assert.throws(() => C.capture(s, { kind: 'payment_claim', amount: 500 }), /customer/);
+  assert.equal(s.captures.length, before, 'no stray capture record');
+  assert.equal(s.audit.length, audits, 'no audit row for something that did not happen');
 });

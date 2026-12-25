@@ -25,6 +25,11 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Scheduler calendar grows with the plan (it stopped at 1,200 working days, about 4.6 years) | BUILT+TESTED (unit) |
 | Team samples: the checkout sample and "Community meetup (sample)" no longer load on a fresh first run; `?demo=1` opens the checkout sample | BUILT+TESTED (smoke: plannersample) |
 | Light and dark theme (toggle in the header, follows the device until chosen); phase colours and the Gantt grid redraw for each theme | BUILT (checked by screenshot, both themes, desktop and phone) |
+| "Edit details": rename a project, change its goal, start date and deadline (the deadline must be after the start) | BUILT (checked in headless Edge, not in a smoke test) |
+| Delete a phase (or area) with its tasks, with Undo; later tasks keep their place in line | BUILT (checked in headless Edge) |
+| Deleting a task: whatever depended on it now waits for what it waited for, so a milestone no longer jumps back to the start; Undo restores everything | BUILT (checked in headless Edge) |
+| Import checks the file: a non-JSON or non-plan file says so, and a plan with missing dates, owners or phases is repaired before saving (a bad file used to break the app on every reload) | BUILT (checked in headless Edge) |
+| Import is a real button (keyboard works); "Open a sample instead" in the New project dialog; plan and people tables scroll sideways on a phone instead of squashing | BUILT (checked by screenshot at 500px) |
 
 ## Features
 - **Generate a plan**: from templates (software, marketing, event, general) sized S to XL, or with AI. Tasks go to the least-loaded person on the matching team.
@@ -49,6 +54,7 @@ Tags are explained in [the root README](../README.md#status-tags).
   - A weekly load heatmap and a "my tasks" view.
 - **What-if**: see how far the end date moves if a task slips, then apply the change. Save a baseline and compare drift.
 - **Report**: a printable summary, or plain text to copy.
+- **Import**: takes the "Plan file (.json)" from Export. It does not read the CSV.
 
 ## Run
 Double-click `run.cmd` in this folder (or `node shared/run.mjs 09-project-planner` from the repo root on any system); it opens `/09-project-planner/` in your browser, or open `index.html` directly. `schedule.js` also works in Node (`require('./schedule.js')`).

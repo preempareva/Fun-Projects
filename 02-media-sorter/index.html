@@ -63,7 +63,7 @@
     </details>
   </section>
 
-  <section id="progress" class="card hidden"><div class="row"><b id="p-label">Scanning...</b><span class="spacer"></span><span class="muted" id="p-count"></span><button class="ghost small" id="p-stop" hidden>Stop AI</button></div><div class="bar"><div id="p-bar"></div></div></section>
+  <section id="progress" class="card hidden"><div class="row"><b id="p-label" aria-live="polite">Scanning...</b><span class="spacer"></span><span class="muted" id="p-count"></span><button class="ghost small" id="p-stop" hidden>Stop AI</button></div><div class="bar"><div id="p-bar"></div></div></section>
 
   <section id="plan" class="hidden">
     <div class="grid stats" id="stats"></div>
@@ -77,9 +77,9 @@
       </div></details>
       <span class="spacer"></span><span class="muted" id="watch-status"></span>
     </div>
-    <div class="tabs" id="tabs"><button data-tab="moves" class="active">Planned moves</button><button data-tab="cats">What's in them</button><button data-tab="events">Events <span class="count" id="ev-count"></span></button><button data-tab="dups">Duplicates and similar shots <span class="count" id="dup-count"></span></button><button data-tab="found">Found in <span class="count" id="found-count"></span></button><button data-tab="timeline">Timeline</button><button data-tab="folders">New folders</button></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Plan views"><button role="tab" data-tab="moves" class="active" aria-selected="true">Planned moves</button><button role="tab" aria-selected="false" data-tab="cats">What's in them</button><button role="tab" aria-selected="false" data-tab="events">Events <span class="count" id="ev-count"></span></button><button role="tab" aria-selected="false" data-tab="dups">Duplicates and similar shots <span class="count" id="dup-count"></span></button><button role="tab" aria-selected="false" data-tab="found">Found in <span class="count" id="found-count"></span></button><button role="tab" aria-selected="false" data-tab="timeline">Timeline</button><button role="tab" aria-selected="false" data-tab="folders">New folders</button></div>
     <div data-view="moves" class="card">
-      <div class="row filter"><input id="q" type="search" placeholder="Search: beach, dog, receipt, file name..." autocomplete="off"><select id="kind"><option value="">All files</option><option value="photo">Photos</option><option value="video">Videos</option><option value="dup">Duplicates only</option><option value="review">Blurry, blank or dark</option></select><select id="cat"><option value="">Everything</option></select><span class="muted small" id="shown"></span></div>
+      <div class="row filter"><input id="q" type="search" placeholder="Search: beach, dog, receipt, file name..." autocomplete="off" aria-label="Search the plan"><select id="kind" aria-label="Which files"><option value="">All files</option><option value="photo">Photos</option><option value="video">Videos</option><option value="dup">Duplicates only</option><option value="review">Blurry, blank or dark</option></select><select id="cat" aria-label="What is in them"><option value="">Everything</option></select><span class="muted small" id="shown"></span></div>
       <div class="table-wrap"><table class="moves" id="moves"></table></div></div>
     <div data-view="cats" class="hidden"><p class="muted">Each photo's category, from what is in the picture. Wrong? Click the photo and pick the right one; the plan follows.</p><div id="cats"></div></div>
     <div data-view="events" class="hidden"><p class="muted">Photos taken close together in time, grouped as one event (a day out, a party, a trip). Pick the "Events" folder layout to sort by them.</p><div id="events"></div></div>

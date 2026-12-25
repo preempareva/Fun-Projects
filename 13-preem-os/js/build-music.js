@@ -21,14 +21,14 @@ function vBuild(){
         <div style="font-size:16px;font-weight:650;line-height:1.3">${esc(p.name)}</div>
         ${p.note?`<div class="sub" style="margin-top:5px">${esc(p.note)}</div>`:''}
         ${ts.length?`<div class="between" style="margin:10px 0 6px"><div class="hint">${ts.length-open.length}/${ts.length} done</div><div class="hint">${Math.round(pct*100)}%</div></div><div class="bar"><i style="width:${Math.round(pct*100)}%"></i></div>`:''}
-        <div style="margin-top:6px">${open.slice(0,4).map(x=>`<div class="item"><button class="tick" onclick="togTask('${x.id}')" aria-label="Done"></button><div class="t">${esc(x.title)}</div>
+        <div style="margin-top:6px">${open.slice(0,4).map(x=>`<div class="item"><button class="tick" onclick="togTask('${x.id}')" aria-label="Mark done: ${esc(x.title)}"></button><div class="t">${esc(x.title)}</div>
           <div class="pill ${daysBetween(iso(new Date(x.c||now())),t)>=5?'r':''}">${daysBetween(iso(new Date(x.c||now())),t)}d</div><button class="x" onclick="drop('tasks','${x.id}');render()" aria-label="Delete">✕</button></div>`).join('')}</div>
         ${p.status!=='Live'||p.kind!=='Past'?`<input style="margin-top:8px" placeholder="Next action…" onkeydown="if(event.key==='Enter'){addTask(this.value,'${p.id}');this.value=''}">`:''}
         ${p.kind==='Work'&&NOTION_MN?`<a class="hint" style="display:inline-block;margin-top:8px" href="${NOTION_MN}" target="_blank" rel="noopener">Open in Notion →</a>`:''}
       </div>`}).join('')||'<div class="card full"><div class="sub">No projects here.</div></div>'}
 
     <div class="card full"><div class="chead"><div class="lbl">Loose tasks</div></div>
-      ${tasks.filter(x=>!x.proj&&!x.done).map(x=>`<div class="item"><button class="tick" onclick="togTask('${x.id}')" aria-label="Done"></button><div class="t">${esc(x.title)}</div><button class="x" onclick="drop('tasks','${x.id}');render()" aria-label="Delete">✕</button></div>`).join('')||'<div class="sub">Empty.</div>'}
+      ${tasks.filter(x=>(!x.proj||!one('projects',x.proj))&&!x.done).map(x=>`<div class="item"><button class="tick" onclick="togTask('${x.id}')" aria-label="Mark done: ${esc(x.title)}"></button><div class="t">${esc(x.title)}</div><button class="x" onclick="drop('tasks','${x.id}');render()" aria-label="Delete">✕</button></div>`).join('')||'<div class="sub">Empty.</div>'}
       <input style="margin-top:9px" placeholder="Add a loose task…" onkeydown="if(event.key==='Enter'){addTask(this.value,'');this.value=''}"></div>
 
     ${NOTION.pages.length?`<div class="card full"><div class="chead"><div class="lbl m">Notion</div><div class="hint">${NOTION.synced?'snapshot '+short(NOTION.synced):''}</div></div>
@@ -36,7 +36,7 @@ function vBuild(){
       <div class="hint" style="margin-top:8px">A snapshot from Notion. Ask Claude to resync when Notion changes.</div></div>`:''}
 
     <div class="card full"><div class="chead"><div class="lbl">Done this week</div></div>
-      ${tasks.filter(x=>x.done&&x.dAt&&daysBetween(iso(new Date(x.dAt)),t)<7).map(x=>`<div class="item done"><button class="tick on" onclick="togTask('${x.id}')"></button><div class="t">${esc(x.title)}</div></div>`).join('')||'<div class="sub">Nothing closed yet this week.</div>'}</div>
+      ${tasks.filter(x=>x.done&&x.dAt&&iso(new Date(x.dAt))>=weekStart(t)).map(x=>`<div class="item done"><button class="tick on" onclick="togTask('${x.id}')" aria-label="Mark not done"></button><div class="t">${esc(x.title)}</div></div>`).join('')||'<div class="sub">Nothing closed yet this week.</div>'}</div>
   </div>`;
 }
 function projForm(id){
@@ -48,8 +48,16 @@ function projForm(id){
      <div><div class="fl">Status</div><select id="pS">${[['Active','Active'],['Live','Shipped'],['Backburner','Backburner'],['Stalled','Stalled']].map(([v,l])=>`<option value="${v}" ${p.status===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
    <div class="row" style="gap:8px;margin-top:14px">
      <button class="btn p" style="flex:1" onclick="put('projects','${id||uid()}',{name:$('#pN').value.trim()||'Untitled',note:$('#pNo').value.trim(),kind:$('#pK').value,status:$('#pS').value${id?'':',o:now()'}});closeSheet();render();toast('Saved')">Save</button>
-     ${id?`<button class="btn" onclick="confirmDel('projects','${id}','Delete this project?')">Delete</button>`:''}</div>`);
+     ${id?`<button class="btn" onclick="delProject('${id}')">Delete</button>`:''}</div>`);
 }
+function delProject(id){
+  const n=all('tasks').filter(x=>x.proj===id).length;
+  sheet(sheetHead('Are you sure?','m')+`<div class="sub">Delete this project${n?' and its '+n+' task'+(n===1?'':'s'):''}?</div><div class="row" style="gap:8px;margin-top:14px">
+    <button class="btn" style="flex:1;background:var(--red-fill);color:#1a0606;border:0;font-weight:700" onclick="dropProject('${id}')">Delete</button>
+    <button class="btn" style="flex:1" onclick="closeSheet()">Cancel</button></div>`);
+}
+// a named function: inside an onclick attribute, all() would be document.all
+function dropProject(id){all('tasks').filter(x=>x.proj===id).forEach(x=>drop('tasks',x.id));drop('projects',id);closeSheet();render();toast('Deleted')}
 function addTask(title,proj){if(!title.trim())return;put('tasks',uid(),{title:title.trim(),proj:proj||'',done:false,c:now()});render()}
 function quickAdd(){const i=$('#qadd');if(i&&i.value.trim()){addTask(i.value,'');toast('Captured')}}
 function togTask(id){const x=one('tasks',id);if(!x)return;put('tasks',id,{done:!x.done,dAt:!x.done?now():null});render()}
@@ -89,12 +97,12 @@ function vMusic(){
         <div class="t">${esc(c.artist)}<div class="hint" style="margin-top:2px">${esc(c.venue||'')}${c.date?' · '+esc(nice(c.date)):''}</div></div>
         <div class="pill ${c.status==='Tickets'?'g':'r'}">${esc(c.status||'Want')}</div><button class="x" onclick="confirmDel('concerts','${c.id}','Remove this gig?')" aria-label="Delete">✕</button></div>`).join('')
         :`<div class="sub">No gigs tracked. Weeknd, Travis or Seedhe Maut in town? Add it and it lands on the calendar.</div>`}
-      ${past.length?`<div class="lbl m" style="margin:12px 0 4px">Been there</div>${past.slice(-6).reverse().map(c=>`<div class="item"><div class="pill">${esc((c.date||'').slice(0,7))}</div><div class="t">${esc(c.artist)} <span class="hint">· ${esc(c.venue||'')}</span></div></div>`).join('')}`:''}
+      ${past.length?`<div class="lbl m" style="margin:12px 0 4px">Been there</div>${past.slice(-6).reverse().map(c=>`<div class="item"><div class="pill">${esc((c.date||'').slice(0,7))}</div><div class="t">${esc(c.artist)} <span class="hint">· ${esc(c.venue||'')}</span></div><button class="x" onclick="confirmDel('concerts','${c.id}','Remove this gig?')" aria-label="Delete">✕</button></div>`).join('')}`:''}
     </div>
 
     ${bucketCard()}
 
-    ${tunes.length?`<div class="card full"><div class="chead"><div class="lbl">Saved tracks</div></div><div class="scroll-x">${tunes.map(x=>`<a class="pl" ${x.url&&/^https:\/\//.test(x.url)?`href="${esc(x.url)}" target="_blank" rel="noopener"`:''}><div class="lbl v">▶ ${esc(x.tag||'')}</div><div style="font-size:14px;font-weight:600">${esc(x.title)}</div><small>${esc(x.artist||'')}</small></a>`).join('')}</div></div>`:''}
+    ${tunes.length?`<div class="card full"><div class="chead"><div class="lbl">Saved tracks</div></div><div class="scroll-x">${tunes.map(x=>`<div class="pl" style="position:relative">${x.url&&/^https:\/\//.test(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">`:'<div>'}<div class="lbl v">${x.url?'▶ ':''}${esc(x.tag||'')}</div><div style="font-size:14px;font-weight:600">${esc(x.title)}</div><small>${esc(x.artist||'')}</small>${x.url&&/^https:\/\//.test(x.url)?'</a>':'</div>'}<button class="x" style="position:absolute;top:4px;right:4px" onclick="confirmDel('tunes','${x.id}','Remove this track?')" aria-label="Remove ${esc(x.title)}">✕</button></div>`).join('')}</div></div>`:''}
 
     <div class="card full"><div class="sub">${R?`Stats are from your Replay ${R.year} screenshot. `:''}Apple Music has no API this page can reach, so listening stats are entered by hand in js/data.js.</div></div>
   </div>`;
@@ -102,9 +110,9 @@ function vMusic(){
 let BKOPEN=false;
 function bucketCard(){
   const L=all('bucket').sort((a,b)=>(a.o||999)-(b.o||999)), seen=L.filter(x=>x.seen), want=L.filter(x=>!x.seen);
-  const row=x=>`<div class="item"><button class="tick ${x.seen?'on':''}" onclick="togBucket('${x.id}')" aria-label="Seen"></button>
+  const row=x=>`<div class="item"><button class="tick ${x.seen?'on':''}" onclick="togBucket('${x.id}')" aria-label="Seen ${esc(x.artist)}" aria-pressed="${!!x.seen}"></button>
     <div class="t">${esc(x.artist)}${x.times>1?` <span class="pill v">${x.times}×</span>`:''}${(x.notes||[]).length?`<div class="hint" style="margin-top:3px">${x.notes.map(esc).join(' · ')}</div>`:''}</div>
-    <button class="x" onclick="editBucket('${x.id}')" aria-label="Edit">✎</button></div>`;
+    <button class="x" onclick="editBucket('${x.id}')" aria-label="Edit ${esc(x.artist)}">✎</button></div>`;
   return `<div class="card full"><div class="chead"><div class="lbl v">Concert ticklist</div><div class="pill g">${seen.length} of ${L.length} seen</div></div>
     <div class="bar" style="margin-bottom:12px"><i style="width:${L.length?Math.round(seen.length/L.length*100):0}%;background:var(--green)"></i></div>
     <div class="lbl m" style="margin:4px 0">Still to see · ${want.length}</div>${want.map(row).join('')||'<div class="sub">All seen.</div>'}
@@ -121,7 +129,7 @@ function editBucket(id){
      <div><div class="fl">Times</div><input id="bkT" type="number" inputmode="numeric" value="${esc(x.times||'')}"></div></div>
    <div class="fl">Shows (one per line)</div><textarea id="bkN" placeholder="Rolling Loud, Delhi tour…">${esc((x.notes||[]).join('\n'))}</textarea>
    <div class="row" style="gap:8px;margin-top:14px"><button class="btn p" style="flex:1" onclick="saveBucket('${id}')">Save</button>
-   <button class="btn" onclick="confirmDel('bucket','${id}','Remove ${esc(x.artist).replace(/'/g,'')} from the list?')">Remove</button></div>`);
+   <button class="btn" onclick="confirmDel('bucket','${id}',(one('bucket','${id}')||{}).artist+': remove from the list?')">Remove</button></div>`);
 }
 function saveBucket(id){
   const seen=$('#bkS').value==='1', notes=$('#bkN').value.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -144,7 +152,7 @@ function addTune(){
 function openDay(ds){
   const d=day(ds), ev=eventsOn(ds), rs=runsOn(ds), ss=studyOn(ds);
   sheet(sheetHead(esc(nice(ds)))+`
-   ${ev.length?ev.map(agRow).join(''):''}
+   ${ev.length?ev.map(e=>agRow(e,ds)).join(''):''}
    ${d.gym?`<div class="item"><span class="pill o">Gym</span><div class="t">${esc(musclesOf(d).map(m=>MN[m]).join(' + ')||d.split||'Session')}</div></div>`:''}
    ${rs.map(r=>`<div class="item"><span class="pill g">Run</span><div class="t">${r.km} km · ${fmtMin(r.mins)} · ${esc(r.place||'')}${runInfo(r)?' · '+esc(runInfo(r)):''}</div></div>`).join('')}
    ${ss.map(s=>`<div class="item"><span class="pill on">${esc((EXAMS[s.exam]||{}).name||'')}</span><div class="t">${esc(s.section||'')} · ${fmtMin(s.mins||0)}</div></div>`).join('')}
@@ -153,7 +161,7 @@ function openDay(ds){
 }
 function openSettings(){
   sheet(sheetHead('Settings')+`
-   <div class="sub"><b>Sync</b>: ${S.db?'on. Saved to your Claude account, so this page follows you across devices.':'this browser only right now. It syncs once the page connects.'}</div>
+   <div class="sub"><b>Sync</b>: ${S.db?'on. Saved to your Claude account, so this page follows you across devices.':'off. Everything is saved in this browser only. Inside Claude it also syncs to your account; here, use Export and Import to move your data.'}</div>
    <div class="sub" style="margin-top:11px"><b>Notion</b>: projects and the exam syllabus come from ${NOTION.synced?'a snapshot of your Notion ('+short(NOTION.synced)+')':'js/data.js'}. For live reading, sign in to the Notion connector in claude.ai settings, then ask Claude to wire it.</div>
    <div class="sub" style="margin-top:9px"><b>Google Calendar</b>: not signed in. This calendar works on its own; sign in to the Google Calendar connector and ask Claude to pull your events in.</div>
    <div class="sub" style="margin-top:11px"><b>GitHub backup</b>: ${(()=>{const b=meta('backup');return b.at?'last saved '+esc(nice(b.at.slice(0,10)))+(b.n?' · '+b.n+' records':''):'not backed up yet'})()}${meta('backupAsk').at?' · asked '+esc(short(iso(new Date(meta('backupAsk').at)))):''}. The page can't reach GitHub itself, so Claude does it: tap the button, then paste the message to Claude.</div>
@@ -172,6 +180,7 @@ async function importJSON(f){
   if(!f)return;
   try{
     const j=JSON.parse(await f.text());let n=0;
+    if(!j||typeof j!=='object'||!COLS.some(c=>j[c]&&typeof j[c]==='object'))throw new Error('not an export');
     COLS.forEach(c=>{const src=j[c];if(!src||typeof src!=='object')return;
       Object.entries(src).forEach(([id,v])=>{const cur=S.data[c][id];if(v&&typeof v==='object'&&(!cur||(v.u||0)>(cur.u||0))){S.data[c][id]=v;saveLocal(c);if(S.db){try{S.db.doc(c+'/'+id).set(v)}catch(e){}}n++}})});
     closeSheet();render();toast(n?'Imported '+n+' records':'Nothing newer to import');

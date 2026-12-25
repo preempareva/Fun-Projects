@@ -20,6 +20,9 @@ Tags are explained in [the root README](../README.md#status-tags).
 | At the end: the notch says "end of script" and the button reads "Start again", which restarts from the top | BUILT+TESTED (smoke) |
 | The script on screen is kept as the draft however it got there (typing, a saved script, a .txt file, the helper), so a reload keeps it | BUILT+TESTED (smoke) |
 | Delete a saved script with Undo | BUILT+TESTED (smoke) |
+| **New** (empty script) and **Save .txt** (download the script); New, Open .txt, a saved script and the script helper all keep the old text on the box's Ctrl+Z | BUILT (undo checked in headless Edge) |
+| Start on an empty script says so instead of counting down over nothing; keyboard shortcuts ignore Ctrl / Cmd / Alt combinations (Ctrl+A no longer triggers "answer") | BUILT (checked in headless Edge) |
+| The pop-out keeps working when started before the first countdown (it used to throw on Start) | BUILT (checked in headless Edge's Document Picture-in-Picture) |
 | Space on a focused button presses only that button (no double toggle); pop-out errors show a message; notch fits narrow phone screens | BUILT |
 | Presentation clicker keys: PageDown / PageUp (or arrows) jump a paragraph, B / `.` pause | BUILT (keys checked in code; try your clicker, they usually send these keys) |
 | **Meeting helper** (web): hears the call, spots questions, shows a short answer in the notch from your notes; type a question or press A; Esc goes back to the script | BUILT+TESTED (walkthrough with a fake Ollama and a fake Claude; real speech needs a real mic) |
@@ -36,8 +39,9 @@ Tags are explained in [the root README](../README.md#status-tags).
   - **Follow my speech**: moves to the words you just said.
 - **Fonts**: System sans, Georgia (serif) or Consolas (monospace), plus size, width, height, opacity, mirror and position controls.
 - **Replace script**: swaps the whole script for what is on your clipboard. Ctrl+Z in the box brings the old one back. If clipboard access is blocked, it selects the text so you can paste over it.
+- **New** clears the box for a fresh script, **Open .txt** loads a text file, **Save .txt** downloads the script. Ctrl+Z in the box brings back what was there before.
 - **Script helper**:
-  - Fits a script to 30 seconds, 1 minute or 2 minutes, or turns it into bullet points.
+  - Writes a 30 second, 1 minute or 2 minute script from a topic, or turns yours into bullet points. Offline it needs the topic; with AI it can also work from your script.
   - Can make it shorter or more conversational.
   - Uses AI when it is set up. Otherwise it uses offline rules.
 - A words-per-minute meter, the pop-out window, and keyboard shortcuts (Space plays or pauses, the arrow keys change speed).

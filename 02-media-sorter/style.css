@@ -38,6 +38,8 @@ button.gi:hover:not(:disabled) { border-color: color-mix(in srgb, var(--good) 55
 .drop b { font-size: 1.05rem; margin-right: .4rem; }
 .drop > div { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; justify-content: center; }
 .filter { margin-bottom: .6rem; flex-wrap: nowrap; }
+@media (max-width: 600px) { .filter { flex-wrap: wrap; } .filter input { max-width: none; flex: 1 1 100%; } } /* after the base rule, so the phone layout wins */
+table.moves td.date { white-space: nowrap; }
 .filter input { max-width: 320px; }
 .filter select { width: auto; }
 table.moves td.th { width: 44px; padding-right: 0; }

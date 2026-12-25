@@ -84,3 +84,12 @@ table.plan tr.est input.title { font-style: italic; }
 :root[data-theme=light] .gantt-wrap svg .own { fill: var(--text); stroke: #fff; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; font-weight: 600; }
 :root[data-theme=light] .menu-list { box-shadow: var(--shadow-2); }
 :root[data-theme=light] dialog::backdrop { background: rgba(29,24,16,.35); }
+
+/* Plan table on a phone: keep each column readable and scroll the table sideways instead of squashing it */
+table.plan input.title { min-width: 11rem; }
+#plan-table { min-width: 860px; }
+#people-table { min-width: 620px; }
+#people-table input { min-width: 6rem; }
+#people-table input.num { min-width: 0; }
+.status-row { flex-wrap: wrap; }
+#btn-edit { padding: .25em .6em; }

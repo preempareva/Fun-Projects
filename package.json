@@ -1,7 +1,7 @@
 {
   "name": "fun-projects",
   "private": true,
-  "description": "Fifteen small browser apps. No build step and no dependencies.",
+  "description": "Seventeen small browser apps (sixteen on the live site), plus the hub, Power BI and research pages. No build step and no dependencies.",
   "scripts": {
     "test": "node --test \"tests/unit/*.test.js\"",
     "smoke": "node tests/run-smoke.mjs"

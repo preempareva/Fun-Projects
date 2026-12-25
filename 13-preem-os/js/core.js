@@ -155,6 +155,7 @@ function eventsOn(ds){
   all('events').forEach(e=>{
     if(!e.date)return;
     if(e.cat==='Leave'&&e.date!==ds&&[0,6].includes(dObj(ds).getDay()))return; // leave spans skip weekends
+    if((e.skip||[]).includes(ds))return; // a skipped day, the first one included (skipping the first day did nothing)
     if(e.date===ds)out.push(e);
     else if(e.repeat==='weekly'&&e.date<ds&&(!e.until||ds<=e.until)&&dObj(e.date).getDay()===dObj(ds).getDay()&&!(e.skip||[]).includes(ds))out.push({...e,rec:true});
     else if(e.repeat==='daily'&&e.date<ds&&(!e.until||ds<=e.until)&&!(e.skip||[]).includes(ds))out.push({...e,rec:true});
@@ -163,7 +164,7 @@ function eventsOn(ds){
   if(HOL[ds])out.push({id:'hol_'+ds,title:HOL[ds],cat:'Holiday',auto:true});
   all('concerts').forEach(c=>{if(c.date===ds)out.push({id:'gig_'+c.id,title:c.artist+(c.venue?' · '+c.venue:''),cat:'Gig',auto:true})});
   const ed=examDates();Object.entries(EXAMS).forEach(([k,x])=>{if(ed[k]===ds)out.push({id:'ex_'+k,title:x.name+' exam',cat:'Exam',auto:true})});
-  if(ds===ME.goalDate)out.push({id:'goal',title:'Lean + abs goal date',cat:'Gym',auto:true});
+  if(ds===ME.goalDate)out.push({id:'goal',title:'Goal date · '+(ME.goalText||'body goal'),cat:'Gym',auto:true});
   return out.sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
 }
 

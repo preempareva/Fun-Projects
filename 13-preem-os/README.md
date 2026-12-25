@@ -60,7 +60,7 @@ This opens the app in headless Edge or Chrome (set `BROWSER` to point at another
 - with your `js/data.js` on a desktop viewport;
 - with the sample data on a 390 px phone viewport.
 
-Each run draws every tab and opens every form. It fails on any script error, a tab that does not draw, a form that does not open, or a page wider than the screen. It also checks that the gym log is muscles only, calendar weeks start on Sunday, the syllabus follows Notion order and filters by exam, ticks save, the concert ticklist loads, office, leave and weekend days are told apart, and the gym shows closed on the 1st and 3rd Monday only. It also checks that Export saves a `.json` file in a normal browser, that an empty weight or waist shows a dash and opens the measurement form, that forms open as dialogs and give focus back when closed, and that a new day redraws the page.
+Each run draws every tab and opens every form. It fails on any script error, a tab that does not draw, a form that does not open, or a page wider than the screen. It also checks that the gym log is muscles only, calendar weeks start on Sunday, the syllabus follows Notion order and filters by exam, ticks save, the concert ticklist loads, office, leave and weekend days are told apart, and the gym shows closed on the 1st and 3rd Monday only. It also checks that Export saves a `.json` file in a normal browser, that an empty weight or waist shows a dash and opens the measurement form, that forms open as dialogs and give focus back when closed, and that a new day redraws the page. Finally it checks the 25 Dec audit fixes: Skip removes the day you opened the event from (the first day too), an artist with an apostrophe can be removed, deleting a project deletes its tasks, saved tracks can be removed, and a JSON file that is not an export is refused.
 
 ## Recent fixes (Dec 2026)
 
@@ -69,6 +69,12 @@ Each run draws every tab and opens every form. It fails on any script error, a t
 - If the browser cannot save (storage full or blocked), a message says so once instead of failing silently.
 - Home: an empty weight or waist shows "–" and "tap to log" (it showed "Log" as if it were a value); with no gym sessions at all, the training line says how to start instead of "Chest, never trained".
 - Forms open as dialogs for screen readers and give focus back when closed; the current tab is marked in the bottom bar; messages stay up longer when they are long.
+- "Skip" on a repeating event skips the day you opened it from (Home agenda, day view or calendar). Before, it skipped the calendar's selected day, and skipping the first day did nothing.
+- Removing an artist whose name has an apostrophe (Guns N' Roses) failed; it works now.
+- Deleting a project also deletes its tasks; tasks left from a project deleted earlier show under Loose tasks instead of being counted but hidden.
+- Saved tracks and past gigs have a remove button. "Done this week" on Build counts from Sunday, like Home.
+- Import says when a file is not a Preem OS export. Settings says plainly that sync is off outside Claude.
+- The goal card and targets use the goal text and year from `js/data.js` instead of fixed words. Tick buttons name the task, topic or artist for screen readers.
 - Storage format and your data files are unchanged.
 
 `npm run shots` also saves screenshots of every tab to `shots/`.

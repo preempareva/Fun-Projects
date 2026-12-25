@@ -33,27 +33,27 @@
   <h1>Bloom</h1>
   <p class="muted small">Type a name and a flower grows from it. Add a few to a bouquet, then send it as a gift link.</p>
   <h3 class="step"><b>1</b> Grow a flower</h3>
-  <label>Name</label>
+  <label for="name">Name</label>
   <div class="row name-row"><input id="name" value="Ria" maxlength="40"><button id="btn-dice" class="icon" title="Random name" aria-label="Random name">&#127922;</button></div>
-  <label>Flower type</label><select id="form"></select>
-  <label>Colour</label><select id="color" title="The real colours this flower grows in"></select>
+  <label for="form">Flower type</label><select id="form"></select>
+  <label for="color">Colour</label><select id="color" title="The real colours this flower grows in"></select>
   <div class="form-info" id="form-info"></div>
   <details class="fold"><summary>Shape it <span class="muted">size, wildness, twist</span></summary>
-  <label>Size <b id="v-grow"></b></label><input type="range" id="grow" min="1" max="10" step="0.5" value="5">
-  <label>Wildness <b id="v-fuzz"></b></label><input type="range" id="fuzz" min="0" max="10" step="0.5" value="2">
-  <label>Petal twist <b id="v-spin"></b></label><input type="range" id="spin" min="0" max="10" step="0.5" value="3">
+  <label for="grow">Size <b id="v-grow"></b></label><input type="range" id="grow" min="1" max="10" step="0.5" value="5">
+  <label for="fuzz">Wildness <b id="v-fuzz"></b></label><input type="range" id="fuzz" min="0" max="10" step="0.5" value="2">
+  <label for="spin">Petal twist <b id="v-spin"></b></label><input type="range" id="spin" min="0" max="10" step="0.5" value="3">
   </details>
   <div class="row" style="margin-top:.8rem">
     <button id="btn-add" class="primary">Add to bouquet</button>
     <button id="btn-regrow" title="Grow it again from the start">Regrow</button>
-    <button id="btn-save" title="Keep this flower in Saved flowers">Save</button>
+    <button id="btn-save" title="Keep this flower in Saved flowers">Save flower</button>
   </div>
 
   <h3 class="step"><b>2</b> Your bouquet <small class="muted" id="bq-count"></small></h3>
   <div id="bouquet" class="chips"></div>
   <small class="muted hidden" id="bq-note">This is a sample bouquet. Remove flowers with &times;, or clear it and grow your own.</small>
   <div class="row"><label class="row" style="margin:0"><input type="checkbox" id="show-bq"> Show the whole bouquet</label><button id="btn-clear-bq" class="small" title="Remove every flower from the bouquet">Clear</button></div>
-  <label>Wrapping</label><select id="wrap"></select>
+  <label for="wrap">Wrapping</label><select id="wrap"></select>
 
   <h3>Saved flowers</h3>
   <div id="saved" class="chips"></div>
@@ -80,7 +80,7 @@
     <button class="primary big" id="btn-open">Tap to bloom</button>
     <p id="gift-msg" class="gift-msg hidden"></p>
     <p id="gift-list" class="muted small hidden"></p>
-    <div class="row gift-actions hidden" id="gift-actions"><button id="btn-replay" type="button">Bloom again</button></div>
+    <div class="row gift-actions hidden" id="gift-actions"><button id="btn-replay" type="button">Bloom again</button><button id="btn-own" type="button" title="Open Bloom and grow a bouquet of your own">Grow one back</button></div>
   </div>
 </div>
 

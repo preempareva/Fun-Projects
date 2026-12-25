@@ -79,6 +79,8 @@ textarea { min-height: 6em; }
 .hello em { color: var(--muted); font-size: 1.1rem; }
 .idea-box { max-width: 720px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: .9rem 1rem; box-shadow: var(--shadow-1); }
 .idea-box input { border: 0; background: transparent; font-size: 1.05rem; padding: .3rem 0; box-shadow: none; }
+.idea-box form { flex-wrap: nowrap; }
+.idea-box form input { flex: 1; min-width: 0; }
 .steps-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: .6rem; margin: 1.2rem 0; }
 .step { text-align: left; display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .7rem .8rem; }
 .step b { display: block; } .step small { color: var(--muted); }

@@ -239,21 +239,24 @@ const showingBouquet = () => $('show-bq').checked && bouquet.length > 0;
 function current() { return showingBouquet() ? bouquet : [params()]; }
 function refresh(animate) { ['grow', 'fuzz', 'spin'].forEach(k => { $('v-' + k).textContent = $(k).value; }); fillColors(); showSpecies(); rebuild(current(), animate, showingBouquet()); updateGiftSummary(); }
 $('form').innerHTML = '<option value="">Auto (from the name)</option>' + FORMS.map(f => `<option value="${f}">${esc(SPECIES[f].label)}</option>`).join('');
-$('form').onchange = () => refresh(true);
-$('color').onchange = () => refresh(true);
+// changing the flower shows that flower: with "Show the whole bouquet" on, edits used to change nothing on screen
+const showFlower = () => { $('show-bq').checked = false; };
+$('form').onchange = () => { showFlower(); refresh(true); };
+$('color').onchange = () => { showFlower(); refresh(true); };
 $('wrap').onchange = () => { if (bouquet.length) $('show-bq').checked = true; refresh(false); };
 
 /* ---------- UI ---------- */
 let t;
-['grow', 'fuzz', 'spin'].forEach(k => $(k).addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => refresh(false), 60); ['grow', 'fuzz', 'spin'].forEach(x => { $('v-' + x).textContent = $(x).value; }); }));
-$('name').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => refresh(true), 250); });
-$('btn-regrow').onclick = () => refresh(true);
+['grow', 'fuzz', 'spin'].forEach(k => $(k).addEventListener('input', () => { showFlower(); clearTimeout(t); t = setTimeout(() => refresh(false), 60); ['grow', 'fuzz', 'spin'].forEach(x => { $('v-' + x).textContent = $(x).value; }); }));
+$('name').addEventListener('input', () => { showFlower(); clearTimeout(t); t = setTimeout(() => refresh(true), 250); });
+$('btn-regrow').onclick = () => refresh(true); // regrows whatever is on screen: the flower or the whole bouquet
 const SYL = ['ro', 'sa', 'li', 'mi', 'ka', 'na', 'vel', 'or', 'an', 'ta', 'zu', 'ri', 'el', 'lo', 'ma', 'phi', 'ne', 'sol'];
-$('btn-dice').onclick = () => { let n = ''; const L = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < L; i++) n += SYL[Math.floor(Math.random() * SYL.length)]; $('name').value = n[0].toUpperCase() + n.slice(1); refresh(true); };
+$('btn-dice').onclick = () => { let n = ''; const L = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < L; i++) n += SYL[Math.floor(Math.random() * SYL.length)]; $('name').value = n[0].toUpperCase() + n.slice(1); showFlower(); refresh(true); };
 $('show-bq').onchange = () => refresh(true);
 
 const chipInner = p => { const sp = species(p); return `<span class="dot" style="background:#${sp.baseColor.clone().lerp(sp.tipColor, 0.6).getHexString()}"></span>${esc(p.name)} <small class="muted">${esc((sp.colors && sp.colors.length > 1 ? sp.colorLabel + ' ' : '') + plainName(sp)).toLowerCase()}</small>`; };
 function renderChips() {
+  $('show-bq').disabled = !bouquet.length;
   $('bq-count').textContent = bouquet.length ? `(${bouquet.length}/13)` : '';
   $('bouquet').innerHTML = bouquet.map((p, i) => `<span class="chip" data-load="${i}" tabindex="0" role="button" aria-label="Show ${esc(p.name)}">${chipInner(p)}<button data-rm="${i}" title="Remove" aria-label="Remove ${esc(p.name)} from the bouquet">&times;</button></span>`).join('') || '<small class="muted">Add up to 13 flowers. Mix types: a sunflower, two roses, some lavender.</small>';
   const saved = getSaved();
@@ -279,7 +282,7 @@ const setParams = p => {
 };
 // the bouquet is kept between visits
 const BQ_KEY = 'bloom.bouquet', SAMPLE_KEY = 'bloom.sampleLoaded';
-const saveBouquet = () => { try { localStorage.setItem(BQ_KEY, JSON.stringify(bouquet)); } catch {} };
+const saveBouquet = () => { $('bq-note').classList.add('hidden'); try { localStorage.setItem(BQ_KEY, JSON.stringify(bouquet)); } catch {} };
 $('btn-add').onclick = () => { if (bouquet.length >= 13) return toast('Bouquet is full (13).'); bouquet.push(params()); saveBouquet(); $('show-bq').checked = true; renderChips(); refresh(true); };
 // clearing or removing can be undone from the toast
 const restoreBouquet = old => () => { bouquet = old; saveBouquet(); $('show-bq').checked = true; renderChips(); refresh(false); };
@@ -361,19 +364,23 @@ function openGift(g) {
     }, 2200);
   };
   $('btn-replay').onclick = () => { flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 1; };
+  // the person who got the gift can grow one back (the app opens without the gift)
+  $('btn-own').onclick = () => { location.href = baseUrl(); };
 }
 // pasting another gift link into the same tab only changes the hash: load it properly
 addEventListener('hashchange', () => { if (Gift.isGift(location.hash) || document.body.classList.contains('gift-mode')) location.reload(); });
 
 /* ---------- export ---------- */
-$('btn-png').onclick = () => { renderer.render(scene, camera); renderer.domElement.toBlob(b => download((params().name || 'bloom') + '.png', b), 'image/png'); };
+const fileName = () => (showingBouquet() ? 'bouquet' : params().name || 'bloom').replace(/[\/:*?"<>|]+/g, '').trim() || 'bloom';
+$('btn-png').onclick = () => { renderer.render(scene, camera); renderer.domElement.toBlob(b => { if (b) { download(fileName() + '.png', b); toast('Picture saved'); } else toast('Could not make the picture.'); }, 'image/png'); };
 $('btn-video').onclick = () => {
   if (!window.MediaRecorder) return toast('This browser cannot record video.');
-  const stream = renderer.domElement.captureStream(30);
   const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+  if (!type || !renderer.domElement.captureStream) return toast('This browser cannot record video. Try Chrome, Edge or Firefox, or save a picture.');
+  const stream = renderer.domElement.captureStream(30);
   const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 });
   const chunks = []; rec.ondataavailable = e => chunks.push(e.data);
-  rec.onstop = () => { download((params().name || 'bloom') + (type.includes('mp4') ? '.mp4' : '.webm'), new Blob(chunks, { type })); $('btn-video').disabled = false; toast('Video saved'); };
+  rec.onstop = () => { download(fileName() + (type.includes('mp4') ? '.mp4' : '.webm'), new Blob(chunks, { type })); $('btn-video').disabled = false; toast('Video saved'); };
   flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 1; autoSpin = 1.05; // one full turn in ~6s
   $('btn-video').disabled = true; toast('Recording 6 seconds...');
   rec.start(); setTimeout(() => { rec.stop(); autoSpin = 0; }, 6000);
@@ -434,7 +441,7 @@ if (bouquet.length) $('show-bq').checked = true;
 if (firstVisit) $('bq-note').classList.remove('hidden');
 renderChips();
 // deep link to one flower: ?name=Ria&form=lily&grow=6
-{ const q = new URLSearchParams(location.search); if (q.get('name')) setParams({ name: q.get('name'), grow: +q.get('grow') || 5, fuzz: q.has('fuzz') ? +q.get('fuzz') : 2, spin: q.has('spin') ? +q.get('spin') : 3, form: FORMS.includes(q.get('form')) ? q.get('form') : '', color: q.has('color') ? +q.get('color') : null }); }
+{ const q = new URLSearchParams(location.search); if (q.get('name')) setParams({ name: q.get('name'), grow: +q.get('grow') || 5, fuzz: q.has('fuzz') ? +q.get('fuzz') : 2, spin: q.has('spin') ? +q.get('spin') : 3, form: FORMS.includes(q.get('form')) ? q.get('form') : '', color: q.has('color') ? +q.get('color') : null }); showFlower(); }
 let gift = null, giftBroken = false;
 try { gift = Gift.decode(location.hash); } catch { giftBroken = true; }
 if (gift) openGift(gift);

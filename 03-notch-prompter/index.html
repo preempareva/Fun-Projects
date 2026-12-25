@@ -13,7 +13,7 @@
 <!-- The notch: always at the top of the page; can pop out into an always-on-top window -->
 <div id="notch-host" class="notch-host top-center">
   <div id="notch" class="notch">
-    <div class="viewport" id="viewport" title="Click the text to pause or resume"><div class="script" id="script"></div></div>
+    <div class="viewport" id="viewport" title="Click the text to start or pause"><div class="script" id="script"></div></div>
     <div class="readline"></div>
     <div class="n-sec" id="n-sec"></div>
     <div class="n-count hidden" id="n-count">3</div>
@@ -28,17 +28,21 @@
 <main class="wrap layout">
   <section class="card stack">
     <div class="row"><h2 style="margin:0">Script</h2><span class="spacer"></span>
-      <select id="saved" style="width:auto"></select>
+      <select id="saved" style="width:auto;max-width:60%" aria-label="Saved scripts"></select>
+    </div>
+    <div class="row">
+      <button id="btn-new" title="Start an empty script (Ctrl+Z in the box brings the old one back)">New</button>
       <button id="btn-replace" title="Replace the whole script with what is on your clipboard">Replace script</button>
       <button id="btn-save">Save</button><button id="btn-del" class="ghost">Delete</button>
     </div>
-    <input id="title" placeholder="Script name">
-    <textarea id="text" rows="14" placeholder="Paste or write your script. Blank lines start new paragraphs."></textarea>
+    <input id="title" placeholder="Script name" aria-label="Script name">
+    <textarea id="text" rows="14" aria-label="Script" placeholder="Paste or write your script. Blank lines start new paragraphs. A line starting with # is a section heading."></textarea>
     <div class="row muted small"><span id="words">0 words</span><span>&middot;</span><span id="readtime"></span><span class="spacer"></span>
-      <label class="btn small" style="margin:0;color:var(--text)">Open .txt<input type="file" id="file" accept=".txt,.md,text/plain" class="hidden"></label></div>
+      <label class="btn small" style="margin:0;color:var(--text)" tabindex="0" id="lbl-file">Open .txt<input type="file" id="file" accept=".txt,.md,text/plain" class="hidden"></label>
+      <button id="btn-download" class="small" title="Download the script as a .txt file">Save .txt</button></div>
 
     <h3>AI script assistant</h3>
-    <div class="row"><input id="topic" placeholder="Topic or key points, e.g. quarterly results for the team" style="flex:1"></div>
+    <div class="row"><input id="topic" aria-label="Topic for the script assistant" placeholder="Topic or key points, e.g. quarterly results for the team" style="flex:1"></div>
     <div class="row">
       <button data-ai="30">Write ~30s</button><button data-ai="60">Write ~1 min</button><button data-ai="120">Write ~2 min</button>
     </div>
@@ -56,16 +60,16 @@
     </div>
     <div class="grid ctrls">
       <div><label for="speed">Speed <b id="v-speed"></b></label><input type="range" id="speed" min="5" max="200" value="45"><small class="muted" id="speed-est"></small></div>
-      <div><label>Text size <b id="v-font"></b></label><input type="range" id="font" min="14" max="64" value="26"></div>
+      <div><label for="font">Text size <b id="v-font"></b></label><input type="range" id="font" min="14" max="64" value="26"></div>
     </div>
-    <div><label>Jump to section</label><div class="sections" id="sections"></div></div>
+    <div><label id="lbl-sections">Jump to section</label><div class="sections" id="sections" role="group" aria-labelledby="lbl-sections"></div></div>
     <details class="fold"><summary>Look <span class="muted">size of the box, font, position, mirror</span></summary>
     <div class="grid ctrls">
-      <div><label>Width <b id="v-width"></b></label><input type="range" id="width" min="280" max="1100" value="560"></div>
-      <div><label>Height <b id="v-height"></b></label><input type="range" id="height" min="80" max="520" value="170"></div>
-      <div><label>Opacity <b id="v-opacity"></b></label><input type="range" id="opacity" min="30" max="100" value="92"></div>
-      <div><label>Font</label><select id="family"><option value="system">System sans</option><option value="georgia">Georgia (serif)</option><option value="consolas">Consolas (mono)</option></select></div>
-      <div><label>Position</label><select id="pos"><option value="top-left">Top left</option><option value="top-center" selected>Top center</option><option value="top-right">Top right</option></select></div>
+      <div><label for="width">Width <b id="v-width"></b></label><input type="range" id="width" min="280" max="1100" value="560"></div>
+      <div><label for="height">Height <b id="v-height"></b></label><input type="range" id="height" min="80" max="520" value="170"></div>
+      <div><label for="opacity">Opacity <b id="v-opacity"></b></label><input type="range" id="opacity" min="30" max="100" value="92"></div>
+      <div><label for="family">Font</label><select id="family"><option value="system">System sans</option><option value="georgia">Georgia (serif)</option><option value="consolas">Consolas (mono)</option></select></div>
+      <div><label for="pos">Position</label><select id="pos"><option value="top-left">Top left</option><option value="top-center" selected>Top center</option><option value="top-right">Top right</option></select></div>
     </div>
     <div class="row">
       <label class="row" style="margin:0"><input type="checkbox" id="mirror"> Mirror (for glass teleprompters)</label>
@@ -76,13 +80,13 @@
     <details class="fold"><summary>Timing and voice <span class="muted">finish on time, scroll as you speak</span></summary>
     <div class="row target"><label for="target" style="margin:0">Finish in</label><input id="target" type="number" min="0" max="120" step="0.5" placeholder="min"><span class="muted small">minutes</span>
       <button id="btn-fit" title="Set the speed so the script ends at the target time">Set the speed for me</button></div>
-    <label>Scroll by voice</label>
+    <label for="voice">Scroll by voice</label>
     <select id="voice">
       <option value="off">Off: constant speed</option>
       <option value="vad">Voice-activated: scrolls only while you speak</option>
       <option value="follow">Speech-following: tracks the words you say (Chrome / Edge)</option>
     </select>
-    <div id="vad-box" class="hidden"><label>Mic sensitivity <b id="v-sens"></b></label><input type="range" id="sens" min="1" max="60" value="18"><div class="meter"><div id="meter"></div></div></div>
+    <div id="vad-box" class="hidden"><label for="sens">Mic sensitivity <b id="v-sens"></b></label><input type="range" id="sens" min="1" max="60" value="18"><div class="meter"><div id="meter"></div></div></div>
     </details>
     <details class="fold"><summary>Keyboard shortcuts and script marks</summary>
     <p class="muted small">Shortcuts: <span class="kbd">Space</span> start/pause, <span class="kbd">&uarr;</span>/<span class="kbd">&darr;</span> speed, <span class="kbd">PgDn</span>/<span class="kbd">PgUp</span> or <span class="kbd">&rarr;</span>/<span class="kbd">&larr;</span> next/previous paragraph (works with presentation clickers), <span class="kbd">R</span> reset, <span class="kbd">M</span> mirror, click the text to pause or resume, scroll wheel over the notch to nudge.<br>
@@ -102,7 +106,7 @@
       <button id="m-last" title="Answer the last thing that was said (key: A)">Answer what was just said</button>
       <label class="row" style="margin:0"><input type="checkbox" id="m-auto" checked> Answer questions automatically</label>
     </div>
-    <div class="row"><input id="m-ask" placeholder="Or type the question you were asked, then Enter" style="flex:1"><button id="m-go">Answer</button></div>
+    <div class="row"><input id="m-ask" aria-label="Question to answer" placeholder="Or type the question you were asked, then Enter" style="flex:1"><button id="m-go">Answer</button></div>
     <div class="m-heard" id="m-heard" aria-live="polite"><span class="muted small">What it hears shows here.</span></div>
     <div id="m-history"></div>
     <p class="muted small" style="margin:0">It hears your default microphone. With headphones on it only hears you, so play the call on speakers, or pick "Stereo Mix" as the microphone to hear the other side. Speech-to-text uses the browser's service (Chrome: Google, Edge: Microsoft); the answer itself comes from Ollama on your computer or from your Claude.</p>

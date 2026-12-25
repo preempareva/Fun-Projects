@@ -7,6 +7,7 @@
 <meta name="description" content="A year of electronics orders: total sales, the best months and cities, the best-selling products and the hours people buy.">
 <link rel="canonical" href="https://preem-projects.vercel.app/bi/sales/">
 <meta name="theme-color" content="#0a0a0b">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="../../favicon.ico" sizes="48x48">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
@@ -16,7 +17,11 @@
 <meta property="og:title" content="Sales dashboard">
 <meta property="og:description" content="A year of electronics orders: total sales, the best months and cities, the best-selling products and the hours people buy.">
 <meta property="og:image" content="https://preem-projects.vercel.app/bi/sales/shot-1.png">
+<meta property="og:image:alt" content="Sales dashboard: the report">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sales dashboard">
+<meta name="twitter:description" content="A year of electronics orders: total sales, the best months and cities, the best-selling products and the hours people buy.">
+<meta name="twitter:image" content="https://preem-projects.vercel.app/bi/sales/shot-1.png">
 <script src="../../shared/theme.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -47,7 +52,7 @@
   .stat .n { display: block; font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.1 var(--display); letter-spacing: -.03em; color: var(--text); }
   .stat .l { display: block; font: 500 .7rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--accent-text); margin: .45rem 0 .5rem; }
   .stat p { margin: 0; color: var(--muted); font-size: .92rem; }
-  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .8rem; counter-reset: s; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; counter-reset: s; }
   .step { padding: 1.1rem 1.2rem; counter-increment: s; }
   .step b { display: flex; gap: .55rem; align-items: baseline; font-family: var(--display); font-size: 1.05rem; margin-bottom: .3rem; }
   .step b::before { content: counter(s, decimal-leading-zero); font: 500 .72rem var(--mono); color: var(--muted); }
@@ -69,13 +74,14 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <div class="page">
 <div class="topbar">
   <a class="brand" href="../../"><span class="dot" aria-hidden="true"></span>Preem's Projects</a>
   <nav class="topnav" aria-label="Elsewhere"><a href="https://preempareva.vercel.app">Portfolio</a><span data-theme-toggle></span></nav>
 </div>
 <nav class="crumbs" aria-label="Breadcrumb"><a class="back" href="../../#data">← All projects</a></nav>
-<main>
+<main id="main" tabindex="-1">
 <header class="intro"><p class="eyebrow">Data &amp; BI <b>/</b> Power BI · Retail</p>
 <div class="head"><div class="ico" aria-hidden="true">🛒</div><h1>Sales dashboard</h1></div>
 <p class="lead">A year of electronics orders: total sales, the best months and cities, the best-selling products and the hours people buy.</p>

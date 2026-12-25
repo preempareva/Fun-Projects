@@ -70,7 +70,9 @@
           <button id="undo" class="btn ghost">Undo</button>
           <button id="reset" class="btn ghost">Standard setup</button>
           <button id="best" class="btn">Find a good setup</button>
+          <button id="share" class="btn ghost">Copy setup link</button>
         </div>
+        <p class="note" id="shareMsg" role="status"></p>
         <h2>Balance through the speed range</h2>
         <svg id="bal" class="balchart" role="img" aria-label="Understeer or oversteer from slow to fast corners, your setup against the standard one"></svg>
         <p class="note">Above the line the car understeers, below it oversteers. Slow corners lean on mechanical grip, fast ones on aero balance. Model estimate.</p>
@@ -86,7 +88,8 @@
     </div>
     <div class="tmrow">
       <div class="mapbox">
-        <svg id="map" role="img" aria-label="Track map with both cars"></svg>
+        <svg id="map" role="img" aria-label="Track map with both cars, the racing line coloured by your speed"></svg>
+        <div class="mapleg mono" id="mapleg" aria-hidden="true"></div>
         <div class="mapctl">
           <button id="play" class="btn sm">Play lap</button>
           <div class="seg-sw" role="group" aria-label="Replay speed"><button data-x="1">1×</button><button data-x="4" aria-pressed="true">4×</button><button data-x="10">10×</button></div>
@@ -95,10 +98,11 @@
       </div>
       <div class="tcol"><div class="scroll tower" id="tower"></div><div class="kpis" id="tkpi"></div></div>
     </div>
-    <div class="legend-row"><span class="sw you"></span> Your setup <span class="sw std"></span> Standard setup · move across the traces to read values</div>
+    <div class="legend-row"><span class="sw you"></span> Your setup <span class="sw std"></span> Standard setup · move across the traces (or tap them, or focus them and use the arrow keys) to read values</div>
     <div class="tele">
-      <svg id="speed" class="chart" role="img" aria-label="Telemetry channels against distance: speed, time delta, throttle, brake, gear and lateral g"></svg>
+      <svg id="speed" class="chart" tabindex="0" role="img" aria-label="Telemetry channels against distance: speed, time delta, throttle, brake, gear and lateral g. Left and right arrow keys move the cursor; the values are read out beside the chart."></svg>
       <div class="readout" id="readout"></div>
+      <p class="sr" id="teleSr" aria-live="polite"></p>
     </div>
     <p class="note">Lap simulated with a point-mass car model on the real outline of this circuit; corner speeds come from the model, so shapes and gaps are indicative, not Ferrari data.</p>
   </div>

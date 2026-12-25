@@ -82,7 +82,7 @@ Return JSON: {"line": string}`;
     song = JSON.parse(undoStack.pop()); $('btn-undo').disabled = !undoStack.length;
     $('btn-rewrite').disabled = false; render(); toast('Undone.');
   }
-  function saveDraft() { if (!song) return; try { localStorage.setItem(DKEY, JSON.stringify({ song, opts: opts(), at: Date.now() })); } catch { /* storage full: the draft is just not kept */ } }
+  function saveDraft() { if (!song) return; try { localStorage.setItem(DKEY, JSON.stringify({ song, opts: opts(), chords: { transpose, mode: $('ch-mode').value, show: $('ch-show').checked }, at: Date.now() })); } catch { /* storage full: the draft is just not kept */ } }
   function setOpts(o) {
     ['genre', 'vibe', 'lang', 'scheme', 'structure'].forEach(k => { if (o[k] != null && [...$(k).options].some(x => (x.value || x.text) === o[k])) $(k).value = o[k]; });
     if (o.syllables) { $('syl').value = o.syllables; $('syl-v').textContent = o.syllables; }
@@ -101,6 +101,7 @@ Return JSON: {"line": string}`;
         catch (e) { toast('AI failed (' + e.message.slice(0, 80) + '). Used the offline writer.', 5000); song = L.generate(o, prev); }
       } else song = L.generate(o, prev);
       if (!song.suno) song.suno = L.sunoPrompt(o);
+      if (prev && prev.id) song.id = prev.id; // a rewrite is the same song: Save updates its entry instead of adding a copy
       $('status').textContent = song.source === 'ai' ? 'Written by ' + AI.providerLabel + '.' : 'Offline draft. Turn AI on (AI button) for much better lyrics.';
       render();
     } finally { $('btn-write').disabled = false; $('btn-rewrite').disabled = !song; }
@@ -197,6 +198,8 @@ Return JSON: {"line": string}`;
   }
   $('ch-up').onclick = () => { transpose++; renderChords(); if (song) render(); };
   $('ch-down').onclick = () => { transpose--; renderChords(); if (song) render(); };
+  // other settings that change what is written are kept with the draft too
+  ['lang', 'scheme', 'structure', 'story', 'details', 'ch-mode', 'genre', 'vibe'].forEach(id => $(id).addEventListener('change', saveDraft));
   ['ch-mode', 'genre', 'vibe'].forEach(id => $(id).addEventListener('change', () => { renderChords(); if (song && $('ch-show').checked) render(); }));
   $('ch-show').onchange = () => { if (song) render(); };
 
@@ -240,12 +243,12 @@ Return JSON: {"line": string}`;
     if (!bpm) return;
     const cur = $('suno-text').value;
     const next = /\b\d{2,3}\s*bpm\b/i.test(cur) ? cur.replace(/\b\d{2,3}\s*bpm\b/i, bpm + ' bpm') : (cur ? cur.replace(/\s*$/, '') + ', ' : '') + bpm + ' bpm';
-    $('suno-text').value = next; if (song) song.suno = next; toast(`Music prompt set to ${bpm} BPM.`);
+    $('suno-text').value = next; if (song) { song.suno = next; saveDraft(); } toast(`Music prompt set to ${bpm} BPM.`);
   };
   document.addEventListener('keydown', e => { if ((e.key === 't' || e.key === 'T') && !e.target.closest('input,textarea,select,[contenteditable]') && !$('tools').querySelector('[data-pane=tempo]').classList.contains('hidden')) tap(); });
 
   function showTool(name) {
-    document.querySelectorAll('#tool-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tool === name));
+    document.querySelectorAll('#tool-tabs button').forEach(b => { b.classList.toggle('active', b.dataset.tool === name); b.setAttribute('aria-selected', b.dataset.tool === name); });
     document.querySelectorAll('#tools [data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== name));
   }
   $('tool-tabs').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); };
@@ -300,7 +303,7 @@ Return JSON: {"line": string}`;
     if (open) {
       const x = hist().find(s => String(s.id) === open); if (!x) return;
       snapshot(); setOpts(x.opts);
-      song = JSON.parse(JSON.stringify(x.song)); $('btn-rewrite').disabled = false; render(); $('dlg-history').close();
+      song = JSON.parse(JSON.stringify(x.song)); $('btn-rewrite').disabled = false; renderChords(); render(); $('dlg-history').close();
       $('status').textContent = `Opened "${x.title}". Undo goes back to what you had before.`;
     }
     if (del) {
@@ -324,7 +327,9 @@ Return JSON: {"line": string}`;
     try {
       const d = JSON.parse(localStorage.getItem(DKEY));
       if (d && d.song && Array.isArray(d.song.sections) && d.song.sections.length) {
-        setOpts(d.opts || {}); song = d.song; $('btn-rewrite').disabled = false; render(); renderChords();
+        setOpts(d.opts || {}); song = d.song;
+        if (d.chords) { transpose = +d.chords.transpose || 0; $('ch-mode').value = ['major', 'minor'].includes(d.chords.mode) ? d.chords.mode : ''; $('ch-show').checked = !!d.chords.show; }
+        $('btn-rewrite').disabled = false; renderChords(); render();
         $('status').textContent = `Restored your last draft (${new Date(d.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}).`;
       }
     } catch { /* a broken draft is ignored */ }

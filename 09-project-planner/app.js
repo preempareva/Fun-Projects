@@ -18,9 +18,37 @@
     'Press "New project" and describe it in one line, or add tasks with how long each takes and who does it.',
     'Overview shows how it is going: progress, what is late, and the tasks with no spare time (a delay there moves the end date).',
     'Gantt and Board show the plan; "What if it slips?" shows the new end date if a task takes longer.'],
-    note: '"My projects" is your own timeline: fix a date marked ~ in the Plan tab. "New project" plans a team project; ?demo=1 opens a sample. Export saves a spreadsheet, a calendar file or a summary.' });
+    note: '"My projects" is your own timeline: fix a date marked ~ in the Plan tab. "New project" plans a team project, or opens a sample to explore. "Edit details" renames a project or moves its dates. Export saves a spreadsheet, a calendar file, a summary or a plan file you can import again.' });
 
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { projects: [], current: null }; } catch { return { projects: [], current: null }; } }
+  function load() {
+    let db; try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
+    if (!db || !Array.isArray(db.projects)) db = { projects: [], current: null };
+    db.projects = db.projects.filter(p => p && typeof p === 'object').map(normalize);
+    return db;
+  }
+  // a hand-edited or older plan file must not break the scheduler: fill in what is missing, drop what cannot be read
+  function normalize(p) {
+    const ymd = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(Date.parse(s));
+    const ids = new Set();
+    const id = (v, pre) => { let x = v != null && String(v) ? String(v) : GEN.uid(pre); while (ids.has(x)) x = GEN.uid(pre); ids.add(x); return x; };
+    p.id = id(p.id, 'proj');
+    p.name = String(p.name || 'Untitled project');
+    p.start = ymd(p.start) ? p.start : today;
+    p.deadline = ymd(p.deadline) ? p.deadline : '';
+    p.holidays = (Array.isArray(p.holidays) ? p.holidays : []).filter(ymd);
+    p.members = (Array.isArray(p.members) ? p.members : []).filter(m => m && typeof m === 'object').map(m => ({ ...m, id: id(m.id, 'p'), name: String(m.name || 'Person'), team: String(m.team || 'Team'),
+      daysPerWeek: Math.max(0.5, Math.min(5, +m.daysPerWeek || 5)), leave: (Array.isArray(m.leave) ? m.leave : []).filter(l => l && ymd(l.from)).map(l => ({ from: l.from, to: ymd(l.to) && l.to >= l.from ? l.to : l.from })) }));
+    p.phases = (Array.isArray(p.phases) ? p.phases : []).filter(ph => ph && typeof ph === 'object').map(ph => ({ ...ph, id: id(ph.id, 'ph'), name: String(ph.name || 'Phase') }));
+    const okStatus = new Set(STATUSES.map(x => x[0])), memberIds = new Set(p.members.map(m => m.id));
+    p.tasks = (Array.isArray(p.tasks) ? p.tasks : []).filter(t => t && typeof t === 'object').map(t => ({ ...t, id: id(t.id, 't'), title: String(t.title || 'Task'),
+      duration: Math.max(0, Math.round(+t.duration || 0)), status: okStatus.has(t.status) ? t.status : 'todo', ownerId: memberIds.has(t.ownerId) ? t.ownerId : '' }));
+    const taskIds = new Set(p.tasks.map(t => t.id));
+    p.tasks.forEach(t => { t.deps = (Array.isArray(t.deps) ? t.deps : []).map(String).filter(d => taskIds.has(d) && d !== t.id); if (t.startAfter && !ymd(t.startAfter)) delete t.startAfter; });
+    // tasks whose phase is missing go into one "Other" phase, so they still show in Plan
+    if (p.tasks.some(t => !p.phases.some(ph => ph.id === t.phaseId))) { const ph = { id: id(null, 'ph'), name: 'Other' }; p.phases.push(ph); p.tasks.forEach(t => { if (!p.phases.some(x => x.id === t.phaseId)) t.phaseId = ph.id; }); }
+    if (p.baseline && !(p.baseline.sched && p.baseline.tasks && ymd(p.baseline.endDate))) delete p.baseline;
+    return p;
+  }
   function persist() { localStorage.setItem(KEY, JSON.stringify(DB)); }
   function commit() { persist(); render(); }
   // phase colours and the Gantt are drawn from JS: draw again when the theme changes
@@ -50,7 +78,10 @@
   }
   function status() {
     // a personal timeline has no deadline to miss; say what is running instead
-    if (P.mine) { const n = P.tasks.filter(t => t.status === 'doing').length; return { cls: 'ok', text: n ? `${n} in progress` : 'All done' }; }
+    if (P.mine) {
+      const n = P.tasks.filter(t => t.status === 'doing').length, left = P.tasks.filter(t => t.status !== 'done').length;
+      return { cls: 'ok', text: n ? `${n} in progress` : left ? `${left} planned` : P.tasks.length ? 'All done' : 'Empty' };
+    }
     const late = P.deadline && R.endDate > P.deadline;
     const overdueCrit = P.tasks.some(t => isOverdue(t) && R.tasks[t.id].critical);
     if (late) return { cls: 'late', text: 'Late: finishes ' + fmt(R.endDate) + ', deadline ' + fmt(P.deadline) };
@@ -213,14 +244,15 @@
       ['Complete', Math.round(pr * 100) + '%', `<div class="bar"><div style="width:${pr * 100}%"></div></div>`],
       ['Tasks done', `${done}/${all}`, ''],
       ['Overdue', over, over ? '<small style="color:var(--bad)">needs attention</small>' : '<small class="muted">none</small>'],
-      ['Tasks with no spare time', R.critical.filter(id => P.tasks.find(t => t.id === id && t.duration > 0)).length, '<small class="muted">a delay here moves the end date</small>'],
+      ['Open tasks with no spare time', R.critical.filter(id => P.tasks.find(t => t.id === id && t.duration > 0 && t.status !== 'done')).length, '<small class="muted">a delay here moves the end date</small>'],
       ['Spare days before deadline', buffer == null ? '-' : buffer + 'd', '<small class="muted">working days</small>'],
     ].map(([l, v, x]) => `<div class="card kpi"><div class="muted">${l}</div><b>${v}</b>${x}</div>`).join('');
 
     const ms = orderedTasks().filter(t => t.milestone || t.duration === 0);
     $('milestones').innerHTML = ms.length ? ms.map(t => {
       const s = R.tasks[t.id]; const late = P.deadline && s.end > P.deadline;
-      const allDone = P.tasks.filter(x => x.phaseId === t.phaseId && x.duration > 0).every(x => x.status === 'done');
+      const work = P.tasks.filter(x => x.phaseId === t.phaseId && x.duration > 0);
+      const allDone = t.status === 'done' || (work.length > 0 && work.every(x => x.status === 'done'));
       return `<div class="ms"><span class="d">${fmt(s.end)}</span><span style="color:${phaseColor(t.phaseId)}">&#9670;</span><span style="flex:1">${esc(t.title)}</span>${allDone ? '<span class="pill ok">done</span>' : late ? '<span class="pill late">after deadline</span>' : s.critical ? '<span class="pill risk">critical</span>' : ''}</div>`;
     }).join('') : '<div class="muted">No milestones.</div>';
 
@@ -246,7 +278,7 @@
     let html = '<tr><th>#</th><th>Project</th><th title="Ticked = the dates are an estimate">~</th><th>Start</th><th>End</th><th>Work days</th><th>Status</th><th></th></tr>';
     P.phases.forEach(ph => {
       html += `<tr class="phase-row"><td colspan="8"><span style="color:${phaseColor(ph.id)}" aria-hidden="true">&#9632;</span> <input value="${esc(ph.name)}" data-phase="${ph.id}" aria-label="Area name" class="phase-name" size="${Math.max(12, ph.name.length + 2)}">
-        <button data-addtask="${ph.id}" style="float:right">+ item</button></td></tr>`;
+        <span style="float:right"><button data-addtask="${ph.id}">+ item</button> <button data-delphase="${ph.id}" class="ghost" title="Delete this area and its items" aria-label="Delete area ${esc(ph.name)}">&times;</button></span></td></tr>`;
       P.tasks.filter(t => t.phaseId === ph.id).forEach(t => {
         const s = R.tasks[t.id], late = t.status !== 'done' && s.end < today;
         html += `<tr data-id="${t.id}" class="${isEst(t) ? 'est' : ''}">
@@ -272,7 +304,7 @@
     let html = '<tr><th>#</th><th>Task</th><th>Owner</th><th>Days</th><th>Depends on</th><th>Status</th><th>Start</th><th>End</th><th>Slack</th><th></th></tr>';
     P.phases.forEach(ph => {
       html += `<tr class="phase-row"><td colspan="10"><span style="color:${phaseColor(ph.id)}">&#9632;</span> <input value="${esc(ph.name)}" data-phase="${ph.id}" aria-label="Phase name" class="phase-name" size="${Math.max(12, ph.name.length + 2)}">
-        <button data-addtask="${ph.id}" style="float:right">+ task</button></td></tr>`;
+        <span style="float:right"><button data-addtask="${ph.id}">+ task</button> <button data-delphase="${ph.id}" class="ghost" title="Delete this phase and its tasks" aria-label="Delete phase ${esc(ph.name)}">&times;</button></span></td></tr>`;
       P.tasks.filter(t => t.phaseId === ph.id).forEach(t => {
         const s = R.tasks[t.id];
         html += `<tr data-id="${t.id}" class="${s.critical ? 'crit' : ''} ${t.duration === 0 ? 'ms-row' : ''}">
@@ -307,7 +339,7 @@
       if (el.value < st) { toast('The end date is before the start date (' + fmtY(st) + ').'); return render(); }
       t.duration = SCH.workdaysInclusive(st, el.value, P.holidays);
     }
-    else if (f === 'duration') t.duration = Math.max(0, +el.value || 0);
+    else if (f === 'duration') { t.duration = Math.max(0, Math.round(+el.value || 0)); t.milestone = t.duration === 0; }
     else if (f === 'deps') {
       const byNo = new Map([...taskNo()].map(([id, n]) => [n, id]));
       t.deps = el.value.split(/[,\s]+/).map(Number).filter(Boolean).map(n => byNo.get(n)).filter(id => id && id !== t.id);
@@ -317,15 +349,23 @@
   $('plan-table').addEventListener('click', e => {
     if (e.target.dataset.del) {
       const id = e.target.dataset.del, proj = P;
-      const idx = P.tasks.findIndex(t => t.id === id), gone = P.tasks[idx]; if (!gone) return;
-      const usedBy = P.tasks.filter(t => (t.deps || []).includes(id)).map(t => t.id);
-      P.tasks = P.tasks.filter(t => t.id !== id); P.tasks.forEach(t => { t.deps = (t.deps || []).filter(d => d !== id); });
+      const gone = P.tasks.find(t => t.id === id); if (!gone) return;
+      const before = JSON.stringify(P.tasks);
+      // whatever waited for the deleted task now waits for what it waited for, so later work does not jump to day one
+      P.tasks = P.tasks.filter(t => t.id !== id);
+      P.tasks.forEach(t => { if ((t.deps || []).includes(id)) t.deps = [...new Set(t.deps.filter(d => d !== id).concat(gone.deps || []))]; });
       commit();
-      toast(`Deleted "${bare(gone)}".`, { ms: 6000, action: 'Undo', onAction: () => {
-        proj.tasks.splice(Math.min(idx, proj.tasks.length), 0, gone);
-        proj.tasks.forEach(t => { if (usedBy.includes(t.id)) t.deps = (t.deps || []).concat(id); });
-        commit();
-      } });
+      toast(`Deleted "${bare(gone)}".`, { ms: 6000, action: 'Undo', onAction: () => { proj.tasks = JSON.parse(before); commit(); } });
+    } else if (e.target.dataset.delphase) {
+      const ph = phase(e.target.dataset.delphase), proj = P; if (!ph) return;
+      const before = JSON.stringify({ phases: P.phases, tasks: P.tasks });
+      const gone = new Set(P.tasks.filter(t => t.phaseId === ph.id).map(t => t.id));
+      // tasks after this phase keep their place in line: they inherit the outside dependencies of what was removed
+      const outside = [...new Set(P.tasks.filter(t => gone.has(t.id)).flatMap(t => t.deps || []).filter(d => !gone.has(d)))];
+      P.phases = P.phases.filter(p => p.id !== ph.id); P.tasks = P.tasks.filter(t => !gone.has(t.id));
+      P.tasks.forEach(t => { if ((t.deps || []).some(d => gone.has(d))) t.deps = [...new Set(t.deps.filter(d => !gone.has(d)).concat(outside))]; });
+      commit();
+      toast(`Deleted "${ph.name}" and ${gone.size} item${gone.size === 1 ? '' : 's'}.`, { ms: 7000, action: 'Undo', onAction: () => { const b = JSON.parse(before); proj.phases = b.phases; proj.tasks = b.tasks; commit(); } });
     } else if (e.target.dataset.addtask && P.mine) {
       // a new personal project starts today and runs two weeks; edit the dates in its row
       P.tasks.push({ id: GEN.uid('t'), title: 'New project', phaseId: e.target.dataset.addtask, team: 'Me', ownerId: (P.members[0] || {}).id || '', startAfter: today, duration: 10, deps: [], status: 'todo' });
@@ -335,12 +375,18 @@
     } else if (e.target.dataset.addtask) {
       const phId = e.target.dataset.addtask; const inPh = P.tasks.filter(t => t.phaseId === phId && t.duration > 0);
       const last = inPh[inPh.length - 1];
-      const t = { id: GEN.uid('t'), title: 'New task', phaseId: phId, duration: 2, deps: last ? [last.id] : [], status: 'todo' };
+      const t = { id: GEN.uid('t'), title: 'New task', phaseId: phId, duration: 2, deps: last ? [last.id] : prevGate(phId), status: 'todo' };
       const msIdx = P.tasks.findIndex(x => x.phaseId === phId && x.milestone);
       if (msIdx >= 0) { P.tasks.splice(msIdx, 0, t); P.tasks[msIdx + 1].deps.push(t.id); } else P.tasks.push(t);
       commit();
     }
   });
+  // the milestone of the phase before this one (a new first task in a phase waits for it)
+  function prevGate(phId) {
+    const i = P.phases.findIndex(p => p.id === phId);
+    for (let k = i - 1; k >= 0; k--) { const ms = P.tasks.filter(t => t.phaseId === P.phases[k].id && t.duration === 0).pop(); if (ms) return [ms.id]; }
+    return [];
+  }
   $('btn-add-phase').onclick = () => {
     if (P.mine) {
       const ph = { id: GEN.uid('ph'), name: 'New area' }; P.phases.push(ph);
@@ -508,12 +554,13 @@
   $('board').addEventListener('dragend', () => document.querySelectorAll('.col.over').forEach(c => c.classList.remove('over')));
 
   function renderPeople() {
+    if (!P.members.length) { $('people-table').innerHTML = '<tr><td class="muted">No one on this project yet. Press "Add person".</td></tr>'; $('heat').innerHTML = ''; $('my-person').innerHTML = ''; $('my-tasks').innerHTML = ''; $('holidays').value = (P.holidays || []).join(', '); return; }
     $('people-table').innerHTML = '<tr><th>Name</th><th>Team</th><th>Days/week</th><th>Leave</th><th>Open work</th><th></th></tr>' + P.members.map(m => {
       const open = P.tasks.filter(t => t.ownerId === m.id && t.status !== 'done').reduce((a, t) => a + (t.duration || 0), 0);
-      return `<tr data-m="${m.id}"><td><input data-f="name" value="${esc(m.name)}"></td><td><input data-f="team" value="${esc(m.team)}"></td>
-        <td><input class="num" type="number" min="0.5" max="5" step="0.5" data-f="daysPerWeek" value="${m.daysPerWeek}"></td>
-        <td><input data-f="leave" value="${(m.leave || []).map(l => l.to && l.to !== l.from ? l.from + '..' + l.to : l.from).join('; ')}" placeholder="none"></td>
-        <td>${open} days</td><td><button class="ghost" data-delm="${m.id}">&times;</button></td></tr>`;
+      return `<tr data-m="${m.id}"><td><input data-f="name" value="${esc(m.name)}" aria-label="Name"></td><td><input data-f="team" value="${esc(m.team)}" aria-label="Team of ${esc(m.name)}"></td>
+        <td><input class="num" type="number" min="0.5" max="5" step="0.5" data-f="daysPerWeek" value="${m.daysPerWeek}" aria-label="Days per week for ${esc(m.name)}"></td>
+        <td><input data-f="leave" value="${(m.leave || []).map(l => l.to && l.to !== l.from ? l.from + '..' + l.to : l.from).join('; ')}" placeholder="none" aria-label="Leave for ${esc(m.name)}"></td>
+        <td>${open} days</td><td><button class="ghost" data-delm="${m.id}" title="Remove" aria-label="Remove ${esc(m.name)}">&times;</button></td></tr>`;
     }).join('');
     $('holidays').value = (P.holidays || []).join(', ');
     // heatmap
@@ -538,7 +585,11 @@
     const row = e.target.closest('tr[data-m]'); if (!row) return;
     const m = member(row.dataset.m), f = e.target.dataset.f;
     if (f === 'daysPerWeek') m.daysPerWeek = Math.max(0.5, Math.min(5, +e.target.value || 5));
-    else if (f === 'leave') m.leave = e.target.value.split(';').map(s => s.trim()).filter(Boolean).map(s => { const [a, b] = s.split('..').map(x => x.trim()); return { from: a, to: b || a }; }).filter(l => /^\d{4}-\d{2}-\d{2}$/.test(l.from));
+    else if (f === 'leave') {
+      const parts = e.target.value.split(';').map(s => s.trim()).filter(Boolean);
+      m.leave = parts.map(s => { const [a, b] = s.split('..').map(x => x.trim()); return { from: a, to: validDate(b) ? b : a }; }).filter(l => validDate(l.from)).map(l => (l.to < l.from ? { from: l.to, to: l.from } : l));
+      if (m.leave.length < parts.length) toast(`Ignored ${parts.length - m.leave.length} leave entr${parts.length - m.leave.length === 1 ? 'y' : 'ies'} that ${parts.length - m.leave.length === 1 ? 'is' : 'are'} not a date like 2027-01-11 or 2027-01-11..2027-01-15.`, 5000);
+    }
     else m[f] = e.target.value;
     commit();
   });
@@ -548,7 +599,11 @@
     P.members = P.members.filter(m => m.id !== id); P.tasks.forEach(t => { if (t.ownerId === id) t.ownerId = ''; }); commit();
   });
   $('btn-add-member').onclick = () => { P.members.push({ id: GEN.uid('p'), name: 'New person', team: teams()[0] || 'Team', daysPerWeek: 5, leave: [] }); commit(); };
-  $('holidays').onchange = e => { P.holidays = e.target.value.split(/[,\s]+/).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort(); commit(); };
+  $('holidays').onchange = e => {
+    const parts = e.target.value.split(/[,;\s]+/).filter(Boolean);
+    P.holidays = [...new Set(parts.filter(validDate))].sort(); commit();
+    if (parts.length > P.holidays.length) toast('Some entries were not dates like 2027-01-26 and were ignored.', 4000);
+  };
 
   function renderWhatIf() {
     const no = taskNo();
@@ -567,8 +622,14 @@
     return head + (ms.length ? `<p><b>Milestones affected:</b> ${ms.map(m => `${esc(name(m.id))} (${fmt(m.from)} &rarr; ${fmt(m.to)})`).join(', ')}</p>` : '') +
       (d.moved.length ? `<table class="plan"><tr><th>Task</th><th>Was</th><th>Now</th><th>Shift</th></tr>${d.moved.filter(m => !ms.includes(m)).slice(0, 25).map(m => `<tr><td>${esc(name(m.id))}</td><td>${fmt(m.from)}</td><td>${fmt(m.to)}</td><td class="impact"><span class="${m.shift > 0 ? 'up' : ''}">${m.shift > 0 ? '+' : ''}${m.shift}d</span></td></tr>`).join('')}</table>` : '<p class="muted">No tasks move.</p>');
   }
-  $('w-run').onclick = () => { const id = $('w-task').value, n = +$('w-days').value || 0; $('w-out').innerHTML = impactHtml(SCH.simulateSlip(P, id, n), 'if "' + esc((P.tasks.find(t => t.id === id) || {}).title) + '" slips ' + n + ' days'); };
-  $('w-apply').onclick = () => { const t = P.tasks.find(x => x.id === $('w-task').value); if (!t) return; t.duration = Math.max(0, t.duration + (+$('w-days').value || 0)); commit(); toast('Applied. New end date ' + fmtY(R.endDate)); };
+  $('w-run').onclick = () => { if (!$('w-task').value) return toast('Add a task with a duration first.'); const id = $('w-task').value, n = +$('w-days').value || 0; $('w-out').innerHTML = impactHtml(SCH.simulateSlip(P, id, n), 'if "' + esc((P.tasks.find(t => t.id === id) || {}).title) + '" slips ' + n + ' days'); };
+  $('w-apply').onclick = () => {
+    const t = P.tasks.find(x => x.id === $('w-task').value); if (!t) return;
+    const n = +$('w-days').value || 0; if (!n) return toast('Enter how many working days late first.');
+    const before = R.endDate; t.duration = Math.max(1, t.duration + n); commit();
+    $('w-out').innerHTML = '';
+    toast(`"${t.title}" is now ${t.duration} working days. End date ${before === R.endDate ? 'unchanged' : fmtY(before) + ' to ' + fmtY(R.endDate)}.`, 5000);
+  };
   $('btn-baseline').onclick = () => {
     const sched = {}; Object.entries(R.tasks).forEach(([id, s]) => { sched[id] = { es: s.es, ef: s.ef, start: s.start, end: s.end }; });
     P.baseline = { savedAt: Date.now(), end: R.end, endDate: R.endDate, tasks: sched, sched }; commit(); toast('Baseline saved');
@@ -625,8 +686,11 @@
     $('dlg-new').showModal();
   };
   $('n-cancel').onclick = () => $('dlg-new').close();
+  $('n-sample').onclick = () => { $('dlg-new').close(); openSample(); };
   $('n-go').onclick = async () => {
     const name = $('n-name').value.trim() || 'Untitled project', brief = $('n-brief').value.trim();
+    const st0 = $('n-start').value || today, dl0 = $('n-deadline').value;
+    if (dl0 && dl0 <= st0) { $('n-status').textContent = 'The deadline must be after the start date.'; $('n-deadline').focus(); return; }
     const type = $('n-type').value === 'auto' ? GEN.guessType(brief + ' ' + name) : $('n-type').value;
     const size = $('n-size').value;
     const members = GEN.parseMembers($('n-team').value);
@@ -655,6 +719,21 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
     toast(`Plan ready: ${nWork} tasks and ${nMs} milestones, finishes ${fmtY(R.endDate)}.`, 4000);
   };
 
+  /* ---------- edit details: name, goal, start, deadline ---------- */
+  $('btn-edit').onclick = () => {
+    $('e-name').value = P.name; $('e-brief').value = P.brief || ''; $('e-start').value = P.start; $('e-deadline').value = P.deadline || '';
+    $('e-deadline-wrap').classList.toggle('hidden', !!P.mine); $('e-status').textContent = 'Tasks keep their order and dependencies; the schedule moves with the start date.';
+    $('dlg-edit').showModal(); $('e-name').focus();
+  };
+  $('e-cancel').onclick = () => $('dlg-edit').close();
+  $('e-save').onclick = () => {
+    const st = $('e-start').value, dl = P.mine ? '' : $('e-deadline').value;
+    if (!validDate(st)) { $('e-status').textContent = 'Pick a start date.'; return; }
+    if (dl && dl <= st) { $('e-status').textContent = 'The deadline must be after the start date.'; return; }
+    P.name = $('e-name').value.trim() || P.name; P.brief = $('e-brief').value.trim(); P.start = st; P.deadline = dl;
+    $('dlg-edit').close(); commit(); toast('Saved. Planned finish ' + fmtY(R.endDate) + '.');
+  };
+
   /* ---------- project switching, import / export ---------- */
   $('proj-select').onchange = e => { DB.current = e.target.value; commit(); };
   $('btn-delete').onclick = async () => {
@@ -678,12 +757,13 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
   }
   const fileBase = () => P.name.replace(/[^\w\- ]+/g, '').trim() || 'plan';
   const closeMenu = () => { $('export-menu').open = false; };
-  const ics = which => { const x = PlanExport.toICS(exportModel(), { which }); download(fileBase() + (which === 'all' ? '.tasks' : '.milestones') + '.ics', x.text, 'text/calendar'); toast(`${x.events} calendar events exported. Open the file to add them to your calendar.`); closeMenu(); };
+  const ics = which => { const x = PlanExport.toICS(exportModel(), { which }); closeMenu(); if (!x.events) return toast('This plan has no milestones or deadline to export. Use "Calendar: every task" instead.', 5000); download(fileBase() + (which === 'all' ? '.tasks' : '.milestones') + '.ics', x.text, 'text/calendar'); toast(`${x.events} calendar events exported. Open the file to add them to your calendar.`); closeMenu(); };
   $('btn-ics').onclick = () => ics('milestones');
   $('btn-ics-all').onclick = () => ics('all');
   $('btn-md').onclick = () => { download(fileBase() + '.md', PlanExport.toMarkdown(exportModel()), 'text/markdown'); closeMenu(); };
   $('btn-md-copy').onclick = async () => { try { await navigator.clipboard.writeText(PlanExport.toMarkdown(exportModel())); toast('Markdown copied. Paste it into a doc, issue or wiki.'); } catch { toast('Copy blocked by the browser. Use the .md download.'); } closeMenu(); };
   document.addEventListener('click', e => { if (!e.target.closest('#export-menu')) closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('export-menu').open) { closeMenu(); $('export-menu').querySelector('summary').focus(); } });
 
   /* ---------- sample project: a few weeks in, so every tab has something to show ---------- */
   function sampleProject() {
@@ -746,7 +826,7 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
   if (mineFirst && !DB.projects.some(p => p.mine)) { const p = myProjects(); if (p) { DB.projects.unshift(p); DB.current = p.id; commit(); } }
   else if (firstRun && !DB.projects.length) { DB.projects.push(sampleEvent()); const p = sampleProject(); DB.projects.push(p); DB.current = p.id; commit(); }
   if (new URLSearchParams(location.search).has('demo') && !DB.projects.some(p => p.sample)) openSample();
-  $('btn-export').onclick = () => download(P.name.replace(/[^\w\- ]+/g, '') + '.plan.json', JSON.stringify(P, null, 2), 'application/json');
+  $('btn-export').onclick = () => { download(fileBase() + '.plan.json', JSON.stringify(P, null, 2), 'application/json'); closeMenu(); };
   $('btn-csv').onclick = () => {
     const no = taskNo();
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
@@ -754,15 +834,18 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
       const s = R.tasks[t.id], m = member(t.ownerId) || {};
       return [no.get(t.id), (phase(t.phaseId) || {}).name, t.title, m.name, m.team, t.duration, (t.deps || []).map(d => no.get(d)).join(' '), t.status, s.start, s.end, s.slack, s.critical ? 'yes' : 'no'];
     }));
-    download(P.name.replace(/[^\w\- ]+/g, '') + '.csv', rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv');
+    download(fileBase() + '.csv', '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv');
+    closeMenu();
   };
+  $('btn-import').onclick = () => $('file-import').click();
   $('file-import').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const p = JSON.parse(await f.text());
-      if (!Array.isArray(p.tasks) || !Array.isArray(p.phases)) throw new Error('not a plan file');
-      p.id = GEN.uid('proj'); p.members = p.members || []; DB.projects.push(p); DB.current = p.id; commit(); toast('Imported ' + p.name);
-    } catch (err) { toast('Import failed: ' + err.message); }
+      let p; try { p = JSON.parse(await f.text()); } catch { throw new Error('the file is not JSON. Import takes the "Plan file (.json)" from Export.'); }
+      if (!p || !Array.isArray(p.tasks) || !Array.isArray(p.phases)) throw new Error('this is not a Project Planner plan file. Use the "Plan file (.json)" from Export.');
+      p.id = null; p = normalize(p); SCH.compute(p); // throws here, before saving, if it still cannot be scheduled
+      DB.projects.push(p); DB.current = p.id; commit(); toast(`Imported "${p.name}": ${p.tasks.length} tasks.`);
+    } catch (err) { toast('Import failed: ' + err.message, 6000); }
     e.target.value = '';
   };
 

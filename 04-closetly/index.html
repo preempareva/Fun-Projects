@@ -39,9 +39,9 @@
       </div>
       <div class="card stack">
         <h3>Weather location</h3>
-        <div class="row"><input id="city" placeholder="City, e.g. Mumbai"><button id="btn-city">Set</button><button id="btn-geo" title="Use my location">&#128205;</button></div>
+        <div class="row"><input id="city" placeholder="City, e.g. Mumbai or Portland, US" aria-label="City for the weather" enterkeyhint="search"><button id="btn-city">Set</button><button id="btn-geo" title="Use my location" aria-label="Use my location">&#128205;</button></div>
         <h3>Occasion</h3>
-        <select id="occasion"><option value="">Any</option><option>casual</option><option>work</option><option>party</option><option>sport</option></select>
+        <select id="occasion" aria-label="Occasion"><option value="">Any</option><option>casual</option><option>work</option><option>party</option><option>sport</option></select>
         <h3>Nudges</h3><div id="nudges" class="small"></div>
         <div id="laundry-box" class="laundry hidden"><div class="row"><b>&#129530; Laundry</b><span class="muted small" id="laundry-n"></span><span class="spacer"></span><button id="btn-clean" class="small">Mark all clean</button></div><div class="mini-row" id="laundry"></div></div>
       </div>
@@ -52,8 +52,8 @@
     <div class="row filters">
       <input id="f-q" type="search" placeholder="Search name, brand, colour" aria-label="Search your closet" autocomplete="off" style="width:auto;min-width:11rem;flex:1;max-width:16rem">
       <select id="f-cat" style="width:auto" aria-label="Category"></select>
-      <select id="f-season" style="width:auto"><option value="">All seasons</option><option>summer</option><option>monsoon</option><option>winter</option><option>all-year</option></select>
-      <select id="f-sort" style="width:auto"><option value="recent">Newest</option><option value="worn">Most worn</option><option value="cpw">Best cost per wear</option><option value="never">Never worn first</option><option value="color">By colour</option></select>
+      <select id="f-season" style="width:auto" aria-label="Season"><option value="">All seasons</option><option>summer</option><option>monsoon</option><option>winter</option><option>all-year</option></select>
+      <select id="f-sort" style="width:auto" aria-label="Sort"><option value="recent">Newest</option><option value="worn">Most worn</option><option value="cpw">Best cost per wear</option><option value="never">Never worn first</option><option value="color">By colour</option></select>
       <label class="row" style="margin:0"><input type="checkbox" id="f-never"> Only never worn</label>
       <label class="row" style="margin:0"><input type="checkbox" id="f-clean"> Hide laundry</label>
       <span class="spacer"></span><button class="ghost hidden" id="btn-clear-sample" title="Remove the sample clothes and outfits">Clear sample data</button><span class="muted" id="count"></span>
@@ -79,10 +79,10 @@
       <div class="card stack">
         <h2>Pack for a trip</h2>
         <p class="muted small">Closetly reads the forecast for each day (up to 16 days ahead), picks an outfit per day from your closet, re-wears bottoms and shoes where it can, and turns it into a packing list.</p>
-        <div><label>Destination</label><div class="row" style="flex-wrap:nowrap"><input id="t-city" placeholder="Goa, Manali, London..."><button id="t-find">Find</button></div><small class="muted" id="t-place">No destination set: uses your weather location, or the temperature below.</small></div>
-        <div class="row"><div style="flex:1"><label>First day</label><input type="date" id="t-start"></div><div style="flex:1"><label>Days</label><input type="number" id="t-days" min="1" max="14" value="4"></div></div>
-        <div class="row"><div style="flex:1"><label>Mostly</label><select id="t-occ"><option value="">Mixed</option><option>casual</option><option>work</option><option>party</option><option>sport</option></select></div>
-          <div style="flex:1"><label>If no forecast, assume (&deg;C)</label><input type="number" id="t-temp" value="24"></div></div>
+        <div><label for="t-city">Destination</label><div class="row" style="flex-wrap:nowrap"><input id="t-city" placeholder="Panaji, Manali, London..."><button id="t-find">Find</button></div><small class="muted" id="t-place">No destination set: uses your weather location, or the temperature below.</small></div>
+        <div class="row"><div style="flex:1"><label for="t-start">First day</label><input type="date" id="t-start"></div><div style="flex:1"><label for="t-days">Days</label><input type="number" id="t-days" min="1" max="14" value="4"></div></div>
+        <div class="row"><div style="flex:1"><label for="t-occ">Mostly</label><select id="t-occ"><option value="">Mixed</option><option>casual</option><option>work</option><option>party</option><option>sport</option></select></div>
+          <div style="flex:1"><label for="t-temp">If no forecast, assume (&deg;C)</label><input type="number" id="t-temp" value="24"></div></div>
         <button class="primary" id="t-plan">Plan my packing</button>
       </div>
       <div class="stack">
@@ -97,8 +97,8 @@
       <div class="card stack">
         <h2>Thinking of buying something?</h2>
         <p class="muted">Add a product photo (screenshot from a shop is fine). Closetly cuts it out, tries it on with your clothes, and tells you how much you already own like it.</p>
-        <input type="file" id="shop-file" accept="image/*">
-        <div class="row"><div style="flex:1"><label>Category</label><select id="shop-cat"></select></div><div style="flex:1"><label>Price</label><input id="shop-price" type="number" min="0"></div></div>
+        <input type="file" id="shop-file" accept="image/*" aria-label="Photo of the item you want to buy">
+        <div class="row"><div style="flex:1"><label for="shop-cat">Category</label><select id="shop-cat"></select></div><div style="flex:1"><label for="shop-price">Price</label><input id="shop-price" type="number" min="0" inputmode="decimal"></div></div>
         <div id="shop-result"></div>
       </div>
       <div class="card avatar-card"><div class="avatar" id="shop-avatar"></div></div>
@@ -124,28 +124,28 @@
     <div class="grid edit">
       <div>
         <div class="cutout" id="cutout"><span class="muted">Add a photo</span></div>
-        <input type="file" id="i-photo" accept="image/*" capture="environment">
-        <label>Background removal</label>
+        <input type="file" id="i-photo" accept="image/*" aria-label="Photo of the item">
+        <label for="i-cutmode">Background removal</label>
         <select id="i-cutmode">
           <option value="smart">Smart: AI model on this device (busy backgrounds OK, ~40 MB download once)</option>
           <option value="fast">Fast: offline, plain backgrounds only</option>
           <option value="none">Off: keep the whole photo</option>
         </select>
         <small id="cut-status" class="muted"></small>
-        <div id="tol-wrap"><label>Fast mode strength <b id="v-tol"></b></label><input type="range" id="i-tol" min="0" max="80" value="32">
+        <div id="tol-wrap"><label for="i-tol">Fast mode strength <b id="v-tol"></b></label><input type="range" id="i-tol" min="0" max="80" value="32">
         <small class="muted">Fast mode needs a plain background (bed, floor, wall). Slide until the edges look right.</small></div>
       </div>
       <div class="stack">
-        <div><label>Name</label><input id="i-name" placeholder="White linen shirt"></div>
-        <div class="row"><div style="flex:1"><label>Category</label><select id="i-cat"></select></div><div style="flex:1"><label>Warmth</label><select id="i-warm"><option value="1">1 very light</option><option value="2">2 light</option><option value="3" selected>3 medium</option><option value="4">4 warm</option><option value="5">5 very warm</option></select></div></div>
-        <div class="row"><div style="flex:1"><label>Season</label><select id="i-season"><option>all-year</option><option>summer</option><option>monsoon</option><option>winter</option></select></div><div style="flex:1"><label>Occasion</label><select id="i-occ"><option>casual</option><option>work</option><option>party</option><option>sport</option></select></div></div>
-        <div class="row"><div style="flex:1"><label>Price</label><input id="i-price" type="number" min="0"></div><div style="flex:1"><label>Brand</label><input id="i-brand"></div></div>
+        <div><label for="i-name">Name</label><input id="i-name" placeholder="White linen shirt"></div>
+        <div class="row"><div style="flex:1"><label for="i-cat">Category</label><select id="i-cat"></select></div><div style="flex:1"><label for="i-warm">Warmth</label><select id="i-warm"><option value="1">1 very light</option><option value="2">2 light</option><option value="3" selected>3 medium</option><option value="4">4 warm</option><option value="5">5 very warm</option></select></div></div>
+        <div class="row"><div style="flex:1"><label for="i-season">Season</label><select id="i-season"><option>all-year</option><option>summer</option><option>monsoon</option><option>winter</option></select></div><div style="flex:1"><label for="i-occ">Occasion</label><select id="i-occ"><option>casual</option><option>work</option><option>party</option><option>sport</option></select></div></div>
+        <div class="row"><div style="flex:1"><label for="i-price">Price</label><input id="i-price" type="number" min="0" inputmode="decimal"></div><div style="flex:1"><label for="i-brand">Brand</label><input id="i-brand"></div></div>
         <div><label>Colours (detected)</label><div id="i-colors" class="swatches"></div></div>
         <div class="row"><button type="button" id="btn-ai-tag">Auto-tag with AI</button><small class="muted" id="ai-tag-status"></small></div>
         <div id="i-stats" class="item-stats hidden" aria-live="polite"></div>
       </div>
     </div>
-    <div class="row" style="margin-top:1rem"><button type="button" class="danger hidden" id="btn-del-item">Delete</button><span class="spacer"></span><button value="cancel" class="ghost">Cancel</button><button type="button" class="primary" id="btn-save-item">Save</button></div>
+    <div class="row" style="margin-top:1rem"><button type="button" class="danger hidden" id="btn-del-item">Delete</button><span class="spacer"></span><button value="cancel" class="ghost" formnovalidate>Cancel</button><button type="button" class="primary" id="btn-save-item">Save</button></div>
   </form>
 </dialog>
 

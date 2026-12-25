@@ -7,6 +7,7 @@
 <meta name="description" content="Two HR reports: why people leave (attrition by role, overtime, income and travel), and how promotions and leavers moved year on year.">
 <link rel="canonical" href="https://preem-projects.vercel.app/bi/hr-analytics/">
 <meta name="theme-color" content="#0a0a0b">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="../../favicon.ico" sizes="48x48">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
@@ -16,7 +17,11 @@
 <meta property="og:title" content="HR analytics (2 dashboards)">
 <meta property="og:description" content="Two HR reports: why people leave (attrition by role, overtime, income and travel), and how promotions and leavers moved year on year.">
 <meta property="og:image" content="https://preem-projects.vercel.app/bi/hr-analytics/shot-1.png">
+<meta property="og:image:alt" content="HR analytics (2 dashboards): the report">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HR analytics (2 dashboards)">
+<meta name="twitter:description" content="Two HR reports: why people leave (attrition by role, overtime, income and travel), and how promotions and leavers moved year on year.">
+<meta name="twitter:image" content="https://preem-projects.vercel.app/bi/hr-analytics/shot-1.png">
 <script src="../../shared/theme.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -47,7 +52,7 @@
   .stat .n { display: block; font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.1 var(--display); letter-spacing: -.03em; color: var(--text); }
   .stat .l { display: block; font: 500 .7rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--accent-text); margin: .45rem 0 .5rem; }
   .stat p { margin: 0; color: var(--muted); font-size: .92rem; }
-  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .8rem; counter-reset: s; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; counter-reset: s; }
   .step { padding: 1.1rem 1.2rem; counter-increment: s; }
   .step b { display: flex; gap: .55rem; align-items: baseline; font-family: var(--display); font-size: 1.05rem; margin-bottom: .3rem; }
   .step b::before { content: counter(s, decimal-leading-zero); font: 500 .72rem var(--mono); color: var(--muted); }
@@ -69,22 +74,23 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the content</a>
 <div class="page">
 <div class="topbar">
   <a class="brand" href="../../"><span class="dot" aria-hidden="true"></span>Preem's Projects</a>
   <nav class="topnav" aria-label="Elsewhere"><a href="https://preempareva.vercel.app">Portfolio</a><span data-theme-toggle></span></nav>
 </div>
 <nav class="crumbs" aria-label="Breadcrumb"><a class="back" href="../../#data">← All projects</a></nav>
-<main>
+<main id="main" tabindex="-1">
 <header class="intro"><p class="eyebrow">Data &amp; BI <b>/</b> Power BI · HR</p>
 <div class="head"><div class="ico" aria-hidden="true">👥</div><h1>HR analytics (2 dashboards)</h1></div>
 <p class="lead">Two HR reports: why people leave (attrition by role, overtime, income and travel), and how promotions and leavers moved year on year.</p>
 <div class="tags"><span>Power BI</span><span>DAX</span></div>
 <div class="files"><a class="primary" href="https://github.com/preempareva/Analyst/raw/main/HR/Company%20HR%20dashboard.pbix">Download the Power BI file (.pbix)</a><a href="https://github.com/preempareva/Analyst/raw/main/HR/employe%20by%20year%20dashboard.pbix">Employees by year (.pbix)</a><a href="https://github.com/preempareva/Analyst/tree/main/HR">Data and files on GitHub</a></div></header>
-<section class="story"><p class="eyebrow">The story</p><h2>Why I <em>built it</em></h2><p>HR reports usually arrive late and by hand. I wanted a view that shows, at a glance, who is leaving, which teams are stretched and whether promotions are fair.</p><p>I cleaned the HR data in Excel (dates, errors, consistent employee records), loaded it into Power BI and built measures for attrition, overtime and job level. A second report follows the same company from FY20 to FY21: promotions, leavers and the gender split at each level.</p><p>Once it was built, it was clear which teams were overworked and where people were leaving, which is the kind of thing HR can plan around instead of reporting after the fact.</p></section>
+<section class="story"><p class="eyebrow">The story</p><h2>Why I <em>built it</em></h2><p>HR reports usually arrive late and by hand. I wanted a view that shows, at a glance, who is leaving, which teams are stretched and whether promotions are fair.</p><p>I cleaned the HR data in Excel (dates, errors, consistent employee records), loaded it into Power BI and built measures for attrition, overtime and job level. A second report follows the same company from FY19 to FY20: promotions, leavers and the gender split at each level.</p><p>Once it was built, it was clear which teams were overworked and where people were leaving, which is the kind of thing HR can plan around instead of reporting after the fact.</p></section>
 <section><p class="eyebrow">Findings</p><h2>What the data <em>showed</em></h2><div class="found"><div class="card stat"><span class="n">16%</span><span class="l">attrition</span><p>237 of 1,470 employees left.</p></div><div class="card stat"><span class="n">56%</span><span class="l">of leavers were in R&amp;D</span><p>133 people, with Sales next at 92 (39%).</p></div><div class="card stat"><span class="n">62</span><span class="l">lab technicians left</span><p>The most of any role, ahead of sales executives (57) and research scientists (47). The lowest-paid roles lose the most people.</p></div><div class="card stat"><span class="n">87.5%</span><span class="l">of executives are men</span><p>Women are 53% of junior officers but only 12.5% at the top level in the FY20 promotions report.</p></div></div></section>
 <section><p class="eyebrow">Screens</p><h2>The <em>report</em></h2><div class="shots"><a href="shot-1.png" target="_blank" rel="noopener"><img src="shot-1.webp" width="800" height="448" alt="HR analytics (2 dashboards) report, page 1 (opens full size)" loading="lazy" decoding="async"></a><a href="shot-2.png" target="_blank" rel="noopener"><img src="shot-2.webp" width="800" height="448" alt="HR analytics (2 dashboards) report, page 2 (opens full size)" loading="lazy" decoding="async"></a><a href="shot-3.png" target="_blank" rel="noopener"><img src="shot-3.webp" width="800" height="448" alt="HR analytics (2 dashboards) report, page 3 (opens full size)" loading="lazy" decoding="async"></a><a href="shot-4.png" target="_blank" rel="noopener"><img src="shot-4.webp" width="800" height="448" alt="HR analytics (2 dashboards) report, page 4 (opens full size)" loading="lazy" decoding="async"></a><a href="shot-5.png" target="_blank" rel="noopener"><img src="shot-5.webp" width="800" height="448" alt="HR analytics (2 dashboards) report, page 5 (opens full size)" loading="lazy" decoding="async"></a></div></section>
-<section><p class="eyebrow">Process</p><h2>How I <em>built it</em></h2><div class="steps"><div class="card step"><b>Clean</b><span>Excel: fixed dates and errors, made employee records consistent.</span></div><div class="card step"><b>Measure</b><span>DAX for attrition count and rate, overtime, income and job level.</span></div><div class="card step"><b>Report 1</b><span>Company HR: demographics and two turnover pages.</span></div><div class="card step"><b>Report 2</b><span>Employees by year: FY20 and FY21 promotions and leavers by level, gender and rating.</span></div></div></section>
+<section><p class="eyebrow">Process</p><h2>How I <em>built it</em></h2><div class="steps"><div class="card step"><b>Clean</b><span>Excel: fixed dates and errors, made employee records consistent.</span></div><div class="card step"><b>Measure</b><span>DAX for attrition count and rate, overtime, income and job level.</span></div><div class="card step"><b>Report 1</b><span>Company HR: demographics and two turnover pages.</span></div><div class="card step"><b>Report 2</b><span>Employees by year: FY20 promotions and leavers by level, gender and FY19 rating.</span></div></div></section>
 <section><p class="eyebrow">Scope</p><h2>Questions it <em>answers</em></h2><ul class="q"><li>Which roles, departments and age groups lose the most people?</li><li>Do overtime, income or business travel drive attrition?</li><li>Who was promoted in FY20, and who left?</li><li>How balanced are gender and job levels across regions?</li></ul></section>
 <section><p class="eyebrow">Pages</p><h2>What is <em>inside</em></h2><div class="pages"><div class="card pg"><b>Company HR: Demographics</b><span>Headcount by gender, education field, age, work-life balance and distance from home</span></div><div class="card pg"><b>Company HR: Turnover analysis I</b><span>Attrition by job role, department, business travel and years in role</span></div><div class="card pg"><b>Company HR: Turnover analysis II</b><span>Attrition against monthly income, overtime, performance rating and job level</span></div><div class="card pg"><b>Employees by year</b><span>FY20 promotions and leavers by region, job level, gender, time in level and FY19 rating</span></div></div></section>
 
