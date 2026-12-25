@@ -18,7 +18,7 @@ Home page search: type any words (all must match, including kinds such as `offli
 | 03 | [NotchPrompter](03-notch-prompter/) | Teleprompter next to your webcam. The Windows desktop version is hidden from screen capture |
 | 04 | [Closetly](04-closetly/) | Wardrobe: background removal, outfits for the weather, shopping check |
 | 05 | [Bloom](05-bloom/) | 3D flower grown from a name, with gift links |
-| 06 | [Puff Tracker](06-puff-tracker/) | Offline puff counter with budget and taper |
+| 06 | [Puff Tracker](06-puff-tracker/) | Offline puff counter with budget and taper (in the repo only, not on the live site) |
 | 07 | [Chat Verdict](07-chat-verdict/) | Shows how balanced a WhatsApp or iMessage chat is |
 | 08 | [Freebuy](08-freebuy/) | Pretend shop with demand-based prices |
 | 09 | [Project Planner](09-project-planner/) | Plans a schedule with a critical path, a Gantt chart and capacity |

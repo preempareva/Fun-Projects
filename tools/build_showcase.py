@@ -631,7 +631,8 @@ def build_web() -> None:
 def write_sitemap() -> None:
     """sitemap.xml for the hub, every app and every showcase page (robots.txt points at it)."""
     paths = [""]
-    paths += sorted(f"{d.name}/" for d in ROOT.iterdir() if re.match(r"\d\d-", d.name) and (d / "index.html").exists())
+    off_site = {"06-puff-tracker"}  # kept in the repo, excluded from the live site in .vercelignore
+    paths += sorted(f"{d.name}/" for d in ROOT.iterdir() if re.match(r"\d\d-", d.name) and (d / "index.html").exists() and d.name not in off_site)
     for group in ("bi", "research"):
         paths += sorted(f"{group}/{d.name}/" for d in (ROOT / group).iterdir() if (d / "index.html").exists())
     urls = "".join(f"  <url><loc>{SITE}{urllib.parse.quote(p)}</loc></url>\n" for p in paths)
