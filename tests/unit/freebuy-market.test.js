@@ -40,6 +40,15 @@ test('cart total compounds demand across items', () => {
   assert.equal(E.cartTotal(['a'], { a: 100 }, {}, { a: 'x' }, {}, 'a'), 60); // flash item
 });
 
+test('dealInfo flags prices well below the recent average', () => {
+  assert.deepEqual(E.dealInfo(90, [100, 100, 100]), { avg: 100, off: 0.1, deal: true });
+  assert.equal(E.dealInfo(95, [100, 100]).deal, false); // 5% under is not a deal
+  assert.ok(E.dealInfo(120, [100, 100]).off < 0);        // dearer than usual
+  assert.equal(E.dealInfo(60, [100]).deal, true);         // a flash price counts
+  assert.deepEqual(E.dealInfo(50, []), { avg: 50, off: 0, deal: false });
+  assert.equal(E.dealInfo(50, [null, 0, 'x']).deal, false);
+});
+
 test('achievements unlock once', () => {
   const ctx = { buys: 1, wish: 0, owned: 1, flashBuys: 0, profitSells: 0, bigCart: 3, bestRun: 0, streak: 1, fullSet: false, value: 100 };
   assert.deepEqual(E.newAchievements(ctx, {}).map(a => a.id), ['first_buy', 'cart3']);

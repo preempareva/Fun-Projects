@@ -35,7 +35,7 @@
   <!-- Billionaire swipe -->
   <section id="v-rich" class="hidden">
     <div class="persona card" id="persona"></div>
-    <div class="deck" id="deck"></div>
+    <div class="deck" id="deck" role="region" aria-label="Receipt pile: right arrow foots the bill, left arrow passes"></div>
     <div class="row center controls">
       <button id="btn-pass" class="big-btn pass" title="Pass (left arrow)">&#10005; Pass</button>
       <button id="btn-rewind" class="round-btn" title="Take back the last swipe (Backspace)" aria-label="Undo last swipe">&#8634;</button>
@@ -61,7 +61,9 @@
         <label>Your first name</label><input id="r-name" required maxlength="24" placeholder="Ria">
         <label>Your pitch (why should a stranger pay?)</label>
         <textarea id="r-pitch" rows="4" required maxlength="280" placeholder="I paid $14.50 for a croissant that was mostly air. Technically you'd be funding aviation."></textarea>
-        <div class="row"><small class="muted" id="pitch-meter"></small><span class="spacer"></span><small class="muted" id="pitch-count">0/280</small></div>
+        <div class="row"><small class="muted" id="pitch-meter" aria-live="polite"></small><span class="spacer"></span><small class="muted" id="pitch-count">0/280</small></div>
+        <div class="pitch-track" aria-hidden="true"><div id="pitch-bar"></div></div>
+        <ul class="pitch-coach" id="pitch-coach" aria-label="What helps your pitch"></ul>
         <label>Receipt photo (optional, stays on your device)</label><input id="r-photo" type="file" accept="image/*">
         <button class="primary" type="submit">Pitch it to the panel</button>
       </form>

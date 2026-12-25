@@ -129,6 +129,16 @@
     }, 0);
   }
 
-  return { FLASH_MS, FLASH_OFF, BUY_DEMAND, BUY_CAT_DEMAND, SELL_DEMAND, h53, sha256, append, verify, migrate, balance,
-    flashIndex, priceOf, coolFactor, sellBack, claimAmount, gamePayout, mood, demandAt, series, ACHIEVEMENTS, newAchievements, cartTotal };
+  /** How good a buy the current price is against the recent average: {avg, off} where off is the share below the
+   * average (negative when dearer). A "deal" is at least DEAL_OFF below. */
+  const DEAL_OFF = 0.08;
+  function dealInfo(current, recent) {
+    const vals = (recent || []).filter(v => typeof v === 'number' && v > 0);
+    if (!vals.length || !(current > 0)) return { avg: current || 0, off: 0, deal: false };
+    const avg = vals.reduce((a, v) => a + v, 0) / vals.length, off = (avg - current) / avg;
+    return { avg: Math.round(avg), off, deal: off >= DEAL_OFF };
+  }
+
+  return { FLASH_MS, FLASH_OFF, BUY_DEMAND, BUY_CAT_DEMAND, SELL_DEMAND, DEAL_OFF, h53, sha256, append, verify, migrate, balance,
+    flashIndex, priceOf, coolFactor, sellBack, claimAmount, gamePayout, mood, demandAt, series, ACHIEVEMENTS, newAchievements, cartTotal, dealInfo };
 });

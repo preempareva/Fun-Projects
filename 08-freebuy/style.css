@@ -55,3 +55,14 @@ table.ledger .hash { font-family: ui-monospace, Consolas, monospace; color: var(
 .ach b { display: block; }
 .ach small { color: var(--muted); }
 .ach .coin-s { position: absolute; top: .6rem; right: .7rem; font-size: .8rem; color: var(--accent); font-weight: 700; }
+.badge.deal { background: var(--good); color: #04140a; }
+.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.earn { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+@media (max-width: 640px) {
+  .app-header { flex-wrap: wrap; }
+  #tabs { order: 9; width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+  #tabs button { white-space: nowrap; }
+  .items { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .filters #q { max-width: none !important; flex: 1 1 100%; }
+  .item .emo { font-size: 2.6rem; }
+}

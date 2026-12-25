@@ -49,20 +49,23 @@
   const tasteRe = k => TASTE.find(t => t.key === k).re;
 
   /* ---------- pitch scoring ---------- */
+  /** The pitch score, broken into the parts that make it up, so the pitch coach can show what helps. */
+  function scoreParts(r) {
+    const p = r.pitch || '', len = p.length, total = +r.total || 0, tastes = tastesIn(p);
+    const comic = /\b(lol|technically|accidentally|apparently|somehow|allegedly|honestly|in my defen[cs]e)\b/i.test(p);
+    return [
+      { label: len < 25 ? 'Too short: tell the story' : len < 60 ? 'A bit short: add a detail' : len <= 220 ? 'Good length' : 'Long: trim it a little', pts: len < 25 ? -20 : len < 60 ? 0 : len <= 220 ? 12 : 4, tip: len < 60 },
+      { label: /\d/.test(p) ? 'Has a specific number' : 'Add a number (time, price, count)', pts: /\d/.test(p) ? 6 : 0, tip: !/\d/.test(p) },
+      { label: comic ? 'Comic timing ("technically", "apparently"...)' : 'Try a comic word: technically, apparently, somehow', pts: comic ? 10 : 0, tip: !comic },
+      { label: tastes.length ? 'Hits a weak spot: ' + tastes.map(t => t.key).join(', ') : 'Mention a pet, food, family, travel...', pts: 4 * tastes.length, tip: !tastes.length },
+      { label: 'Ends with ! or ?', pts: /[!?]/.test(p) ? 3 : 0 },
+      { label: 'Has an emoji', pts: /\p{Extended_Pictographic}/u.test(p) ? 3 : 0 },
+      { label: 'Begging ("please") is boring', pts: /\b(please|pls|plz)\b/i.test(p) ? -4 : 0, tip: /\b(please|pls|plz)\b/i.test(p) },
+      { label: total ? `A ${money(total)} bill is a harder sell` : 'Bill size', pts: -Math.round(Math.min(30, Math.log10(Math.max(1, total)) * 9)) },
+    ];
+  }
   function score(r) {
-    const p = r.pitch || '';
-    let s = 40;
-    const len = p.length;
-    s += len < 25 ? -20 : len < 60 ? 0 : len <= 220 ? 12 : 4;
-    if (/\d/.test(p)) s += 6;                                  // specifics
-    if (/[!?]/.test(p)) s += 3;
-    if (/\b(lol|technically|accidentally|apparently|somehow|allegedly|honestly|in my defen[cs]e)\b/i.test(p)) s += 10; // comic timing
-    if (/\p{Extended_Pictographic}/u.test(p)) s += 3;
-    if (/\b(please|pls|plz)\b/i.test(p)) s -= 4;                  // begging is boring
-    TASTE.forEach(t => { if (t.re.test(p)) s += 4; });
-    const total = +r.total || 0;
-    s -= Math.min(30, Math.log10(Math.max(1, total)) * 9);    // big bills are a harder sell
-    return Math.max(0, Math.min(100, Math.round(s)));
+    return Math.max(0, Math.min(100, Math.round(40 + scoreParts(r).reduce((a, x) => a + x.pts, 0))));
   }
   function decide(per, r) {
     const base = score(r) / 100;
@@ -128,11 +131,21 @@
   };
 
   /* ---------- billionaire mode ---------- */
+  // the same receipt never shows twice in the pile, and the ones you just swiped wait a while before coming back
+  const rKey = r => r.name + '|' + r.pitch;
   function refill() {
     const pool = SEED.concat(S.mine.map(m => m.receipt));
-    while (S.queue.length < 5) S.queue.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, rand(pool)));
+    while (S.queue.length < 5) {
+      const inQueue = new Set(S.queue.map(rKey)), recent = new Set(S.history.slice(-Math.min(12, Math.max(0, pool.length - 6))).map(h => rKey(h.r)));
+      let pick = pool.filter(r => !inQueue.has(rKey(r)) && !recent.has(rKey(r)));
+      if (!pick.length) pick = pool.filter(r => !inQueue.has(rKey(r)));
+      if (!pick.length) pick = pool;
+      S.queue.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, rand(pick)));
+    }
   }
   function startRich() {
+    // older saves could hold the same receipt twice in the pile: keep the first copy
+    const seen = new Set(); S.queue = S.queue.filter(r => !seen.has(rKey(r)) && seen.add(rKey(r)));
     view('v-rich'); refill(); save();
     const p = S.persona;
     $('persona').innerHTML = `<div class="face">${p.face}</div><div><b>${esc(p.name)}</b><div class="muted">Fortune: ${esc(p.source)}. Weak spot: ${esc(p.tasteLabel)}.${p.styleLabel ? ` Style: ${esc(p.styleLabel)}.` : ''}</div>${p.quip ? `<div class="quip">"${esc(p.quip)}"</div>` : ''}</div><span class="spacer"></span><button class="ghost" id="btn-newp">New persona</button>`;
@@ -204,7 +217,8 @@
     if (dir > 0) toast(`Wired ${money(r.total)} to ${r.name}. Your net worth barely noticed.`);
   }
   function rewind() {
-    const last = S.history.pop(); if (!last || flying) return;
+    if (flying || !S.history.length) return; // popping mid-flight used to drop the swipe from history for good
+    const last = S.history.pop();
     if (last.dir > 0) { S.wired -= +last.r.total; S.worth += +last.r.total; S.footed--; markMine(last.r, false, true); } else S.passed--;
     S.queue.unshift(last.r); save(); renderLedger(); renderDeck();
     const card = $('deck').lastElementChild;
@@ -266,26 +280,39 @@
         <div class="say ${r === null ? 'thinking' : ''}">${r === undefined || !results ? '<span class="muted">waiting for your pitch</span>' : r === null ? 'reading your receipt...' : `<span class="${r.yes ? 'v-yes' : 'v-no'}">${r.yes ? 'FOOTED' : 'PASS'}</span> "${esc(r.line)}"`}</div></div></div>`;
     }).join('');
   }
-  $('r-pitch').oninput = e => {
-    const r = { pitch: e.target.value, total: $('r-total').value };
-    $('pitch-count').textContent = e.target.value.length + '/280';
+  // pitch coach: the live score plus what is helping and what to try next
+  function coach() {
+    const r = { pitch: $('r-pitch').value, total: $('r-total').value };
+    $('pitch-count').textContent = r.pitch.length + '/280';
     const sc = score(r);
-    $('pitch-meter').textContent = e.target.value ? `Pitch strength: ${sc}/100 ${sc >= 70 ? '(strong)' : sc >= 50 ? '(decent)' : '(needs a twist)'}` : '';
-  };
+    $('pitch-meter').textContent = r.pitch ? `Pitch strength: ${sc}/100 ${sc >= 70 ? '(strong)' : sc >= 50 ? '(decent)' : '(needs a twist)'}` : '';
+    $('pitch-bar').style.width = (r.pitch ? sc : 0) + '%';
+    $('pitch-bar').className = sc >= 70 ? 'good' : sc >= 50 ? 'ok' : 'weak';
+    $('pitch-coach').innerHTML = !r.pitch ? '' : scoreParts(r).filter(x => x.pts || x.tip).map(x =>
+      `<li class="${x.pts > 0 ? 'plus' : x.pts < 0 ? 'minus' : 'tip'}"><span>${x.pts > 0 ? '+' + x.pts : x.pts < 0 ? x.pts : 'tip'}</span>${esc(x.label)}</li>`).join('');
+  }
+  $('r-pitch').oninput = coach; $('r-total').addEventListener('input', coach);
   let photoData = null;
   $('r-photo').onchange = async e => { const f = e.target.files[0]; if (!f) return; const img = await window.FP.imageToBase64(f, 500, 0.75); photoData = 'data:image/jpeg;base64,' + img.data; };
+  let judging = false;
   $('receipt-form').onsubmit = async e => {
     e.preventDefault();
+    if (judging) return; // a second click used to start a second panel on top of the first
     const r = { where: $('r-where').value.trim(), total: Math.round(+$('r-total').value * 100) / 100, name: $('r-name').value.trim(), pitch: $('r-pitch').value.trim(), photo: photoData };
+    if (!r.where || !r.name || !r.pitch || !(r.total > 0)) return toast('Fill in where, the total, your name and a pitch.');
+    const btn = $('receipt-form').querySelector('[type=submit]');
+    judging = true; btn.disabled = true; btn.textContent = 'The panel is reading...';
     panel = [persona(), persona(), persona()];
     const results = [null, null, null]; renderPanel(results);
     $('result').classList.add('hidden');
-    for (let i = 0; i < panel.length; i++) {
-      const yes = decide(panel[i], r);
-      results[i] = { yes, line: await react(panel[i], r, yes) };
-      renderPanel(results);
-      await new Promise(res => setTimeout(res, 500));
-    }
+    try {
+      for (let i = 0; i < panel.length; i++) {
+        const yes = decide(panel[i], r);
+        results[i] = { yes, line: await react(panel[i], r, yes) };
+        renderPanel(results);
+        await new Promise(res => setTimeout(res, 500));
+      }
+    } finally { judging = false; btn.disabled = false; btn.textContent = 'Pitch it to the panel'; }
     const yesCount = results.filter(x => x.yes).length;
     const sc = score(r);
     S.mine.push({ receipt: Object.assign({}, r, { photo: null }), at: Date.now(), votes: yesCount });
@@ -347,7 +374,7 @@
 
   /* ---------- leaderboard ---------- */
   $('btn-board').onclick = () => {
-    $('board').innerHTML = S.board.length ? S.board.slice(0, 20).map(b => `<div class="lb"><b>${b.yes}/3</b><div><div>"${esc(b.pitch)}"</div><small class="muted">${esc(b.name)}, ${esc(b.where)}, ${money(b.total)}, score ${b.score}</small></div></div>`).join('') : '<div class="empty">No pitches yet. Switch to "I have receipts".</div>';
+    $('board').innerHTML = S.board.length ? S.board.slice(0, 20).map(b => `<div class="lb"><b>${b.yes}/3</b><div><div>"${esc(b.pitch)}"</div><small class="muted">${esc(b.name)}, ${esc(b.where)}, ${money(b.total)}, score ${b.score}${b.sample ? ' (sample)' : ''}</small></div></div>`).join('') : '<div class="empty">No pitches yet. Switch to "I have receipts".</div>';
     $('dlg-board').showModal();
   };
   $('board-close').onclick = () => $('dlg-board').close();

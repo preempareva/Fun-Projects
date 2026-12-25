@@ -55,3 +55,19 @@
 .small { font-size: .85rem; }
 .lb { display: flex; gap: .7rem; padding: .5rem 0; border-bottom: 1px solid var(--line); align-items: baseline; }
 .lb b { color: var(--accent); min-width: 2.5rem; }
+/* pitch coach */
+.pitch-track { height: 6px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+.pitch-track div { height: 100%; width: 0; transition: width .25s, background .25s; background: var(--bad); }
+.pitch-track div.ok { background: var(--gold); } .pitch-track div.good { background: var(--accent); }
+.pitch-coach { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: .82rem; }
+.pitch-coach:empty { display: none; }
+.pitch-coach li { display: flex; gap: .5rem; align-items: baseline; }
+.pitch-coach li span { min-width: 2.2rem; text-align: right; font-weight: 700; font-family: var(--mono, monospace); }
+.pitch-coach .plus span { color: var(--good); } .pitch-coach .minus span { color: var(--bad); } .pitch-coach .tip { color: var(--muted); } .pitch-coach .tip span { color: var(--gold); font-weight: 600; }
+@media (max-width: 480px) {
+  .controls { gap: .6rem; }
+  .big-btn { font-size: 1rem; padding: .7em 1.1em; }
+  .deck { height: 360px; }
+  .ss { grid-template-columns: 7rem 1fr 1.6rem; }
+  .persona { flex-wrap: wrap; }
+}

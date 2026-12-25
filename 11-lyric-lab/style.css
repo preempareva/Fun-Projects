@@ -44,6 +44,10 @@
 .bpm b { font-size: 2.6rem; font-variant-numeric: tabular-nums; }
 .hist-item { display: flex; gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--line); }
 .hist-item b { flex: 1; }
+.hist-item { flex-wrap: wrap; }
+.hist-item .hist-hook { order: 9; flex-basis: 100%; color: var(--muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#song-meta { display: block; margin-top: .2rem; }
+@media (max-width: 520px) { .ch-row { grid-template-columns: 4.5rem repeat(4, 1fr); gap: .3rem; } .chord { font-size: .92rem; padding: .35rem .2rem; } .chord-strip { margin-left: 0; } }
 .print-only { display: none; }
 @media print {
   .layout { display: block; }

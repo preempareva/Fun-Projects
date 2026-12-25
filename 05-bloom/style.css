@@ -32,4 +32,14 @@ body.gift-mode .fp-help, body.gift-mode .fp-help-btn { display: none; }
 .gift-msg { font-size: 1.2rem; line-height: 1.5; font-style: italic; }
 button.big { font-size: 1.15rem; padding: .75em 1.8em; border-radius: 99px; }
 body.gift-mode .panel, body.gift-mode .ai-fab { display: none; }
+.gift-actions { justify-content: center; gap: 1rem; margin-top: .6rem; align-items: center; }
+#gift-list { margin: .4rem 0 0; }
+.boot { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; color: var(--muted); font-size: .95rem; text-align: center; padding: 1rem; }
+.boot.failed { pointer-events: auto; background: var(--bg); color: var(--text); }
+.boot.failed p { max-width: 420px; line-height: 1.6; }
+.boot button { margin-top: .8rem; }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .gift-card { transition: none; } }
 @media (max-width: 760px) { .panel { top: auto; height: 46vh; left: .5rem; right: .5rem; width: auto; bottom: .5rem; } }
+/* on a phone the panel fills the bottom: keep the "?" and all-apps buttons at the top so they do not cover it */
+@media (max-width: 760px) { .fp-help-btn.floating, .home-link.floating { bottom: auto; top: .7rem; } .fp-help-btn.floating { right: 3.6rem; } }

@@ -68,9 +68,31 @@ Return JSON: {"line": string}`;
   }
 
   /* ---------- actions ---------- */
+  /* ---------- undo and autosave ---------- */
+  // every change that replaces lines (write, rewrite, one-line rewrite, an edit, opening a saved song) can be undone
+  const DKEY = 'lyric-lab.draft';
+  let undoStack = [];
+  function snapshot() {
+    if (!song) return;
+    undoStack.push(JSON.stringify(song)); if (undoStack.length > 30) undoStack.shift();
+    $('btn-undo').disabled = false;
+  }
+  function undo() {
+    if (!undoStack.length) return toast('Nothing to undo.');
+    song = JSON.parse(undoStack.pop()); $('btn-undo').disabled = !undoStack.length;
+    $('btn-rewrite').disabled = false; render(); toast('Undone.');
+  }
+  function saveDraft() { if (!song) return; try { localStorage.setItem(DKEY, JSON.stringify({ song, opts: opts(), at: Date.now() })); } catch { /* storage full: the draft is just not kept */ } }
+  function setOpts(o) {
+    ['genre', 'vibe', 'lang', 'scheme', 'structure'].forEach(k => { if (o[k] != null && [...$(k).options].some(x => (x.value || x.text) === o[k])) $(k).value = o[k]; });
+    if (o.syllables) { $('syl').value = o.syllables; $('syl-v').textContent = o.syllables; }
+    $('story').value = o.story || ''; $('details').value = o.details || '';
+  }
+
   async function write(rewrite) {
     const o = opts();
     const prev = rewrite ? song : null;
+    snapshot();
     $('btn-write').disabled = $('btn-rewrite').disabled = true;
     $('status').textContent = AI.enabled ? 'Writing with ' + AI.providerLabel + '...' : 'Writing offline...';
     try {
@@ -88,8 +110,9 @@ Return JSON: {"line": string}`;
     const o = opts();
     let line = null;
     if (AI.enabled) { try { line = await aiLine(o, song, si, li); } catch (e) { toast('AI failed, used offline line'); } }
-    if (!line) line = L.rewriteLine(o, song, si, li);
-    setLine(si, li, line); render();
+    try { if (!line) line = L.rewriteLine(o, song, si, li); } catch { line = null; }
+    if (!line) { toast('Could not find a new line for that one. Try again or edit it.'); render(); return; }
+    snapshot(); setLine(si, li, line); render();
   }
 
   // edits to a chorus or hook apply to every copy of it
@@ -127,6 +150,9 @@ Return JSON: {"line": string}`;
           <button data-act="rhyme" title="Find rhymes for the last word" aria-label="Find rhymes for the last word">Aa<span class="act-txt">Rhymes</span></button></div>`;
       }).join('') + '</div>';
     }).join('');
+    const words = song.sections.reduce((a, s) => a + s.lines.join(' ').split(/\s+/).filter(Boolean).length, 0);
+    $('song-meta').textContent = `${song.sections.length} sections, ${song.sections.reduce((a, s) => a + s.lines.length, 0)} lines, ${words} words`;
+    saveDraft();
   }
 
   $('sections').addEventListener('click', e => {
@@ -141,11 +167,16 @@ Return JSON: {"line": string}`;
     const t = e.target.closest('.txt'); if (!t) return;
     const row = t.closest('.line'); const text = t.textContent.replace(/\s+/g, ' ').trim();
     const si = +row.dataset.s, li = +row.dataset.l;
-    if (text && text !== song.sections[si].lines[li]) { setLine(si, li, text); render(); }
+    if (text && text !== song.sections[si].lines[li]) { snapshot(); setLine(si, li, text); render(); }
+    else if (!text) render(); // emptied line: put the old text back instead of leaving a blank row
   });
   $('sections').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.txt')) { e.preventDefault(); e.target.blur(); } });
-  $('title').oninput = e => { song.title = e.target.value; song.titleLocked = true; $('print-title').textContent = song.title; };
-  $('suno-text').oninput = e => { song.suno = e.target.value; };
+  $('title').oninput = e => { song.title = e.target.value; song.titleLocked = true; $('print-title').textContent = song.title; saveDraft(); };
+  $('suno-text').oninput = e => { song.suno = e.target.value; saveDraft(); };
+  $('btn-undo').onclick = undo;
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input,textarea,select,[contenteditable]') && !document.querySelector('dialog[open]')) { e.preventDefault(); undo(); }
+  });
 
   /* ---------- export ---------- */
   function asText() {
@@ -255,20 +286,28 @@ Return JSON: {"line": string}`;
   };
   $('btn-history').onclick = () => {
     const h = hist();
-    $('history-list').innerHTML = h.length ? h.map(x => `<div class="hist-item"><b>${esc(x.title)}</b><small class="muted">${esc(x.opts.genre)} / ${esc(x.opts.vibe)} / ${new Date(x.savedAt).toLocaleDateString()}</small>
-      <button data-open="${x.id}">Open</button><button class="danger" data-del="${x.id}">Delete</button></div>`).join('') : '<div class="empty">No saved songs yet.</div>';
-    $('dlg-history').showModal();
+    const LANG = { en: 'English', hinglish: 'Hinglish', hi: 'Hindi' };
+    $('history-list').innerHTML = h.length ? h.map(x => {
+      const first = ((x.song.sections.find(s => /chorus|hook/i.test(s.type)) || x.song.sections[0] || { lines: [] }).lines[0] || '');
+      return `<div class="hist-item"><b>${esc(x.title)}</b><small class="muted">${esc(x.opts.genre)} / ${esc(x.opts.vibe)} / ${LANG[x.opts.lang] || ''} / ${new Date(x.savedAt).toLocaleDateString()}</small>
+      ${first ? `<small class="hist-hook">"${esc(first)}"</small>` : ''}
+      <button data-open="${x.id}">Open</button><button class="danger" data-del="${x.id}" aria-label="Delete ${esc(x.title)}">Delete</button></div>`;
+    }).join('') : '<div class="empty">No saved songs yet. Write one and press Save.</div>';
+    if (!$('dlg-history').open) $('dlg-history').showModal();
   };
-  $('history-list').onclick = e => {
+  $('history-list').onclick = async e => {
     const open = e.target.dataset.open, del = e.target.dataset.del;
     if (open) {
       const x = hist().find(s => String(s.id) === open); if (!x) return;
-      ['genre', 'vibe', 'lang', 'scheme', 'structure'].forEach(k => { $(k).value = x.opts[k]; });
-      $('syl').value = x.opts.syllables; $('syl-v').textContent = x.opts.syllables;
-      $('story').value = x.opts.story; $('details').value = x.opts.details;
-      song = x.song; $('btn-rewrite').disabled = false; render(); $('dlg-history').close();
+      snapshot(); setOpts(x.opts);
+      song = JSON.parse(JSON.stringify(x.song)); $('btn-rewrite').disabled = false; render(); $('dlg-history').close();
+      $('status').textContent = `Opened "${x.title}". Undo goes back to what you had before.`;
     }
-    if (del) { localStorage.setItem(HKEY, JSON.stringify(hist().filter(s => String(s.id) !== del))); $('btn-history').onclick(); }
+    if (del) {
+      const x = hist().find(s => String(s.id) === del); if (!x) return;
+      if (!await FP.confirm(`"${x.title}" is removed from Saved songs.`, { title: 'Delete this song?', ok: 'Delete', danger: true })) return;
+      localStorage.setItem(HKEY, JSON.stringify(hist().filter(s => String(s.id) !== del))); $('btn-history').onclick();
+    }
   };
   $('history-close').onclick = () => $('dlg-history').close();
 
@@ -280,5 +319,14 @@ Return JSON: {"line": string}`;
     $('ch-show').checked = true;
     song = L.generate(opts(), null); song.suno = song.suno || L.sunoPrompt(opts()); $('btn-rewrite').disabled = false;
     $('status').textContent = AI.enabled ? 'Sample song. Press "Write my song" to write yours with ' + AI.providerLabel + '.' : 'Sample song. "Write my song" works offline; turn AI on (AI button) for much better lyrics.'; render();
+  } else {
+    // the last song you were working on comes back after a reload or a closed tab
+    try {
+      const d = JSON.parse(localStorage.getItem(DKEY));
+      if (d && d.song && Array.isArray(d.song.sections) && d.song.sections.length) {
+        setOpts(d.opts || {}); song = d.song; $('btn-rewrite').disabled = false; render(); renderChords();
+        $('status').textContent = `Restored your last draft (${new Date(d.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}).`;
+      }
+    } catch { /* a broken draft is ignored */ }
   }
 })();

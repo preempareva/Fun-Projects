@@ -18,6 +18,14 @@ Tags are explained in [the root README](../README.md#status-tags).
 | 15 real flowers (rose, tulip, lily, daisy, sunflower, gerbera, cosmos, orchid, lotus, hibiscus, marigold, carnation, lavender, hydrangea, baby's breath) plus "wild", each in its real colours; a Colour picker lists that flower's real shades | BUILT (checked by screenshot, all 15) |
 | Real bouquet: stems gathered and tied, heads in a dome (big flowers in the middle, fillers round the edge, sizes evened out so every flower shows), eucalyptus greenery, two-sheet paper wrap, ribbon and bow; wrap choice (kraft, blush, ivory, midnight, none) is carried in gift links | BUILT+TESTED (smoke; checked by screenshot with 2, 3, 7 and 11 flowers) |
 | Sample data: the first visit opens a ready sample bouquet (8 flowers) and 5 saved flowers; the bouquet is kept between visits; "Clear" empties it and the sample never comes back | BUILT+TESTED (smoke) |
+| Undo after removing a flower or clearing the bouquet (button in the message); Save skips a flower that is already saved; bouquet and saved chips work with Tab + Enter | BUILT+TESTED (smoke: bloom-extras) |
+| Gift link summary under the gift fields ("The link holds 8 flowers: a sunflower, 2 roses..."), message counter, length limits (name 40, message 300) | BUILT+TESTED (smoke: bloom-extras) |
+| Gift card after it blooms: "Inside: 2 roses, a lily and some baby's breath", a "Bloom again" button, and the bouquet lifted above the card | BUILT+TESTED (smoke: bloom-gift-extras; layout checked by screenshot) |
+| Share button (phone share sheet), shown only where the browser has one | BUILT (no share sheet in the headless test browser) |
+| Loading note, and a clear message with "Try again" if three.js cannot load or WebGL is off, instead of an empty page | BUILT+TESTED (smoke checks the note goes away; the failure path is not driven by a test) |
+| Pasting another gift link into the same tab loads it (hash change) | BUILT |
+| Layout: on wide screens the flower is centred in the space right of the panel; on phones the bouquet steps back so it fits above the panel, and the "?" and all-apps buttons move to the top | BUILT (checked by screenshot at 1280x860 and 390x844) |
+| Reduced motion setting: the pollen stays still | BUILT |
 
 ## Features
 - **Flower from a name**: the name picks the flower (unless you choose one) and one of that flower's real colours (unless you choose one), plus the petal count and arrangement. The petals use a parametric shape laid out in a phyllotaxis spiral, around a seed head, on a stem with leaves. Lavender, hydrangea and baby's breath have their own builders (a spike of buds, a dome of florets, branching sprays).

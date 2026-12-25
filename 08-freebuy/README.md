@@ -17,6 +17,12 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Cart with an estimated total that accounts for demand rising as you buy | BUILT+TESTED (unit and smoke) |
 | Price alerts ("tell me when it drops to X"), with a Buy button in the alert | BUILT+TESTED (smoke sets one; the trigger is not driven by a test) |
 | 11 achievements, each paying coins once through the ledger | BUILT+TESTED (unit and smoke) |
+| "DEAL -12%" tag when today's price is at least 8% under its 7-day average, and a "Best deals" sort | BUILT+TESTED (unit: dealInfo; smoke: freebuy-extras) |
+| Ledger CSV download (every entry with a running balance and its hash) | BUILT+TESTED (smoke: freebuy-extras checks the last balance matches the wallet) |
+| Item cards open with Tab + Enter; screen readers hear the name, price and deal or flash state | BUILT+TESTED (smoke: freebuy-extras) |
+| Empty search says what did not match and offers "Show everything" | BUILT+TESTED (smoke: freebuy-extras) |
+| Coin Runner start screen (how to play, best run) instead of a black box; Space in the shop search no longer jumps or loses the space while a run is going; a frozen wallet or a reached daily cap says so instead of "Earned N coins" | BUILT (start screen checked by smoke: freebuy-extras; the key fix and messages are not driven by a test) |
+| Phone layout: tabs scroll on their own row, two cards per row, achievements and game fit the screen | BUILT (checked by screenshot at 390x844) |
 | Sample data on first run: a made-up week of play (two claims, a game run, four buys, one sell, three items owned) on a valid SHA-256 chain, with a "Sample data" note; "Reset game" clears it and it does not come back | BUILT+TESTED (smoke: seeds) |
 
 ## About the ledger: tamper-evident, not tamper-proof

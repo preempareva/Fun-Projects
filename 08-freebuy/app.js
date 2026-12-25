@@ -204,13 +204,17 @@
     // plausibility check: coins appear about every second, so more than 2.5 per second of play is impossible
     const allowed = E.gamePayout(r.coins, r.seconds, S.games.earned, RUN_CAP, DAILY_GAME_CAP);
     S.stats.bestRun = Math.max(S.stats.bestRun, Math.min(r.coins, Math.floor(r.seconds * 2.5)));
-    if (allowed > 0 && guard()) { S.games.earned += allowed; await append('game', allowed, `Coin Runner: ${r.coins} coins, ${r.meters} m`); save(); bump(); }
-    $('game-msg').textContent = allowed < r.coins ? `Earned ${allowed} (daily cap ${DAILY_GAME_CAP}, run cap ${RUN_CAP}).` : `Earned ${allowed} coins.`;
+    const paid = allowed > 0 && guard();
+    if (paid) { S.games.earned += allowed; await append('game', allowed, `Coin Runner: ${r.coins} coins, ${r.meters} m`); save(); bump(); }
+    // a frozen wallet pays nothing: say so instead of "Earned N coins"
+    $('game-msg').textContent = broken >= 0 ? 'Wallet frozen: this run paid nothing. Reset the game in the Ledger tab.'
+      : !paid && r.coins ? `Daily game cap reached (${DAILY_GAME_CAP}). Come back tomorrow.`
+      : allowed < r.coins ? `Earned ${allowed} (daily cap ${DAILY_GAME_CAP}, run cap ${RUN_CAP}).` : `Earned ${allowed} coins.`;
     $('btn-play').disabled = false; await achievements(); render();
   }
 
   /* ---------- render ---------- */
-  let tab = 'shop', cat = 'All';
+  let tab = 'shop', cat = 'All', played = false;
   function flashText() {
     const fit = byId[flashItem()], left = FLASH_MS - (Date.now() % FLASH_MS);
     return `⚡ Flash drop: ${fit.emoji} ${fit.name} is ${Math.round(FLASH_OFF * 100)}% off for ${Math.floor(left / 60e3)}m ${String(Math.floor(left / 1e3) % 60).padStart(2, '0')}s`;
@@ -223,9 +227,12 @@
     $('sample-note').classList.toggle('hidden', !S.sample);
     ({ shop: renderShop, earn: renderEarn, owned: renderOwned, ledger: renderLedger })[tab]();
   }
+  /** today's price against the 7-day average (full price), to spot a good time to buy */
+  const deal = id => E.dealInfo(price(id), series(id, 24 * 7, 28).map(x => x[1]));
   function card(it, extra = '') {
-    const p = price(it.id), tr = trend(it.id), flash = flashItem() === it.id, n = S.owned.filter(o => o.id === it.id).length;
-    return `<div class="card item" data-id="${it.id}">${flash ? '<span class="badge">FLASH</span>' : ''}${S.alerts[it.id] ? `<span class="bell" title="Alert at ${S.alerts[it.id]}">🔔</span>` : ''}
+    const p = price(it.id), tr = trend(it.id), flash = flashItem() === it.id, n = S.owned.filter(o => o.id === it.id).length, d = deal(it.id);
+    const dealTag = !flash && d.deal ? `<span class="badge deal" title="Today's price is ${Math.round(d.off * 100)}% under its 7-day average of ${d.avg.toLocaleString()}">DEAL -${Math.round(d.off * 100)}%</span>` : '';
+    return `<div class="card item" data-id="${it.id}" tabindex="0" role="button" aria-label="${esc(it.name)}, ${p.toLocaleString()} coins${flash ? ', flash sale' : d.deal ? ', below its 7-day average' : ''}. Open details">${flash ? '<span class="badge">FLASH</span>' : dealTag}${S.alerts[it.id] ? `<span class="bell" title="Alert at ${S.alerts[it.id]}">🔔</span>` : ''}
       <button class="star ${S.wish[it.id] ? 'on' : ''}" data-wish="${it.id}" title="Wishlist">${S.wish[it.id] ? '★' : '☆'}</button>
       <div class="emo">${it.emoji}</div><div class="name">${esc(it.name)}</div>
       <div class="price"><span class="coin">&#9679;</span><b>${p.toLocaleString()}</b>${flash ? `<span class="old">${basePrice(it.id).toLocaleString()}</span>` : ''}
@@ -238,12 +245,15 @@
     const q = $('q').value.toLowerCase(), sort = $('sort').value;
     let list = CAT.filter(i => (cat === 'All' || i.cat === cat) && (!q || i.name.toLowerCase().includes(q) || i.pitch.toLowerCase().includes(q)));
     const fid = flashItem(), tr = Object.fromEntries(list.map(i => [i.id, trend(i.id)]));
+    const off = sort === 'deal' ? Object.fromEntries(list.map(i => [i.id, deal(i.id).off])) : {};
     list.sort((a, b) => (b.id === fid) - (a.id === fid) || (
+      sort === 'deal' ? off[b.id] - off[a.id] :
       sort === 'low' ? price(a.id) - price(b.id) : sort === 'high' ? price(b.id) - price(a.id) :
       sort === 'drop' ? tr[a.id] - tr[b.id] :
       sort === 'wish' ? (!!S.wish[b.id] - !!S.wish[a.id]) || tr[b.id] - tr[a.id] :
       tr[b.id] - tr[a.id] || a.base - b.base));
-    $('items').innerHTML = list.map(i => card(i)).join('') || '<div class="empty">Nothing matches.</div>';
+    $('items').innerHTML = list.map(i => card(i)).join('') || `<div class="empty">Nothing matches${q ? ` "${esc(q)}"` : ''}${cat !== 'All' ? ` in ${esc(cat)}` : ''}. <button class="ghost" id="btn-clear-filter">Show everything</button></div>`;
+    const cf = $('btn-clear-filter'); if (cf) cf.onclick = () => { $('q').value = ''; cat = 'All'; render(); };
   }
   function renderEarn() {
     const today = dayKey(), yest = dayKey(Date.now() - 864e5);
@@ -255,6 +265,7 @@
     $('claim-note').textContent = claimed ? `Streak: ${live} day${live === 1 ? '' : 's'}. Next claim in ${untilMidnight()}.` : `Current streak: ${live} day${live === 1 ? '' : 's'}. Miss a day and it starts again.`;
     if (S.games.day !== dayKey()) S.games = { day: dayKey(), earned: 0 };
     $('game-cap').textContent = `Today: ${S.games.earned}/${DAILY_GAME_CAP} coins from games`;
+    if (!played) window.CoinRunner.idle($('game'), S.stats.bestRun); // after a run the "Bonk!" screen stays up
     const got = E.ACHIEVEMENTS.filter(a => S.badges[a.id]).length;
     $('ach-count').textContent = `${got} of ${E.ACHIEVEMENTS.length} unlocked`;
     $('achievements').innerHTML = E.ACHIEVEMENTS.map(a => `<div class="ach ${S.badges[a.id] ? 'on' : ''}"><b>${S.badges[a.id] ? '🏅' : '🔒'} ${esc(a.name)}</b><small>${esc(a.desc)}</small><span class="coin-s">+${a.reward}</span></div>`).join('');
@@ -321,12 +332,22 @@
     const c = e.target.closest('[data-cat]'); if (c) { cat = c.dataset.cat; render(); return; }
     const it = e.target.closest('.item'); if (it) openItem(it.dataset.id);
   });
+  // item cards open with Enter or Space too
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('item')) { e.preventDefault(); openItem(e.target.dataset.id); }
+  });
   $('flash-bar').onclick = () => openItem($('flash-bar').dataset.id);
+  $('btn-csv').onclick = () => {
+    const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+    const rows = [['#', 'when', 'type', 'amount', 'balance', 'note', 'hash']];
+    let bal = 0; S.ledger.forEach(e => { bal += e.amount; rows.push([e.i, new Date(e.ts).toISOString(), e.type, e.amount, bal, e.note, e.hash]); });
+    FP.download('freebuy-ledger.csv', rows.map(r => r.map(q).join(',')).join('\r\n') + '\r\n', 'text/csv');
+  };
   $('btn-cart').onclick = openCart;
   $('btn-checkout').onclick = checkout;
   $('q').oninput = render; $('sort').onchange = render;
   $('btn-claim').onclick = claim;
-  $('btn-play').onclick = () => { $('btn-play').disabled = true; $('game-msg').textContent = ''; window.CoinRunner.start($('game'), gameEnd); };
+  $('btn-play').onclick = () => { played = true; $('btn-play').disabled = true; $('game-msg').textContent = ''; window.CoinRunner.start($('game'), gameEnd); };
   $('btn-reset').onclick = async () => {
     if (!await FP.confirm('Coins, items, achievements and history are wiped and you start again with 500 coins.', { title: 'Reset Freebuy?', ok: 'Reset', danger: true })) return;
     S = upgrade(fresh()); await queue; await append('welcome', 500, 'Welcome bonus'); broken = -1; save(); render();

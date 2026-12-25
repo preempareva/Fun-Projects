@@ -16,6 +16,11 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Rhyme finder: perfect and near rhymes with syllable counts, from a built-in word list plus your song's line endings; `Aa` on a line searches its last word | BUILT+TESTED (unit and smoke). English only; the word list is small (395 words) |
 | Tap tempo (median of recent taps), metronome, "use in music prompt" | BUILT+TESTED (unit and smoke; the metronome sound is not checked) |
 | `?demo=1` opens an offline draft with chords | BUILT |
+| Undo (button or Ctrl+Z): goes back before "Write my song", "Rewrite it", a one-line rewrite, a typed edit or opening a saved song (last 30 steps) | BUILT+TESTED (smoke: lyric-draft) |
+| Autosaved draft: the song you are working on, with its settings, comes back after a reload or a closed tab | BUILT+TESTED (smoke: lyric-draft) |
+| Song size under the title (sections, lines, words) | BUILT+TESTED (smoke: lyric-draft) |
+| Saved songs show the language and the first hook line; Delete asks first | BUILT+TESTED (smoke: lyric-draft) |
+| Fix: emptying a line and clicking away left a blank row; the old text now comes back. A one-line rewrite that finds nothing says so instead of failing silently | BUILT |
 | Sample data on first run: three saved songs in History (indie folk, Hinglish Bollywood, pop), written by the offline engine and titled "(sample)"; Delete removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
 
 ## Features

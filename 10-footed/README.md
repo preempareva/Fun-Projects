@@ -19,6 +19,11 @@ Tags are explained in [the root README](../README.md#status-tags).
 | 21 starter receipts, with weak-spot tags and a "your type of pitch" hint | BUILT |
 | Stats: your billionaire type, % footed, average and biggest bill, streak, what you fall for; your pitching record in receipts mode | BUILT+TESTED (smoke) |
 | `?demo=1` opens as a billionaire with a dozen swipes | BUILT |
+| Pitch coach: a live score bar and a list of what is adding or costing points (length, a number, comic timing, weak spots, begging, bill size), with tips for what to try next; it updates when you change the total too | BUILT+TESTED (smoke: footed-coach) |
+| Pitching twice by double-clicking runs one panel only (the button waits while the judges read) | BUILT+TESTED (smoke: footed-coach) |
+| The pile never shows the same receipt twice, and receipts you just swiped wait a while before coming back | BUILT+TESTED (smoke: footed-coach swipes 12 cards) |
+| Fix: pressing Undo while a card was still flying away lost that swipe from the history | BUILT |
+| Leaderboard marks sample pitches "(sample)"; phone layout tightened (buttons, stats, persona card) | BUILT (checked by screenshot at 390x844) |
 | Sample data on first run: three made-up past pitches on the leaderboard and in "Your pitching record"; "Clear sample data" there removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
 
 ## Billionaire mode

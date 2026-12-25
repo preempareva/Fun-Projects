@@ -16,6 +16,17 @@
 </head>
 <body>
 <div id="stage"></div>
+<div id="boot" class="boot" role="status" aria-live="polite"><p id="boot-msg">Growing your flowers...</p></div>
+<script>
+  // If three.js (from a CDN) or WebGL is not available, say so instead of showing an empty page.
+  window.__bloomFail = function (why) {
+    if (window.__bloomReady) return;
+    var b = document.getElementById('boot'); b.classList.add('failed');
+    document.getElementById('boot-msg').innerHTML = '<b>Bloom could not start.</b><br>' + why +
+      '<br><button type="button" onclick="location.reload()">Try again</button>';
+  };
+  setTimeout(function () { window.__bloomFail('The 3D library did not load. The first visit needs an internet connection; after that Bloom works offline.'); }, 12000);
+</script>
 
 <aside class="panel" id="panel">
   <h1>Bloom</h1>
@@ -47,11 +58,11 @@
   <div id="saved" class="chips"></div>
 
   <h3 class="step"><b>3</b> Send it as a gift</h3>
-  <label>Who is this bouquet for?</label><input id="g-to" placeholder="Maa">
-  <label>Message</label><textarea id="g-msg" rows="2" placeholder="Happy birthday. These never wilt."></textarea>
-  <label>From</label><input id="g-from" placeholder="Preem">
-  <div class="row" style="margin-top:.6rem"><button class="primary" id="btn-gift">Copy gift link</button><button id="btn-preview">Preview</button></div>
-  <small class="muted">The person opens the link and the bouquet blooms. No sign-up needed.</small>
+  <label for="g-to">Who is this bouquet for?</label><input id="g-to" placeholder="Maa" maxlength="40">
+  <label for="g-msg">Message <small class="muted" id="g-count"></small></label><textarea id="g-msg" rows="2" maxlength="300" placeholder="Happy birthday. These never wilt."></textarea>
+  <label for="g-from">From</label><input id="g-from" placeholder="Preem" maxlength="40">
+  <div class="row" style="margin-top:.6rem"><button class="primary" id="btn-gift">Copy gift link</button><button id="btn-share" class="hidden" title="Send with your phone's share sheet">Share</button><button id="btn-preview">Preview</button></div>
+  <small class="muted" id="g-summary">The person opens the link and the bouquet blooms. No sign-up needed.</small>
 
   <h3>Save as a file</h3>
   <div class="row"><button id="btn-png">Picture</button><button id="btn-video">6-second video</button></div>
@@ -65,7 +76,8 @@
     <h1 id="gift-to"></h1>
     <button class="primary big" id="btn-open">Tap to bloom</button>
     <p id="gift-msg" class="gift-msg hidden"></p>
-    <a href="#" id="gift-make" class="hidden">Make your own bouquet</a>
+    <p id="gift-list" class="muted small hidden"></p>
+    <div class="row gift-actions hidden" id="gift-actions"><button id="btn-replay" type="button">Bloom again</button><a href="#" id="gift-make">Make your own bouquet</a></div>
   </div>
 </div>
 

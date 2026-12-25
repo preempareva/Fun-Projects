@@ -14,7 +14,9 @@ if (!/[#&]g=/.test(location.hash)) window.FP.help({ key: 'bloom', title: 'How Bl
 const SAVED_KEY = 'bloom.saved';
 
 /* ---------- scene ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); }
+catch (e) { window.__bloomFail('This browser or device has 3D graphics (WebGL) switched off. Try another browser, or turn on hardware acceleration.'); throw e; }
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -51,7 +53,10 @@ const portrait = () => innerWidth < 760 && innerHeight > innerWidth;
 function fit() {
   const W = innerWidth, H = innerHeight;
   camera.aspect = W / H;
-  if (portrait()) camera.setViewOffset(W, H, 0, H * 0.22, W, H); else camera.clearViewOffset();
+  // wide screens: the panel covers the left 340px, so centre the flower in the space to its right
+  const side = W >= 760 && !document.body.classList.contains('gift-mode') ? 170 : 0;
+  // a gift: the card sits at the bottom, so lift the bouquet above it
+  if (portrait() || document.body.classList.contains('gift-mode')) camera.setViewOffset(W, H, 0, H * (portrait() ? 0.22 : 0.16), W, H); else if (side) camera.setViewOffset(W, H, -side, 0, W, H); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); renderer.setSize(W, H);
 }
 if (portrait()) camera.position.set(0, 2.6, 8.2);
@@ -70,6 +75,14 @@ const params = () => {
   return p;
 };
 const plainName = sp => sp.label.split(' (')[0];
+/** "2 roses, a sunflower and some lavender" */
+const PLURAL = { lily: 'lilies', daisy: 'daisies', hibiscus: 'hibiscus', cosmos: 'cosmos', lotus: 'lotuses', "baby's breath": "sprays of baby's breath", lavender: 'lavender stems', wild: 'wild flowers' };
+const MASS = { lavender: 'some lavender', "baby's breath": "some baby's breath", wild: 'a wild flower' };
+function describeFlowers(list) {
+  const counts = {}; list.forEach(p => { const n = plainName(species(p)).toLowerCase(); counts[n] = (counts[n] || 0) + 1; });
+  const parts = Object.entries(counts).map(([n, c]) => c > 1 ? `${c} ${PLURAL[n] || n + 's'}` : MASS[n] || (/^[aeiou]/.test(n) ? 'an ' : 'a ') + n);
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '';
+}
 // The colour list belongs to the species: refill it when the species changes, and go back to "from the name".
 let colorsFor = null;
 function fillColors() {
@@ -198,14 +211,15 @@ function rebuild(list, animate = true, asBouquet = list.length > 1) {
   if (asBouquet) flowers = arrange(list, currentWrap());
   else { const f = buildFlower(list[0]); root.add(f.group); flowers = [f]; spinNode = root; }
   controls.target.set(0, asBouquet ? 1.5 : 1.4, 0);
-  if (asBouquet && camera.position.distanceTo(controls.target) < 7.4) camera.position.sub(controls.target).setLength(7.4).add(controls.target); // step back so tall stems fit
+  const back = portrait() ? 12 : 7.4; // a tall phone screen needs more room for a wide bouquet
+  if (asBouquet && camera.position.distanceTo(controls.target) < back) camera.position.sub(controls.target).setLength(back).add(controls.target); // step back so tall stems fit
   if (animate) { bloomT = 0; bloomTarget = 1; } else flowers.forEach(f => f.setBloom(1));
 }
 let giftWrap = null;
 const currentWrap = () => giftWrap || $('wrap').value || 'kraft';
 const showingBouquet = () => $('show-bq').checked && bouquet.length > 0;
 function current() { return showingBouquet() ? bouquet : [params()]; }
-function refresh(animate) { ['grow', 'fuzz', 'spin'].forEach(k => { $('v-' + k).textContent = $(k).value; }); fillColors(); showSpecies(); rebuild(current(), animate, showingBouquet()); }
+function refresh(animate) { ['grow', 'fuzz', 'spin'].forEach(k => { $('v-' + k).textContent = $(k).value; }); fillColors(); showSpecies(); rebuild(current(), animate, showingBouquet()); updateGiftSummary(); }
 $('form').innerHTML = '<option value="">Auto (from the name)</option>' + FORMS.map(f => `<option value="${f}">${esc(SPECIES[f].label)}</option>`).join('');
 $('form').onchange = () => refresh(true);
 $('color').onchange = () => refresh(true);
@@ -223,10 +237,19 @@ $('show-bq').onchange = () => refresh(true);
 const chipInner = p => { const sp = species(p); return `<span class="dot" style="background:#${sp.baseColor.clone().lerp(sp.tipColor, 0.6).getHexString()}"></span>${esc(p.name)} <small class="muted">${esc((sp.colors && sp.colors.length > 1 ? sp.colorLabel + ' ' : '') + plainName(sp)).toLowerCase()}</small>`; };
 function renderChips() {
   $('bq-count').textContent = bouquet.length ? `(${bouquet.length}/13)` : '';
-  $('bouquet').innerHTML = bouquet.map((p, i) => `<span class="chip" data-load="${i}">${chipInner(p)}<button data-rm="${i}" title="Remove">&times;</button></span>`).join('') || '<small class="muted">Add up to 13 flowers. Mix types: a sunflower, two roses, some lavender.</small>';
+  $('bouquet').innerHTML = bouquet.map((p, i) => `<span class="chip" data-load="${i}" tabindex="0" role="button" aria-label="Show ${esc(p.name)}">${chipInner(p)}<button data-rm="${i}" title="Remove" aria-label="Remove ${esc(p.name)} from the bouquet">&times;</button></span>`).join('') || '<small class="muted">Add up to 13 flowers. Mix types: a sunflower, two roses, some lavender.</small>';
   const saved = getSaved();
-  $('saved').innerHTML = saved.map((p, i) => `<span class="chip" data-saved="${i}">${chipInner(p)}<button data-unsave="${i}">&times;</button></span>`).join('') || '<small class="muted">Saved flowers regrow exactly.</small>';
+  $('saved').innerHTML = saved.map((p, i) => `<span class="chip" data-saved="${i}" tabindex="0" role="button" aria-label="Grow saved flower ${esc(p.name)}">${chipInner(p)}<button data-unsave="${i}" title="Forget" aria-label="Forget saved flower ${esc(p.name)}">&times;</button></span>`).join('') || '<small class="muted">Saved flowers regrow exactly.</small>';
+  updateGiftSummary();
 }
+// what the gift link will hold, so you know before you send it
+function updateGiftSummary() {
+  const list = bouquet.length ? bouquet : [params()];
+  const what = describeFlowers(list);
+  $('g-summary').textContent = `The link holds ${bouquet.length ? `${bouquet.length} flower${bouquet.length > 1 ? 's' : ''} (${what})` : `one flower (${what})`}, the wrap and your note. It blooms when they open it; no sign-up needed.`;
+  const n = $('g-msg').value.length; $('g-count').textContent = n ? `${n}/300` : '';
+}
+$('g-msg').addEventListener('input', updateGiftSummary);
 const getSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
 const setParams = p => {
   $('name').value = p.name; $('grow').value = p.grow; $('fuzz').value = p.fuzz; $('spin').value = p.spin; $('form').value = p.form || '';
@@ -236,14 +259,25 @@ const setParams = p => {
 const BQ_KEY = 'bloom.bouquet', SAMPLE_KEY = 'bloom.sampleLoaded';
 const saveBouquet = () => { try { localStorage.setItem(BQ_KEY, JSON.stringify(bouquet)); } catch {} };
 $('btn-add').onclick = () => { if (bouquet.length >= 13) return toast('Bouquet is full (13).'); bouquet.push(params()); saveBouquet(); $('show-bq').checked = true; renderChips(); refresh(true); };
-$('btn-clear-bq').onclick = () => { if (!bouquet.length) return; bouquet = []; saveBouquet(); $('show-bq').checked = false; renderChips(); refresh(true); toast('Bouquet cleared'); };
-$('btn-save').onclick = () => { const s = getSaved(); s.unshift(params()); localStorage.setItem(SAVED_KEY, JSON.stringify(s.slice(0, 40))); renderChips(); toast('Saved ' + params().name); };
+// clearing or removing can be undone from the toast
+const restoreBouquet = old => () => { bouquet = old; saveBouquet(); $('show-bq').checked = true; renderChips(); refresh(false); };
+$('btn-clear-bq').onclick = () => { if (!bouquet.length) return; const old = bouquet.slice(); bouquet = []; saveBouquet(); $('show-bq').checked = false; renderChips(); refresh(true); toast('Bouquet cleared', { action: 'Undo', onAction: restoreBouquet(old) }); };
+const sameFlower = (a, b) => ['name', 'grow', 'fuzz', 'spin', 'form', 'color'].every(k => (a[k] ?? null) === (b[k] ?? null));
+$('btn-save').onclick = () => {
+  const p = params(), s = getSaved();
+  if (s.some(x => sameFlower(x, p))) return toast(p.name + ' is already in Saved flowers.');
+  s.unshift(p); localStorage.setItem(SAVED_KEY, JSON.stringify(s.slice(0, 40))); renderChips(); toast('Saved ' + p.name);
+};
 document.addEventListener('click', e => {
   const d = e.target.dataset;
-  if (d.rm != null) { e.stopPropagation(); bouquet.splice(+d.rm, 1); saveBouquet(); renderChips(); refresh(false); return; }
+  if (d.rm != null) { e.stopPropagation(); const old = bouquet.slice(), gone = bouquet.splice(+d.rm, 1)[0]; saveBouquet(); renderChips(); refresh(false); toast(`Removed ${gone.name}`, { action: 'Undo', onAction: restoreBouquet(old) }); return; }
   if (d.unsave != null) { e.stopPropagation(); const s = getSaved(); s.splice(+d.unsave, 1); localStorage.setItem(SAVED_KEY, JSON.stringify(s)); renderChips(); return; }
   const chip = e.target.closest('[data-load],[data-saved]');
   if (chip) { const p = chip.dataset.load != null ? bouquet[+chip.dataset.load] : getSaved()[+chip.dataset.saved]; setParams(p); $('show-bq').checked = false; refresh(true); }
+});
+// chips work from the keyboard too
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.chip[data-load],.chip[data-saved]')) { e.preventDefault(); e.target.click(); }
 });
 
 /* ---------- gift links ---------- */
@@ -269,24 +303,40 @@ function showLink(url) {
   d.querySelector('button').onclick = () => d.close(); d.addEventListener('close', () => d.remove());
   document.body.appendChild(d); d.showModal(); i.focus(); i.select();
 }
+// phones: send it straight from the share sheet (shown only where the browser has one)
+if (navigator.share && !window.claude) $('btn-share').classList.remove('hidden');
+$('btn-share').onclick = async () => {
+  const g = giftPayload();
+  try { await navigator.share({ title: 'A bouquet for ' + (g.to || 'you'), text: g.from ? `${g.from} grew you a bouquet.` : 'Someone grew you a bouquet.', url: giftUrl() }); }
+  catch (e) { if (e && e.name !== 'AbortError') $('btn-gift').click(); }
+};
 // inside Claude new windows are blocked, so the preview plays right here
 $('btn-preview').onclick = () => { if (window.claude) openGift(giftPayload()); else open(giftUrl(), '_blank'); };
 
 function openGift(g) {
-  document.body.classList.add('gift-mode');
+  document.body.classList.add('gift-mode'); fit(); // no panel in a gift: centre the bouquet again
   const list = g.f.map(([name, grow, fuzz, spin, form, color]) => ({ name, grow, fuzz, spin, form: form || undefined, color: color === '' || color == null ? undefined : color }));
   giftWrap = WRAPS[g.w] ? g.w : 'kraft';
   rebuild(list, false, true); flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 0;
   $('gift').classList.remove('hidden');
   $('gift-from').textContent = g.from ? `A bouquet from ${g.from}` : 'Someone grew you a bouquet';
   $('gift-to').textContent = g.to ? `For ${g.to}` : 'For you';
+  // what is inside: "2 roses, a sunflower and some lavender"
+  const inside = describeFlowers(list);
   $('btn-open').onclick = () => {
     bloomTarget = 1; autoSpin = 0.25;
     $('btn-open').classList.add('hidden'); $('gift').classList.add('opened');
-    setTimeout(() => { $('gift-msg').textContent = g.msg || ''; $('gift-msg').classList.toggle('hidden', !g.msg); $('gift-make').classList.remove('hidden'); }, 2200);
+    setTimeout(() => {
+      $('gift-msg').textContent = g.msg || ''; $('gift-msg').classList.toggle('hidden', !g.msg);
+      $('gift-list').textContent = `Inside: ${inside}.`; $('gift-list').classList.remove('hidden');
+      $('gift-actions').classList.remove('hidden');
+    }, 2200);
   };
+  $('btn-replay').onclick = () => { flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 1; };
   $('gift-make').onclick = e => { e.preventDefault(); location.href = location.href.split('#')[0]; };
 }
+// pasting another gift link into the same tab only changes the hash: load it properly
+addEventListener('hashchange', () => { if (/#g=/.test(location.hash) || document.body.classList.contains('gift-mode')) location.reload(); });
 
 /* ---------- export ---------- */
 $('btn-png').onclick = () => { renderer.render(scene, camera); renderer.domElement.toBlob(b => download((params().name || 'bloom') + '.png', b), 'image/png'); };
@@ -304,6 +354,7 @@ $('btn-video').onclick = () => {
 
 /* ---------- loop ---------- */
 const clock = new THREE.Clock();
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function loop() {
   const dt = clock.getDelta();
   if (bloomT !== bloomTarget) {
@@ -312,9 +363,11 @@ function loop() {
     flowers.forEach(f => f.setBloom(bloomT));
   }
   if (autoSpin && spinNode) spinNode.rotation.y += autoSpin * dt;
-  const pp = pollenGeo.attributes.position.array;
-  for (let i = 0; i < POLLEN; i++) { pp[i * 3 + 1] += dt * 0.08; pp[i * 3] += Math.sin(clock.elapsedTime * 0.3 + i) * dt * 0.05; if (pp[i * 3 + 1] > 5) pp[i * 3 + 1] = -1; }
-  pollenGeo.attributes.position.needsUpdate = true;
+  if (!calm) { // reduced motion: the pollen stays still
+    const pp = pollenGeo.attributes.position.array;
+    for (let i = 0; i < POLLEN; i++) { pp[i * 3 + 1] += dt * 0.08; pp[i * 3] += Math.sin(clock.elapsedTime * 0.3 + i) * dt * 0.05; if (pp[i * 3 + 1] > 5) pp[i * 3 + 1] = -1; }
+    pollenGeo.attributes.position.needsUpdate = true;
+  }
   root.children.forEach((c, i) => { c.rotation.y += Math.sin(clock.elapsedTime * 0.6 + i) * 0.0008; }); // gentle sway
   controls.update(); renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -359,4 +412,5 @@ const m = location.hash.match(/#g=([\w-]+)/);
 if (m) { try { openGift(JSON.parse(unb64u(m[1]))); } catch { toast('That gift link looks broken.'); refresh(true); } }
 else refresh(true);
 loop();
+window.__bloomReady = true; $('boot').remove();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

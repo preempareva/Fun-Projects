@@ -11,6 +11,10 @@ window.CoinRunner = (function () {
 
     const jump = e => {
       if (e && e.type === 'keydown' && !['Space', 'ArrowUp', 'KeyW'].includes(e.code)) return;
+      // typing in a box (the shop search) must not jump, or lose its spaces
+      if (e && e.type === 'keydown' && e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+      // the game is not on screen (another tab): leave the keys alone
+      if (e && e.type === 'keydown' && !canvas.offsetParent) return;
       if (e) e.preventDefault();
       if (p.onGround) { p.vy = -11.5; p.onGround = false; jumps++; }
     };
@@ -78,6 +82,21 @@ window.CoinRunner = (function () {
     }
     requestAnimationFrame(frame);
   }
+  /** The screen before a run: ground, the runner and how to play, so the canvas is never a black box. */
+  function idle(canvas, best) {
+    if (running) return;
+    const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, GROUND = H - 30;
+    g.fillStyle = '#0a0c12'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1c2030'; g.fillRect(0, GROUND, W, H - GROUND);
+    g.fillStyle = '#7c9cff'; roundRect(g, 70, GROUND - 34, 30, 34, 7); g.fill();
+    g.fillStyle = '#0a0c12'; g.fillRect(88, GROUND - 25, 5, 5);
+    g.fillStyle = '#ffcc33'; [0, 1, 2].forEach(i => { g.beginPath(); g.arc(200 + i * 28, GROUND - 22, 9, 0, 7); g.fill(); });
+    g.fillStyle = '#ff6b6b'; roundRect(g, 330, GROUND - 26, 30, 26, 4); g.fill();
+    g.fillStyle = '#e8eaf0'; g.textAlign = 'center'; g.font = '800 22px Segoe UI, sans-serif'; g.fillText('Press Play', W / 2, 60);
+    g.font = '15px Segoe UI, sans-serif'; g.fillStyle = '#a8b0c4'; g.fillText('Space, Up or tap to jump. Grab coins, dodge the red boxes.', W / 2, 88);
+    if (best) g.fillText('Best run: ' + best + ' coins', W / 2, 112);
+    g.textAlign = 'left';
+  }
   function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  return { start, get running() { return running; } };
+  return { start, idle, get running() { return running; } };
 })();
