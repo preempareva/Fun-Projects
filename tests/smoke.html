@@ -51,6 +51,16 @@ async function run() {
       const badges = w.document.querySelectorAll('#badges .badge').length, done = w.document.querySelectorAll('#badges .badge.done').length;
       log('puff-extras', shown && /stress/.test(trig) && $(w, 'res-today').textContent === '1' && money && spent.replace(/^[^\d]+/, '') === '1.80' && badges === 12 && done >= 1 && /since last/.test($(w, 'since-live').textContent),
         `tagbar ${shown}, triggers "${trig.slice(0, 30)}", resisted ${$(w, 'res-today').textContent}, spent ${spent}, badges ${done}/${badges}, live "${$(w, 'since-live').textContent}"`);
+      // pace line, undo of a resisted craving, the craving timer, and Space (once on the page, never on a focused button)
+      const paceTxt = $(w, 'pace').classList.contains('hidden') ? '' : $(w, 'pace').textContent, lateNight = new Date().getHours() >= 23;
+      const leftA = $(w, 'left').textContent; click($(w, 'undo')); const resAfterUndo = $(w, 'res-today').textContent, leftB = $(w, 'left').textContent;
+      click($(w, 'sos')); await sleep(600); const sosOpen = $(w, 'dlg-sos').open, sosTime = $(w, 'sos-time').textContent, phase = $(w, 'sos-phase').textContent, scale = $(w, 'sos-circle').style.transform;
+      click($(w, 'sos-resist')); const sosClosed = !$(w, 'dlg-sos').open, resAfterSos = $(w, 'res-today').textContent;
+      const key = el => el.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true }));
+      key($(w, 'puff')); const leftC = $(w, 'left').textContent; key(w.document.body); const leftD = $(w, 'left').textContent;
+      const n = s => +s.replace(/\D/g, '');
+      log('puff-sos', (/budget/i.test(paceTxt) || lateNight) && resAfterUndo === '0' && leftA === leftB && sosOpen && /^(3:00|2:59)$/.test(sosTime) && phase === 'Breathe in' && /scale/.test(scale) && sosClosed && resAfterSos === '1' && leftC === leftB && n(leftD) === n(leftC) - 1,
+        `pace "${paceTxt}", undo resisted -> ${resAfterUndo} (left ${leftA}/${leftB}), sos open ${sosOpen} ${sosTime} ${phase} ${scale}, logged ${resAfterSos} closed ${sosClosed}, space on button ${leftC}, on page ${leftD}`);
       errs(w, 'puff');
     },
     async chat() {
@@ -62,6 +72,23 @@ async function run() {
       const q = s => w.document.querySelectorAll(s).length;
       const cal = q('#chart-cal rect'), starts = q('#chart-starts rect'), spread = q('#reply-spread .spread-row'), heat = q('#week-heat div'), em = q('#top-me .emoji span'), wd = q('#top-them .words span'), k = q('#kpis .kpi');
       log('chat-extras', cal > 140 && starts >= 4 && spread === 6 && heat === 168 && em >= 1 && wd >= 5 && k === 4, `calendar ${cal} days, starts bars ${starts}, spread rows ${spread}, week cells ${heat}, my emoji ${em}, their words ${wd}, kpis ${k}`);
+      // date range, phrase count, a bad file, then a group chat from a real file
+      const total = $(w, 'overall-meta').textContent;
+      $(w, 'range').value = '30'; $(w, 'range').dispatchEvent(new w.Event('change')); await sleep(200);
+      const part = $(w, 'overall-meta').textContent, note = $(w, 'range-note').textContent;
+      click(w.document.querySelector('#phrase-ideas [data-phrase="haha"]')); await sleep(100);
+      const phrase = $(w, 'phrase-out').textContent;
+      click($(w, 'btn-restart')); await sleep(100);
+      setFiles(w, $(w, 'file'), [new w.File(['hello there\njust some notes'], 'notes.txt', { type: 'text/plain' })]); await sleep(300);
+      const errShown = !$(w, 'load-error').classList.contains('hidden') && /Found only 0 messages/.test($(w, 'load-error').textContent);
+      const names = ['Asha', 'Ravi', 'Meera'], lines = [];
+      for (let i = 0; i < 60; i++) lines.push(`${String(1 + (i >> 3)).padStart(2, '0')}/03/2026, ${String(9 + (i % 8)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')} - ${names[i % 3 === 2 && i % 2 ? 2 : i % 2]}: ${i % 5 ? 'see you soon' : 'haha ok <This message was edited>'}`);
+      setFiles(w, $(w, 'file'), [new w.File([lines.join('\n')], 'WhatsApp Chat with Trip.txt', { type: 'text/plain' })]); await sleep(300);
+      const who = q('#who-buttons button'), errGone = $(w, 'load-error').classList.contains('hidden');
+      click(w.document.querySelector('#who-buttons [data-who="Asha"]')); await sleep(300);
+      const groupRows = q('#group tr') - 1, groupShown = !$(w, 'group-card').classList.contains('hidden'), edited = /edited/.test($(w, 'top-me').textContent + $(w, 'top-them').textContent);
+      log('chat-more', part !== total && /of .* messages/.test(note) && /haha: you \d+ times?, them \d+/.test(phrase) && errShown && who === 3 && errGone && groupShown && groupRows === 3 && !edited,
+        `range: "${total}" -> "${part}" (${note}); phrase "${phrase.slice(0, 70)}"; bad file error ${errShown}; group: people ${who}, table rows ${groupRows}, shown ${groupShown}, "edited" in words ${edited}`);
       errs(w, 'chat');
     },
     async lyric() {
@@ -86,6 +113,24 @@ async function run() {
       log('lyric-tools', key0 !== key1 && strips === secs && strips > 3 && night.includes('light') && bpm >= 200 && bpm <= 270 && new RegExp(bpm + ' bpm').test($(w, 'suno-text').value),
         `${key0} -> ${key1}, chord strips ${strips}/${secs}, line rhymes ${rhymeHits}, night: ${night.slice(0, 5).join(' ')}, tapped ${bpm} BPM`);
       errs(w, 'lyric');
+    },
+    async lyricdraft() {
+      // Undo brings back the song before "Rewrite it"; the draft survives a reload; Delete in Saved songs asks first
+      let w = await frame('../11-lyric-lab/'); await sleep(300);
+      $(w, 'story').value = 'a road trip to Goa with a broken radio'; click($(w, 'btn-write')); await sleep(400);
+      const txt = () => [...w.document.querySelectorAll('#sections .line .txt')].map(t => t.textContent).join('\n');
+      const v1 = txt(); click($(w, 'btn-rewrite')); await sleep(400); const v2 = txt();
+      const undoOn = !$(w, 'btn-undo').disabled; click($(w, 'btn-undo')); await sleep(100); const v3 = txt();
+      const title = $(w, 'title').value, meta = $(w, 'song-meta').textContent;
+      w = await frame('../11-lyric-lab/'); await sleep(400);
+      const restored = txt() === v1 && $(w, 'title').value === title && /Restored/.test($(w, 'status').textContent) && $(w, 'story').value.includes('Goa');
+      click($(w, 'btn-save')); click($(w, 'btn-history')); await sleep(100);
+      const n0 = w.document.querySelectorAll('#history-list .hist-item').length, hook = !!w.document.querySelector('#history-list .hist-hook');
+      click(w.document.querySelector('#history-list [data-del]')); await sleep(200);
+      const n1 = w.document.querySelectorAll('#history-list .hist-item').length; click($(w, 'history-close'));
+      log('lyric-draft', v1 !== v2 && undoOn && v3 === v1 && /\d+ lines/.test(meta) && restored && n1 === n0 - 1 && hook,
+        `rewrite changed ${v1 !== v2}, undo restored ${v3 === v1}, meta "${meta}", reload restored ${restored}, saved ${n0} -> ${n1} after delete, hook line ${hook}`);
+      errs(w, 'lyric-draft');
     },
     async plannersample() {
       // sample project, then the .ics and Markdown exports (downloads captured, not saved)
@@ -120,6 +165,36 @@ async function run() {
       click(w.document.querySelector('#tabs [data-tab=whatif]')); await sleep(100); out.push('baseline drift: ' + $(w, 'baseline-diff').textContent.slice(0, 70));
       log('planner', kpis === 5 && keyRisk && crLine, out.join('; ')); errs(w, 'planner');
     },
+    async plannermine() {
+      // My projects: personal overview, fix an estimated date in Plan, untick ~, Gantt fit range + click-to-edit, delete with undo
+      const keep = localStorage.getItem('project-planner.v2'); localStorage.removeItem('project-planner.v2'); localStorage.removeItem('project-planner.v2.mineSeeded');
+      const w = await frame('../09-project-planner/'); await sleep(400);
+      const J = () => JSON.parse(localStorage.getItem('project-planner.v2'));
+      const kpi = l => { const k = [...w.document.querySelectorAll('#kpis .kpi')].find(x => x.textContent.includes(l)); return k ? +k.querySelector('b').textContent : NaN; };
+      const est0 = kpi('Dates to check'), hidden = ['people', 'whatif'].every(t => w.document.querySelector(`#tabs [data-tab=${t}]`).classList.contains('hidden'));
+      const noDeadline = !/deadline/.test($(w, 'p-dates').textContent), areas = w.document.querySelectorAll('#capacity .cap-row').length;
+      click(w.document.querySelector('#tabs [data-tab=plan]')); await sleep(100);
+      const row = () => [...w.document.querySelectorAll('#plan-table tr[data-id]')].find(r => r.querySelector('input.title').value === 'CAT and GMAT prep');
+      const set = (el, v) => { if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+      set(row().querySelector('input[data-f=endDate]'), '2027-02-26'); await sleep(50);
+      set(row().querySelector('input[data-f=est]'), false); await sleep(50);
+      const t = J().projects[0].tasks.find(x => /CAT and GMAT prep/.test(x.title));
+      const fixed = t.title === 'CAT and GMAT prep' && t.startAfter === '2026-08-04' && t.duration === w.Schedule.workdaysInclusive('2026-08-04', '2027-02-26') && row().querySelector('input[data-f=endDate]').value === '2027-02-26';
+      click(w.document.querySelector('#tabs [data-tab=overview]')); await sleep(50); const est1 = kpi('Dates to check');
+      click(w.document.querySelector('#tabs [data-tab=gantt]')); await sleep(100);
+      const fit = $(w, 'g-fit').checked && !$(w, 'g-range').classList.contains('hidden'), phRows = w.document.querySelectorAll('#gantt text.ph').length;
+      set($(w, 'g-range'), '365'); await sleep(50); const clipped = [...w.document.querySelectorAll('#gantt text')].filter(x => x.textContent.startsWith('\u25C0')).length;
+      w.document.querySelector('#gantt rect.bar[data-id]').dispatchEvent(new MouseEvent('click', { bubbles: true })); await sleep(100);
+      const toPlan = !w.document.querySelector('section[data-view=plan]').classList.contains('hidden');
+      const n0 = J().projects[0].tasks.length; click(w.document.querySelector('#plan-table button[data-del]')); await sleep(50);
+      const n1 = J().projects[0].tasks.length, undo = [...w.document.querySelectorAll('.toast button')].find(b => b.textContent === 'Undo'); if (undo) click(undo); await sleep(50);
+      const n2 = J().projects[0].tasks.length;
+      log('plannermine', est0 >= 1 && est1 === est0 - 1 && hidden && noDeadline && areas >= 5 && fixed && fit && phRows >= 5 && clipped >= 1 && toPlan && n1 === n0 - 1 && n2 === n0,
+        `dates to check ${est0} -> ${est1}, team tabs hidden ${hidden}, no deadline ${noDeadline}, areas ${areas}, end date fixed ${fixed}, fit ${fit}, phase rows ${phRows}, clipped bars ${clipped}, bar opens plan ${toPlan}, delete ${n0} -> ${n1} -> undo ${n2}`);
+      errs(w, 'plannermine');
+      localStorage.setItem('project-planner.v2.mineSeeded', '1');
+      if (keep) localStorage.setItem('project-planner.v2', keep); else localStorage.removeItem('project-planner.v2');
+    },
     async freebuy() {
       const w = await frame('../08-freebuy/'); await sleep(400);
       const b0 = $(w, 'balance').textContent;
@@ -150,8 +225,30 @@ async function run() {
         `flat sparklines ${flat}, cart ${cartN} est ${est && est[1]}, owned after checkout ${owned2}, alert bell ${bell}, achievements ${achOn} (ledger ${badgeRows}), ${$(w, 'ledger-ok').textContent}`);
       errs(w, 'freebuy');
     },
+    async freebuyextras() {
+      // Enter opens an item card, "Best deals" sort, empty search offers a reset, ledger CSV has a running balance
+      const w = await frame('../08-freebuy/'); await sleep(500);
+      const files = []; w.URL.createObjectURL = b => { files.push(b); return 'blob:x'; }; w.HTMLAnchorElement.prototype.click = function () {};
+      const card = w.document.querySelector('#items .item'); card.focus();
+      card.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(100);
+      const opened = $(w, 'dlg-item').open && $(w, 'item-detail').dataset.id === card.dataset.id; $(w, 'dlg-item').close();
+      $(w, 'sort').value = 'deal'; $(w, 'sort').dispatchEvent(new w.Event('change')); await sleep(50);
+      const n = w.document.querySelectorAll('#items .item').length, deals = w.document.querySelectorAll('#items .badge.deal').length;
+      $(w, 'q').value = 'zzzz'; $(w, 'q').dispatchEvent(new w.Event('input'));
+      const reset = $(w, 'btn-clear-filter'); if (reset) click(reset); const back = w.document.querySelectorAll('#items .item').length;
+      click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(100); click($(w, 'btn-csv')); await sleep(50);
+      const csv = files[0] ? await files[0].text() : '', rows = csv.trim().split('\r\n'), lastBal = rows.length > 1 ? rows[rows.length - 1].split(',')[4] : '';
+      const bal = $(w, 'balance').textContent.replace(/\D/g, '');
+      click(w.document.querySelector('#tabs [data-tab=earn]')); await sleep(100);
+      const px = $(w, 'game').getContext('2d').getImageData(80, 175, 1, 1).data; // the idle runner is drawn before a run
+      click(w.document.querySelector('#tabs [data-tab=shop]'));
+      log('freebuy-extras', opened && n > 10 && !!reset && back === n && /^#,when,type,amount,balance/.test(csv) && lastBal === bal && px[2] > 150,
+        `Enter opens ${opened}, deal sort ${n} items (${deals} deal tags), empty search reset ${!!reset} -> ${back}, csv rows ${rows.length}, last balance ${lastBal} vs ${bal}, idle canvas ${px[2] > 150}`);
+      errs(w, 'freebuy-extras');
+    },
     async freebuytamper() {
       // edit saved coins by hand: the chain check must catch it on the next load and freeze the wallet
+      if (!localStorage.getItem('freebuy.v2')) { await frame('../08-freebuy/'); await sleep(500); } // run on its own: make a save first
       const s = JSON.parse(localStorage.getItem('freebuy.v2')); s.ledger[0].amount = 99999; localStorage.setItem('freebuy.v2', JSON.stringify(s));
       const w = await frame('../08-freebuy/'); await sleep(500);
       click(w.document.querySelector('#tabs [data-tab=ledger]')); await sleep(300);
@@ -196,6 +293,25 @@ async function run() {
       $(w, 'receipt-form').dispatchEvent(new w.Event('submit', { cancelable: true, bubbles: true })); await sleep(2500);
       log('footed', footed === '1' && passed === '1' && !$(w, 'result').classList.contains('hidden'), `footed ${footed} passed ${passed} wired ${$(w, 'l-wired').textContent}; result: ${$(w, 'result').textContent.trim().slice(0, 70)}`); errs(w, 'footed');
     },
+    async footedcoach() {
+      // pitch coach tips, a double submit runs one panel only, the pile never shows the same receipt twice
+      const w = await frame('../10-footed/'); await sleep(300);
+      click(w.document.querySelector('[data-role=poor]'));
+      const p = $(w, 'r-pitch'); p.value = 'pay pls'; p.dispatchEvent(new w.Event('input'));
+      const tips = [...w.document.querySelectorAll('#pitch-coach li.tip, #pitch-coach li.minus')].map(l => l.textContent).join(' | ');
+      p.value = 'Technically my cat ate 3 croissants at the airport, so this is a pet emergency!'; p.dispatchEvent(new w.Event('input'));
+      const plus = w.document.querySelectorAll('#pitch-coach li.plus').length, bar = parseFloat($(w, 'pitch-bar').style.width);
+      $(w, 'r-where').value = 'Cafe'; $(w, 'r-total').value = 8; $(w, 'r-name').value = 'Ria';
+      const before = (JSON.parse(w.localStorage.getItem('footed.v2')) || { board: [] }).board.length;
+      const sub = () => $(w, 'receipt-form').dispatchEvent(new w.Event('submit', { cancelable: true, bubbles: true }));
+      sub(); await sleep(50); const busy = w.document.querySelector('#receipt-form [type=submit]').disabled; sub(); await sleep(2500);
+      const after = JSON.parse(w.localStorage.getItem('footed.v2')).board.length;
+      click($(w, 'btn-home')); click(w.document.querySelector('[data-role=rich]')); if (!$(w, 'v-verify').classList.contains('hidden')) { click($(w, 'btn-187')); click($(w, 'btn-verify')); }
+      let dup = 0; for (let i = 0; i < 12; i++) { const q = JSON.parse(w.localStorage.getItem('footed.v2')).queue.map(r => r.name + r.pitch); if (new Set(q).size !== q.length) dup++; click($(w, 'btn-pass')); await sleep(330); }
+      log('footed-coach', /number/.test(tips) && /[Bb]egging/.test(tips) && plus >= 3 && bar > 0 && busy && after - before === 1 && dup === 0,
+        `tips "${tips.slice(0, 80)}", plus ${plus}, bar ${bar}%, busy ${busy}, pitches added ${after - before}, piles with duplicates ${dup}`);
+      errs(w, 'footed-coach');
+    },
     async notch() {
       const w = await frame('../03-notch-prompter/'); await sleep(300);
       // markup: sections, cues and emphasis from the default script
@@ -213,6 +329,22 @@ async function run() {
       const pts = $(w, 'text').value.split('\n').filter(l => l.startsWith('- ')).length;
       click(w.document.querySelector('[data-ai="60"]')); await sleep(200);
       log('notch', /translateY\(-\d/.test(tr) && pts > 2, `scrolled: ${tr}; points ${pts}; words now ${$(w, 'words').textContent}`); errs(w, 'notch');
+      // draft survives a reload, run-time estimate, click the text to start / cancel, delete with undo, start again at the end
+      const draftOk = w.localStorage.getItem('notch-prompter.v2.draft') === $(w, 'text').value, est = $(w, 'speed-est').textContent;
+      click($(w, 'viewport')); await sleep(200); const cdByClick = !$(w, 'n-count').classList.contains('hidden');
+      click($(w, 'viewport')); await sleep(100); const cdCancelled = $(w, 'n-count').classList.contains('hidden') && $(w, 'n-state').textContent === 'paused';
+      $(w, 'title').value = 'Smoke script'; click($(w, 'btn-save')); const nSaved = $(w, 'saved').options.length - 1;
+      $(w, 'saved').value = '0'; click($(w, 'btn-del')); const nAfterDel = $(w, 'saved').options.length - 1;
+      const undoBtn = [...w.document.querySelectorAll('.toast button')].find(b => b.textContent === 'Undo'); if (undoBtn) click(undoBtn); const nAfterUndo = $(w, 'saved').options.length - 1;
+      $(w, 'countdown').checked = false; $(w, 'countdown').dispatchEvent(new w.Event('change'));
+      $(w, 'text').value = 'A short closing line.'; $(w, 'text').dispatchEvent(new w.Event('input')); await sleep(350);
+      $(w, 'speed').value = 200; $(w, 'speed').dispatchEvent(new w.Event('input'));
+      click($(w, 'btn-start')); await sleep(4000); const endState = $(w, 'n-state').textContent, endBtn = $(w, 'btn-start').textContent;
+      click($(w, 'btn-start')); await sleep(150); const again = $(w, 'n-state').textContent, trAgain = $(w, 'script').style.transform; click($(w, 'btn-start'));
+      const yAgain = -parseFloat((trAgain.match(/translateY\((-?[\d.]+)px\)/) || [0, 0])[1]);
+      log('notch-extras', draftOk && /takes ~/.test(est) && cdByClick && cdCancelled && nSaved === 1 && nAfterDel === 0 && nAfterUndo === 1 && endState === 'end of script' && endBtn === 'Start again' && again === 'scrolling' && yAgain < 100,
+        `draft saved ${draftOk}, "${est}", click starts ${cdByClick} cancels ${cdCancelled}, saved ${nSaved} -> del ${nAfterDel} -> undo ${nAfterUndo}, end "${endState}" button "${endBtn}", again "${again}" at y ${yAgain}`);
+      errs(w, 'notch-extras');
     },
     async closetly() {
       localStorage.setItem('closetly.cutmode', 'fast'); // the smart (ML) path has its own test: closetsmart
@@ -274,7 +406,26 @@ async function run() {
       const days = w.document.querySelectorAll('#t-days-out .day').length, packed = w.document.querySelectorAll('#t-list .pack').length, list = $(w, 't-list').textContent;
       click(w.document.querySelector('#tabs [data-tab=stats]')); await sleep(300);
       const cal = w.document.querySelectorAll('#calendar .cal-d').length, calImgs = w.document.querySelectorAll('#calendar .cal-d img').length;
-      log('closetsample', n === 13 && dirty >= 1 && dirty2 === 0 && days === 3 && packed >= 4 && /Outerwear/.test(list) && cal === 35 && calImgs > 0, `sample items ${n}; laundry after wear ${dirty}, after clean ${dirty2}; trip days ${days}, packed ${packed} (${$(w, 't-count').textContent}), outerwear ${/Outerwear/.test(list)}; calendar days ${cal}, worn thumbs ${calImgs}`); errs(w, 'closetsample');
+      log('closetsample', n === 13 && dirty >= 1 && dirty2 === 0 && days === 3 && packed >= 4 && /Outerwear/.test(list) && cal === 35 && calImgs > 0, `sample items ${n}; laundry after wear ${dirty}, after clean ${dirty2}; trip days ${days}, packed ${packed} (${$(w, 't-count').textContent}), outerwear ${/Outerwear/.test(list)}; calendar days ${cal}, worn thumbs ${calImgs}`);
+      // search, empty filter state, item stats opened from the keyboard, and Undo on a wear log
+      click(w.document.querySelector('#tabs [data-tab=closet]')); await sleep(200);
+      const fq = $(w, 'f-q'); fq.value = 'chinos'; fq.dispatchEvent(new w.Event('input')); await sleep(150);
+      const found = w.document.querySelectorAll('#closet .tile').length;
+      fq.value = 'zzzz'; fq.dispatchEvent(new w.Event('input')); await sleep(150);
+      const resetBtn = $(w, 'btn-reset-filters'); if (resetBtn) click(resetBtn); await sleep(150);
+      const allBack = w.document.querySelectorAll('#closet .tile').length;
+      const tile = w.document.querySelector('#closet .tile[data-id="sample-beige-chinos"]');
+      tile.focus(); tile.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await sleep(300);
+      const dlgOpen = $(w, 'dlg-item').open, stats = $(w, 'i-stats').textContent, withN = w.document.querySelectorAll('#i-stats .mini').length;
+      $(w, 'dlg-item').close();
+      const wearsBefore = w.document.querySelector('#closet .tile[data-id="sample-white-tee"] .meta').textContent;
+      click(w.document.querySelector('#closet [data-wear="sample-white-tee"]')); await sleep(700);
+      const wearsMid = w.document.querySelector('#closet .tile[data-id="sample-white-tee"] .meta').textContent;
+      const undo = [...w.document.querySelectorAll('.toast button')].filter(b => b.textContent === 'Undo').pop(); if (undo) click(undo); await sleep(700);
+      const wearsAfter = w.document.querySelector('#closet .tile[data-id="sample-white-tee"] .meta').textContent;
+      log('closetmore', found === 1 && !!resetBtn && allBack === 13 && dlgOpen && /\d+ wears?/.test(stats) && withN >= 1 && (wearsMid !== wearsBefore || /worn/.test(wearsBefore)) && wearsAfter === wearsBefore && !!undo,
+        `search "chinos" ${found}, empty-state reset ${!!resetBtn} -> ${allBack}; editor by keyboard ${dlgOpen}, stats "${stats.slice(0, 60)}", worn-with thumbs ${withN}; wear "${wearsBefore}" -> "${wearsMid}" -> undo "${wearsAfter}"`);
+      errs(w, 'closetsample');
     },
     async reel() {
       // Reel Lab editor: own photos in, make the reel, play, change the look from words
@@ -317,6 +468,28 @@ async function run() {
         `sample posts ${posts}, hooks ${hooks}, brain ${pct}; versions ${vers}, trial posts added ${trialAdded}; carousel slides ${slides} with text ${txt}; calendar chips ${chips}`);
       errs(w, 'reelpro');
     },
+    async reelmine() {
+      // real profile on first run: posting rhythm from the real grid dates, weekly goal, log numbers for a posted post; a broken backup restores safely
+      localStorage.removeItem('reellab.v2'); localStorage.removeItem('reellab.mineSeeded');
+      const w = await frame('../12-reel-lab/'); await sleep(1200); w.__autoConfirm = true;
+      const cells = w.document.querySelectorAll('#rhythm .rh-grid .rh-c').length, facts = ($(w, 'rhythm') || { textContent: '' }).textContent;
+      const goal = $(w, 'rh-goal'); goal.value = '3'; goal.dispatchEvent(new w.Event('change')); await sleep(200);
+      const goalSaved = w.Store.state.goal === 3 && /of 3/.test($(w, 'rhythm').textContent);
+      w.location.hash = 'results'; await sleep(500);
+      const pick = $(w, 'st-post'), waiting = pick ? pick.options.length - 1 : 0, empty = !!$(w, 'st-empty');
+      pick.value = pick.options[1].value; pick.dispatchEvent(new w.Event('change')); const post = w.Store.state.posts.find(p => p.id === pick.value);
+      $(w, 'st-v').value = '900'; $(w, 'st-l').value = '80'; $(w, 'st-form').requestSubmit(); await sleep(200);
+      const st = w.Store.state.stats[0] || {}, logged = st.postId === post.id && st.date === post.date && st.title === post.title && st.views === 900 && st.kind === 'carousel';
+      const left = $(w, 'st-post') ? $(w, 'st-post').options.length - 1 : 0, engagedCol = /8\.9%/.test(w.document.querySelector('#view .st-table').textContent);
+      // restore a backup with missing lists: pages must still render
+      w.Store.replace({ brain: { name: 'X', proof: 'one\ntwo' }, posts: [{ title: 'old', status: 'posted', date: '2026-01-05' }], stats: 'bad' });
+      w.location.hash = 'home'; await sleep(300); const homeOk = !!$(w, 'rhythm') && Array.isArray(w.Store.state.brain.pillars) && w.Store.state.brain.proof.length === 2 && Array.isArray(w.Store.state.stats);
+      w.location.hash = 'results'; await sleep(300); const resOk = !/hit an error/.test($(w, 'view').textContent);
+      log('reelmine', cells === 56 && /Last post/.test(facts) && /58 days/.test(facts) && goalSaved && waiting === 12 && empty && logged && left === 11 && engagedCol && homeOk && resOk,
+        `rhythm cells ${cells}, "${facts.replace(/\s+/g, ' ').slice(14, 110)}", goal saved ${goalSaved}; results waiting ${waiting}, empty note ${empty}, logged ${logged}, left ${left}, engaged col ${engagedCol}; broken backup home ${homeOk} results ${resOk}`);
+      errs(w, 'reelmine');
+      localStorage.setItem('reellab.mineSeeded', '1');
+    },
     async sorter() {
       // drive the real sorter against the browser's private file system (OPFS) instead of a picked folder
       const opfs = await navigator.storage.getDirectory();
@@ -354,9 +527,21 @@ async function run() {
       const exact = w.document.querySelectorAll('#groups .group').length && [...w.document.querySelectorAll('#groups .group b')].map(b => b.textContent).join(',');
       const bars = w.document.querySelectorAll('#timeline rect').length, thumbs = w.document.querySelectorAll('#moves img').length;
       $(w, 'kind').value = 'dup'; $(w, 'kind').dispatchEvent(new w.Event('change')); const dupRows = w.document.querySelectorAll('#moves tr').length - 1;
-      click($(w, 'btn-apply')); await sleep(3000);
+      // "Not duplicates: keep all" on the last group takes its spare copies out of _duplicates; pressing it again puts them back
+      const kaBtns = w.document.querySelectorAll('#groups [data-keepall]'), lastG = kaBtns.length - 1, gSize = w.document.querySelectorAll(`#groups .gi[data-g="${lastG}"]`).length;
+      click(kaBtns[lastG]); await sleep(150);
+      const dupRowsKept = w.document.querySelectorAll('#moves tr .pill').length, ignoredShown = !!w.document.querySelector('#groups .group.ignored');
+      click(w.document.querySelector(`#groups [data-keepall="${lastG}"]`)); await sleep(150);
+      const dupRowsBack = w.document.querySelectorAll('#moves tr .pill').length;
+      // keep a different file in the first group
+      const other = w.document.querySelector('#groups .gi[data-g="0"]:not(.keep)'); click(other); await sleep(150);
+      const keepMoved = w.document.querySelector(`#groups .gi[data-id="${other.dataset.id}"]`).classList.contains('keep');
+      log('sorterdups', dupRowsKept === dupRows - (gSize - 1) && ignoredShown && dupRowsBack === dupRows && keepMoved, `dup rows ${dupRows}, keep all on a group of ${gSize} -> ${dupRowsKept} (marked ${ignoredShown}), back -> ${dupRowsBack}; keep another file ${keepMoved}`);
+      const t0 = performance.now();
+      click($(w, 'btn-apply')); for (let t = 0; t < 40 && !/Everything is already sorted/.test($(w, 'moves').textContent); t++) await sleep(250);
+      const sortSecs = ((performance.now() - t0) / 1000).toFixed(1); await sleep(300);
       const after = w.document.querySelectorAll('#moves tr').length - 1;
-      log('sorterdemo', moves >= 12 && groups >= 2 && bars > 0 && thumbs > 5 && dupRows >= 3 && /Everything is already sorted/.test($(w, 'moves').textContent), `moves ${moves}, groups ${groups} (${exact}), dup rows ${dupRows}, timeline bars ${bars}, thumbs ${thumbs}, after sort rows ${after}`); errs(w, 'sorterdemo');
+      log('sorterdemo', moves >= 12 && groups >= 2 && bars > 0 && thumbs > 5 && dupRows >= 3 && /Everything is already sorted/.test($(w, 'moves').textContent), `moves ${moves}, groups ${groups} (${exact}), dup rows ${dupRows}, timeline bars ${bars}, thumbs ${thumbs}, after sort rows ${after} (sort + re-scan ${sortSecs}s)`); errs(w, 'sorterdemo');
     },
     async bloom() {
       const w = await frame('../05-bloom/'); await sleep(2500);
@@ -380,6 +565,32 @@ async function run() {
       click($(w2, 'btn-open')); await sleep(2600);
       log('bloom-gift', $(w2, 'gift-to').textContent === 'For Maa' && $(w2, 'gift-msg').textContent === 'Happy birthday', `${$(w2, 'gift-from').textContent} / ${$(w2, 'gift-to').textContent} / ${$(w2, 'gift-msg').textContent}`); errs(w2, 'bloom-gift');
     },
+    async bloomextras() {
+      // loading note goes away, remove + Undo, Save does not duplicate, keyboard chips, link summary, gift "Inside" list and replay
+      const w = await frame('../05-bloom/'); await sleep(2500);
+      const booted = !$(w, 'boot');
+      if (!w.document.querySelector('#bouquet .chip')) { click($(w, 'btn-add')); click($(w, 'btn-add')); await sleep(300); }
+      const n0 = w.document.querySelectorAll('#bouquet .chip').length;
+      click(w.document.querySelector('#bouquet [data-rm]')); await sleep(200); const n1 = w.document.querySelectorAll('#bouquet .chip').length;
+      const undo = [...w.document.querySelectorAll('.toast button')].find(b => b.textContent === 'Undo'); if (undo) click(undo); await sleep(200);
+      const n2 = w.document.querySelectorAll('#bouquet .chip').length;
+      $(w, 'name').value = 'Juniper'; $(w, 'name').dispatchEvent(new w.Event('input')); await sleep(400);
+      const s0 = w.document.querySelectorAll('#saved .chip').length; click($(w, 'btn-save')); click($(w, 'btn-save')); const s1 = w.document.querySelectorAll('#saved .chip').length;
+      const summary = $(w, 'g-summary').textContent;
+      const chip = w.document.querySelector('#bouquet .chip'); chip.focus(); chip.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(200);
+      const kb = !$(w, 'show-bq').checked && $(w, 'name').value === chip.textContent.trim().split(' ')[0];
+      log('bloom-extras', booted && n1 === n0 - 1 && n2 === n0 && s1 === s0 + 1 && new RegExp(`${n0} flowers`).test(summary) && kb,
+        `boot note gone ${booted}, chips ${n0} -> remove ${n1} -> undo ${n2}, saved ${s0} -> ${s1} after two saves, keyboard chip ${kb}, summary "${summary.slice(0, 70)}"`);
+      errs(w, 'bloom-extras');
+      const payload = { f: [['Ria', 5, 2, 3, 'rose'], ['Anu', 5, 2, 3, 'rose', 1], ['Diya', 6, 2, 3, 'lily']], w: 'blush', to: 'Maa', msg: 'Hi', from: 'P' };
+      const b64 = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const w2 = await frame('../05-bloom/#g=' + b64); await sleep(2500);
+      const hidden = $(w2, 'gift-actions').classList.contains('hidden');
+      click($(w2, 'btn-open')); await sleep(2600);
+      const list = $(w2, 'gift-list').textContent; click($(w2, 'btn-replay')); await sleep(100);
+      log('bloom-gift-extras', hidden && list === 'Inside: 2 roses and a lily.' && !$(w2, 'gift-actions').classList.contains('hidden'), `actions hidden before open ${hidden}, "${list}"`);
+      errs(w2, 'bloom-gift-extras');
+    },
     async tripper() {
       const w = await frame('../01-tripper/'); await sleep(1500);
       $(w, 'from').value = 'Pune Railway Station'; $(w, 'to').value = 'Shaniwar Wada, Pune'; click($(w, 'btn-route')); await sleep(6000);
@@ -387,10 +598,18 @@ async function run() {
       click($(w, 'btn-ride')); await sleep(3000);
       const speed = $(w, 'p-speed').textContent, dist = $(w, 'p-dist').textContent, eta = $(w, 'p-eta').textContent, trip = $(w, 'p-trip').textContent;
       const ring = parseFloat($(w, 'p-ring').getAttribute('stroke-dasharray')), arrive = $(w, 'r-arrive').textContent;
+      // mid-ride: no second Start ride, no new route; the "then" hint shows only with text
+      const rideLocked = $(w, 'btn-ride').disabled; const sumBefore = $(w, 'r-summary').textContent; click($(w, 'btn-route')); await sleep(500);
+      const routeBlocked = $(w, 'r-summary').textContent === sumBefore && /End the ride/.test([...w.document.querySelectorAll('.toast')].map(t => t.textContent).join(' '));
+      const thenEl = $(w, 'p-then'), thenOk = !!thenEl && (thenEl.classList.contains('hidden') === !thenEl.textContent);
       click($(w, 'btn-stop')); await sleep(200);
+      const logsAfterRide = JSON.parse(w.localStorage.getItem('tripper.logs') || '[]').length;
+      click($(w, 'btn-ride')); click($(w, 'btn-stop')); await sleep(100); // a ride of a few metres is not worth a log entry
+      const shortSkipped = JSON.parse(w.localStorage.getItem('tripper.logs') || '[]').length === logsAfterRide;
       click($(w, 'btn-logs')); await sleep(200);
       const kpis = w.document.querySelectorAll('#log-totals .kpi').length, recent = w.document.querySelectorAll('#places option').length;
-      log('tripper', steps > 1 && +speed >= 0 && /km|m/.test(dist) && ring > 0 && /arrive/.test(arrive) && kpis === 4 && recent >= 1, `route: ${summary} ${arrive}; steps ${steps}; pod speed ${speed}, next ${dist} ${$(w, 'p-street').textContent}; ${eta}; trip ${trip} km; ring ${ring}%; log totals ${kpis}; recent places ${recent}`); errs(w, 'tripper');
+      log('tripper', steps > 1 && +speed >= 0 && /km|m/.test(dist) && ring > 0 && /arrive/.test(arrive) && kpis === 4 && recent >= 1 && rideLocked && routeBlocked && thenOk && shortSkipped,
+        `route: ${summary} ${arrive}; steps ${steps}; pod speed ${speed}, next ${dist} ${$(w, 'p-street').textContent} "${thenEl && thenEl.textContent}"; ${eta}; trip ${trip} km; ring ${ring}%; log totals ${kpis}; recent places ${recent}; locked ${rideLocked}, reroute blocked ${routeBlocked}, short ride skipped ${shortSkipped}`); errs(w, 'tripper');
     },
     async pitwall() {
       const w = await frame('../14-pit-wall/#garage'); await sleep(1800);
@@ -411,6 +630,21 @@ async function run() {
       const season = q('#skpi').textContent, rows = d.querySelectorAll('#races tr').length;
       const ok = car && tracks >= 20 && /\d:\d\d\.\d{3}/.test(lap1) && lap1 !== lap2 && checks >= 3 && traces > 2 && tower > 1 && map > 0 && clock !== '0:00.000' && kpis === 5 && plans >= 2 && band === 1 && charts && /^Fastest found/.test(opt) && /Points/.test(season) && rows > 10;
       log('pitwall', ok, `3D ${three}, car ${car}, tracks ${tracks}, lap ${lap1} -> ${lap2}, checks ${checks}; telemetry traces ${traces}, tower ${tower}, map ${map}, replay clock ${clock}; strategy kpis ${kpis}, plans ${plans}, SC band ${band}, charts ${charts}, opt "${opt.slice(0, 60)}"; season "${season.slice(0, 40)}", race rows ${rows}`); errs(w, 'pitwall');
+    },
+    async pitwallrace() {
+      // a broken saved plan list does not break Strategy; the real race line; a season row opens that circuit's strategy
+      localStorage.setItem('pitwall', JSON.stringify({ plans: [], sc: 0 }));
+      const w = await frame('../14-pit-wall/#strategy'); await sleep(1800);
+      const d = w.document, q = s => d.querySelector(s);
+      const plans = d.querySelectorAll('#plans .plan').length, real = q('#realRace').textContent;
+      w.location.hash = '#season'; await sleep(600);
+      const row = [...d.querySelectorAll('#races tr[data-round]')].find(r => /Monaco/.test(r.textContent)); click(row); await sleep(700);
+      const onStrat = w.location.hash === '#strategy' && !q('#v-strategy').hidden, picked = q('#track').selectedOptions[0].textContent, real2 = q('#realRace').textContent;
+      const laps = [...d.querySelectorAll('#plans .plan')].length && /78 laps|Monaco/.test(q('#stratLede').textContent + real2);
+      log('pitwallrace', plans >= 2 && /Leclerc/.test(real) && /Hamilton/.test(real) && /won by/.test(real) && onStrat && /Monaco/.test(picked) && /out on lap 64/.test(real2) && laps,
+        `plans after broken save ${plans}, real race "${real.slice(0, 90)}", row opens strategy ${onStrat}, track "${picked}", Monaco "${real2.slice(0, 120)}"`);
+      errs(w, 'pitwallrace');
+      localStorage.removeItem('pitwall');
     },
     async opspilot() {
       const w = await frame('../15-opspilot/'); await sleep(900);
@@ -444,8 +678,10 @@ async function run() {
       ['Picking', 'Packed', 'Dispatched'].forEach(t => w.OpsCore.transition(st, sac.id, t));
       click(q('#nav [data-v=ask]')); await sleep(150); click(q('[data-q="What is stuck?"]')); await sleep(200);
       const ans = text('#answers .answer');
-      const ok = kpis === 7 && excToday === 5 && brief > 0 && lateFilter === 'late' && lateCards >= 1 && found >= 2 && buyRows >= 1 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /open exceptions/.test(ans);
-      log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}, brief ${brief}, late filter ${lateFilter}/${lateCards}, find ${found}, buy list ${buyRows}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"`); errs(w, 'opspilot');
+      w.history.back(); await sleep(400);  // Back returns to the previous screen
+      const backTo = [...d.querySelectorAll('.view')].find(v => !v.classList.contains('hidden'))?.id;
+      const ok = kpis === 7 && excToday === 5 && brief > 0 && lateFilter === 'late' && lateCards >= 1 && found >= 2 && buyRows >= 1 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /open exceptions/.test(ans) && backTo === 'v-exceptions';
+      log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}, brief ${brief}, late filter ${lateFilter}/${lateCards}, find ${found}, buy list ${buyRows}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"; back -> ${backTo}`); errs(w, 'opspilot');
     },
     async marketlens() {
       const w = await frame('../16-marketlens/'); await sleep(900);
@@ -456,7 +692,8 @@ async function run() {
       click(q('#nav [data-v=research]')); await sleep(200);
       const sel = $(w, 'r-sym'); sel.value = 'TCS'; sel.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(200);
       const thesis = text('#r-thesis .status-pill');
-      const snap = /Over 1 year TCS/.test(text('#r-perf')) && !!q('#r-check') && !!q('#r-range .range-mark') && d.querySelectorAll('#r-peers tbody tr').length >= 3;
+      const snap = /Over 1 year TCS/.test(text('#r-perf')) && !!q('#r-check') && !!q('#r-range .range-mark') && d.querySelectorAll('#r-peers tbody tr').length >= 3 &&
+        /typical week/.test(text('#r-risk .insight')) && /Beta \d\.\d\d/.test(text('#r-risk .insight'));
       click(q('#nav [data-v=plan]')); await sleep(200);
       const shares = text('#pl-out .big');
       click(q('#nav [data-v=paper]')); await sleep(200);
@@ -506,6 +743,10 @@ async function run() {
       const before = amc.requirements.filter(r => r.status === 'confirmed').length;
       click(q('[data-act=confirm-high]')); await sleep(200);
       const confirmed = amc.requirements.filter(r => r.status === 'confirmed').length - before;
+      // pre-bid queries: the unclear clauses become a drafted query table; an unpriced bid offers no "Approve ₹0"
+      const pqRows = w.TBCore.prebidRows(st(), amc.id), prebid = !!q('[data-act=csv-prebid]') && pqRows.length >= 2 && pqRows.some(r => /similar work/.test(r['Query / clarification sought']));
+      w.__tb.go('tender', { id: amc.id, tab: 'pricing' }); await sleep(200);
+      const noZeroApprove = !q('[data-act=price-approve]') && !q('[data-act=price-phone]');
       // pricing: verbal price blocks approval
       w.__tb.go('tender', { id: pump.id, tab: 'pricing' }); await sleep(200);
       const noApprove = !q('[data-act=price-approve]') && /verbal/i.test(q('#main').textContent);
@@ -520,8 +761,8 @@ async function run() {
       w.__tb.go('money'); await sleep(200);
       const segs = d.querySelectorAll('#main .aging-seg').length, blocker = /Biggest blocker/.test(q('#main').textContent), msme = /MSMED Act 2006/.test(q('#main').textContent);
       const deposits = /Deposits with buyers/.test(q('#main').textContent) && /Refund due/.test(q('#main').textContent), interest = /Interest owed/.test(q('#main').textContent);
-      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
-      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}`); errs(w, 'tenderbridge');
+      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
+      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}`); errs(w, 'tenderbridge');
     },
     async seeds() {
       // first run with empty storage: each app shows its sample data, marked as sample; deleted samples stay deleted
