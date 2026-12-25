@@ -71,3 +71,22 @@
   .ss { grid-template-columns: 7rem 1fr 1.6rem; }
   .persona { flex-wrap: wrap; }
 }
+/* theme toggle sits at the end of the header */
+.tt-slot { display: inline-flex; flex: none; }
+.tt-slot #theme-toggle { width: 34px; height: 34px; min-width: 34px; }
+@media (max-width: 480px) { .app-header { gap: .45rem; } .app-header > button.ghost { padding: .45em .7em; } }
+
+/* Light theme: paper-and-banknote green; the receipts stay cream, the accent darkens for contrast */
+:root[data-theme=light] {
+  --bg: #eef5f0; --panel: #ffffff; --panel-2: #e2efe6; --line: #c3dacb;
+  --text: #0f2418; --muted: #4a6355;
+  --accent: #17824a; --accent-ink: #ffffff; --gold: #8a6408;
+  --good: #157a3e; --bad: #c0392b;
+}
+:root[data-theme=light] .demo-banner { background: #17824a; color: #fff; }
+:root[data-theme=light] .rc { background: #fffdf6; border: 1px solid #e4dcc6; box-shadow: 0 10px 30px rgba(15,36,24,.16); }
+:root[data-theme=light] .rc.grab { box-shadow: 0 20px 48px rgba(15,36,24,.24); }
+:root[data-theme=light] .rc .stamp.yes { color: #157a3e; }
+:root[data-theme=light] .rc .tags span.hit { background: #157a3e; }
+:root[data-theme=light] .role:hover { border-color: var(--accent); box-shadow: var(--shadow-2); }
+:root[data-theme=light] .gate { background: #fdf6df; }

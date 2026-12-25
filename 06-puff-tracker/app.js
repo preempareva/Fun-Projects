@@ -281,7 +281,7 @@
     const counts = new Array(24).fill(0), from = dayKeyOffset(13);
     for (const t of S.puffs) if (t >= from) counts[new Date(t).getHours()]++;
     const max = Math.max(1, ...counts);
-    $('heat').innerHTML = counts.map((c, h) => `<div title="${h}:00 to ${h}:59: ${c} puffs" style="background:${c ? `rgba(79,209,197,${0.12 + 0.88 * c / max})` : ''}"></div>`).join('');
+    $('heat').innerHTML = counts.map((c, h) => `<div title="${h}:00 to ${h}:59: ${c} puffs" style="background:${c ? `color-mix(in srgb, var(--accent) ${Math.round(12 + 88 * c / max)}%, transparent)` : ''}"></div>`).join('');
   }
 
   function renderHistory() {

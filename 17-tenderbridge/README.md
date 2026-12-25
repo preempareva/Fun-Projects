@@ -60,6 +60,7 @@ Tap any dotted word in the app for the same explanation.
 | Insights: pipeline, win rate, loss reasons ("Unknown" allowed), disqualification causes, cycle time | BUILT | |
 | Roles: owner, bid manager, finance, operations, external consultant | BUILT+TESTED | Switch with "Acting as". In this prototype that is a demo switch, not a login. |
 | Audit trail | BUILT+TESTED | Entries are frozen and cannot be edited. |
+| Light and dark theme | BUILT | Follows the device, or the round toggle in the header (saved for the whole site). Colours keep their meaning in both: red blocks, amber needs a look, green is done. Checked by screenshot at desktop and phone width. |
 | Login, several companies, stored files, email/WhatsApp intake, portal integration | PLANNED here | Login, companies with row-level security and stored files are in [`app/`](app/). Portal integration is out of scope: you submit on the portal yourself. |
 
 ## Honest limits

@@ -31,6 +31,7 @@ The real application (FastAPI and Postgres with row-level security per user, a N
 | SAMPLE stocks move with the SAMPLE Nifty 50 | BUILT+TESTED | Each stock's daily shock is partly the index's shock that day, so betas look like real large caps (about 0.6 to 1.3). A unit test pins one close so this generator and the real app's stay identical. |
 | Screener with preset screens | BUILT+TESTED | Every pass and fail is explained, field by field. Watch one stock, or every passing stock you do not follow yet, from the results. |
 | Phone layout for tables | BUILT | Holdings and watchlist become one card per stock under 640px; peer and transaction tables keep the stock column fixed while scrolling. Checked in a headless browser at 390px. |
+| Light and dark theme | BUILT | Follows the device or the round toggle in the header (shared with the other apps). Charts use the same colour tokens, darkened in light mode for contrast. Checked in a headless browser at 1280px and 390px. |
 | Trade planner with position sizing | BUILT+TESTED | Refuses a stop loss above the entry. Caps the position at your maximum size. |
 | Signals | BUILT+TESTED | Each one is an object with the rule and version, data time, the conditions met, the evidence against it and its limits. Never a bare BUY or SELL. |
 | Strategy lab: safe rule language, templates, versions | BUILT+TESTED | Rules are parsed into data. Anything outside the language is rejected; nothing is evaluated as code. Editing a strategy adds a version. |

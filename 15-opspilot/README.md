@@ -46,6 +46,7 @@ The real application (FastAPI and Postgres with row-level security per company, 
 | Today brief, buy list, late and due-soon filters, setup checklist | BUILT+TESTED | Unit tests and the smoke test. Read-only: worked out from the data, never changes anything. |
 | Quick find and keyboard shortcuts (/ or Ctrl+K, N) | BUILT+TESTED | Search is unit tested (every word must match, exact ids first); the shortcut is in the smoke test. |
 | Browser Back button between screens | BUILT+TESTED | Each screen is a history entry (`#orders`, `#stock`...); the smoke test goes back from Ask to Exceptions. |
+| Light and dark theme | BUILT | Round toggle at the right of the header (shared `theme.js`); follows the device until you pick one. Checked by screenshot in both themes. |
 | Audit trail, CSV exports, JSON backup and restore | BUILT | Exports are checked by hand. |
 | Multi-user, server, login, email or WhatsApp integrations, GST invoicing, offline sync | PLANNED | The spec's M2 to M4 stages. This prototype stores one workspace per browser. |
 

@@ -1,9 +1,16 @@
 /* Coin Runner: a small endless runner on canvas. Returns {coins, seconds, jumps}. */
 window.CoinRunner = (function () {
-  let running = false;
+  let running = false, lastIdle = null;
+  // colours follow the site theme (shared/theme.js): a night track or a daylight one
+  const PAL = {
+    dark:  { sky: '#0a0c12', ground: '#1c2030', dash: '#2a3042', runner: '#7c9cff', eye: '#0a0c12', box: '#ff6b6b', coin: '#ffcc33', coinMark: '#b38600', text: '#e8eaf0', sub: '#a8b0c4' },
+    light: { sky: '#f3f5fb', ground: '#e2e6f0', dash: '#c9cfdd', runner: '#4c6ef5', eye: '#14161c', box: '#e5484d', coin: '#f2b705', coinMark: '#9a6b00', text: '#14161c', sub: '#4f5869' },
+  };
+  const pal = () => PAL[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+  window.addEventListener('themechange', () => { if (!running && lastIdle) idle(lastIdle[0], lastIdle[1]); });
   function start(canvas, onEnd) {
     if (running) return;
-    running = true;
+    running = true; lastIdle = null;
     const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, GROUND = H - 30;
     const p = { x: 70, y: GROUND - 34, w: 30, h: 34, vy: 0, onGround: true };
     let obstacles = [], coins = [], particles = [];
@@ -55,17 +62,18 @@ window.CoinRunner = (function () {
       particles = particles.filter(q => q.life > 0);
 
       // draw
-      g.fillStyle = '#0a0c12'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#1c2030'; g.fillRect(0, GROUND, W, H - GROUND);
-      g.strokeStyle = '#2a3042'; g.beginPath();
+      const c0 = pal();
+      g.fillStyle = c0.sky; g.fillRect(0, 0, W, H);
+      g.fillStyle = c0.ground; g.fillRect(0, GROUND, W, H - GROUND);
+      g.strokeStyle = c0.dash; g.beginPath();
       for (let x = -(dist % 40); x < W; x += 40) { g.moveTo(x, GROUND + 10); g.lineTo(x + 18, GROUND + 10); }
       g.stroke();
-      g.fillStyle = '#7c9cff'; roundRect(g, p.x, p.y, p.w, p.h, 7); g.fill();
-      g.fillStyle = '#0a0c12'; g.fillRect(p.x + 18, p.y + 9, 5, 5);
-      g.fillStyle = '#ff6b6b'; obstacles.forEach(o => { roundRect(g, o.x, GROUND - o.h, o.w, o.h, 4); g.fill(); });
-      coins.forEach(c => { g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.fillStyle = '#ffcc33'; g.fill(); g.fillStyle = '#b38600'; g.fillRect(c.x - 1.5, c.y - 5, 3, 10); });
-      g.fillStyle = '#ffcc33'; particles.forEach(q => g.fillRect(q.x, q.y, 3, 3));
-      g.fillStyle = '#e8eaf0'; g.font = '700 16px Segoe UI, sans-serif';
+      g.fillStyle = c0.runner; roundRect(g, p.x, p.y, p.w, p.h, 7); g.fill();
+      g.fillStyle = c0.eye; g.fillRect(p.x + 18, p.y + 9, 5, 5);
+      g.fillStyle = c0.box; obstacles.forEach(o => { roundRect(g, o.x, GROUND - o.h, o.w, o.h, 4); g.fill(); });
+      coins.forEach(c => { g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.fillStyle = c0.coin; g.fill(); g.fillStyle = c0.coinMark; g.fillRect(c.x - 1.5, c.y - 5, 3, 10); });
+      g.fillStyle = c0.coin; particles.forEach(q => g.fillRect(q.x, q.y, 3, 3));
+      g.fillStyle = c0.text; g.font = '700 16px Segoe UI, sans-serif';
       g.fillText('Coins ' + collected, 12, 24); g.fillText(Math.round(dist / 10) + ' m', W - 80, 24);
 
       if (dead) return end();
@@ -85,15 +93,16 @@ window.CoinRunner = (function () {
   /** The screen before a run: ground, the runner and how to play, so the canvas is never a black box. */
   function idle(canvas, best) {
     if (running) return;
-    const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, GROUND = H - 30;
-    g.fillStyle = '#0a0c12'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#1c2030'; g.fillRect(0, GROUND, W, H - GROUND);
-    g.fillStyle = '#7c9cff'; roundRect(g, 70, GROUND - 34, 30, 34, 7); g.fill();
-    g.fillStyle = '#0a0c12'; g.fillRect(88, GROUND - 25, 5, 5);
-    g.fillStyle = '#ffcc33'; [0, 1, 2].forEach(i => { g.beginPath(); g.arc(200 + i * 28, GROUND - 22, 9, 0, 7); g.fill(); });
-    g.fillStyle = '#ff6b6b'; roundRect(g, 330, GROUND - 26, 30, 26, 4); g.fill();
-    g.fillStyle = '#e8eaf0'; g.textAlign = 'center'; g.font = '800 22px Segoe UI, sans-serif'; g.fillText('Press Play', W / 2, 60);
-    g.font = '15px Segoe UI, sans-serif'; g.fillStyle = '#a8b0c4'; g.fillText('Space, Up or tap to jump. Grab coins, dodge the red boxes.', W / 2, 88);
+    lastIdle = [canvas, best];
+    const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, GROUND = H - 30, c0 = pal();
+    g.fillStyle = c0.sky; g.fillRect(0, 0, W, H);
+    g.fillStyle = c0.ground; g.fillRect(0, GROUND, W, H - GROUND);
+    g.fillStyle = c0.runner; roundRect(g, 70, GROUND - 34, 30, 34, 7); g.fill();
+    g.fillStyle = c0.eye; g.fillRect(88, GROUND - 25, 5, 5);
+    g.fillStyle = c0.coin; [0, 1, 2].forEach(i => { g.beginPath(); g.arc(200 + i * 28, GROUND - 22, 9, 0, 7); g.fill(); });
+    g.fillStyle = c0.box; roundRect(g, 330, GROUND - 26, 30, 26, 4); g.fill();
+    g.fillStyle = c0.text; g.textAlign = 'center'; g.font = '800 22px Segoe UI, sans-serif'; g.fillText('Press Play', W / 2, 60);
+    g.font = '15px Segoe UI, sans-serif'; g.fillStyle = c0.sub; g.fillText('Space, Up or tap to jump. Grab coins, dodge the red boxes.', W / 2, 88);
     if (best) g.fillText('Best run: ' + best + ' coins', W / 2, 112);
     g.textAlign = 'left';
   }

@@ -28,6 +28,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Demo folder: 22 drawn files (copies, bursts, people, documents, a meme, night, blank and blurry shots, a day out) | BUILT+TESTED (smoke + walkthrough) |
 | Drag and drop a folder or photos | BUILT (needs a real drag; headless tests cannot drag from the desktop) |
 | Faces | Uses the browser's FaceDetector where it exists (Chrome on Mac and Android); elsewhere skin tones in the middle of the picture |
+| Light and dark theme (toggle at the top right, follows the device until you pick one) | BUILT (checked by eye in headless Edge screenshots, desktop and phone width) |
 
 ## How it tells pictures apart (no AI)
 - **Screenshots**: a screen is made of a few exact colours (backgrounds, cards, bars), at a screen size or shape. Camera photos have sensor noise, so even a clear sky is thousands of slightly different colours. Named screenshots always count.

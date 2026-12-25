@@ -1,4 +1,4 @@
-:root { color-scheme: light; --bg: #f7f3ee; --panel: #ffffff; --panel-2: #f1ebe3; --line: #e4dbd0; --text: #2b2420; --muted: #8a7f75; --accent: #b4532a; --accent-ink: #fff; }
+:root, :root[data-theme=light] { color-scheme: light; --bg: #f7f3ee; --panel: #ffffff; --panel-2: #f1ebe3; --line: #e4dbd0; --text: #2b2420; --muted: #776b61; --accent: #b4532a; --accent-ink: #fff; }
 button:hover, .btn:hover { background: #ece4d9; }
 section > * + * { margin-top: 1rem; }
 .small { font-size: .85rem; }
@@ -17,13 +17,14 @@ section > * + * { margin-top: 1rem; }
 .builder { grid-template-columns: 380px 1fr; align-items: start; }
 .avatar-card { text-align: center; }
 .avatar { position: relative; width: 300px; height: 520px; margin: 0 auto 1rem; }
+.avatar svg.body g { fill: var(--mannequin, #e9dfd3); }
 .avatar svg.body { position: absolute; inset: 0; width: 100%; height: 100%; }
 .avatar .layer { position: absolute; object-fit: contain; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.18)); }
 .mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: .5rem; margin-top: .6rem; }
 .mini { cursor: pointer; border: 2px solid transparent; border-radius: 12px; }
 .mini.on { border-color: var(--accent); }
 #b-cats button { padding: .3em .8em; border-radius: 99px; font-size: .85rem; }
-#b-cats button.on { background: var(--accent); color: #fff; border-color: transparent; }
+#b-cats button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .outfits { display: flex; flex-wrap: wrap; gap: .6rem; }
 .outfit { display: flex; gap: 2px; padding: .3rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; align-items: center; }
 .outfit img { width: 42px; height: 42px; object-fit: contain; }
@@ -82,3 +83,26 @@ dialog.wide { max-width: min(880px, 95vw); width: 880px; }
   .builder { grid-template-columns: 1fr; }
   .filters { gap: .4rem; }
 }
+
+/* theme toggle (shared/theme.js) sits at the right end of the header, after "+ Add item" */
+.tt-slot { display: flex; flex: none; }
+
+/* Dark theme: Closetly was designed light (warm cream and terracotta), so dark keeps the same warmth:
+   espresso browns, a lighter terracotta accent with dark ink on it, and darker checkerboards behind the cut-out clothes. */
+:root[data-theme=dark] {
+  color-scheme: dark; --bg: #15110e; --panel: #1f1915; --panel-2: #29221d; --line: #3a3029; --text: #f3ebe2; --muted: #b3a597;
+  --accent: #e3895f; --accent-ink: #210e04; --mannequin: #6f6157; --check-a: #2a231e; --check-b: #332b25;
+  --shadow-1: 0 1px 2px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.25); --shadow-2: 0 4px 12px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.4);
+}
+:root[data-theme=dark] button:hover, :root[data-theme=dark] .btn:hover { background: #342b25; }
+:root[data-theme=dark] button.primary:hover { background: var(--accent); }
+:root[data-theme=dark] button.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+:root[data-theme=dark] .suggest img, :root[data-theme=dark] .tile img, :root[data-theme=dark] .mini img { background: repeating-conic-gradient(var(--check-a) 0 25%, var(--check-b) 0 50%) 0 0/16px 16px; }
+:root[data-theme=dark] .cutout { background: repeating-conic-gradient(var(--check-a) 0 25%, var(--check-b) 0 50%) 0 0/18px 18px; }
+:root[data-theme=dark] .day .look img { background: var(--check-b); }
+:root[data-theme=dark] .tile .dots span, :root[data-theme=dark] .swatches span { border-color: rgba(255,255,255,.22); }
+:root[data-theme=dark] .badge { background: color-mix(in srgb, var(--accent) 20%, transparent); color: #f2b597; }
+:root[data-theme=dark] .avatar .layer { filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+@media (max-width: 700px) { .app-header #btn-add { padding: .5em .75em; } .tt-slot #theme-toggle { width: 34px; height: 34px; min-width: 34px; } }
+/* small cut-outs sit straight on the dark panel: a faint light rim keeps black clothes visible */
+:root[data-theme=dark] .pack img, :root[data-theme=dark] .outfit img, :root[data-theme=dark] .cal-d img { filter: drop-shadow(0 0 1px rgba(255,255,255,.45)); }

@@ -24,6 +24,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Delete a task with Undo; board cards move with the arrow keys; tabs work with the arrow keys and announce the selected tab | BUILT+TESTED (smoke: plannermine covers undo) |
 | Scheduler calendar grows with the plan (it stopped at 1,200 working days, about 4.6 years) | BUILT+TESTED (unit) |
 | Team samples: the checkout sample and "Community meetup (sample)" no longer load on a fresh first run; `?demo=1` opens the checkout sample | BUILT+TESTED (smoke: plannersample) |
+| Light and dark theme (toggle in the header, follows the device until chosen); phase colours and the Gantt grid redraw for each theme | BUILT (checked by screenshot, both themes, desktop and phone) |
 
 ## Features
 - **Generate a plan**: from templates (software, marketing, event, general) sized S to XL, or with AI. Tasks go to the least-loaded person on the matching team.

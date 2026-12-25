@@ -26,15 +26,19 @@ $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 // soft gradient sky drawn once to a canvas
 const sky = document.createElement('canvas'); sky.width = 16; sky.height = 512;
-{ const g = sky.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#1b1430'); gr.addColorStop(0.55, '#120e1c'); gr.addColorStop(1, '#0a0810'); g.fillStyle = gr; g.fillRect(0, 0, 16, 512); }
 const skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColorSpace;
 scene.background = skyTex;
 scene.fog = new THREE.Fog('#100c18', 10, 24);
+// night garden (dark theme) or a soft blush morning (light theme), from shared/theme.js
+const SCENE_THEME = {
+  dark:  { sky: ['#1b1430', '#120e1c', '#0a0810'], fog: '#100c18', hemiSky: '#fff4f8', hemiGround: '#2a2040', hemi: 1.0, ground: '#1a1424', pollen: '#ffd9e8', pollenOpacity: 0.55, exposure: 1 },
+  light: { sky: ['#f7e6ee', '#fbf1f4', '#f3e7ec'], fog: '#f6ebf0', hemiSky: '#ffffff', hemiGround: '#e6d3dc', hemi: 1.25, ground: '#f6e6ec', pollen: '#d9739c', pollenOpacity: 0.4, exposure: 0.95 },
+};
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 2.4, 6.2);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.4, 0); controls.enableDamping = true; controls.minDistance = 2.5; controls.maxDistance = 14;
-scene.add(new THREE.HemisphereLight('#fff4f8', '#2a2040', 1.0));
+const hemi = new THREE.HemisphereLight('#fff4f8', '#2a2040', 1.0); scene.add(hemi);
 const key = new THREE.DirectionalLight('#fff3e8', 2.4); key.position.set(3, 7, 4); key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024); key.shadow.camera.left = -4; key.shadow.camera.right = 4; key.shadow.camera.top = 6; key.shadow.camera.bottom = -3; key.shadow.radius = 4; key.shadow.bias = -0.0005;
 scene.add(key);
@@ -48,6 +52,19 @@ for (let i = 0; i < POLLEN; i++) { pollenPos[i * 3] = (Math.random() - 0.5) * 12
 const pollenGeo = new THREE.BufferGeometry(); pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
 const pollen = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: '#ffd9e8', size: 0.035, transparent: true, opacity: 0.55, depthWrite: false }));
 scene.add(pollen);
+function applySceneTheme() {
+  const t = SCENE_THEME[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+  const g = sky.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, t.sky[0]); gr.addColorStop(0.55, t.sky[1]); gr.addColorStop(1, t.sky[2]); g.fillStyle = gr; g.fillRect(0, 0, 16, 512);
+  skyTex.needsUpdate = true;
+  scene.fog.color.set(t.fog);
+  hemi.color.set(t.hemiSky); hemi.groundColor.set(t.hemiGround); hemi.intensity = t.hemi;
+  ground.material.color.set(t.ground);
+  pollen.material.color.set(t.pollen); pollen.material.opacity = t.pollenOpacity;
+  renderer.toneMappingExposure = t.exposure;
+}
+applySceneTheme();
+addEventListener('themechange', applySceneTheme);
 // On a portrait phone the panel covers the lower half: draw the flower higher and a little smaller.
 const portrait = () => innerWidth < 760 && innerHeight > innerWidth;
 function fit() {

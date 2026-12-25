@@ -2,8 +2,21 @@
 :root {
   --accent: #6ea8fe; --accent-ink: #07142a; --bg: #0d1117; --panel: #141a22; --panel-2: #1b222c; --line: #26303c;
   --up: #3fbf7f; --down: #ef6b6b; --sample: #e0a83a;
-  --s1: #338ced; --s2: #e76624; --s3: #9887ef; --s4: #eb6263;
+  --s1: #338ced; --s2: #e76624; --s3: #9887ef; --s4: #eb6263; --sim: #6c5ad6; --sim-ink: #c9b6ff;
 }
+/* light theme: same calm desk on paper; colours darkened so text and lines keep WCAG AA contrast on white */
+:root[data-theme=light] {
+  --accent: #1f64c8; --accent-ink: #ffffff; --bg: #f4f6f9; --panel: #ffffff; --panel-2: #edf1f6; --line: #d6dde6;
+  --text: #121821; --muted: #556070;
+  --up: #137a46; --down: #c23535; --sample: #94560a; --warn: #a6510a; --bad: #c23535;
+  --s1: #1f6fd6; --s2: #c2510f; --s3: #6b52d6; --s4: #c93a3b; --sim: #6b52d6; --sim-ink: #5338c2;
+}
+:root[data-theme=light] .side b { background: var(--warn); color: #fff; }
+:root[data-theme=light] .side b.hot { background: var(--bad); }
+:root[data-theme=light] .ranges button.on, :root[data-theme=light] .steps span.now { box-shadow: none; }
+:root[data-theme=light] .range-mark { box-shadow: 0 0 0 2px var(--panel); }
+:root[data-theme=light] dialog::backdrop { background: rgba(20, 28, 40, .35); }
+.tt-slot { display: inline-flex; flex: none; }
 .brand { display: flex; align-items: center; gap: .45rem; }
 .brand .logo { color: var(--accent); }
 .small { font-size: .82rem; }
@@ -15,12 +28,12 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); tex
 button.link:hover { background: none; }
 .sample-pill { color: var(--sample); border-color: color-mix(in srgb, var(--sample) 55%, var(--line)); font-weight: 600; letter-spacing: .04em; }
 .tag-sample { display: inline-block; font-size: .68rem; font-weight: 700; letter-spacing: .05em; color: var(--sample); border: 1px solid color-mix(in srgb, var(--sample) 50%, transparent); border-radius: 4px; padding: 0 .35em; vertical-align: middle; }
-.tag-sim { display: inline-block; font-size: .68rem; font-weight: 700; letter-spacing: .05em; color: #c9b6ff; border: 1px solid #6c5ad6; border-radius: 4px; padding: 0 .35em; vertical-align: middle; }
+.tag-sim { display: inline-block; font-size: .68rem; font-weight: 700; letter-spacing: .05em; color: var(--sim-ink); border: 1px solid var(--sim); border-radius: 4px; padding: 0 .35em; vertical-align: middle; }
 .disclaimer { font-size: .8rem; color: var(--muted); margin: 0 0 1rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
 .disclaimer b { color: var(--text); font-weight: 600; }
 #data-line { display: block; margin-top: .15rem; }
 .note { background: color-mix(in srgb, var(--accent) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: var(--radius-sm); padding: .6rem .8rem; margin-bottom: 1rem; font-size: .9rem; }
-.sim-banner { background: color-mix(in srgb, #6c5ad6 14%, var(--panel)); border: 1px solid #6c5ad6; border-radius: var(--radius-sm); padding: .6rem .8rem; margin-bottom: 1rem; font-size: .9rem; }
+.sim-banner { background: color-mix(in srgb, var(--sim) 14%, var(--panel)); border: 1px solid var(--sim); border-radius: var(--radius-sm); padding: .6rem .8rem; margin-bottom: 1rem; font-size: .9rem; }
 .bad-box { border: 1px solid color-mix(in srgb, var(--bad) 55%, var(--line)); background: color-mix(in srgb, var(--bad) 10%, var(--panel)); border-radius: var(--radius-sm); padding: .6rem .8rem; margin: .6rem 0; font-size: .9rem; }
 .tip-q { display: inline-grid; place-items: center; width: 1.15em; height: 1.15em; border-radius: 99px; border: 1px solid var(--line); font-size: .7rem; color: var(--muted); cursor: help; margin-left: .25em; vertical-align: 1px; }
 h2.view-title { font-size: 1.25rem; margin: 0 0 .2rem; }

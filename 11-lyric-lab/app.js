@@ -4,7 +4,7 @@
   const { toast, esc, download } = window.FP;
   const L = window.LyricOffline;
   const HKEY = 'lyric-lab.history';
-  const RHYME_COLORS = ['#ff7ab6', '#7cc6ff', '#ffd166', '#8ef0a7', '#c39bff', '#ff9f68'];
+  const RHYME_COLORS = 6; // colours live in style.css (--rh0..--rh5), one set per theme
   let song = null;
 
   // populate selects
@@ -134,14 +134,14 @@ Return JSON: {"line": string}`;
       const keys = s.lines.map(l => L.rhymeKey(l));
       const counts = {}; keys.forEach(k => { counts[k] = (counts[k] || 0) + 1; });
       const colorOf = {}; let c = 0;
-      keys.forEach(k => { if (counts[k] > 1 && !(k in colorOf)) colorOf[k] = RHYME_COLORS[c++ % RHYME_COLORS.length]; });
+      keys.forEach(k => { if (counts[k] > 1 && !(k in colorOf)) colorOf[k] = c++ % RHYME_COLORS; });
       const chordStrip = $('ch-show').checked ? `<div class="chord-strip">${prog().sections[MU.SECTION_OF(s.type)].chords.map(c => `<span>${c}</span>`).join('')}</div>` : '';
       return `<div class="sec"><h3>${esc(s.type)}${s.repeat ? ' <small class="muted">(repeat)</small>' : ''}</h3>${chordStrip}` + s.lines.map((l, li) => {
         const syl = L.syllables(l, o.lang), off = Math.abs(syl - o.syllables) > Math.max(2, o.syllables * 0.3);
         const locked = s.locked && s.locked[li];
         const m = l.match(/^(.*?)(\S+)(\s*)$/);
         const color = colorOf[keys[li]];
-        const html = m && color ? esc(m[1]) + `<span class="rh" style="background:${color}33;color:${color}">${esc(m[2])}</span>` : esc(l);
+        const html = m && color !== undefined ? esc(m[1]) + `<span class="rh rh${color}">${esc(m[2])}</span>` : esc(l);
         return `<div class="line${locked ? ' locked' : ''}" data-s="${si}" data-l="${li}">
           <span class="syl${off ? ' off' : ''}" title="syllables">${syl}</span>
           <span class="txt" contenteditable="true" spellcheck="false">${html}</span>

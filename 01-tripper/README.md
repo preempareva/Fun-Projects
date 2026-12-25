@@ -27,6 +27,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Web app sending data to the real pod over Bluetooth | PLANNED |
 | Offline maps | PLANNED (you need a data connection) |
 | Sample data on first run: four made-up Pune rides in Ride logs (tagged "sample", "Clear sample data" removes them) and three recent places; loaded once, never again after you clear them | BUILT+TESTED (smoke: seeds) |
+| Light and dark theme (toggle at the top right, follows the device until you pick one); the phone body and the pod stay dark like the real hardware | BUILT (checked by eye in headless Edge screenshots, desktop and phone width) |
 
 ## Routing: be honest about the servers
 The **Routing** button picks the engine. The phone screen always shows which one is active.

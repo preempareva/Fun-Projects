@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Verdict</title>
 <meta name="claude:search" content="Upload a chat export and see how balanced the conversation is: who starts, who replies and how fast, message lengths, words and emoji, with an overall score. Every number comes from counts in the file.">
+<script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="app-header">
   <h1>Chat Verdict</h1><span class="pill">Not therapy. Just patterns.</span><span class="spacer"></span>
-  <button class="ghost hidden" id="btn-restart">New chat</button>
+  <button class="ghost hidden" id="btn-restart">New chat</button><span data-theme-toggle></span>
 </header>
 
 <main class="wrap">

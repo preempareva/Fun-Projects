@@ -24,6 +24,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | A real export from your phone | Not checked yet (see TESTING.md) |
 | AI read on a name-scrubbed sample | BUILT (needs Ollama or Claude) |
 | Share card PNG (scores only) | BUILT |
+| Light and dark theme (toggle in the header, follows the device until chosen); "you" amber and "them" blue are deepened in light for contrast, charts and heatmaps follow | BUILT (checked by screenshot, both themes; the share-card PNG stays dark) |
 
 ## What it measures
 - Five scores out of 100:

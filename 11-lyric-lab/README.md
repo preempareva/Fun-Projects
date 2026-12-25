@@ -22,6 +22,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Saved songs show the language and the first hook line; Delete asks first | BUILT+TESTED (smoke: lyric-draft) |
 | Fix: emptying a line and clicking away left a blank row; the old text now comes back. A one-line rewrite that finds nothing says so instead of failing silently | BUILT |
 | Sample data on first run: three saved songs in History (indie folk, Hinglish Bollywood, pop), written by the offline engine and titled "(sample)"; Delete removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
+| Light and dark theme: toggle in the header; light is blush paper with a deep rose accent, and the rhyme colours switch to darker shades so they stay readable | BUILT (checked by screenshot, desktop and 390x844) |
 
 ## Features
 - **Generate**: choose a genre, a vibe, a structure and a topic. With AI it writes full lyrics. Without AI, the built-in engine builds rhyming lines.

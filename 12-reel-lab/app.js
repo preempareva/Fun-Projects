@@ -205,3 +205,14 @@
     },
   };
 })();
+
+// Light / dark toggle (shared/theme.js): in the sidebar header on desktop, in the top bar on phones.
+(function () {
+  const mq = matchMedia('(max-width: 900px)');
+  const put = () => {
+    const b = document.getElementById('theme-toggle'), slot = document.getElementById(mq.matches ? 'tt-bar' : 'tt-side');
+    if (b && slot && b.parentNode !== slot) slot.appendChild(b);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', put); else put();
+  try { mq.addEventListener('change', put); } catch (e) {}
+})();

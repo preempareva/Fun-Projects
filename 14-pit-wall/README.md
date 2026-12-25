@@ -16,6 +16,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Season review from real 2026 results | BUILT+TESTED (smoke: KPIs and the race table) |
 | Strategy: "The real race" line (both Ferraris grid to flag, retirements, winner, Ferrari's fastest lap) from the season data; a race row in Season opens that circuit's strategy (click or Enter) | BUILT+TESTED (smoke: pitwallrace) |
 | Robustness: a broken saved plan list falls back to the default plans; race distance comes from a Ferrari that finished (or the first lap past 305 km), so a double retirement no longer shortens the race; a clear message when the data files cannot load (for example opened from disk) | BUILT+TESTED (smoke: pitwallrace covers the plans) |
+| Light and dark theme (shared toggle in the header; charts, map and telemetry follow CSS variables; the 3D wind tunnel keeps its dark backdrop) | BUILT |
 | Weekly data refresh (`tools/refresh.ps1`) | BUILT (Windows Task Scheduler on one PC) |
 
 ## Data

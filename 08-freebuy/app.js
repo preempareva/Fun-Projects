@@ -109,9 +109,9 @@
     const x = i => padL + i / (pts.length - 1) * (W - padL - 6), y = v => 10 + (1 - (v - mn) / span) * (H - 34);
     const xy = vals.map((v, i) => x(i) + ',' + y(v)).join(' ');
     const lab = [0, Math.floor(pts.length / 2), pts.length - 1].map(i => `<text x="${x(i)}" y="${H - 4}" text-anchor="${i ? i === pts.length - 1 ? 'end' : 'middle' : 'start'}">${new Date(pts[i][0]).toLocaleString(undefined, days > 1 ? { weekday: 'short', hour: 'numeric' } : { hour: 'numeric', minute: '2-digit' })}</text>`).join('');
-    const al = S.alerts[id] ? `<line x1="${padL}" x2="${W}" y1="${y(Math.max(mn, Math.min(mx, S.alerts[id])))}" y2="${y(Math.max(mn, Math.min(mx, S.alerts[id])))}" stroke="var(--accent)" stroke-dasharray="4 4"/>` : '';
+    const al = S.alerts[id] ? `<line x1="${padL}" x2="${W}" y1="${y(Math.max(mn, Math.min(mx, S.alerts[id])))}" y2="${y(Math.max(mn, Math.min(mx, S.alerts[id])))}" stroke="var(--accent-line, var(--accent))" stroke-dasharray="4 4"/>` : '';
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><text x="0" y="16">${mx.toLocaleString()}</text><text x="0" y="${H - 24}">${mn.toLocaleString()}</text>${al}
-      <polyline points="${xy}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>${lab}</svg>`;
+      <polyline points="${xy}" fill="none" stroke="var(--accent-line, var(--accent))" stroke-width="2" vector-effect="non-scaling-stroke"/>${lab}</svg>`;
   }
 
   /* ---------- actions ---------- */

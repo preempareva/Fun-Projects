@@ -205,7 +205,7 @@ function bars(vals,labels,color='var(--violet)',floor=0,fmt){
   const mx=Math.max(1,...vals), lo=floor&&vals.length?Math.min(...vals)*0.82:0;
   return `<div class="row" style="align-items:flex-end;gap:5px;height:66px">`+vals.map(v=>{
     const h=Math.max(3,Math.round((v-lo)/Math.max(1,mx-lo)*60));
-    return `<div style="flex:1;max-width:46px" title="${esc(fmt?fmt(v):v)}"><div style="width:100%;height:${h}px;border-radius:4px;background:${v?color:'rgba(255,255,255,.07)'}"></div></div>`}).join('')+`</div>
+    return `<div style="flex:1;max-width:46px" title="${esc(fmt?fmt(v):v)}"><div style="width:100%;height:${h}px;border-radius:4px;background:${v?color:'var(--track)'}"></div></div>`}).join('')+`</div>
    <div class="row" style="gap:5px;margin-top:5px">`+labels.map(l=>`<div style="flex:1;max-width:46px;text-align:center;font-size:10.5px" class="hint">${esc(l)}</div>`).join('')+`</div>`;
 }
 function spark(vals,color='var(--violet2)',h=48){
@@ -216,6 +216,8 @@ function spark(vals,color='var(--violet2)',h=48){
 }
 function ring(pct,size=46,color='var(--violet)'){
   const r=(size-5)/2,c=2*Math.PI*r;
-  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="rgba(255,255,255,.09)"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${color}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-pct)}"/></svg>`;
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="var(--track)"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${color}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-pct)}"/></svg>`;
 }
-const mchip=m=>`<span class="pill" style="color:${MC[m]};border-color:${MC[m]}55">${MN[m]}</span>`;
+// bright category colours as text: full strength at night, darkened by the light theme's --tx so they stay readable on white
+const tx=c=>`color-mix(in srgb,${c} var(--tx,100%),#0b1830)`;
+const mchip=m=>`<span class="pill" style="color:${tx(MC[m])};border-color:${MC[m]}55">${MN[m]}</span>`;

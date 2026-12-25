@@ -55,7 +55,7 @@ function vHome(){
     <div class="hero-top">
       <div><div class="hint">${esc(nice(t))}</div><h1 class="hi">${greet}, ${esc(ME.name)}.</h1>
         <div class="chips" style="margin-top:10px"><span class="pill st st-${wd.k}">${esc(wd.l)}</span>${shut?'<span class="pill st st-shut">Gym closed</span>':''}${nextExam?`<span class="pill">${daysBetween(t,nextExam[1])} days to ${esc(nextExam[0])}</span>`:''}</div></div>
-      <button class="btn sm gh" onclick="openSettings()" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <div class="hero-btns"><span class="tt-slot" data-theme-toggle></span><button class="btn sm gh" onclick="openSettings()" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
     </div>
     <div class="hero-main">
       <div class="ringcol"><div class="dayring">
@@ -227,6 +227,6 @@ function saveLeave(){
 function skipOcc(id){const e=one('events',id);const ds=CALSEL||today();put('events',id,{skip:[...(e.skip||[]),ds]});closeSheet();render();toast('Skipped '+short(ds))}
 function confirmDel(col,id,msg){
   sheet(sheetHead('Are you sure?','m')+`<div class="sub">${esc(msg)}</div><div class="row" style="gap:8px;margin-top:14px">
-    <button class="btn" style="flex:1;background:var(--red);color:#1a0606;border:0;font-weight:700" onclick="drop('${col}','${id}');closeSheet();render();toast('Deleted')">Delete</button>
+    <button class="btn" style="flex:1;background:var(--red-fill);color:#1a0606;border:0;font-weight:700" onclick="drop('${col}','${id}');closeSheet();render();toast('Deleted')">Delete</button>
     <button class="btn" style="flex:1" onclick="closeSheet()">Cancel</button></div>`);
 }

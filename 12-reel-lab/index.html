@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reel Lab</title>
 <meta name="claude:search" content="Reel Lab is a creator studio for Instagram Reels and carousels. Plan ideas, rank inspiration, write scripts, sort footage, edit and export reels, make versions for trial reels, build carousels, and plan posts on a calendar, with an optional AI helper. A wine-red sidebar sits beside light working pages.">
+<script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,10 +13,11 @@
 <header class="app-header mobile-bar">
   <button id="menu-btn" class="ghost icon" aria-label="Open menu" aria-expanded="false">&#9776;</button>
   <h1 id="bar-title">Reel Lab</h1><span class="spacer"></span>
+  <span class="tt-slot" id="tt-bar" data-theme-toggle></span>
 </header>
 <div class="shell">
   <nav id="side" class="side" aria-label="Sections">
-    <div class="brand"><b>Reel Lab</b><small>your content team</small></div>
+    <div class="brand"><div><b>Reel Lab</b><small>your content team</small></div><span class="tt-slot" id="tt-side"></span></div>
     <button class="new-idea" id="side-new">+ New idea</button>
     <div id="nav"></div>
     <div class="side-foot"><a href="#brain" class="brain-link" id="brain-link"><span>Your profile</span><b id="brain-pct" title="How much of your profile is filled in">0%</b></a></div>

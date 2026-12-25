@@ -148,37 +148,138 @@ BI = [
     },
 ]
 
+# Story text: from Preem's Notion ("Study for Job" > Projects) where it exists, figures read off each report.
+STORIES = {
+"audit-risk": dict(
+  eyebrow="Power BI · Finance, HR, procurement and audit",
+  story=["I wanted to see how data flows inside a real company, so I took Kaggle datasets for Finance, HR, Procurement and Audit and treated them as if they all belonged to one organisation.",
+         "Each dataset came in a different shape. I cleaned them in Excel first (column names, blanks, department keys that could actually join), then used Power Query to bring them together and built relationships so the tables could talk to each other.",
+         "On top of that model I built a page per department and one executive view. That is where it got interesting: spending swung a lot, procurement leaned on a few vendors, attrition was creeping up, and one department stood out on audit risk."],
+  found=[("463M", "total spend tracked", "Across invoices from every department, with a 30% variance against budget."),
+         ("3.39%", "attrition rate", "Low overall, but most leavers sat in a single department (65% of them in D004)."),
+         ("13.27", "average audit risk score", "Department D005 carried the highest average risk, the first place an auditor should look."),
+         ("4 → 1", "datasets into one model", "Finance, HR, procurement and audit joined on department, so a filter on one moves them all.")],
+  steps=[("Clean", "Excel: fixed column names, removed blanks, made department IDs consistent across four sheets."),
+         ("Combine", "Power Query: appended and merged the sheets into an Enterprise Audit Master table."),
+         ("Model", "Relationships on department, plus DAX measures for variance %, attrition rate and average risk."),
+         ("Report", "Six pages: home, executive summary, then finance, procurement, HR and audit risk views.")]),
+"cricket-best-11": dict(
+  eyebrow="Power BI · Python · T20 World Cup",
+  story=["The question: if you had to pick a T20 World Cup side from the numbers alone, who makes the 11?",
+         "I took ball-by-ball T20 World Cup data, flattened the match JSON into tables with Python and pandas, and made sure every player's numbers were consistent before anything went into Power BI.",
+         "Instead of ranking everyone on one stat, I defined what each role needs (an opener needs strike rate and boundary %, an anchor needs average and balls faced, a fast bowler needs wickets, economy and dot balls) and scored players only for the role they would play. The last page puts the chosen side together."],
+  found=[("98.67", "Virat Kohli's batting average", "The anchor of the side, at a strike rate of 136."),
+         ("189.68", "Suryakumar Yadav's strike rate", "The fastest scorer who also averaged almost 60."),
+         ("154.5", "the final 11's combined strike rate", "With a combined batting average of 39.6."),
+         ("6", "roles scored separately", "Openers, anchors, finishers, all-rounders, fast bowlers and the final 11, each with its own cut-offs (see the PDF).")],
+  steps=[("Scope", "Wrote down the measures and cut-offs for each role before touching the data (Parameter scoping PDF)."),
+         ("Prepare", "Python notebook: match JSON to batting and bowling tables, cleaned names and innings."),
+         ("Score", "DAX measures for strike rate, boundary %, economy, dot-ball % and averages per player."),
+         ("Pick", "One page per role with a shortlist, then the final 11 with per-match drill-downs.")]),
+"zomato-sentiment": dict(
+  eyebrow="Power BI · Python · NLP",
+  story=["I wanted to understand how people actually reacted to Zomato's IPO online: not the share price, but the conversation.",
+         "The Kaggle Twitter dataset had thousands of tweets with likes, retweets, replies and hashtags, and it was messy. In Python and Excel I removed duplicates, kept English tweets, and stripped links, emojis and noise.",
+         "Then I scored every tweet for sentiment, worked out its engagement, and built a dashboard that follows both through the IPO weeks."],
+  found=[("9,571", "tweets analysed", "With 130K likes, retweets and replies between them."),
+         ("69%", "were neutral", "Most tweets just shared news. Of the ones that took a side, positive far outnumbered negative."),
+         ("27%", "were positive", "Enough to make the overall sentiment score positive."),
+         ("~1.4×", "engagement on positive tweets", "Positive tweets averaged about 17 interactions each, neutral ones about 12: excitement spread faster.")],
+  steps=[("Clean", "Python: de-duplicated, filtered to English, removed links, emojis and handles."),
+         ("Score", "Labelled each tweet positive, neutral or negative and added an engagement total."),
+         ("Model", "Daily sentiment, engagement and tweet counts, plus a year-by-label table."),
+         ("Report", "One page: headline cards, sentiment over time, the label split and engagement per label.")]),
+"customer-churn": dict(
+  eyebrow="Power BI · Telecom churn",
+  story=["A telecom company loses money every time a customer leaves, so the useful question is who is likely to leave next, and why.",
+         "I modelled a telecom customer table (contract, charges, support tickets, payment method and demographics) and built one page that puts the risk, the money and the customer profile side by side, with a welcome page that explains the report."],
+  found=[("7,043", "customers in the base", "Each with contract, charges, services and support history."),
+         ("6,587", "support tickets", "2,955 technical and 3,632 admin. Admin issues outnumber technical ones."),
+         ("< 1 year", "is where churn is highest", "New customers leave most; the share falls as tenure grows."),
+         ("3.9K", "on month-to-month contracts", "More than twice the 1.7K on two-year contracts, and the easiest to walk away from.")],
+  steps=[("Model", "One customer table with measures for customers at risk, ticket counts and charges."),
+         ("Segment", "Churn by tenure band, contract type, payment method and internet service."),
+         ("Report", "A welcome page and a churn page with demographics, account and services panels.")]),
+"hr-analytics": dict(
+  eyebrow="Power BI · HR",
+  story=["HR reports usually arrive late and by hand. I wanted a view that shows, at a glance, who is leaving, which teams are stretched and whether promotions are fair.",
+         "I cleaned the HR data in Excel (dates, errors, consistent employee records), loaded it into Power BI and built measures for attrition, overtime and job level. A second report follows the same company from FY20 to FY21: promotions, leavers and the gender split at each level.",
+         "Once it was built, it was clear which teams were overworked and where people were leaving, which is the kind of thing HR can plan around instead of reporting after the fact."],
+  found=[("16%", "attrition", "237 of 1,470 employees left."),
+         ("56%", "of leavers were in R&D", "133 people, with Sales next at 92 (39%)."),
+         ("62", "lab technicians left", "The most of any role, ahead of sales executives (57) and research scientists (47). The lowest-paid roles lose the most people."),
+         ("87.5%", "of executives are men", "Women are 53% of junior officers but only 12.5% at the top level in the FY20 promotions report.")],
+  steps=[("Clean", "Excel: fixed dates and errors, made employee records consistent."),
+         ("Measure", "DAX for attrition count and rate, overtime, income and job level."),
+         ("Report 1", "Company HR: demographics and two turnover pages."),
+         ("Report 2", "Employees by year: FY20 and FY21 promotions and leavers by level, gender and rating.")]),
+"sales": dict(
+  eyebrow="Power BI · Retail",
+  story=["A retail sales dataset from Kaggle with every order, product and city. The aim was to see which products and months actually drive revenue and which drag it down.",
+         "I cleaned it in Excel (missing values, inconsistent formats) and built one dashboard with sales by month and city, a product treemap and units by product, all filtered by month, day and city.",
+         "It makes it easy to spot which products are worth pushing and when promotions would land best."],
+  found=[("$34.49M", "total sales in the year", "From twelve monthly order files combined."),
+         ("$4.6M", "in December, the best month", "October to December is the peak; January is the low at $1.8M."),
+         ("2.5×", "December vs January", "Sales more than double from the slowest month to the busiest."),
+         ("Batteries", "sell the most units", "AAA and AA batteries top quantity ordered, ahead of USB-C and Lightning cables.")],
+  steps=[("Combine", "Twelve monthly CSVs appended into one sales table."),
+         ("Clean", "Removed blank and header rows, fixed types, split date and city."),
+         ("Report", "Sales by month and city, product treemap, quantity by product, with slicers.")]),
+"call-center": dict(
+  eyebrow="Power BI · Operations",
+  story=["A call centre lives on three numbers: how many calls get answered, how many get resolved, and how happy people are afterwards.",
+         "I built a one-page report from a three-month call log that shows those three numbers for the whole team and for each of the eight agents, with agent, resolved and date filters."],
+  found=[("81%", "of calls answered", "4,054 of about 5,000; roughly 300 a month went unanswered."),
+         ("90%", "of answered calls resolved", "3,646 resolved."),
+         ("67.5 s", "average speed of answer", "Joe was slowest at 71 s and also had the lowest rating (3.33)."),
+         ("3.40 / 5", "average satisfaction", "Martha rated highest at 3.47; ratings sit in a tight band across all eight agents.")],
+  steps=[("Model", "Call log with measures for answered, resolved, speed of answer and satisfaction."),
+         ("Report", "Satisfaction gauge, answered and resolved splits, calls per month and an agent league table.")]),
+}
+
 PAGE_CSS = """
-  body { background: radial-gradient(1000px 500px at 0% -10%, color-mix(in srgb, var(--c) 18%, transparent) 0%, transparent 60%), var(--bg); }
-  .page { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
-  .back { display: inline-flex; align-items: center; min-height: 40px; margin-bottom: .6rem; color: var(--muted); text-decoration: none; }
+  .page { max-width: 1000px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+  .crumbs { display: flex; align-items: center; gap: .5rem; }
+  .back { display: inline-flex; align-items: center; min-height: 40px; font: 500 .78rem var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); text-decoration: none; }
   .back:hover { color: var(--text); }
-  .head { display: flex; gap: 1rem; align-items: center; margin-bottom: .6rem; }
-  .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.9rem;
-    background: color-mix(in srgb, var(--c) 18%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-  h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); margin: 0; letter-spacing: -.02em; }
-  .lead { font-size: 1.05rem; max-width: 720px; }
-  .tags { display: flex; gap: .35rem; flex-wrap: wrap; margin: .6rem 0 1.4rem; }
-  .tags span { font-size: .75rem; padding: .15em .6em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  section { margin: 2rem 0; }
-  h2 { font-size: 1.1rem; color: color-mix(in srgb, var(--c) 70%, var(--text)); }
-  ul.q { padding-left: 1.2rem; } ul.q li { margin: .25rem 0; }
-  .pages { display: grid; gap: .6rem; }
-  .pg { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-  .pg b { display: block; margin-bottom: .15rem; }
-  .pg span { color: var(--muted); font-size: .92rem; }
-  .pg > a { display: block; margin: -.8rem -1rem; padding: .8rem 1rem; border-radius: 12px; text-decoration: none; }
-  .pg > a b { margin: 0; } .pg > a:hover b { text-decoration: underline; }
-  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
-  .shots a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
-  .shots img { display: block; width: 100%; height: auto; }
-  .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+  .intro { padding: clamp(1.6rem, 5vw, 3rem) 0 .4rem; }
+  .head { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+  .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.8rem;
+    background: color-mix(in srgb, var(--c) 14%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); }
+  h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; letter-spacing: -.035em; margin: 0; }
+  .lead { font-size: 1.12rem; max-width: 720px; color: var(--muted); margin: 0 0 1.1rem; }
+  .intro .tags { margin: 0 0 1.4rem; }
   .files { display: flex; gap: .6rem; flex-wrap: wrap; }
-  .files a { display: inline-flex; align-items: center; min-height: 40px; padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
-  .files a:hover { border-color: var(--c); }
-  .files a.primary { background: var(--c); color: #0b0d12; border-color: transparent; font-weight: 600; }
-  iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+  section { margin: 3.2rem 0; }
+  h2 { font-size: clamp(1.5rem, 3.6vw, 2.1rem); letter-spacing: -.03em; margin: 0 0 1rem; }
+  h2 em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--accent-text); letter-spacing: 0; }
+  section > .eyebrow { margin-bottom: .45rem; }
+  .story p:not(.eyebrow) { font-size: 1.06rem; max-width: 720px; margin: 0 0 1rem; }
+  .story h2 + p:not(.eyebrow) { font-family: var(--display); font-size: clamp(1.2rem, 2.6vw, 1.45rem); line-height: 1.4; letter-spacing: -.01em; }
+  .found { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .8rem; }
+  .stat { padding: 1.2rem 1.2rem 1.1rem; }
+  .stat .n { display: block; font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.1 var(--display); letter-spacing: -.03em; color: var(--text); }
+  .stat .l { display: block; font: 500 .7rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--accent-text); margin: .45rem 0 .5rem; }
+  .stat p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .8rem; counter-reset: s; }
+  .step { padding: 1.1rem 1.2rem; counter-increment: s; }
+  .step b { display: flex; gap: .55rem; align-items: baseline; font-family: var(--display); font-size: 1.05rem; margin-bottom: .3rem; }
+  .step b::before { content: counter(s, decimal-leading-zero); font: 500 .72rem var(--mono); color: var(--muted); }
+  .step span { color: var(--muted); font-size: .93rem; }
+  ul.q { padding-left: 1.2rem; margin: 0; } ul.q li { margin: .35rem 0; }
+  .pages { display: grid; gap: .6rem; }
+  .pg { padding: .95rem 1.2rem; border-radius: 16px; }
+  .pg b { display: block; margin-bottom: .15rem; font-family: var(--display); }
+  .pg span { color: var(--muted); font-size: .93rem; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .9rem; }
+  .shots a { display: block; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); transition: transform .2s, border-color .2s; }
+  .shots a:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 50%, var(--line)); }
+  .shots img { display: block; width: 100%; height: auto; }
+  .shots:has(> a:only-child) { grid-template-columns: 1fr; }
+  .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); }
+  iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+  .data p { max-width: 720px; color: var(--muted); }
+  footer { margin-top: 3.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); font-size: .88rem; }
 """
 
 
@@ -195,7 +296,7 @@ def page(title: str, color: str, body: str, up: str = "../../", desc: str = "", 
 <title>{e(title)} · Preem's Projects</title>
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{url}">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#0a0a0b">
 <link rel="icon" href="{up}favicon.ico" sizes="48x48">
 <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
@@ -206,16 +307,26 @@ def page(title: str, color: str, body: str, up: str = "../../", desc: str = "", 
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:image" content="{img}">
 <meta name="twitter:card" content="summary_large_image">
+<script src="{up}shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600&display=swap">
 <link rel="stylesheet" href="{up}shared/base.css">
+<link rel="stylesheet" href="{up}shared/site.css">
 <style>:root {{ --c: {color}; }}{PAGE_CSS}</style>
 </head>
 <body>
 <div class="page">
-<nav aria-label="Breadcrumb"><a class="back" href="{up}{back}">← All projects</a></nav>
+<div class="topbar">
+  <a class="brand" href="{up}"><span class="dot" aria-hidden="true"></span>Preem's Projects</a>
+  <nav class="topnav" aria-label="Elsewhere"><a href="https://preempareva.vercel.app">Portfolio</a><span data-theme-toggle></span></nav>
+</div>
+<nav class="crumbs" aria-label="Breadcrumb"><a class="back" href="{up}{back}">← All projects</a></nav>
 <main>
 {body}
 </main>
-<footer>Part of <a href="{up}">Preem's Projects</a>.</footer>
+<footer>Part of <a href="{up}">Preem's Projects</a> · <a href="https://preempareva.vercel.app">Portfolio</a></footer>
+<script>document.querySelectorAll('.card').forEach(c => c.addEventListener('pointermove', e => {{ const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }}));</script>
 </div>
 </body>
 </html>
@@ -277,17 +388,30 @@ def build_bi() -> None:
                          ' loading="lazy" decoding="async"></a>')
         shots_html = (f'<div class="shots">{"".join(shots)}</div>' if shots else
                       '<p class="noshot">No screenshots yet. Open the .pbix in Power BI Desktop (free) to explore the live report.</p>')
-        pdf_html = ('<section><h2>Parameter scoping</h2><iframe class="pdf" src="parameter-scoping.pdf" title="Parameter scoping PDF" loading="lazy"></iframe></section>'
+        pdf_html = ('<section><p class="eyebrow">Method</p><h2>Parameter <em>scoping</em></h2><iframe class="pdf" src="parameter-scoping.pdf" title="Parameter scoping PDF" loading="lazy"></iframe></section>'
                     if p.get("pdf") else "")
-        body = f"""<div class="head"><div class="ico" aria-hidden="true">{p["ico"]}</div><h1>{e(p["title"])}</h1></div>
+        st = STORIES.get(p["slug"], {})
+        story_html = (f'<section class="story"><p class="eyebrow">The story</p><h2>Why I <em>built it</em></h2>{"".join(f"<p>{e(x)}</p>" for x in st["story"])}</section>'
+                      if st.get("story") else "")
+        found_html = (f'<section><p class="eyebrow">Findings</p><h2>What the data <em>showed</em></h2><div class="found">'
+                      + "".join(f'<div class="card stat"><span class="n">{e(n)}</span><span class="l">{e(l)}</span><p>{e(t)}</p></div>' for n, l, t in st["found"])
+                      + '</div></section>') if st.get("found") else ""
+        steps_html = (f'<section><p class="eyebrow">Process</p><h2>How I <em>built it</em></h2><div class="steps">'
+                      + "".join(f'<div class="card step"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in st["steps"])
+                      + '</div></section>') if st.get("steps") else ""
+        body = f"""<header class="intro"><p class="eyebrow">Data &amp; BI <b>/</b> {e(st.get("eyebrow", "Power BI"))}</p>
+<div class="head"><div class="ico" aria-hidden="true">{p["ico"]}</div><h1>{e(p["title"])}</h1></div>
 <p class="lead">{e(p["one"])}</p>
 <div class="tags">{"".join(f"<span>{e(t)}</span>" for t in p["tools"])}</div>
-<div class="files">{"".join(files)}</div>
-<section><h2>Questions it answers</h2><ul class="q">{"".join(f"<li>{e(q)}</li>" for q in p["questions"])}</ul></section>
-<section><h2>Report pages</h2><div class="pages">{"".join(f'<div class="pg"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in p["pages"])}</div></section>
-<section><h2>Screens</h2>{shots_html}</section>
+<div class="files">{"".join(files)}</div></header>
+{story_html}
+{found_html}
+<section><p class="eyebrow">Screens</p><h2>The <em>report</em></h2>{shots_html}</section>
+{steps_html}
+<section><p class="eyebrow">Scope</p><h2>Questions it <em>answers</em></h2><ul class="q">{"".join(f"<li>{e(q)}</li>" for q in p["questions"])}</ul></section>
+<section><p class="eyebrow">Pages</p><h2>What is <em>inside</em></h2><div class="pages">{"".join(f'<div class="card pg"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in p["pages"])}</div></section>
 {pdf_html}
-<section><h2>Data</h2><p>{e(p["data"])}</p></section>"""
+<section class="data"><p class="eyebrow">Data</p><h2>Where it <em>came from</em></h2><p>{e(p["data"])}</p></section>"""
         (d / "index.html").write_text(page(p["title"], p["c"], body, desc=p["one"], path=f'bi/{p["slug"]}/',
                                            image=f'bi/{p["slug"]}/shot-1.png' if shots else ""), encoding="utf-8")
         print("bi:", p["slug"], f"({len(shots)} screenshots)")
@@ -332,14 +456,15 @@ def build_research() -> None:
         d.mkdir()
         files = "".join(f'<a{" class=\"primary\"" if primary else ""} href="{e(h)}" target="_blank" rel="noopener">{e(t)} ↗</a>'
                         for h, t, primary in p["links"])
-        body = f"""<div class="head"><div class="ico" aria-hidden="true">{p["ico"]}</div><h1>{e(p["title"])}</h1></div>
+        body = f"""<header class="intro"><p class="eyebrow">Research <b>/</b> IEEE HSWTech-2025 · third-year IPD</p>
+<div class="head"><div class="ico" aria-hidden="true">{p["ico"]}</div><h1>{e(p["title"])}</h1></div>
 <p class="lead">{e(p["one"])}</p>
 <div class="tags">{"".join(f"<span>{e(t)}</span>" for t in p["tools"])}</div>
-<div class="files">{files}</div>
-<section><h2>The problem</h2><ul class="q">{"".join(f"<li>{e(q)}</li>" for q in p["problem"])}</ul></section>
-<section><h2>How a ticket moves</h2><div class="pages">{"".join(f'<div class="pg"><b>{i}. {e(a)}</b><span>{e(b)}</span></div>' for i, (a, b) in enumerate(p["flow"], 1))}</div></section>
-<section><h2>The app</h2><div class="pages">{"".join(f'<div class="pg"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in p["app"])}</div></section>
-<section><h2>Running it</h2><p>{e(p["run"])}</p></section>"""
+<div class="files">{files}</div></header>
+<section><p class="eyebrow">The problem</p><h2>Why tickets <em>break</em></h2><ul class="q">{"".join(f"<li>{e(q)}</li>" for q in p["problem"])}</ul></section>
+<section><p class="eyebrow">Smart contracts</p><h2>How a ticket <em>moves</em></h2><div class="steps">{"".join(f'<div class="card step"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in p["flow"])}</div></section>
+<section><p class="eyebrow">Next.js app</p><h2>What you <em>see</em></h2><div class="pages">{"".join(f'<div class="card pg"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in p["app"])}</div></section>
+<section class="data"><p class="eyebrow">Running it</p><h2>Try it <em>locally</em></h2><p>{e(p["run"])}</p></section>"""
         (d / "index.html").write_text(page(p["title"], p["c"], body, desc=p["one"], path=f'research/{p["slug"]}/', back="#research"),
                                       encoding="utf-8")
         print("research:", p["slug"])

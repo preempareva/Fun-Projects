@@ -25,6 +25,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Fix: pressing Undo while a card was still flying away lost that swipe from the history | BUILT |
 | Leaderboard marks sample pitches "(sample)"; phone layout tightened (buttons, stats, persona card) | BUILT (checked by screenshot at 390x844) |
 | Sample data on first run: three made-up past pitches on the leaderboard and in "Your pitching record"; "Clear sample data" there removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
+| Light and dark theme: toggle in the header (shared with the other apps, follows the device until you pick); light is paper-and-banknote green with darker accents for contrast | BUILT (checked by screenshot, desktop and 390x844) |
 
 ## Billionaire mode
 Pretend to be the rich one. Get past the **Verified billionaires only** gate by verifying your net worth (one tap: $187B), then swipe through people asking you to cover their bill. Swipe right to pay and left to pass. A ledger tracks how much you have given away.

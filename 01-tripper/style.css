@@ -74,3 +74,20 @@
 
 /* a faint street grid under the tiles: when tiles cannot load (inside Claude, offline) the route still has a ground */
 .leaflet-container { background-color: #d9dcdf; background-image: linear-gradient(rgba(0,0,0,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.07) 1px, transparent 1px); background-size: 40px 40px; }
+
+/* theme toggle (shared/theme.js) sits at the right end of the header */
+.tt-slot { display: flex; margin-left: auto; order: 10; }
+
+/* Light theme. The phone body and the pod are hardware, so they stay dark; the phone's screen, the page and the
+   map controls go light. Orange stays the fill colour (with dark ink on it); orange text uses a deeper shade for contrast. */
+:root[data-theme=light] { --bg: #f3f1ed; --panel: #ffffff; --panel-2: #f2efea; --line: #dcd7cf; --accent-ink: #1e1200; --accent-text: #b45309; }
+:root[data-theme=light] :focus-visible { outline-color: var(--accent-text); }
+:root[data-theme=light] .phone { box-shadow: 0 0 0 1px #1d2026, 0 24px 60px rgba(40,30,20,.22); }
+:root[data-theme=light] .pod-bezel { box-shadow: 0 18px 44px rgba(40,30,20,.28), inset 0 2px 6px rgba(255,255,255,.15); }
+:root[data-theme=light] .map-btns button { background: rgba(255,255,255,.94); color: var(--text); border-color: var(--line); box-shadow: var(--shadow-1); }
+:root[data-theme=light] .map-btns button.on { color: var(--accent-text); border-color: var(--accent); }
+:root[data-theme=light] .map-hint { background: rgba(255,255,255,.92); color: #3f4652; box-shadow: var(--shadow-1); }
+:root[data-theme=light] .arrive, :root[data-theme=light] .steps li.now, :root[data-theme=light] dialog a { color: var(--accent-text); }
+:root[data-theme=light] .search .dot.to { background: #f08a00; }
+:root[data-theme=light] .me-dot { box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 0 10px rgba(255,159,28,.8); }
+@media (max-width: 600px) { .app-header > .muted { order: 20; flex-basis: 100%; font-size: .85rem; } }

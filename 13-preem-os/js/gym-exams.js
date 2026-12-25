@@ -42,8 +42,8 @@ function vGym(){
     <div class="card"><div class="lbl">This week</div><div class="row" style="align-items:baseline;margin-top:7px"><div class="big" style="color:var(--gold)">${thisWk.filter(ds=>day(ds).gym).length}</div><div class="unit">sessions</div></div><div class="sub" style="margin-top:4px">${perWeek} a week on average</div></div>
 
     <div class="card full"><div class="chead"><div class="lbl">Muscles</div><div class="hint">this week · last 4 weeks · days since</div></div>
-      ${rows.map(([k,n,w,f])=>`<div class="item"><div class="t" style="color:${MC[k]};flex:none;width:84px">${MN[k]}</div>
-        <div style="flex:1" class="row">${[0,1,2].map(i=>`<i class="dot" style="width:10px;height:10px;background:${i<w?MC[k]:'rgba(255,255,255,.1)'}"></i>`).join('')}${w>3?`<span class="hint">+${w-3}</span>`:''}</div>
+      ${rows.map(([k,n,w,f])=>`<div class="item"><div class="t" style="color:${tx(MC[k])};flex:none;width:84px">${MN[k]}</div>
+        <div style="flex:1" class="row">${[0,1,2].map(i=>`<i class="dot" style="width:10px;height:10px;background:${i<w?MC[k]:'var(--track)'}"></i>`).join('')}${w>3?`<span class="hint">+${w-3}</span>`:''}</div>
         <div class="hint" style="width:44px;text-align:right">${f}× </div>
         <div class="pill ${n==null||n>=7?'r':n<=3?'g':''}" style="min-width:64px;text-align:center">${n==null?'never':n===0?'today':n+'d'}</div></div>`).join('')}
     </div>
@@ -59,7 +59,7 @@ function vGym(){
     </div>
 
     <div class="card full"><div class="chead"><div class="lbl">8 weeks</div><div class="hint">older → newer</div></div>
-      <div style="display:grid;gap:4px">${weeks.map(w=>`<div class="hm">${w.map(ds=>{const g=day(ds).gym,r=didRun(ds);return `<i title="${ds}" style="background:${g?'var(--orange)':r?'var(--green)':'rgba(255,255,255,.055)'}"></i>`}).join('')}</div>`).join('')}</div>
+      <div style="display:grid;gap:4px">${weeks.map(w=>`<div class="hm">${w.map(ds=>{const g=day(ds).gym,r=didRun(ds);return `<i title="${ds}" style="background:${g?'var(--orange)':r?'var(--green)':'var(--wash2)'}"></i>`}).join('')}</div>`).join('')}</div>
       <div class="row" style="gap:12px;margin-top:8px"><span class="hint" style="color:var(--orange)">■ gym</span><span class="hint" style="color:var(--green)">■ run only</span></div></div>
 
     <div class="card full"><div class="chead"><div class="lbl">Read on this</div></div>${ins.map(i=>`<div class="sub" style="margin-bottom:7px">— ${i}</div>`).join('')}</div>
@@ -99,7 +99,7 @@ function logRun(ds,id){
      <div><div class="fl">Level</div><input id="rL" type="number" inputmode="decimal" step="0.1" value="${esc(r.level||'')}" placeholder="8"></div></div>`
      :`<div class="fl">Steps</div><input id="rS" type="number" inputmode="numeric" value="${esc(r.steps||'')}" placeholder="6500">`}
    <div class="big sm" id="rPace" style="margin-top:14px;color:var(--green)"></div>
-   <div class="row" style="gap:8px;margin-top:14px"><button class="btn" style="flex:1;background:var(--green);color:#03130a;border:0;font-weight:700" onclick="saveRun('${id||''}')">Save run</button>
+   <div class="row" style="gap:8px;margin-top:14px"><button class="btn" style="flex:1;background:var(--green-fill);color:#03130a;border:0;font-weight:700" onclick="saveRun('${id||''}')">Save run</button>
    ${id?`<button class="btn" onclick="confirmDel('runs','${id}','Delete this run?')">Delete</button>`:''}</div>`,()=>{
      const up=()=>{$('#rPace').textContent='Pace '+fmtPace(runPace({km:+$('#rK').value,mins:+$('#rM').value}))};$('#rK').oninput=up;$('#rM').oninput=up;up()});
 }
@@ -163,12 +163,12 @@ function vExams(){
     <div class="card full" id="syl"><div class="chead"><div class="lbl">Syllabus</div><div class="pill g">${dn} of ${tot} done</div></div>
       <div class="seg" style="margin-bottom:10px">${[['all','All'],...Object.entries(EXAMS).map(([k,x])=>[k,x.name.replace('MBA ','')])].map(([k,l])=>`<button class="pill ${EXF===k?'on':''}" onclick="EXF='${k}';render()">${l}</button>`).join('')}</div>
       <div class="bar" style="margin-bottom:12px"><i style="width:${tot?Math.round(dn/tot*100):0}%;background:var(--green)"></i></div>
-      ${P?`<div class="card" style="background:rgba(255,255,255,.03);margin-bottom:12px"><div class="chead"><div class="lbl" style="color:${EXAMS[EXF].c}">${EXAMS[EXF].name} pattern</div><div class="hint">${esc(P.src)}</div></div>
+      ${P?`<div class="card" style="background:var(--wash);margin-bottom:12px"><div class="chead"><div class="lbl" style="color:${EXAMS[EXF].c}">${EXAMS[EXF].name} pattern</div><div class="hint">${esc(P.src)}</div></div>
         ${P.rows.map(([k,v])=>`<div class="item"><div class="hint" style="width:84px;flex:none">${esc(k)}</div><div class="t" style="font-size:13px">${esc(v)}</div></div>`).join('')}
         <div class="hint" style="margin-top:6px">Check <a href="${esc(P.link[1])}" target="_blank" rel="noopener">${esc(P.link[0])}</a> before the exam.</div></div>`
         :`<div class="hint" style="margin-bottom:10px">Every topic from your Notion page, in its order. Tap CAT, CET or GMAT to see only that exam's topics and its pattern.</div>`}
       ${secs.map(s=>`<details class="syl" ${SYOPEN.has(s.name)?'open':''} ontoggle="this.open?SYOPEN.add(${esc(JSON.stringify(s.name))}):SYOPEN.delete(${esc(JSON.stringify(s.name))})">
-        <summary><span style="color:${s.col};font-weight:650">${esc(s.name)}</span>${s.note?` <span class="hint">· ${esc(s.note)}</span>`:''}<span class="pill ${s.done===s.n?'g':''}" style="margin-left:auto">${s.done}/${s.n}</span></summary>
+        <summary><span style="color:${tx(s.col)};font-weight:650">${esc(s.name)}</span>${s.note?` <span class="hint">· ${esc(s.note)}</span>`:''}<span class="pill ${s.done===s.n?'g':''}" style="margin-left:auto">${s.done}/${s.n}</span></summary>
         ${s.gs.map(g=>`${g.g?`<div class="lbl m" style="margin:12px 0 4px">${esc(g.g)}</div>`:''}<div class="hint" style="margin:${g.g?'0':'8px'} 0 4px">${exLbl(g.ex)}</div>
           ${g.tops.map(({x,id})=>{const r=one('cet',id)||{},d=topicDone(id);return `<div class="item ${d?'done':''}"><button class="tick ${d?'on':''}" onclick="togTopic('${id}')" aria-label="Done"></button>
             <div class="t">${esc(x)}${r.note?`<div class="hint" style="margin-top:3px">${esc(r.note)}</div>`:''}</div>

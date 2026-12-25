@@ -6,7 +6,7 @@
 <title>Festival NFT ticketing · Preem's Projects</title>
 <meta name="description" content="Third-year IPD project and IEEE HSWTech-2025 paper: festival tickets sold as NFTs on Ethereum, with a resale market where every resale pays the organiser a 10% commission, so scalping and fake tickets stop paying off.">
 <link rel="canonical" href="https://preem-projects.vercel.app/research/nft-ticketing/">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#0a0a0b">
 <link rel="icon" href="../../favicon.ico" sizes="48x48">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
@@ -17,54 +17,77 @@
 <meta property="og:description" content="Third-year IPD project and IEEE HSWTech-2025 paper: festival tickets sold as NFTs on Ethereum, with a resale market where every resale pays the organiser a 10% commission, so scalping and fake tickets stop paying off.">
 <meta property="og:image" content="https://preem-projects.vercel.app/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<script src="../../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600&display=swap">
 <link rel="stylesheet" href="../../shared/base.css">
+<link rel="stylesheet" href="../../shared/site.css">
 <style>:root { --c: #6366f1; }
-  body { background: radial-gradient(1000px 500px at 0% -10%, color-mix(in srgb, var(--c) 18%, transparent) 0%, transparent 60%), var(--bg); }
-  .page { max-width: 960px; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
-  .back { display: inline-flex; align-items: center; min-height: 40px; margin-bottom: .6rem; color: var(--muted); text-decoration: none; }
+  .page { max-width: 1000px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+  .crumbs { display: flex; align-items: center; gap: .5rem; }
+  .back { display: inline-flex; align-items: center; min-height: 40px; font: 500 .78rem var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); text-decoration: none; }
   .back:hover { color: var(--text); }
-  .head { display: flex; gap: 1rem; align-items: center; margin-bottom: .6rem; }
-  .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.9rem;
-    background: color-mix(in srgb, var(--c) 18%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-  h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); margin: 0; letter-spacing: -.02em; }
-  .lead { font-size: 1.05rem; max-width: 720px; }
-  .tags { display: flex; gap: .35rem; flex-wrap: wrap; margin: .6rem 0 1.4rem; }
-  .tags span { font-size: .75rem; padding: .15em .6em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  section { margin: 2rem 0; }
-  h2 { font-size: 1.1rem; color: color-mix(in srgb, var(--c) 70%, var(--text)); }
-  ul.q { padding-left: 1.2rem; } ul.q li { margin: .25rem 0; }
-  .pages { display: grid; gap: .6rem; }
-  .pg { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-  .pg b { display: block; margin-bottom: .15rem; }
-  .pg span { color: var(--muted); font-size: .92rem; }
-  .pg > a { display: block; margin: -.8rem -1rem; padding: .8rem 1rem; border-radius: 12px; text-decoration: none; }
-  .pg > a b { margin: 0; } .pg > a:hover b { text-decoration: underline; }
-  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
-  .shots a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
-  .shots img { display: block; width: 100%; height: auto; }
-  .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+  .intro { padding: clamp(1.6rem, 5vw, 3rem) 0 .4rem; }
+  .head { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+  .ico { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 1.8rem;
+    background: color-mix(in srgb, var(--c) 14%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); }
+  h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; letter-spacing: -.035em; margin: 0; }
+  .lead { font-size: 1.12rem; max-width: 720px; color: var(--muted); margin: 0 0 1.1rem; }
+  .intro .tags { margin: 0 0 1.4rem; }
   .files { display: flex; gap: .6rem; flex-wrap: wrap; }
-  .files a { display: inline-flex; align-items: center; min-height: 40px; padding: .55em 1em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
-  .files a:hover { border-color: var(--c); }
-  .files a.primary { background: var(--c); color: #0b0d12; border-color: transparent; font-weight: 600; }
-  iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+  section { margin: 3.2rem 0; }
+  h2 { font-size: clamp(1.5rem, 3.6vw, 2.1rem); letter-spacing: -.03em; margin: 0 0 1rem; }
+  h2 em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--accent-text); letter-spacing: 0; }
+  section > .eyebrow { margin-bottom: .45rem; }
+  .story p:not(.eyebrow) { font-size: 1.06rem; max-width: 720px; margin: 0 0 1rem; }
+  .story h2 + p:not(.eyebrow) { font-family: var(--display); font-size: clamp(1.2rem, 2.6vw, 1.45rem); line-height: 1.4; letter-spacing: -.01em; }
+  .found { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .8rem; }
+  .stat { padding: 1.2rem 1.2rem 1.1rem; }
+  .stat .n { display: block; font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.1 var(--display); letter-spacing: -.03em; color: var(--text); }
+  .stat .l { display: block; font: 500 .7rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--accent-text); margin: .45rem 0 .5rem; }
+  .stat p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .8rem; counter-reset: s; }
+  .step { padding: 1.1rem 1.2rem; counter-increment: s; }
+  .step b { display: flex; gap: .55rem; align-items: baseline; font-family: var(--display); font-size: 1.05rem; margin-bottom: .3rem; }
+  .step b::before { content: counter(s, decimal-leading-zero); font: 500 .72rem var(--mono); color: var(--muted); }
+  .step span { color: var(--muted); font-size: .93rem; }
+  ul.q { padding-left: 1.2rem; margin: 0; } ul.q li { margin: .35rem 0; }
+  .pages { display: grid; gap: .6rem; }
+  .pg { padding: .95rem 1.2rem; border-radius: 16px; }
+  .pg b { display: block; margin-bottom: .15rem; font-family: var(--display); }
+  .pg span { color: var(--muted); font-size: .93rem; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .9rem; }
+  .shots a { display: block; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); transition: transform .2s, border-color .2s; }
+  .shots a:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 50%, var(--line)); }
+  .shots img { display: block; width: 100%; height: auto; }
+  .shots:has(> a:only-child) { grid-template-columns: 1fr; }
+  .noshot { padding: 1rem; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); }
+  iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+  .data p { max-width: 720px; color: var(--muted); }
+  footer { margin-top: 3.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); font-size: .88rem; }
 </style>
 </head>
 <body>
 <div class="page">
-<nav aria-label="Breadcrumb"><a class="back" href="../../#research">← All projects</a></nav>
+<div class="topbar">
+  <a class="brand" href="../../"><span class="dot" aria-hidden="true"></span>Preem's Projects</a>
+  <nav class="topnav" aria-label="Elsewhere"><a href="https://preempareva.vercel.app">Portfolio</a><span data-theme-toggle></span></nav>
+</div>
+<nav class="crumbs" aria-label="Breadcrumb"><a class="back" href="../../#research">← All projects</a></nav>
 <main>
+<header class="intro"><p class="eyebrow">Research <b>/</b> IEEE HSWTech-2025 · third-year IPD</p>
 <div class="head"><div class="ico" aria-hidden="true">🎟️</div><h1>Festival NFT ticketing</h1></div>
 <p class="lead">Third-year IPD project and IEEE HSWTech-2025 paper: festival tickets sold as NFTs on Ethereum, with a resale market where every resale pays the organiser a 10% commission, so scalping and fake tickets stop paying off.</p>
 <div class="tags"><span>Solidity</span><span>Hardhat</span><span>OpenZeppelin</span><span>Next.js</span><span>TypeScript</span><span>wagmi</span><span>RainbowKit</span><span>Ethereum</span></div>
-<div class="files"><a class="primary" href="https://drive.google.com/drive/folders/1z9_qSjS0JGott94XLTQAfEh279M7G65R" target="_blank" rel="noopener">Read the paper (IEEE HSWTech-2025) ↗</a><a href="https://github.com/Aryaj07/festival-nft-ticketing" target="_blank" rel="noopener">Code on GitHub ↗</a></div>
-<section><h2>The problem</h2><ul class="q"><li>Paper tickets and PDFs are easy to fake or sell twice.</li><li>Scalpers resell at any price and the organiser sees none of it.</li><li>A buyer cannot check who really owns a ticket before paying.</li></ul></section>
-<section><h2>How a ticket moves</h2><div class="pages"><div class="pg"><b>1. Organiser creates a festival</b><span>A wallet with the minter role sets the name, date, price and ticket count. The date must be in the future.</span></div><div class="pg"><b>2. Fans buy on the primary market</b><span>Paying the exact price mints an ERC-721 ticket straight to the buyer&#x27;s wallet and lowers the tickets left.</span></div><div class="pg"><b>3. Owners list on the secondary market</b><span>Only the wallet that holds a ticket can list it, set a price or take it off sale.</span></div><div class="pg"><b>4. Resale pays the organiser</b><span>On every resale the contract moves the NFT, sends 10% to the organiser and the rest to the seller, and logs the commission per ticket.</span></div><div class="pg"><b>5. Admin controls</b><span>Admins can pause all sales and blacklist wallets caught scalping; a factory contract caps a festival at 10,000 tickets.</span></div></div></section>
-<section><h2>The app</h2><div class="pages"><div class="pg"><b>Primary market</b><span>Active festivals with price and tickets left</span></div><div class="pg"><b>Marketplace</b><span>Tickets listed for resale</span></div><div class="pg"><b>My tickets</b><span>Tickets the connected wallet owns, with list and unlist</span></div><div class="pg"><b>Create festival</b><span>Form for organisers</span></div><div class="pg"><b>Admin</b><span>Pause, blacklist and total commission earned</span></div></div></section>
-<section><h2>Running it</h2><p>Runs on a local chain: deploy the contracts to Ganache with Hardhat, then start the Next.js app and connect MetaMask. It is not deployed to a public network, so there is no live version to open.</p></section>
+<div class="files"><a class="primary" href="https://drive.google.com/drive/folders/1z9_qSjS0JGott94XLTQAfEh279M7G65R" target="_blank" rel="noopener">Read the paper (IEEE HSWTech-2025) ↗</a><a href="https://github.com/Aryaj07/festival-nft-ticketing" target="_blank" rel="noopener">Code on GitHub ↗</a></div></header>
+<section><p class="eyebrow">The problem</p><h2>Why tickets <em>break</em></h2><ul class="q"><li>Paper tickets and PDFs are easy to fake or sell twice.</li><li>Scalpers resell at any price and the organiser sees none of it.</li><li>A buyer cannot check who really owns a ticket before paying.</li></ul></section>
+<section><p class="eyebrow">Smart contracts</p><h2>How a ticket <em>moves</em></h2><div class="steps"><div class="card step"><b>Organiser creates a festival</b><span>A wallet with the minter role sets the name, date, price and ticket count. The date must be in the future.</span></div><div class="card step"><b>Fans buy on the primary market</b><span>Paying the exact price mints an ERC-721 ticket straight to the buyer&#x27;s wallet and lowers the tickets left.</span></div><div class="card step"><b>Owners list on the secondary market</b><span>Only the wallet that holds a ticket can list it, set a price or take it off sale.</span></div><div class="card step"><b>Resale pays the organiser</b><span>On every resale the contract moves the NFT, sends 10% to the organiser and the rest to the seller, and logs the commission per ticket.</span></div><div class="card step"><b>Admin controls</b><span>Admins can pause all sales and blacklist wallets caught scalping; a factory contract caps a festival at 10,000 tickets.</span></div></div></section>
+<section><p class="eyebrow">Next.js app</p><h2>What you <em>see</em></h2><div class="pages"><div class="card pg"><b>Primary market</b><span>Active festivals with price and tickets left</span></div><div class="card pg"><b>Marketplace</b><span>Tickets listed for resale</span></div><div class="card pg"><b>My tickets</b><span>Tickets the connected wallet owns, with list and unlist</span></div><div class="card pg"><b>Create festival</b><span>Form for organisers</span></div><div class="card pg"><b>Admin</b><span>Pause, blacklist and total commission earned</span></div></div></section>
+<section class="data"><p class="eyebrow">Running it</p><h2>Try it <em>locally</em></h2><p>Runs on a local chain: deploy the contracts to Ganache with Hardhat, then start the Next.js app and connect MetaMask. It is not deployed to a public network, so there is no live version to open.</p></section>
 </main>
-<footer>Part of <a href="../../">Preem's Projects</a>.</footer>
+<footer>Part of <a href="../../">Preem's Projects</a> · <a href="https://preempareva.vercel.app">Portfolio</a></footer>
+<script>document.querySelectorAll('.card').forEach(c => c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));</script>
 </div>
 </body>
 </html>

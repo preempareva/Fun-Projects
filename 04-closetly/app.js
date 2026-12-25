@@ -3,6 +3,8 @@
   const $ = id => document.getElementById(id);
   const { toast, esc, download } = window.FP;
   const V = window.Vision;
+  // light / dark (shared/theme.js): keep the browser bar the colour of the page; theme.js would reuse the light cream in dark
+  addEventListener('themechange', () => { const m = document.querySelector('meta[name="theme-color"]'); if (m && document.body) m.content = getComputedStyle(document.body).backgroundColor; });
   AI.mountSettings();
   FP.help({ key: 'closetly', title: 'How Closetly works', steps: [
     'Press "+ Add item" and take or pick a photo of a piece of clothing. The background is removed for you.',

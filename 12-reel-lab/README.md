@@ -30,6 +30,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Results: numbers for a posted post | Pick a posted post (e.g. a real grid post) to fill the title and type; the stat keeps that post's date. Engagement column, empty-state note, a check when likes exceed views | BUILT+TESTED (smoke: reelmine) |
 | Safe restore | A partial or hand-edited backup (missing lists, text instead of a list) is filled in, so no page crashes | BUILT+TESTED (smoke: reelmine) |
 | Sample data | The made-up sample creator (Maya: ideas, hooks, inspo, a month of plans, stats) loads from Your profile or `?demo=1`; "Clear everything" removes it for good | BUILT+TESTED (smoke: reelpro) |
+| Light and dark theme | Toggle at the top of the sidebar (in the top bar on phones); a saved choice wins over the device setting | BUILT (checked by screenshot, desktop and 390x844) |
 
 ## Honest limits
 - It does not read Instagram. Instagram does not let a web page fetch posts or stats, so you paste links and type numbers (or import a CSV).

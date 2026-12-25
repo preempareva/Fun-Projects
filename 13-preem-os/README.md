@@ -12,6 +12,7 @@ A phone-first personal dashboard. It covers the day (calendar and habits), train
 | Exams | CAT, MBA CET and GMAT, each with a date countdown, hours logged, questions and accuracy. The syllabus lists all 104 topics from the Notion page "CAT and GMAT" in its order, as collapsible headings with a tick box and a note per topic. Picking an exam shows only its topics and its pattern (CAT and GMAT from Notion; CET written separately, as Notion has none). Study sessions can be logged for any date. Mock scores: CAT out of ~204, CET out of 200, GMAT out of 805. |
 | Build | Projects by type (work, side, past, extracurricular) and status, each with its own tasks. Also loose tasks and what was done this week. |
 | Music | Yearly listening stats, playlists grouped by moment, artist playlists, gig tracking and a concert ticklist: artists still to see, artists seen with how many times and which shows. |
+| Theme | Deep blue night or a light "morning sky" theme; the toggle sits next to the settings gear on Home and follows the device until you pick. |
 
 ## Run it
 

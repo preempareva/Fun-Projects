@@ -27,6 +27,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Desktop app hidden from screen capture | BUILT (startup confirms the Windows setting; not yet checked in a real Zoom/Teams/Meet share, see TESTING.md) |
 | Desktop global hotkeys, with a fallback when a key is taken | BUILT (the fallback was seen working once on one PC) |
 | Sample data on first run: three saved scripts (standup, product demo, YouTube intro), titled "Sample: ..."; Delete removes them and they do not come back | BUILT+TESTED (smoke: seeds) |
+| Light and dark theme (toggle at the bottom left next to the home and ? buttons, follows the device until you pick one); the notch stays black in both | BUILT (checked by eye in headless Edge screenshots, desktop and phone width) |
 
 ## Web app
 - **Three scroll modes**:

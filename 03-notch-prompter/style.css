@@ -52,3 +52,18 @@ body.pip-mode .fp-help, body.pip-mode .fp-help-btn { display: none; }
 @media (prefers-reduced-motion: reduce) { .n-count { animation: none; } .n-prog div { transition: none; } }
 body.pip-mode { padding: 0; background: #000; }
 body.pip-mode .notch { width: 100vw; height: 100vh; border-radius: 0; }
+
+/* theme toggle (shared/theme.js): no header here and the notch owns the top edge, so it floats bottom left
+   next to the floating home and "?" buttons */
+:root { --tt-top: auto; --tt-right: auto; --tt-bottom: calc(1rem - 1px); --tt-left: 6.6rem; }
+body.pip-mode #theme-toggle { display: none; }
+
+/* Light theme. The notch stays black in both themes (it reads like the camera notch and keeps the lime text bright);
+   the page around it goes light. Lime stays the fill colour; lime text uses a deep olive for contrast. */
+:root[data-theme=light] { --bg: #f5f7f1; --panel: #ffffff; --panel-2: #eef2e8; --line: #d8dfcf; --accent-ink: #142000; --accent-text: #3f6212; }
+:root[data-theme=light] :focus-visible { outline-color: var(--accent-text); }
+:root[data-theme=light] a, :root[data-theme=light] .m-heard .q { color: var(--accent-text); }
+:root[data-theme=light] .sections button.on { border-color: var(--accent-text); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+:root[data-theme=light] .notch { box-shadow: 0 8px 28px rgba(20,30,10,.28); }
+body #theme-toggle.float { z-index: 65; background: var(--panel-2); box-shadow: var(--shadow-1); } /* same layer as the home and "?" buttons: under the help card and the notch */
+:root[data-theme=light] input[type=range], :root[data-theme=light] input[type=checkbox] { accent-color: #65a30d; }

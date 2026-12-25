@@ -24,6 +24,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Coin Runner start screen (how to play, best run) instead of a black box; Space in the shop search no longer jumps or loses the space while a run is going; a frozen wallet or a reached daily cap says so instead of "Earned N coins" | BUILT (start screen checked by smoke: freebuy-extras; the key fix and messages are not driven by a test) |
 | Phone layout: tabs scroll on their own row, two cards per row, achievements and game fit the screen | BUILT (checked by screenshot at 390x844) |
 | Sample data on first run: a made-up week of play (two claims, a game run, four buys, one sell, three items owned) on a valid SHA-256 chain, with a "Sample data" note; "Reset game" clears it and it does not come back | BUILT+TESTED (smoke: seeds) |
+| Light and dark theme (toggle in the header, follows the device until chosen); the Coin Runner canvas redraws in a daylight palette | BUILT (checked by screenshot, both themes, desktop and phone) |
 
 ## About the ledger: tamper-evident, not tamper-proof
 Every coin movement is appended to a ledger. Each entry's SHA-256 hash (via `crypto.subtle`) includes the previous entry's hash. If someone edits, deletes or reorders saved entries, the check fails on the next load and the wallet freezes.

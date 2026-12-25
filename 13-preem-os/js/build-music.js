@@ -190,7 +190,17 @@ function render(){
   const v={home:vHome,calendar:vCalendar,gym:vGym,exams:vExams,build:vBuild,music:vMusic}[TAB]||vHome;
   try{$('#app').innerHTML=v()}catch(e){$('#app').innerHTML='<div class="card"><div class="sub">Something broke drawing this tab: '+esc(e.message)+'</div></div>';console.error(e)}
   drawNav();
+  placeToggle();
 }
+// the light / dark button (shared/theme.js) sits next to the settings gear on Home; other tabs keep it parked out of the way
+let TT=null;
+function placeToggle(){
+  TT=TT||document.getElementById('theme-toggle');if(!TT)return;
+  TT.classList.remove('float');
+  const slot=document.querySelector('#app [data-theme-toggle]')||document.getElementById('tt-park');
+  if(slot&&TT.parentNode!==slot)slot.appendChild(TT);
+}
+document.addEventListener('DOMContentLoaded',placeToggle);
 loadLocal(); render(); connectDB();
 // left open past midnight (a phone tab), the page kept showing yesterday as "today": redraw when the date changes,
 // checked every minute and when the tab comes back, unless a form is open

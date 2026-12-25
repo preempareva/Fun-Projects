@@ -5,7 +5,9 @@
 .menu-list button { text-align: left; border: 0; background: none; padding: .5em .7em; border-radius: 6px; }
 .menu-list button:hover { background: var(--panel-2); }
 .small { font-size: .85rem; }
-:root { --bg: #14100a; --panel: #1d1810; --panel-2: #272015; --line: #3b301f; --accent: #f5a524; --accent-ink: #2a1a00; --crit: #ff6b6b; }
+:root { --bg: #14100a; --panel: #1d1810; --panel-2: #272015; --line: #3b301f; --accent: #f5a524; --accent-ink: #2a1a00; --crit: #ff6b6b;
+  /* Gantt grid and arrows (drawn in app.js) */
+  --g-weekend: #ffffff06; --g-week: #ffffff12; --g-month: #ffffff26; --g-day: #ffffff0d; --g-baseline: #ffffff40; --g-dep: #ffffff30; --g-dep-crit: #ff6b6b99; --g-arrow: #ffffff60; }
 .wrap.wide { max-width: 1400px; }
 #project > section > * + * { margin-top: 1rem; }
 .status-row { margin-bottom: .8rem; }
@@ -73,3 +75,12 @@ table.plan tr.est input.title { font-style: italic; }
 .report table { width: 100%; border-collapse: collapse; } .report td, .report th { border-bottom: 1px solid var(--line); padding: .3rem; text-align: left; }
 .impact .up { color: var(--bad); }
 @media print { #tabs, .status-row { display: none; } section[data-view]:not([data-view=report]) { display: none !important; } section[data-view=report] { display: block !important; } .report td, .report th { border-color: #ccc; } }
+.app-header [data-theme-toggle] { display: inline-flex; }
+
+/* ---------- light theme (shared/theme.js): warm paper, amber accent deepened for contrast ---------- */
+:root[data-theme=light] { --bg: #f8f5ef; --panel: #ffffff; --panel-2: #f1ece2; --line: #e0d8c8; --text: #1d1810; --muted: #5e5546; --accent: #b45309; --accent-ink: #ffffff; --crit: #d92d2d;
+  --g-weekend: #3b2f1a08; --g-week: #3b2f1a1c; --g-month: #3b2f1a38; --g-day: #3b2f1a12; --g-baseline: #3b2f1a4d; --g-dep: #3b2f1a52; --g-dep-crit: #d92d2db3; --g-arrow: #3b2f1a80; }
+:root[data-theme=light] .col.over { background: #fdf3e3; }
+:root[data-theme=light] .gantt-wrap svg .own { fill: var(--text); stroke: #fff; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; font-weight: 600; }
+:root[data-theme=light] .menu-list { box-shadow: var(--shadow-2); }
+:root[data-theme=light] dialog::backdrop { background: rgba(29,24,16,.35); }

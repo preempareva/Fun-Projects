@@ -21,6 +21,23 @@
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
   color-scheme: dark;
 }
+:root[data-theme=dark] { color-scheme: dark; }
+/* Light theme (shared/theme.js sets data-theme). Apps override their own colours under :root[data-theme=light]. */
+:root[data-theme=light] {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --panel-2: #eef0f4;
+  --line: #d9dde5;
+  --text: #14161c;
+  --muted: #5b6474;
+  --accent-ink: #ffffff;
+  --good: #15803d;
+  --warn: #b45309;
+  --bad: #c62828;
+  --shadow-1: 0 1px 2px rgba(20,22,28,.06), 0 2px 8px rgba(20,22,28,.06);
+  --shadow-2: 0 4px 12px rgba(20,22,28,.08), 0 12px 32px rgba(20,22,28,.10);
+  color-scheme: light;
+}
 html { -webkit-text-size-adjust: 100%; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
 body { min-height: 100vh; }

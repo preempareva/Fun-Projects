@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Project Planner</title>
 <meta name="claude:search" content="Describe a project in one line, add the team, and get a realistic schedule: tasks, dependencies, a critical path, a Gantt chart, capacity and a deadline check, with what-if slips and calendar exports.">
+<script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -26,7 +27,7 @@
       <button id="btn-export">Plan file (.json, re-importable)</button>
     </div>
   </details>
-  <button id="btn-delete" class="danger">Delete</button>
+  <button id="btn-delete" class="danger">Delete</button><span data-theme-toggle></span>
 </header>
 
 <main class="wrap wide">

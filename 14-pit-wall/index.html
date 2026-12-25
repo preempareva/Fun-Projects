@@ -6,6 +6,7 @@
 <title>Ferrari pit wall</title>
 <meta name="claude:search" content="A fan-made Formula 1 race engineering simulator styled like dark pit wall software with Ferrari red accents. Tune the car's wings, ride height, suspension, brake bias and tyre pressures, watch the airflow in a virtual wind tunnel, run a simulated lap with speed telemetry, compare pit stop strategies, and read a season review built from real race results. Also known as an F1 setup sim, race strategy calculator or pit wall dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -17,6 +18,7 @@
     <nav class="tabs" aria-label="Sections">
       <a href="#garage">Garage</a><a href="#telemetry">Telemetry</a><a href="#strategy">Strategy</a><a href="#season">Season</a>
     </nav>
+    <span class="ttslot" data-theme-toggle></span>
   </div>
   <div class="sess">
     <div class="wrap sess-in">

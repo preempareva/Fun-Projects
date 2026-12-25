@@ -6,6 +6,8 @@
   const KEY = 'project-planner.v2';
   const STATUSES = [['todo', 'To do'], ['doing', 'In progress'], ['review', 'Review'], ['done', 'Done']];
   const PHASE_COLORS = ['#5b9dff', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#22d3ee', '#fb923c', '#a3e635'];
+  // the same hues, deep enough to read as text on the light theme (shared/theme.js)
+  const PHASE_COLORS_LIGHT = ['#1d4ed8', '#6d28d9', '#047857', '#b45309', '#be185d', '#0e7490', '#c2410c', '#4d7c0f'];
   const today = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
 
   let DB = load();
@@ -21,11 +23,13 @@
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { projects: [], current: null }; } catch { return { projects: [], current: null }; } }
   function persist() { localStorage.setItem(KEY, JSON.stringify(DB)); }
   function commit() { persist(); render(); }
+  // phase colours and the Gantt are drawn from JS: draw again when the theme changes
+  window.addEventListener('themechange', () => { if (P) render(); });
 
   /* ---------- helpers ---------- */
   const member = id => (P.members || []).find(m => m.id === id);
   const phase = id => P.phases.find(p => p.id === id);
-  const phaseColor = id => PHASE_COLORS[Math.max(0, P.phases.findIndex(p => p.id === id)) % PHASE_COLORS.length];
+  const phaseColor = id => (document.documentElement.dataset.theme === 'light' ? PHASE_COLORS_LIGHT : PHASE_COLORS)[Math.max(0, P.phases.findIndex(p => p.id === id)) % PHASE_COLORS.length];
   const fmt = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '-';
   const fmtY = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
   const fmtM = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '-';
@@ -386,8 +390,8 @@
       // weeks grid, weekends shaded
       for (let i = 0; i < days; i++) {
         const d = SCH.addDays(vs, i), dow = new Date(SCH.toUTC(d)).getUTCDay();
-        if (dow === 0 || dow === 6 || (P.holidays || []).includes(d)) svg += `<rect x="${xOf(d)}" y="${TOP - 4}" width="${z}" height="${H - TOP}" fill="#ffffff06"/>`;
-        if (dow === 1) svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="#ffffff12"/><text x="${xOf(d) + 3}" y="${TOP - 10}">${fmt(d)}</text>`;
+        if (dow === 0 || dow === 6 || (P.holidays || []).includes(d)) svg += `<rect x="${xOf(d)}" y="${TOP - 4}" width="${z}" height="${H - TOP}" fill="var(--g-weekend)"/>`;
+        if (dow === 1) svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="var(--g-week)"/><text x="${xOf(d) + 3}" y="${TOP - 10}">${fmt(d)}</text>`;
       }
     } else {
       // months grid; label every month, quarter or year, whichever fits
@@ -396,7 +400,7 @@
       let d = vs.slice(0, 8) + '01'; if (d < vs) d = nextMonth(d);
       while (d <= last) {
         const [y, m] = d.split('-').map(Number);
-        svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="${m === 1 ? '#ffffff26' : '#ffffff0d'}"/>`;
+        svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="${m === 1 ? 'var(--g-month)' : 'var(--g-day)'}"/>`;
         if ((m - 1) % every === 0 && xOf(d) < W - 24) svg += `<text x="${xOf(d) + 3}" y="${TOP - 10}">${every === 12 ? y : MON[m - 1] + (m === 1 || every > 1 ? ' ' + String(y).slice(2) : '')}</text>`;
         d = nextMonth(d);
       }
@@ -419,7 +423,7 @@
         : `${esc(t.title)}\n${fmt(s.start)} to ${fmt(s.end)}, slack ${s.slack}d, ${esc((member(t.ownerId) || {}).name || 'unassigned')}`;
       if ($('g-baseline').checked && P.baseline && P.baseline.tasks[t.id]) {
         const b = P.baseline.tasks[t.id], bx = clip(xOf(b.start)), bx2 = xOf(b.end) + z;
-        if (bx2 > LW) svg += `<rect x="${bx}" y="${y + 18}" width="${Math.max(4, bx2 - bx)}" height="4" fill="#ffffff40" rx="2"/>`;
+        if (bx2 > LW) svg += `<rect x="${bx}" y="${y + 18}" width="${Math.max(4, bx2 - bx)}" height="4" fill="var(--g-baseline)" rx="2"/>`;
       }
       if (t.duration === 0) {
         const cx = xOf(s.end) + z / 2;
@@ -442,9 +446,9 @@
     if ($('g-arrows').checked) P.tasks.forEach(t => (t.deps || []).forEach(d => {
       const a = pos[d], b = pos[t.id]; if (!a || !b) return;
       const crit = R.tasks[d].critical && R.tasks[t.id].critical;
-      svg += `<path d="M${a.x2} ${a.y} C ${a.x2 + 14} ${a.y}, ${b.x1 - 14} ${b.y}, ${b.x1} ${b.y}" fill="none" stroke="${crit ? '#ff6b6b99' : '#ffffff30'}" stroke-width="1.3" marker-end="url(#arr)"/>`;
+      svg += `<path d="M${a.x2} ${a.y} C ${a.x2 + 14} ${a.y}, ${b.x1 - 14} ${b.y}, ${b.x1} ${b.y}" fill="none" stroke="${crit ? 'var(--g-dep-crit)' : 'var(--g-dep)'}" stroke-width="1.3" marker-end="url(#arr)"/>`;
     }));
-    svg += '<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#ffffff60"/></marker></defs></svg>';
+    svg += '<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="var(--g-arrow)"/></marker></defs></svg>';
     $('gantt').innerHTML = svg;
     $('g-hint').textContent = P.mine ? 'Click a bar or a name to edit its dates in the Plan tab. Dashed bars have estimated dates.' : 'Click a bar or a name to edit it in the Plan tab.';
   }

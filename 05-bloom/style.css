@@ -43,3 +43,14 @@ body.gift-mode .panel, body.gift-mode .ai-fab { display: none; }
 @media (max-width: 760px) { .panel { top: auto; height: 46vh; left: .5rem; right: .5rem; width: auto; bottom: .5rem; } }
 /* on a phone the panel fills the bottom: keep the "?" and all-apps buttons at the top so they do not cover it */
 @media (max-width: 760px) { .fp-help-btn.floating, .home-link.floating { bottom: auto; top: .7rem; } .fp-help-btn.floating { right: 3.6rem; } }
+
+/* ---------- light theme (shared/theme.js): a soft blush morning instead of the night garden ---------- */
+:root[data-theme=light] { --bg: #fbf4f7; --panel: rgba(255, 255, 255, .86); --panel-2: #f8eef3; --line: #ead7e0; --text: #2a1720; --muted: #6e5562; --accent: #c2306b; --accent-ink: #ffffff; }
+:root[data-theme=light] .panel { box-shadow: 0 20px 60px rgba(120, 40, 80, .14); }
+:root[data-theme=light] .gift-card { background: rgba(255, 255, 255, .78); box-shadow: 0 18px 50px rgba(120, 40, 80, .14); }
+:root[data-theme=light] .gift.opened .gift-card { background: rgba(255, 255, 255, .66); }
+:root[data-theme=light] .gift-card h1 { color: #5a1233; }
+/* white flowers (daisy, baby's breath) need an edge to show on the white panel */
+:root[data-theme=light] .chip .dot, :root[data-theme=light] .form-info::before { box-shadow: inset 0 0 0 1px rgba(42, 23, 32, .22); }
+/* theme toggle (floating, top right): on a phone the all-apps and "?" buttons sit there too, so it goes to their left */
+@media (max-width: 760px) { :root { --tt-top: .7rem; --tt-right: 6.6rem; } body.gift-mode { --tt-right: 3.8rem; } }

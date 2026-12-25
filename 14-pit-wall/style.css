@@ -1,8 +1,31 @@
 :root{color-scheme:dark;
   --bg:#0a0b0d;--panel:#111318;--panel2:#161920;--line:#23272f;--ink:#e6e8eb;--mute:#8b929c;--dim:#565c66;
   --red:#e8002d;--red2:#ff4d5e;--gain:#00d26a;--best:#b46cff;--loss:#ffc400;--flow:#3d8bff;
-  --lec:#e8002d;--ham:#ffc400;--yel:#ffc400}
-:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+  --lec:#e8002d;--ham:#ffc400;--yel:#ffc400;
+  --sess:#0d0f12;--plot:#0d0f13;--grid:#20242b;--km:#1a1e24;--zero:#2b3038;--std:#7d848e;--trk:#1c2027;--carb:#c9ced6;
+  --tS:#e8002d;--tM:#ffc400;--tH:#e6e8eb;--tyrebg:#0d0f12;--p2:#ffc400;--hover:rgba(255,255,255,.06);
+  --best-a:rgba(180,108,255,.18);--loss-a:rgba(255,196,0,.15)}
+:root[data-theme=dark]{color-scheme:dark}
+/* light theme: same pit wall layout and Ferrari red, on paper-white panels; the wind tunnel keeps its dark backdrop */
+:root[data-theme=light]{color-scheme:light;
+  --bg:#f3f4f6;--panel:#ffffff;--panel2:#eceef1;--line:#d6dae0;--ink:#15171b;--mute:#525963;--dim:#656c76;
+  --red:#d10029;--red2:#c0001f;--gain:#0a7f42;--best:#7a35d6;--loss:#8f6200;--flow:#1f63d6;
+  --lec:#d10029;--ham:#d69e00;--yel:#d69e00;
+  --sess:#e9ebee;--plot:#f7f8fa;--grid:#e1e4e9;--km:#e4e7eb;--zero:#b9bfc8;--std:#7d848e;--trk:#c9ced6;--carb:#59606a;
+  --tS:#d10029;--tM:#d69e00;--tH:#8a919b;--tyrebg:#ffffff;--p2:#9a6e00;--hover:rgba(0,0,0,.06);
+  --best-a:rgba(122,53,214,.14);--loss-a:rgba(214,158,0,.16)}
+:root[data-theme=light] .seg.H{background:#d9dce1}
+/* controls drawn over the dark 3D tunnel keep the dark tokens */
+:root[data-theme=light] .c3views{--line:#23272f;--mute:#8b929c;--panel2:#161920;--ink:#e6e8eb}
+:root[data-theme=light] .tz{border-color:rgba(0,0,0,.35)}
+:root[data-theme=light] .scf{color:#15171b}
+:root[data-theme=light] .checks i,:root[data-theme=light] .checks .a i,:root[data-theme=light] .checks .r i{box-shadow:none}
+/* theme toggle (shared/theme.js) sits at the end of the header bar; on phones beside the title, the tabs wrap below */
+.ttslot{display:flex;align-items:center;margin-left:auto}
+.bar .tabs{margin-left:auto}
+.bar .tabs+.ttslot{margin-left:0}
+#theme-toggle{width:34px;height:34px;min-width:34px}
+@media(max-width:600px){.bar{column-gap:8px}.brand{flex:1 1 auto}.ttslot{order:1}.bar .tabs{order:2;width:100%;margin-left:0}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-top:64px}
@@ -52,7 +75,7 @@ input[type=number]{font-family:"JetBrains Mono",monospace}
 @media(max-width:600px){.aero{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.aero div b{font-size:17px}}
 .goal{margin:6px 0 0;color:var(--mute);font-size:15px;max-width:70ch}
 .brand .home{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;color:var(--mute);margin-right:2px}
-.brand .home:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.brand .home:hover{color:var(--ink);background:var(--hover)}
 .aero div{border:0;border-radius:0;padding:8px 12px}
 .k{display:block;color:var(--mute);font-size:13px}
 .aero b,.kpis b{font-size:19px;font-weight:500}
@@ -102,8 +125,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:2px;bac
 .ptop{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
 .ptop b{font-family:"Barlow",sans-serif;font-size:15px;font-weight:600}
 .stints{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.tyre{width:40px;height:40px;border-radius:50%;border:3px solid;background:#0d0f12;color:var(--ink);font:600 14px "JetBrains Mono",monospace;cursor:pointer}
-.tyre.S{border-color:#e8002d}.tyre.M{border-color:#ffc400}.tyre.H{border-color:#d9dde2}
+.tyre{width:40px;height:40px;border-radius:50%;border:3px solid;background:var(--tyrebg);color:var(--ink);font:600 14px "JetBrains Mono",monospace;cursor:pointer}
+.tyre.S{border-color:var(--tS)}.tyre.M{border-color:var(--tM)}.tyre.H{border-color:var(--tH)}
 .pitl{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .pitl input{width:74px}
 .res{font-size:14px}
@@ -206,7 +229,7 @@ td.w{color:var(--red2);font-weight:600}
 .lap b.tick{animation:tick .35s ease-out}
 @keyframes tick{from{color:var(--ink);text-shadow:0 0 12px currentColor}}
 /* session bar, wind tunnel tools, setup check, balance chart */
-.sess{border-top:1px solid var(--line);background:#0d0f12}
+.sess{border-top:1px solid var(--line);background:var(--sess)}
 .sess-in{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:46px;padding-inline:max(3vw,16px);font-size:12.5px;color:var(--mute)}
 .sess .pick select{min-height:34px}
 #mini{width:44px;height:30px;flex:none}

@@ -6,8 +6,8 @@
 <meta name="description" content="Preem Pareva's projects: 17 browser apps, 7 Power BI dashboards and work case studies. The apps run in your browser and keep your data on your device.">
 <title>Preem's Projects: apps, dashboards and case studies</title>
 <link rel="canonical" href="https://preem-projects.vercel.app/">
-<meta name="theme-color" content="#0f1115">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,70 +25,81 @@
 <meta name="twitter:description" content="Browser apps, Power BI dashboards and work case studies, all in one place.">
 <meta name="twitter:image" content="https://preem-projects.vercel.app/og.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Preem's Projects","url":"https://preem-projects.vercel.app/","author":{"@type":"Person","name":"Preem Pareva","url":"https://preempareva.vercel.app","sameAs":["https://github.com/preempareva"]}}</script>
+<script src="shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600&display=swap">
 <link rel="stylesheet" href="shared/base.css">
+<link rel="stylesheet" href="shared/site.css">
 <style>
-  body { background: radial-gradient(1200px 600px at 10% -10%, #1b2340 0%, transparent 60%), radial-gradient(900px 500px at 110% 10%, #2a1630 0%, transparent 55%), var(--bg); }
-  .page { max-width: 1080px; margin: 0 auto; padding: 3rem 1.2rem 2rem; }
+  .page { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem 2.5rem; }
   .skip { position: absolute; left: 1rem; top: -3rem; z-index: 100; padding: .5em 1em; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
   .skip:focus { top: 1rem; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .hero h1 { font-size: clamp(2rem, 5vw, 3rem); margin-bottom: .3rem; letter-spacing: -.03em; }
-  .hero p { max-width: 640px; font-size: 1.05rem; }
-  .stats { display: flex; gap: .4rem 1.1rem; flex-wrap: wrap; margin: .2rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .92rem; }
-  .stats b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .links { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
-  .links a { display: inline-flex; align-items: center; gap: .4em; min-height: 40px; padding: .45em 1em; border-radius: 99px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); text-decoration: none; font-size: .92rem; }
-  .links a:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-  .links a.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
-  .bar { position: sticky; top: 0; z-index: 20; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin: 1.4rem -1.2rem 0; padding: .7rem 1.2rem;
-    --bar-bg: color-mix(in srgb, var(--bg) 96%, transparent); transition: background .15s; }
-  /* once stuck to the top it gets a full-width band (the spread shadow) with a hairline under it */
+  .hero { padding: clamp(2.2rem, 7vw, 4.5rem) 0 .5rem; }
+  .hero h1 { font-size: clamp(2.6rem, 8vw, 5rem); line-height: 1.02; letter-spacing: -.035em; margin: 0 0 1.1rem; }
+  .hero p { max-width: 620px; font-size: 1.1rem; color: var(--muted); margin: 0; }
+  .stats { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1.6rem 0 0; padding: 0; list-style: none; }
+  .stats li { font: 500 .74rem var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: .45em .9em; background: var(--panel); }
+  .stats b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .links { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: 1.4rem; }
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin: 2rem -1.25rem 0; padding: .8rem 1.25rem;
+    --bar-bg: color-mix(in srgb, var(--bg) 92%, transparent); transition: background .15s; }
   .bar.stuck { background: var(--bar-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 0 0 100vmax var(--bar-bg), 0 1px 0 100vmax var(--line); clip-path: inset(0 -100vmax -1px); }
-  .bar input { max-width: 320px; flex: 1 1 220px; }
+  .bar input { max-width: 370px; flex: 1 1 260px; min-height: 44px; border-radius: 99px; padding: .55em 1.1em; background: var(--panel); border-color: var(--line); }
   .chips { display: flex; gap: .4rem; flex-wrap: wrap; }
-  .chips button { padding: .35em .85em; min-height: 36px; font-size: .85rem; border-radius: 99px; }
-  .chips button[aria-pressed=true] { background: var(--text); color: var(--bg); border-color: transparent; }
+  .chips button { padding: .4em .95em; min-height: 40px; border-radius: 99px; background: var(--panel); font: 500 .74rem var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  .chips button:hover { color: var(--text); }
+  .chips button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   .ext { font-size: .8rem; color: var(--muted); font-weight: 400; }
   .empty button { margin-top: .6rem; }
-  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
-  a.app { --c: var(--accent); position: relative; display: flex; gap: 1rem; padding: 1.1rem; color: inherit; text-decoration: none; background: color-mix(in srgb, var(--panel) 92%, transparent);
-    border: 1px solid var(--line); border-radius: 16px; transition: transform .18s var(--ease), border-color .18s, box-shadow .18s; overflow: hidden; }
-  a.app::before { content: ""; position: absolute; inset: 0; background: radial-gradient(400px 140px at 0% 0%, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%); opacity: .7; transition: opacity .18s; pointer-events: none; }
-  a.app:hover, a.app:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c) 55%, var(--line)); box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 18%, transparent); }
-  a.app:hover::before { opacity: 1; }
-  .ico { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem;
-    background: color-mix(in srgb, var(--c) 18%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-  .app h3 { margin: .1rem 0 .25rem; font-size: 1.05rem; display: flex; gap: .5rem; align-items: center; }
-  .app p { margin: 0; color: var(--muted); font-size: .92rem; }
-  .tags { display: flex; gap: .35rem; margin-top: .55rem; flex-wrap: wrap; }
-  .tags span { font-size: .72rem; padding: .1em .55em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  .num { font: 600 .72rem var(--mono); color: color-mix(in srgb, var(--c) 55%, var(--text)); }
-  footer { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; display: flex; gap: .6rem 1.2rem; flex-wrap: wrap; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+  a.app { --c: var(--accent); position: relative; isolation: isolate; display: flex; gap: 1rem; padding: 1.25rem; color: inherit; text-decoration: none;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
+    transition: transform .2s var(--ease), border-color .2s; overflow: hidden; }
+  a.app::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .35s ease;
+    background: radial-gradient(380px circle at var(--mx, 0%) var(--my, 0%), color-mix(in srgb, var(--c) var(--glow-mix), transparent), transparent 65%); }
+  a.app:hover, a.app:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c) 50%, var(--line)); }
+  a.app:hover::after, a.app:focus-visible::after { opacity: 1; }
+  .ico { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 1.55rem;
+    background: color-mix(in srgb, var(--c) 14%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); }
+  .app h3 { margin: .1rem 0 .3rem; font-size: 1.15rem; display: flex; gap: .5rem; align-items: center; letter-spacing: -.01em; }
+  .app p { margin: 0; color: var(--muted); font-size: .93rem; }
+  .app .tags { margin-top: .7rem; }
+  .num { font: 500 .7rem var(--mono); color: var(--muted); letter-spacing: .06em; }
+  footer { margin-top: 4rem; padding-top: 1.3rem; border-top: 1px solid var(--line); font-size: .88rem; display: flex; gap: .6rem 1.4rem; flex-wrap: wrap; }
   .none { display: none !important; }
-  .group { margin-top: 2rem; scroll-margin-top: 4.5rem; }
+  .group { margin-top: 3rem; scroll-margin-top: 5rem; }
+  .group h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); display: flex; align-items: baseline; gap: .6rem; margin: 0 0 .35rem; letter-spacing: -.03em; }
+  .group h2 em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--accent-text); letter-spacing: 0; }
+  .group .count { font: 500 .78rem var(--mono); color: var(--muted); }
+  .group .sub { color: var(--muted); max-width: 720px; margin: 0 0 1.2rem; }
+  .group .eyebrow { margin-bottom: .5rem; }
   @media (max-width: 600px) {
-    .page { padding-top: 2rem; }
     .apps { grid-template-columns: 1fr; gap: .75rem; }
-    a.app { padding: .95rem; gap: .85rem; }
-    .ico { width: 44px; height: 44px; font-size: 1.35rem; border-radius: 12px; }
+    a.app { padding: 1rem; gap: .85rem; }
+    .ico { width: 44px; height: 44px; font-size: 1.3rem; border-radius: 12px; }
     .bar { gap: .55rem; }
     .bar input { max-width: none; flex-basis: 100%; }
+    .topnav a.hide-sm { display: none; }
   }
   @media (hover: none) { a.app:hover { transform: none; } }
-  .group h2 { font-size: 1.35rem; display: flex; align-items: baseline; gap: .5rem; margin-bottom: .2rem; }
-  .group .count { font: 600 .8rem var(--mono); color: var(--muted); }
-  .group .sub { color: var(--muted); max-width: 720px; margin-bottom: 1rem; }
 </style>
 </head>
 <body>
 <a class="skip" href="#projects">Skip to the projects</a>
 <div class="page">
+<div class="topbar">
+  <a class="brand" href="./"><span class="dot" aria-hidden="true"></span>Preem's Projects</a>
+  <nav class="topnav" aria-label="Elsewhere"><a href="https://preempareva.vercel.app">Portfolio</a><a class="hide-sm" href="https://github.com/preempareva">GitHub</a><span data-theme-toggle></span></nav>
+</div>
 <header class="hero">
-  <h1>Preem's Projects</h1>
-  <p class="muted">Everything I have built in one place: browser apps, Power BI dashboards and work case studies. The apps run in your browser and keep your data on your device; each one shows a short "How it works" on your first visit.</p>
-  <ul class="stats" aria-label="What is here"><li><b>17</b> apps</li><li><b>7</b> dashboards</li><li><b>6</b> case studies</li></ul>
-  <nav class="links" aria-label="Elsewhere"><a class="primary" href="https://preempareva.vercel.app">Portfolio</a><a href="https://github.com/preempareva">GitHub</a><a href="https://github.com/preempareva/Fun-Projects">Source of this site</a></nav>
+  <p class="eyebrow">Preem Pareva <b>/</b> Projects</p>
+  <h1>Everything I&rsquo;ve <span class="serif-accent">built.</span></h1>
+  <p>Browser apps, Power BI dashboards, research and work case studies in one place. The apps run in your browser and keep your data on your device; each one shows a short "How it works" on your first visit.</p>
+  <ul class="stats" aria-label="What is here"><li><b>17</b> apps</li><li><b>7</b> dashboards</li><li><b>1</b> paper</li><li><b>6</b> case studies</li></ul>
+  <nav class="links" aria-label="Links"><a class="primary" href="https://preempareva.vercel.app">See my portfolio ↗</a><a href="https://github.com/preempareva/Fun-Projects">Source of this site</a></nav>
 </header>
 <main id="projects" tabindex="-1">
   <div class="bar" role="search">
@@ -104,7 +115,8 @@
     <p id="status" class="sr-only" role="status" aria-live="polite"></p>
   </div>
   <section class="group" id="fun" data-g="apps">
-  <h2>Apps <span class="count"></span></h2>
+  <p class="eyebrow">01 / Apps</p>
+  <h2>Things I <em>made.</em> <span class="count"></span></h2>
   <p class="sub">Seventeen browser apps. Every app works without AI; turn it on for better writing and photo reading, inside Claude, with Ollama on your computer, or with your own Claude key.</p>
   <div class="apps">
     <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico" aria-hidden="true">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth tools</span></div></div></a>
@@ -128,7 +140,8 @@
   </section>
 
   <section class="group" id="data" data-g="data">
-  <h2>Data &amp; BI <span class="count"></span></h2>
+  <p class="eyebrow">02 / Data &amp; BI</p>
+  <h2>Dashboards that <em>explain.</em> <span class="count"></span></h2>
   <p class="sub">Power BI dashboards, from the data cleaning to the final report. Each page lists the questions it answers, its report pages and measures, screenshots, and the .pbix to download.</p>
   <div class="apps">
     <a class="app" style="--c:#f97316" href="bi/audit-risk/"><div class="ico" aria-hidden="true">🛡️</div><div><h3>Enterprise Audit Risk Analytics</h3><p>Finance, procurement, HR and audit risk in one six-page report: spend vs budget, vendors, attrition and control risk by department.</p><div class="tags"><span>Power BI</span><span>DAX</span><span>data modelling</span></div></div></a>
@@ -142,7 +155,8 @@
   </section>
 
   <section class="group" id="research" data-g="research">
-  <h2>Research <span class="count"></span></h2>
+  <p class="eyebrow">03 / Research</p>
+  <h2>Work that got <em>published.</em> <span class="count"></span></h2>
   <p class="sub">College work that became a published paper.</p>
   <div class="apps">
     <a class="app" style="--c:#6366f1" href="research/nft-ticketing/" data-t="blockchain web3 ethereum nft paper ieee ipd"><div class="ico" aria-hidden="true">🎟️</div><div><h3>Festival NFT ticketing</h3><p>Third-year IPD project and IEEE HSWTech-2025 paper: festival tickets as NFTs, with a resale market that pays the organiser 10% of every resale.</p><div class="tags"><span>Solidity</span><span>Next.js</span><span>Ethereum</span></div></div></a>
@@ -150,7 +164,8 @@
   </section>
 
   <section class="group" id="work" data-g="work">
-  <h2>Work <span class="count"></span></h2>
+  <p class="eyebrow">04 / Work</p>
+  <h2>Problems I <em>solved.</em> <span class="count"></span></h2>
   <p class="sub">Problems I solved at RP Tech India and Media.net. The code belongs to those companies, so each card opens the case study on my portfolio.</p>
   <div class="apps">
     <a class="app" style="--c:#8b5cf6" href="https://preempareva.vercel.app/work/apex-ai-platform" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🤖</div><div><h3>Apex AI platform <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Turned a basic internal chatbot into a business platform with SAP reports, inventory and sales modules and email alerts. Live and handed over.</p><div class="tags"><span>Python</span><span>Flask</span><span>AI</span><span>SAP</span></div></div></a>
@@ -193,6 +208,8 @@
   document.getElementById('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; grp = b.dataset.g; filter(); });
   document.getElementById('clear').addEventListener('click', () => { q.value = ''; grp = ''; filter(); q.focus(); });
   filter();
+  // the card glow follows the cursor, like the portfolio
+  apps.forEach(a => a.addEventListener('pointermove', e => { const r = a.getBoundingClientRect(); a.style.setProperty('--mx', (e.clientX - r.left) + 'px'); a.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
   addEventListener('keydown', e => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q.focus(); q.select(); }

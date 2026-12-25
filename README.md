@@ -3,10 +3,11 @@
 Seventeen small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
 
 The home page (live at https://preem-projects.vercel.app) is also the hub for the rest of my work:
-- `bi/`: a page per Power BI dashboard (from the [Analyst](https://github.com/preempareva/Analyst) repo).
+- `bi/`: a page per Power BI dashboard (from the [Analyst](https://github.com/preempareva/Analyst) repo): the story, what the data showed, the report screens and how it was built.
+- `research/`: the Festival NFT ticketing project behind the IEEE HSWTech-2025 paper.
 - Work case studies link to my [portfolio](https://preempareva.vercel.app).
 
-`bi/` is generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with the Analyst repo cloned next to this one (`../Repos/...`). It also rewrites `sitemap.xml`.
+`bi/` and `research/` are generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with the Analyst repo cloned next to this one (`../Repos/...`). It also rewrites `sitemap.xml`.
 
 Home page search: type any words (all must match, including kinds such as `offline`, `play` or `create`), press `/` to jump to the box, Enter to open the first result and Esc to clear. The search and the chosen section stay in the address bar (`?q=3d&g=apps`), so a filtered view can be shared.
 
@@ -69,5 +70,5 @@ The site is on Vercel as plain static files: every push to `main` deploys it, wi
 Any other static host works too, for example GitHub Pages (Settings > Pages > Deploy from branch `main`, folder `/`). Over https, GPS, offline install and Bloom gift links work for anyone.
 
 ## Structure
-- `shared/` holds `base.css` (the theme) and `ai.js` (AI providers, the settings dialog and small helpers).
+- `shared/` holds `base.css` (the base styles, with dark and light tokens), `theme.js` (the light / dark toggle every page loads in `<head>`: saved choice, else the device setting; `?theme=light` forces one), `site.css` (the portfolio's look, used by the hub, `bi/` and `research/`) and `ai.js` (AI providers, the settings dialog and small helpers).
 - Each app folder has `index.html`, `style.css`, `app.js` and its helper scripts.

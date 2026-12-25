@@ -1,0 +1,88 @@
+/* The portfolio's look (preempareva.vercel.app) for the hub and the Data & BI / Research pages.
+   Load after shared/base.css, with shared/theme.js in <head>. Fonts: Space Grotesk, Inter, Instrument Serif, JetBrains Mono. */
+:root,
+:root[data-theme=dark] {
+  --bg: #0a0a0b;
+  --panel: #141416;
+  --panel-2: #1c1c20;
+  --line: #2a2a30;
+  --text: #f3f0e8;
+  --muted: #9a9aa2;
+  --accent: #c8ff3d;
+  --accent-ink: #0a0a0b;
+  --accent-soft: rgba(200, 255, 61, .1);
+  --accent-text: #c8ff3d;
+  --red: #ff5a3c;
+  --shadow: none;
+  --glow-mix: 14%;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-theme=light] {
+  --bg: #f4f1e9;
+  --panel: #fffdf8;
+  --panel-2: #ece7da;
+  --line: #d9d3c2;
+  --text: #14130f;
+  --muted: #5d5b54;
+  --accent: #4f7a00;
+  --accent-ink: #fffdf8;
+  --accent-soft: rgba(79, 122, 0, .1);
+  --accent-text: #3a5a00;
+  --red: #c8321a;
+  --shadow: 0 1px 2px rgba(60, 50, 20, .05), 0 10px 28px -12px rgba(60, 50, 20, .14);
+  --glow-mix: 10%;
+  color-scheme: light;
+}
+
+html, body { background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); }
+body { transition: background-color .3s ease, color .3s ease; overflow-x: clip; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+a { color: var(--text); }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.02em; }
+
+/* the faint dot grid behind the page, like the portfolio's field */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1.2px);
+  background-size: 26px 26px; -webkit-mask: radial-gradient(1100px 700px at 50% 0%, #000 0%, transparent 75%);
+  mask: radial-gradient(1100px 700px at 50% 0%, #000 0%, transparent 75%); }
+
+.eyebrow { font: 500 .74rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 0 0 .9rem; }
+.eyebrow b { color: var(--accent-text); font-weight: 500; }
+.serif-accent { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--accent-text); letter-spacing: 0; font-size: 1.06em; }
+
+/* top bar: name on the left, links and the theme toggle on the right */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; }
+.brand { font: 600 1rem var(--display); letter-spacing: -.01em; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: .55rem; }
+.brand .dot { width: 9px; height: 9px; border-radius: 99px; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.topnav { display: flex; align-items: center; gap: .35rem; }
+.topnav a { font: 500 .78rem var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); text-decoration: none; padding: .5rem .6rem; border-radius: 8px; }
+.topnav a:hover { color: var(--text); }
+#theme-toggle { color: var(--text) !important; background: var(--panel) !important; border-color: var(--line) !important; }
+#theme-toggle:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)) !important; }
+
+/* buttons */
+.btn, .files a, .links a { display: inline-flex; align-items: center; gap: .45em; min-height: 44px; padding: .55em 1.15em; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; font-weight: 500; font-size: .95rem;
+  box-shadow: var(--shadow); transition: border-color .15s, transform .15s, background .15s; }
+.btn:hover, .files a:hover, .links a:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); transform: translateY(-1px); }
+.btn.primary, .files a.primary, .links a.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+
+/* cards: surface, hairline, 20px radius; a soft glow follows the cursor in each card's own colour (--c) */
+.card { position: relative; isolation: isolate; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); }
+.card::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--c, var(--accent)) var(--glow-mix), transparent), transparent 62%); }
+.card:hover::after, .card:focus-visible::after { opacity: 1; }
+
+.tags { display: flex; gap: .35rem; flex-wrap: wrap; }
+.tags span { font: 500 .68rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: .2em .6em; border-radius: 99px;
+  border: 1px solid var(--line); color: var(--muted); background: color-mix(in srgb, var(--panel-2) 50%, transparent); }
+
+footer { color: var(--muted); }
+footer a { color: var(--muted); }
+footer a:hover { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

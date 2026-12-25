@@ -88,3 +88,18 @@ button.link:hover { text-decoration: underline; }
 .more > summary::-webkit-details-marker { display: none; }
 .more-menu { position: absolute; z-index: 20; top: calc(100% + .3rem); left: 0; min-width: 280px; display: grid; gap: .4rem; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-2); }
 .more-menu button { justify-content: flex-start; }
+
+/* theme toggle (shared/theme.js) sits at the right end of the header */
+.tt-slot { display: flex; order: 10; }
+#folder-name:empty { display: none; }
+
+/* Light theme: keeps the bright sky-blue fills (with dark ink on them); blue text uses a deeper shade for contrast */
+:root[data-theme=light] { --bg: #f4f7fa; --panel: #ffffff; --panel-2: #edf1f6; --line: #d6dde6; --accent-ink: #03141d; --accent-text: #0369a1; }
+:root[data-theme=light] a, :root[data-theme=light] table.moves .to, :root[data-theme=light] button.link,
+:root[data-theme=light] .drop-ico { color: var(--accent-text); }
+:root[data-theme=light] :focus-visible { outline-color: var(--accent-text); }
+:root[data-theme=light] .ct:hover, :root[data-theme=light] .ct:focus-visible, :root[data-theme=light] .drop.over { border-color: var(--accent-text); }
+:root[data-theme=light] .steps li.on { border-color: color-mix(in srgb, var(--accent-text) 45%, transparent); }
+:root[data-theme=light] .flag { background: #fde68a; color: #713f12; }
+:root[data-theme=light] .tl .v, :root[data-theme=light] .legend i.v { fill: #7c3aed; background: #7c3aed; }
+:root[data-theme=light] .tl rect:hover { filter: brightness(.9); }

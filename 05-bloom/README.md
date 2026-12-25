@@ -26,6 +26,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Pasting another gift link into the same tab loads it (hash change) | BUILT |
 | Layout: on wide screens the flower is centred in the space right of the panel; on phones the bouquet steps back so it fits above the panel, and the "?" and all-apps buttons move to the top | BUILT (checked by screenshot at 1280x860 and 390x844) |
 | Reduced motion setting: the pollen stays still | BUILT |
+| Light and dark theme (toggle at the top right, follows the device until chosen): light turns the night garden into a soft blush morning (sky, fog, ground, pollen) and the panel and gift card to match | BUILT (checked by screenshot, both themes, 1280x860 and 390x844) |
 
 ## Features
 - **Flower from a name**: the name picks the flower (unless you choose one) and one of that flower's real colours (unless you choose one), plus the petal count and arrangement. The petals use a parametric shape laid out in a phyllotaxis spiral, around a seed head, on a stem with leaves. Lavender, hydrangea and baby's breath have their own builders (a spike of buds, a dome of florets, branching sprays).

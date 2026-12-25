@@ -187,3 +187,22 @@ dialog.find input { width: 100%; font-size: 1.05rem; }
 .find-results li.sel, .find-results li[data-i]:hover { background: var(--panel-2); }
 .find-results .tk { font-size: .72rem; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; padding-top: .2rem; }
 @media (max-width: 860px) { .find-btn kbd { display: none; } }
+
+/* theme toggle slot in the header */
+.tt-slot { display: inline-flex; flex: none; }
+.tt-slot #theme-toggle { width: 34px; height: 34px; min-width: 34px; }
+
+/* light theme: same calm layout, deeper teal so text and links pass WCAG AA on white */
+:root[data-theme=light] { --accent: #0f766e; --accent-ink: #ffffff; --bg: #f4f6f6; --panel: #ffffff; --panel-2: #eef2f2; --line: #d5dddd; --muted: #55626a; }
+:root[data-theme=light] .st-draft, :root[data-theme=light] .exc.sev-low, :root[data-theme=light] .brief-list li.b-low { border-left-color: #8a96a3; }
+:root[data-theme=light] .st-confirmed { border-left-color: #2f6fd6; }
+:root[data-theme=light] .st-allocated { border-left-color: #6d5bd0; }
+:root[data-theme=light] .st-picking, :root[data-theme=light] .st-packed { border-left-color: #9b4fd0; }
+:root[data-theme=light] .st-on-hold { border-left-color: #9aa1a8; }
+:root[data-theme=light] .st-cancelled { border-left-color: #b8bec4; }
+:root[data-theme=light] .pill.st-confirmed, :root[data-theme=light] .pill.st-allocated { color: #1d4fa8; }
+:root[data-theme=light] .side b.hot { background: var(--bad); }
+:root[data-theme=light] .doctext { background: #f7f9f9; color: #23302f; }
+:root[data-theme=light] .doctext .hl { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+:root[data-theme=light] dialog::backdrop { background: rgba(20, 30, 32, .35); }
+:root[data-theme=light] .app-header { background: color-mix(in srgb, var(--panel) 92%, transparent); }

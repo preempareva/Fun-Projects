@@ -23,6 +23,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Sample data on first run: three weeks of made-up puffs that taper down, with tags and resisted cravings, under a "Sample data" note; "Clear sample data" starts the tracker fresh and it does not come back | BUILT+TESTED (smoke: seeds) |
 | Vibration and system notifications | BUILT (needs permission on a real phone) |
 | Export / import, offline PWA, "Log a puff" app shortcut | BUILT |
+| Light and dark theme (toggle in the header, follows the device until chosen); charts, heatmap and the breathing circle follow it | BUILT (checked by screenshot, both themes, desktop and phone) |
 
 ## Features
 - **Countdown per device**: set the starting puffs, tap `+1 puff`, and see how many are left, with a progress bar. When you start a new device the counter resets and your history is kept.

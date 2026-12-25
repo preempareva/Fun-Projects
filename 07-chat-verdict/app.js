@@ -141,7 +141,7 @@
       const k = MX.dayKey(d.getTime()), n = X.daily[k] || 0, x = left + col * (cs + gap), y = top + row * (cs + gap);
       days++; if (n) active++;
       if (d.getMonth() !== lastMonth && row === 0 && (lastMonth === -1 ? d.getDate() <= 21 : true)) { lastMonth = d.getMonth(); svg += `<text x="${x}" y="10">${d.toLocaleDateString(undefined, { month: 'short' })}</text>`; }
-      svg += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="${n ? `rgba(255,179,71,${(0.18 + 0.82 * Math.sqrt(n / max)).toFixed(2)})` : 'var(--panel-2)'}"><title>${fmtDay(k)}: ${n} messages</title></rect>`;
+      svg += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="${n ? `color-mix(in srgb, var(--me) ${Math.round(18 + 82 * Math.sqrt(n / max))}%, transparent)` : 'var(--panel-2)'}"><title>${fmtDay(k)}: ${n} messages</title></rect>`;
     }
     ['Mon', 'Wed', 'Fri'].forEach((l, i) => { svg += `<text x="0" y="${top + i * 2 * (cs + gap) + 10}">${l}</text>`; });
     const W = left + (col + 1) * (cs + gap), H = top + 7 * (cs + gap);
@@ -172,7 +172,7 @@
   function weekHeat() {
     const max = Math.max(1, ...X.week.flat()), names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     $('week-heat').innerHTML = X.week.map((row, d) => `<span>${names[d]}</span>` + row.map((n, h) =>
-      `<div title="${names[d]} ${h}:00: ${n} messages" style="${n ? `background:rgba(111,183,255,${(0.15 + 0.85 * n / max).toFixed(2)})` : ''}"></div>`).join('')).join('') +
+      `<div title="${names[d]} ${h}:00: ${n} messages" style="${n ? `background:color-mix(in srgb, var(--them) ${Math.round(15 + 85 * n / max)}%, transparent)` : ''}"></div>`).join('')).join('') +
       '<span></span>' + Array.from({ length: 24 }, (_, h) => `<span style="text-align:center">${h % 6 === 0 ? h : ''}</span>`).join('');
   }
   function tops() {

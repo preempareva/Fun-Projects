@@ -45,7 +45,7 @@ const SL = [
   ['tp', 'Tyre pressure', 20, 26, .1, ' psi', 'Grip peaks in a narrow window around 23 psi']
 ];
 const TY = { S: { n: 'Soft', off: -.6, deg: .06, cliff: 20 }, M: { n: 'Medium', off: 0, deg: .035, cliff: 32 }, H: { n: 'Hard', off: .4, deg: .02, cliff: 46 } };
-const PCOL = ['var(--red)', 'var(--ham)', 'var(--flow)', 'var(--mute)', '#9b59b6', '#1a9c55'];
+const PCOL = ['var(--red)', 'var(--p2)', 'var(--flow)', 'var(--mute)', '#9b59b6', '#1a9c55'];
 
 let DATA = null, SEASONS = [];
 let S = { setup: { ...DEF }, track: null, ws: 250, plans: null, season: null };
@@ -317,7 +317,7 @@ function sessBar(t) {
   mini.style.display = '';
   const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, pad = Math.max(w, h) * .06;
   mini.setAttribute('viewBox', `${x0 - pad} ${y0 - pad} ${w + 2 * pad} ${h + 2 * pad}`);
-  mini.innerHTML = `<polygon points="${xy.filter((_, i) => i % 4 === 0).map(p => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' ')}" fill="none" stroke="#e6e8eb" stroke-width="${Math.max(w, h) / 28}" stroke-linejoin="round"/><circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="${Math.max(w, h) / 16}" fill="var(--red)"/>`;
+  mini.innerHTML = `<polygon points="${xy.filter((_, i) => i % 4 === 0).map(p => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="${Math.max(w, h) / 28}" stroke-linejoin="round"/><circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="${Math.max(w, h) / 16}" fill="var(--red)"/>`;
 }
 // Setup check: one traffic light per area, worded like an engineer's sheet
 function checks(su, t, c) {
@@ -341,10 +341,10 @@ function balance(t, c) {
   for (let k = 80; k <= 330; k += 10) sp.push(k);
   const X = k => pl + (W - pl - pr) * (k - 80) / 250, Y = u => pt + (H - pt - pb) * (.15 - u) / .3;
   const line = f => sp.map(k => X(k).toFixed(1) + ',' + Y(f(k / 3.6)).toFixed(1)).join(' ');
-  let g = `<rect x="${pl}" y="${Y(.02)}" width="${W - pl - pr}" height="${Y(-.02) - Y(.02)}" fill="rgba(0,210,106,.07)"/><line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#2b3038"/>`;
-  for (const k of [100, 200, 300]) g += `<text x="${X(k)}" y="${H - 6}" text-anchor="middle" fill="#565c66" font-size="11" font-family="JetBrains Mono,monospace">${k}</text>`;
-  g += `<text x="${pl + 4}" y="${pt + 11}" fill="#8b929c" font-size="11" font-family="Barlow,sans-serif">understeer</text><text x="${pl + 4}" y="${H - pb - 5}" fill="#8b929c" font-size="11" font-family="Barlow,sans-serif">oversteer</text><text x="${W - pr}" y="${H - 6}" text-anchor="end" fill="#565c66" font-size="11" font-family="Barlow,sans-serif">km/h</text>`;
-  g += `<polyline points="${line(ub)}" fill="none" stroke="#7d848e" stroke-dasharray="3 3"/><polyline points="${line(ua)}" fill="none" stroke="var(--red)" stroke-width="2"/>`;
+  let g = `<rect x="${pl}" y="${Y(.02)}" width="${W - pl - pr}" height="${Y(-.02) - Y(.02)}" fill="rgba(0,210,106,.07)"/><line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--zero)"/>`;
+  for (const k of [100, 200, 300]) g += `<text x="${X(k)}" y="${H - 6}" text-anchor="middle" fill="var(--dim)" font-size="11" font-family="JetBrains Mono,monospace">${k}</text>`;
+  g += `<text x="${pl + 4}" y="${pt + 11}" fill="var(--mute)" font-size="11" font-family="Barlow,sans-serif">understeer</text><text x="${pl + 4}" y="${H - pb - 5}" fill="var(--mute)" font-size="11" font-family="Barlow,sans-serif">oversteer</text><text x="${W - pr}" y="${H - 6}" text-anchor="end" fill="var(--dim)" font-size="11" font-family="Barlow,sans-serif">km/h</text>`;
+  g += `<polyline points="${line(ub)}" fill="none" stroke="var(--std)" stroke-dasharray="3 3"/><polyline points="${line(ua)}" fill="none" stroke="var(--red)" stroke-width="2"/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
 let shownLap = null, twId = 0;
@@ -432,22 +432,22 @@ function telemetry() {
   const step = 3, path = (arr, Y) => { const p = []; for (let i = 0; i < N; i += step) p.push(X(i).toFixed(1) + ',' + Y(arr[i]).toFixed(1)); return p.join(' '); };
   for (const [name, unit, h, lo, hi, key, ticks] of ROWS) {
     const Y = v => y0 + h * (1 - (v - lo) / (hi - lo));
-    g += `<rect x="${pl}" y="${y0}" width="${W - pl - pr}" height="${h}" fill="#0d0f13"/>`;
-    for (const tk of ticks) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(tk)}" y2="${Y(tk)}" stroke="#20242b"/><text x="${pl - 6}" y="${Y(tk) + 4}" text-anchor="end" fill="#565c66" font-size="11" font-family="JetBrains Mono,monospace">${tk}</text>`;
-    g += `<text x="6" y="${y0 + 14}" fill="#8b929c" font-size="12" font-family="Barlow,sans-serif">${name}</text>${unit ? `<text x="6" y="${y0 + 28}" fill="#565c66" font-size="11" font-family="Barlow,sans-serif">${unit}</text>` : ''}`;
+    g += `<rect x="${pl}" y="${y0}" width="${W - pl - pr}" height="${h}" fill="var(--plot)"/>`;
+    for (const tk of ticks) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(tk)}" y2="${Y(tk)}" stroke="var(--grid)"/><text x="${pl - 6}" y="${Y(tk) + 4}" text-anchor="end" fill="var(--dim)" font-size="11" font-family="JetBrains Mono,monospace">${tk}</text>`;
+    g += `<text x="6" y="${y0 + 14}" fill="var(--mute)" font-size="12" font-family="Barlow,sans-serif">${name}</text>${unit ? `<text x="6" y="${y0 + 28}" fill="var(--dim)" font-size="11" font-family="Barlow,sans-serif">${unit}</text>` : ''}`;
     if (key) {
-      g += `<polyline points="${path(B[key], Y)}" fill="none" stroke="#7d848e" stroke-width="1" ${key === 'gear' ? '' : 'stroke-dasharray="3 3"'}/>`;
+      g += `<polyline points="${path(B[key], Y)}" fill="none" stroke="var(--std)" stroke-width="1" ${key === 'gear' ? '' : 'stroke-dasharray="3 3"'}/>`;
       g += `<polyline points="${path(A[key], Y)}" fill="none" stroke="var(--red)" stroke-width="1.4"/>`;
     } else {
       const pts = path(delta, Y);
-      g += `<polygon points="${X(0)},${Y(0)} ${pts} ${X(N - 1)},${Y(0)}" fill="${delta[N - 1] <= 0 ? 'rgba(180,108,255,.18)' : 'rgba(255,196,0,.15)'}"/>`;
+      g += `<polygon points="${X(0)},${Y(0)} ${pts} ${X(N - 1)},${Y(0)}" fill="${delta[N - 1] <= 0 ? 'var(--best-a)' : 'var(--loss-a)'}"/>`;
       g += `<polyline points="${pts}" fill="none" stroke="${delta[N - 1] <= 0 ? 'var(--best)' : 'var(--loss)'}" stroke-width="1.4"/>`;
-      g += `<text x="${W - pr - 4}" y="${y0 + 12}" text-anchor="end" fill="#565c66" font-size="11" font-family="Barlow,sans-serif">below zero = you are ahead</text>`;
+      g += `<text x="${W - pr - 4}" y="${y0 + 12}" text-anchor="end" fill="var(--dim)" font-size="11" font-family="Barlow,sans-serif">below zero = you are ahead</text>`;
     }
     y0 += h + gap;
   }
-  for (let km = 1; km < N * a.dx / 1000; km++) g += `<line x1="${X(km * 1000 / a.dx)}" x2="${X(km * 1000 / a.dx)}" y1="4" y2="${y0 - gap}" stroke="#1a1e24"/><text x="${X(km * 1000 / a.dx)}" y="${y0 + 12}" text-anchor="middle" fill="#565c66" font-size="11" font-family="JetBrains Mono,monospace">${km} km</text>`;
-  g += `<line id="cur" x1="-10" x2="-10" y1="4" y2="${y0 - gap}" stroke="#e6e8eb" stroke-width="1" opacity=".7"/>`;
+  for (let km = 1; km < N * a.dx / 1000; km++) g += `<line x1="${X(km * 1000 / a.dx)}" x2="${X(km * 1000 / a.dx)}" y1="4" y2="${y0 - gap}" stroke="var(--km)"/><text x="${X(km * 1000 / a.dx)}" y="${y0 + 12}" text-anchor="middle" fill="var(--dim)" font-size="11" font-family="JetBrains Mono,monospace">${km} km</text>`;
+  g += `<line id="cur" x1="-10" x2="-10" y1="4" y2="${y0 - gap}" stroke="var(--ink)" stroke-width="1" opacity=".7"/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px'; svg.innerHTML = g;
   const ro = $('#readout'), xy = GEO[t.r.circuit], map = $('#map');
   // track map: the racing line coloured by your speed, sector marks, the start line and both cars
@@ -460,14 +460,14 @@ function telemetry() {
     const VC = [[68, 44, 140], [42, 120, 190], [31, 158, 137], [150, 200, 60], [253, 231, 37]];
     const vcol = v => { const k = Math.max(0, Math.min(.999, (v - vmin) / (vmax - vmin || 1))) * (VC.length - 1), i = Math.floor(k), f = k - i; return `rgb(${VC[i].map((c, j) => Math.round(c + (VC[i + 1][j] - c) * f)).join(',')})`; };
     const P = i => xy[Math.min(i, xy.length - 1)];
-    let m = `<polygon points="${xy.map(p => p.join(',')).join(' ')}" fill="none" stroke="#1c2027" stroke-width="${sw * 3.2}" stroke-linejoin="round"/>`;
+    let m = `<polygon points="${xy.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--trk)" stroke-width="${sw * 3.2}" stroke-linejoin="round"/>`;
     for (let i = 0; i < N; i += 2) { const p = P(i), q = P(Math.min(i + 3, N)); m += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="${vcol(A.v[i])}"/>`; }
     const tick = (i, lab, col) => { const p = P(i), q = P(i + 2), a = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.PI / 2, L = sw * 3.2, c = Math.cos(a) * L, s = Math.sin(a) * L;
-      return `<line x1="${p[0] - c}" y1="${p[1] - s}" x2="${p[0] + c}" y2="${p[1] + s}" stroke="${col}" stroke-width="${sw * .7}"/><text x="${p[0] + c * 2.1}" y="${p[1] + s * 2.1 + sw * 1.4}" text-anchor="middle" fill="#8b929c" font-size="${sw * 4}" font-family="Barlow,sans-serif">${lab}</text>`; };
+      return `<line x1="${p[0] - c}" y1="${p[1] - s}" x2="${p[0] + c}" y2="${p[1] + s}" stroke="${col}" stroke-width="${sw * .7}"/><text x="${p[0] + c * 2.1}" y="${p[1] + s * 2.1 + sw * 1.4}" text-anchor="middle" fill="var(--mute)" font-size="${sw * 4}" font-family="Barlow,sans-serif">${lab}</text>`; };
     const cutM = [Math.floor(N / 3), Math.floor(2 * N / 3)];
-    m = `<g stroke-width="${sw * 1.6}" stroke-linecap="round">${m}</g>${tick(0, 'Start', '#e6e8eb')}${tick(cutM[0], 'S2', '#565c66')}${tick(cutM[1], 'S3', '#565c66')}`;
-    m += `<g id="carB"><circle r="${sw * 2.3}" fill="#c9ced6" stroke="#0a0b0d" stroke-width="${sw * .7}"/></g><g id="carA"><circle r="${sw * 3.2}" fill="var(--red)" opacity=".25" class="halo"/><circle r="${sw * 2.3}" fill="var(--red)" stroke="#0a0b0d" stroke-width="${sw * .7}"/></g>`;
-    m += `<g font-family="Barlow,sans-serif" font-size="${sw * 3.6}" fill="#8b929c"><text x="${x0 - pad + sw * 2}" y="${y1 + pad - sw * 2}">slow</text><rect x="${x0 - pad + sw * 11}" y="${y1 + pad - sw * 4.6}" width="${sw * 26}" height="${sw * 2}" fill="url(#vg)"/><text x="${x0 - pad + sw * 39}" y="${y1 + pad - sw * 2}">fast · your speed</text></g>`;
+    m = `<g stroke-width="${sw * 1.6}" stroke-linecap="round">${m}</g>${tick(0, 'Start', 'var(--ink)')}${tick(cutM[0], 'S2', 'var(--dim)')}${tick(cutM[1], 'S3', 'var(--dim)')}`;
+    m += `<g id="carB"><circle r="${sw * 2.3}" fill="var(--carb)" stroke="var(--bg)" stroke-width="${sw * .7}"/></g><g id="carA"><circle r="${sw * 3.2}" fill="var(--red)" opacity=".25" class="halo"/><circle r="${sw * 2.3}" fill="var(--red)" stroke="var(--bg)" stroke-width="${sw * .7}"/></g>`;
+    m += `<g font-family="Barlow,sans-serif" font-size="${sw * 3.6}" fill="var(--mute)"><text x="${x0 - pad + sw * 2}" y="${y1 + pad - sw * 2}">slow</text><rect x="${x0 - pad + sw * 11}" y="${y1 + pad - sw * 4.6}" width="${sw * 26}" height="${sw * 2}" fill="url(#vg)"/><text x="${x0 - pad + sw * 39}" y="${y1 + pad - sw * 2}">fast · your speed</text></g>`;
     map.setAttribute('viewBox', `${(x0 - pad).toFixed(0)} ${(y0m - pad).toFixed(0)} ${(x1 - x0 + 2 * pad).toFixed(0)} ${(y1 - y0m + 2 * pad).toFixed(0)}`);
     map.innerHTML = `<defs><linearGradient id="vg">${VC.map((c, i) => `<stop offset="${i / (VC.length - 1)}" stop-color="rgb(${c.join(',')})"/>`).join('')}</linearGradient></defs>` + m;
     const cA = $('#carA'), cB = $('#carB');
@@ -617,7 +617,7 @@ function strategy() {
   $('#tyreInfo').innerHTML = Object.entries(TY).map(([k, y]) => `<div><button class="tyre ${k}" tabindex="-1" aria-hidden="true">${k}</button> <b>${y.n}</b><br>${y.off < 0 ? (-y.off).toFixed(2) + ' s faster' : y.off > 0 ? y.off.toFixed(2) + ' s slower' : 'Reference pace'} than the medium · loses ${(y.deg * ds).toFixed(3)} s a lap here · falls off after about ${y.cliff} laps</div>`).join('');
 }
 function stratCharts(t, base, ds, sc, res, bi, win, scBand) {
-  const L = t.laps, TC = { S: '#e8002d', M: '#ffc400', H: '#e6e8eb' }, txt = (x, y, s, a = '') => `<text x="${x}" y="${y}" fill="var(--mute)" font-size="12"${a}>${s}</text>`;
+  const L = t.laps, TC = { S: 'var(--tS)', M: 'var(--tM)', H: 'var(--tH)' }, txt = (x, y, s, a = '') => `<text x="${x}" y="${y}" fill="var(--mute)" font-size="12"${a}>${s}</text>`;
   const frame = (svg, H) => { const W = svg.clientWidth || 600; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); return W; };
   { // lap-time trace: pit and safety-car laps run off the top of the scale
     const svg = $('#ltrace'), H = 260, W = frame(svg, H), pl = 50, pr = 12, pt = 12, pb = 26;
