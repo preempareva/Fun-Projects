@@ -450,7 +450,7 @@ def write_sitemap() -> None:
     """sitemap.xml for the hub, every app and every showcase page (robots.txt points at it)."""
     paths = [""]
     paths += sorted(f"{d.name}/" for d in ROOT.iterdir() if re.match(r"\d\d-", d.name) and (d / "index.html").exists())
-    for group in ("bi", "web"):
+    for group in ("bi",):
         paths += sorted(f"{group}/{d.name}/" for d in (ROOT / group).iterdir() if (d / "index.html").exists())
     urls = "".join(f"  <url><loc>{SITE}{urllib.parse.quote(p)}</loc></url>\n" for p in paths)
     (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -460,9 +460,6 @@ def write_sitemap() -> None:
 
 
 if __name__ == "__main__":
-    if "--patch-only" in sys.argv:  # re-apply the web fixes to the committed copies, no sibling repos needed
-        patch_web(ROOT / "web")
-    else:
-        build_bi()
-        build_web()
+    # The Web builds group (build_web) was taken off the hub on 25 Dec 2026; call build_web() to bring it back.
+    build_bi()
     write_sitemap()

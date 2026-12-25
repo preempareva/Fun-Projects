@@ -4,10 +4,9 @@ Seventeen small apps that run in your browser. There is no build step, no accoun
 
 The home page (live at https://preem-projects.vercel.app) is also the hub for the rest of my work:
 - `bi/`: a page per Power BI dashboard (from the [Analyst](https://github.com/preempareva/Analyst) repo).
-- `web/`: earlier web builds (from [Experiments](https://github.com/preempareva/Experiments) and the [Cloud-Based Bus Pass System](https://github.com/preempareva/Cloud-Based-Bus-Pass-System), shown as a front-end preview).
 - Work case studies link to my [portfolio](https://preempareva.vercel.app).
 
-`bi/` and `web/` are generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with those repos cloned next to this one (`../Repos/...`). Without them, `uv run --no-project python -I tools/build_showcase.py --patch-only` re-applies the fixes to the committed `web/` copies and rewrites `sitemap.xml`.
+`bi/` is generated: edit `tools/build_showcase.py`, then run `uv run --with pillow python tools/build_showcase.py` with the Analyst repo cloned next to this one (`../Repos/...`). It also rewrites `sitemap.xml`.
 
 Home page search: type any words (all must match, including kinds such as `offline`, `play` or `create`), press `/` to jump to the box, Enter to open the first result and Esc to clear. The search and the chosen section stay in the address bar (`?q=3d&g=apps`), so a filtered view can be shared.
 

@@ -1,5 +1,0 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,900;1,900&family=Inconsolata:wght@500;900&family=Junge&family=Jura&family=Khula:wght@600&display=swap");
-* { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
-html, body { margin: 0; height: 100%; }
-button:focus-visible { outline: 2px solid #4a90e2; }
-a { text-decoration: none; }
