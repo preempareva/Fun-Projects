@@ -13,7 +13,8 @@ from sqlalchemy.dialects.postgresql import insert
 
 from ..config import settings
 from ..context import Ctx
-from ..core.sample import last_complete_day, meta, sample_bars, today_ist
+from ..core.nse_market import last_complete_trading_day
+from ..core.sample import meta, sample_bars, today_ist
 from ..errors import not_found
 from ..models import Instrument, PriceBar, PriceFetch, UserBar
 from .providers import SAMPLE_LABEL, YAHOO_LABEL, ProviderError, live_provider
@@ -106,7 +107,7 @@ def data_status(ctx: Ctx, symbols: list[str]) -> dict:
         if x["stale"]:
             stale.append(s)
     return {"mode": ctx.settings["data_mode"], "provider": settings().market_provider, "counts": counts, "stale": stale,
-            "any_sample": counts.get("sample", 0) > 0, "expected_last_day": last_complete_day().isoformat()}
+            "any_sample": counts.get("sample", 0) > 0, "expected_last_day": last_complete_trading_day().isoformat()}
 
 
 def refresh(ctx: Ctx, symbols: list[str] | None = None, force: bool = False) -> list[dict]:

@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, DataMeta, day, inr, num, pct, Quote, Read, Signal, Thesis, tone } from "@/lib/api";
 import { RefreshPrices } from "@/lib/refresh";
+import { Info, InfoCards } from "@/lib/info";
 import { useAction, useLoad, useMe } from "@/lib/shell";
 import { BarChart, Change, DataLine, DataTag, Empty, ErrorBox, Help, Insight, LineChart, PlainRead, SignalCard, Term } from "@/lib/ui";
 
@@ -90,6 +91,7 @@ export default function ResearchPage() {
   const { me } = useMe();
   const [range, setRange] = useState(260);
   const { data: r, error, load } = useLoad<Research>(`/research/${symbol}?days=${range}`);
+  const info = useLoad<Info>(`/info/${symbol}`);
   const a = useAction();
   const ha = useAction(); // header and peer actions: watch, alerts (their errors show next to them)
   const [form, setForm] = useState<null | { title: string; bull: string; bear: string; review_date: string; metric: string; op: string; value: string; text: string }>(null);
@@ -264,6 +266,7 @@ export default function ResearchPage() {
         )) : !form ? <Empty title="No thesis yet">Writing down why you own a stock makes it easier to know when to stop owning it.</Empty> : null}
         <p className="err" role="alert">{a.error}</p>
       </section>}
+      {!isIndex && info.data ? <InfoCards info={info.data} reload={info.load} /> : null}
     </>
   );
 }

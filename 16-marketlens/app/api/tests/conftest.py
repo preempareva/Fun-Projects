@@ -23,12 +23,20 @@ from marketlens.main import app
 from marketlens.market import providers
 from marketlens.models import User
 from marketlens.modules import ask
+from marketlens.modules import marketinfo as MI
 from marketlens.modules import auth as AU
 
 TABLES = ("jobs, audit_log, journal, paper_fills, paper_orders, paper_accounts, strategy_versions, strategies, plans, theses, "
-          "transactions, alerts, watchlist, user_bars, price_fetches, price_bars, users")
+          "transactions, alerts, watchlist, user_bars, price_fetches, price_bars, market_items, market_fetches, users")
 _owner = create_engine(settings().migration_database_url)
 reset_engine()
+
+
+class OfflineNews:
+    """News client for tests: never touches the network."""
+
+    def headlines(self, symbol, name=None):
+        raise providers.ProviderError("offline in tests")
 
 
 class Offline:
@@ -43,10 +51,12 @@ def clean():
     with _owner.begin() as c:
         c.execute(text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
     providers.use_provider(Offline())
+    MI.use_clients(news=OfflineNews())
     ask.use_analyst(None)
     main_module._attempts.clear()  # sign-up throttling is per process; each test starts fresh
     yield
     providers.use_provider(None)
+    MI.use_clients()
 
 
 class Person:

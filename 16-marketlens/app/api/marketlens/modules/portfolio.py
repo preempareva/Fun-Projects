@@ -6,11 +6,14 @@ from sqlalchemy import select
 from ..context import Ctx
 from ..core import analysis as A
 from ..core import costs as K
+from ..core import nse_market as NM
+from ..core import odds as OD
 from ..core.backtest import max_drawdown
 from ..core.csvio import CsvError, parse_transactions
 from ..errors import invalid, not_found
 from ..market import service as M
 from ..models import JournalEntry, Plan, Txn
+from . import marketinfo as MI
 
 
 def _txn_dict(t: Txn) -> dict:
@@ -126,14 +129,63 @@ def performance(ctx: Ctx) -> dict:
 
 # ---------- trade plans ----------
 
-def size(ctx: Ctx, symbol: str, entry: float, stop: float, target: float | None, capital: float | None, risk_pct: float | None) -> dict:
+def costs_for(ctx: Ctx, product: str = "delivery") -> dict:
+    """Delivery uses the rates in Settings; intraday (MIS) uses Zerodha's intraday list."""
+    return {**(ctx.settings.get("costs") or {}), **NM.INTRADAY_COSTS} if product == "intraday" else ctx.settings.get("costs") or {}
+
+
+def nse_checks(ctx: Ctx, symbol: str, entry: float, stop: float, target: float | None) -> dict:
+    """NSE tick sizes and, when NSE data is on, today's price band around the last close."""
+    sug = {"entry": NM.round_to_tick(entry), "stop": NM.round_to_tick(stop, "down"),
+           "target": NM.round_to_tick(target, "down") if target else None}
+    off = [k for k, v in (("entry", entry), ("stop", stop), ("target", target)) if v and abs(sug[k] - v) > 1e-9]
+    out = {"tick": NM.tick_size(entry), "off_tick": off, "suggested": sug, "band": None, "warnings": []}
+    if off:
+        out["warnings"].append(f"NSE only accepts prices in steps of ₹{NM.tick_size(entry):g} at this level: "
+                               + ", ".join(f"{k} {sug[k]:,.2f}" for k in off) + ".")
+    b = MI.band(ctx, symbol)
+    last = M.last_close(ctx, symbol)
+    if b and b.get("band_pct") and last:
+        lo, hi = last * (1 - b["band_pct"] / 100), last * (1 + b["band_pct"] / 100)
+        out["band"] = {"pct": b["band_pct"], "lower": round(lo, 2), "upper": round(hi, 2), "series": b.get("series"), "source": b["source"]}
+        if entry >= hi:
+            out["warnings"].append(f"The entry is at or above today's upper circuit (₹{hi:,.2f}): buy orders may not fill.")
+        if stop <= lo:
+            out["warnings"].append(f"The stop is below today's lower circuit (₹{lo:,.2f}): it cannot trigger today and may not fill at a circuit.")
+    elif b and b.get("band_pct") is None:
+        out["band"] = {"pct": None, "series": b.get("series"), "source": b["source"], "note": "No fixed price band (F&O stock: dynamic limits apply)"}
+    return out
+
+
+def size(ctx: Ctx, symbol: str, entry: float, stop: float, target: float | None, capital: float | None, risk_pct: float | None,
+         product: str = "delivery") -> dict:
     M.instrument(ctx, symbol)
     s = ctx.settings
     try:
-        r = K.position_size(capital or s["capital"], risk_pct or s["risk_pct"], entry, stop, target, s["stock_limit_pct"], s.get("costs"))
+        r = K.position_size(capital or s["capital"], risk_pct or s["risk_pct"], entry, stop, target, s["stock_limit_pct"], costs_for(ctx, product))
     except ValueError as e:
         raise invalid(str(e))
-    r["capital"], r["risk_pct"] = capital or s["capital"], risk_pct or s["risk_pct"]
+    r["capital"], r["risk_pct"], r["product"] = capital or s["capital"], risk_pct or s["risk_pct"], product
+    r["nse"] = nse_checks(ctx, symbol, entry, stop, target)
+    return r
+
+
+def odds(ctx: Ctx, symbol: str, entry: float, stop: float, target: float | None, capital: float | None, risk_pct: float | None,
+         product: str = "delivery", horizon: int = 20, runs: int = 10000) -> dict:
+    if not target:
+        raise invalid("Add a target to see the odds of reaching it before the stop")
+    sz = size(ctx, symbol, entry, stop, target, capital, risk_pct, product)
+    ser = M.series(ctx, symbol)
+    try:
+        r = OD.simulate(ser["bars"], entry, stop, target, horizon=horizon, runs=runs, qty=sz["qty"] or None, costs=costs_for(ctx, product))
+    except ValueError as e:
+        raise invalid(str(e))
+    r["data"] = M.meta_of(ser)
+    if product == "intraday":
+        r["limits"] = ["Built from daily bars, so for an intraday trade it only shows whether moves this big are usual for the stock, "
+                       "not how one session will go."] + r["limits"]
+    if ser["sample"]:
+        r["limits"] = ["These replays use SAMPLE prices (generated, not real), so the odds describe made-up data."] + r["limits"]
     return r
 
 

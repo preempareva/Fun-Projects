@@ -5,7 +5,7 @@ import { RefreshPrices } from "@/lib/refresh";
 import { useAction, useLoad, useMe } from "@/lib/shell";
 import { DataTag, Help } from "@/lib/ui";
 
-type Sources = { rows: ({ symbol: string; name: string; kind: string; provider_symbol: string; last_fetch: { ok: boolean; message: string; at: string; bars: number } | null } & DataMeta)[]; mode: string; provider: string; note: string };
+type Sources = { rows: ({ symbol: string; name: string; kind: string; provider_symbol: string; last_fetch: { ok: boolean; message: string; at: string; bars: number } | null } & DataMeta)[]; mode: string; provider: string; note: string; nse_data: boolean; news: boolean };
 type Broker = { available: boolean; title: string; reasons: string[]; what_you_can_do: string };
 type Audit = { id: number; action: string; entity: string; entity_id: string; detail: string; at: string }[];
 const COSTS: [string, string][] = [["brokerage_pct", "Brokerage (% of value)"], ["brokerage_max", "Brokerage cap per order (₹)"], ["stt_pct", "STT (%)"], ["exchange_pct", "Exchange charge (%)"], ["sebi_per_crore", "SEBI fee (₹ per crore)"], ["stamp_buy_pct", "Stamp duty on buys (%)"], ["gst_pct", "GST on charges (%)"], ["slippage_bps", "Slippage (basis points)"]];
@@ -53,6 +53,7 @@ export default function SettingsPage() {
           <button disabled={!csv.symbol || !csv.text || a.busy} onClick={importCsv}>Import</button>
         </details>
         <p className="dataline">{src.data?.note}</p>
+        {src.data ? <p className="small">News headlines (Google News, India): <b>{src.data.news ? "on" : "off"}</b> · NSE announcements, results, insider trades, deals and price bands: <b>{src.data.nse_data ? "on" : "off"}</b>. Both are server settings (MARKETLENS_NEWS_ENABLED, MARKETLENS_NSE_DATA).</p> : null}
       </section>
       <section className="card">
         <h2>Money</h2>

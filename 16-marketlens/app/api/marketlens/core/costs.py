@@ -19,7 +19,8 @@ DEFAULT_COSTS = {
 def trade_costs(side: str, value: float, cfg: dict | None = None) -> dict:
     c = {**DEFAULT_COSTS, **(cfg or {})}
     brokerage = min(value * c["brokerage_pct"] / 100, c["brokerage_max"])
-    stt = value * c["stt_pct"] / 100
+    # delivery STT is on both sides; intraday STT only on the sell (stt_side="sell")
+    stt = value * c["stt_pct"] / 100 if c.get("stt_side", "both") in ("both", side) else 0.0
     exchange = value * c["exchange_pct"] / 100
     sebi = value * c["sebi_per_crore"] / 1e7
     stamp = value * c["stamp_buy_pct"] / 100 if side == "buy" else 0.0

@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     yahoo_url: str = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
     yahoo_delay_seconds: float = 1.5  # pause between symbols, to be polite
     yahoo_cache_minutes: int = 30  # do not refetch a symbol more often than this
+    # news headlines from Google News (India edition) RSS: free, no key; "false" never calls out
+    news_enabled: bool = True
+    # NSE's own website (announcements, results, insider trades, bulk/block deals, price bands). Off by default:
+    # NSE does not offer this as an API, blocks automated clients and its terms restrict it. Turn on for personal use.
+    nse_data: bool = False
+    info_cache_minutes: int = 180  # do not refetch news or NSE data for a symbol more often than this
     # optional AI analyst: "none" (rule answers only), "anthropic" or "ollama"
     ai_provider: str = "none"
     anthropic_api_key: str = ""

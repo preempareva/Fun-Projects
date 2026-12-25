@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { day, inr, num, Quote, Signal } from "@/lib/api";
+import { InfoItem, ItemList, MarketPill, MarketStatus, RefreshInfo } from "@/lib/info";
 import { RefreshPrices } from "@/lib/refresh";
 import { useLoad, useMe } from "@/lib/shell";
 import { Change, commonSource, Gain, DataTag, Empty, ErrorBox, Help, Insight, Kpi, RowTag, SignalCard, Spark } from "@/lib/ui";
@@ -12,6 +13,7 @@ type Today = {
   paper: { equity: number; pnl: number; kill_switch: boolean };
   events: { symbol: string; d: string; what: string }[];
   data: { mode: string; counts: Record<string, number>; stale: string[]; any_sample: boolean };
+  market: MarketStatus; news: InfoItem[];
 };
 
 export default function TodayPage() {
@@ -24,13 +26,13 @@ export default function TodayPage() {
   return (
     <>
       <div className="row spread">
-        <div><h1>Today</h1><p className="lead">What changed on the last close, and what needs you.</p></div>
+        <div><h1>Today</h1><p className="lead">What changed on the last close, and what needs you.</p><MarketPill m={t.market} /></div>
         {me.settings.data_mode === "live" ? <RefreshPrices onDone={load} /> : null}
       </div>
       <Help id="today" title="How Today works">
         <ul>
           <li>Prices are daily closes. Each number shows its source: <span className="tag tag-live">Delayed</span> Yahoo Finance, <span className="tag tag-csv">CSV</span> your import, or <span className="tag tag-sample">SAMPLE</span> generated (not real).</li>
-          <li>&ldquo;Needs you&rdquo; lists alerts that fired, theses that new data challenges, portfolio limits you crossed and paper trades waiting.</li>
+          <li>&ldquo;Needs you&rdquo; lists alerts that fired, theses that new data challenges, portfolio limits you crossed, paper trades waiting, and insiders selling or pledging shares of stocks you hold (when NSE data is on).</li>
           <li>Signals are setups to study, never instructions to buy or sell.</li>
         </ul>
       </Help>
@@ -81,6 +83,10 @@ export default function TodayPage() {
           {t.data.stale.length ? <p className="small warn">Old prices: {t.data.stale.join(", ")}</p> : null}
         </section>
       </div>
+      <section className="card" style={{ marginTop: "1rem" }}>
+        <div className="row spread"><h2 style={{ margin: 0 }}>News and filings on your stocks, last 3 days</h2><RefreshInfo onDone={load} /></div>
+        <ItemList symbols items={t.news} empty="Nothing saved from the last three days. Press Get news and filings to fetch headlines for your watchlist and holdings." />
+      </section>
     </>
   );
 }

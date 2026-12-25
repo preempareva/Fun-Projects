@@ -73,6 +73,34 @@ class PriceFetch(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class MarketItem(Base):
+    """Shared public market information: news, NSE announcements, insider trades, deals, results, price bands."""
+    __tablename__ = "market_items"
+    id: Mapped[int] = _id()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    symbol: Mapped[str] = mapped_column(String(20), nullable=False)
+    key: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    title: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    tag: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    url: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class MarketFetch(Base):
+    __tablename__ = "market_fetches"
+    id: Mapped[int] = _id()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    symbol: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    ok: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    items: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    message: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class UserBar(Base):
     """Daily prices a user imported from CSV. They win over every other source for that user."""
     __tablename__ = "user_bars"

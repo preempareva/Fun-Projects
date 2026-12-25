@@ -6,10 +6,12 @@ from sqlalchemy import select
 from ..context import Ctx
 from ..core import analysis as A
 from ..core import indicators as ind
+from ..core import nse_market as NM
 from ..core.sample import fundamental_facts, sample_fundamentals, today_ist
 from ..errors import conflict, invalid, not_found
 from ..market import service as M
 from ..models import Alert, PaperAccount, PaperOrder, Strategy, Thesis, WatchItem
+from . import marketinfo as MI
 
 FUNDAMENTALS_NOTE = "SAMPLE quarterly results (generated, not real). No free licensed source for Indian company results is connected."
 
@@ -383,6 +385,14 @@ def today(ctx: Ctx) -> dict:
     if status["stale"]:
         needs.append({"kind": "data", "text": f"Prices are old for {', '.join(status['stale'][:5])}: get the latest prices or import a CSV", "link": "/settings",
                       "why": "Old prices make values, alerts and checks wrong."})
+    held = {h["symbol"] for h in pf["holdings"]}
+    info = MI.recent_for(ctx, [s for s in syms if s != "NIFTY50"], held)
+    for i in info["insider_alerts"]:
+        d = i["data"]
+        val = f" worth about ₹{d['value_inr'] / 1e7:,.2f} crore" if d.get("value_inr") else ""
+        needs.append({"kind": "insider", "text": f"{i['symbol']}: {d.get('person') or 'an insider'} ({d.get('category') or 'insider'}) reported a {i['tag']}{val}",
+                      "link": f"/research/{i['symbol']}",
+                      "why": "You hold this stock. Insiders sell or pledge for many reasons, but it is worth reading the filing. " + i["source"]})
     movers = sorted([w for w in wl if w["change_pct"] is not None], key=lambda w: -abs(w["change_pct"]))[:5]
     sig = []
     for s in syms:
@@ -390,4 +400,5 @@ def today(ctx: Ctx) -> dict:
             sig.extend(signals(ctx, s))
     return {"index": idx, "watchlist": wl, "movers": movers, "watch_summary": A.watch_summary(wl)["text"] if wl else "", "needs": needs, "signals": sig[:8],
             "portfolio": {"total": pf["total"], "unrealized": pf["unrealized"], "cash": pf["cash"], "holdings": len(pf["holdings"])},
-            "paper": P.overview(ctx), "events": sample_events(ctx, [w["symbol"] for w in wl]), "data": status}
+            "paper": P.overview(ctx), "events": sample_events(ctx, [w["symbol"] for w in wl]), "data": status,
+            "market": NM.market_status(), "news": info["items"]}

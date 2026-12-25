@@ -7,7 +7,7 @@ import uuid
 from collections import defaultdict, deque
 from collections.abc import Iterator
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from . import worker
 from .config import settings
 from .context import Ctx
+from .core import nse_market as NM
 from .core import rules as R
 from .core.csvio import CsvError, parse_bars
 from .db import bind_user, new_session
@@ -27,6 +28,7 @@ from .market import service as M
 from .models import AuditEntry, Job, User
 from .modules import ask as AK
 from .modules import auth as AU
+from .modules import marketinfo as MI
 from .modules import paper as P
 from .modules import portfolio as PF
 from .modules import research as RS
@@ -264,7 +266,13 @@ def instruments(ctx: C):
 def data_sources(ctx: C):
     return {"rows": M.sources(ctx), "mode": ctx.settings["data_mode"], "provider": settings().market_provider,
             "note": "Yahoo Finance's chart endpoint is free but unofficial: delayed, for personal use, and it can change or stop. "
-                    "When it fails, MarketLens shows SAMPLE prices and says so. NSE's website is not scraped."}
+                    "When it fails, MarketLens shows SAMPLE prices and says so. "
+                    + ("NSE data is on: announcements, insider trades, results, deals and price bands are read from NSE's public pages, "
+                       "slowly and cached. NSE does not offer them as an official free API, so they can stop working."
+                       if settings().nse_data else
+                       "NSE's website is not read. Set MARKETLENS_NSE_DATA=true to add announcements, insider trades, results, deals "
+                       "and price bands from NSE's public pages."),
+            "nse_data": settings().nse_data, "news": settings().news_enabled}
 
 
 class RefreshIn(BaseModel):
@@ -280,6 +288,32 @@ def data_refresh(body: RefreshIn, background: BackgroundTasks, ctx: C):
     if settings().worker_inline:
         background.add_task(worker.drain)
     return {"job_id": j.id, "status": "queued", "note": "Prices are fetched one symbol at a time, about 1.5 seconds apart."}
+
+
+@app.get("/api/market/status")
+def market_status():
+    """Open or closed, why, and when it next opens, from the NSE 2026 holiday list."""
+    return NM.market_status()
+
+
+@app.get("/api/info/status")
+def info_status(ctx: C):
+    return MI.status(ctx)
+
+
+@app.post("/api/info/refresh")
+def info_refresh(body: RefreshIn, background: BackgroundTasks, ctx: C):
+    syms = [M.instrument(ctx, s).symbol for s in body.symbols] if body.symbols else None
+    j = worker.enqueue(ctx, "refresh_info", {"symbols": syms, "force": body.force})
+    ctx.audit("info.refresh", "job", j.id, ", ".join(syms) if syms else "all symbols")
+    if settings().worker_inline:
+        background.add_task(worker.drain)
+    return {"job_id": j.id, "status": "queued", "note": "News and filings are fetched one source at a time, a second or two apart."}
+
+
+@app.get("/api/info/{symbol}")
+def info(symbol: str, ctx: C):
+    return MI.for_symbol(ctx, M.instrument(ctx, symbol).symbol)
 
 
 @app.get("/api/jobs/{job_id}")
@@ -500,11 +534,24 @@ class PlanIn(BaseModel):
     capital: float | None = None
     risk_pct: float | None = None
     notes: str = ""
+    product: Literal["delivery", "intraday"] = "delivery"
+
+
+class OddsIn(PlanIn):
+    horizon: int = Field(20, ge=1, le=60)
+    runs: int = Field(10000, ge=100, le=20000)
 
 
 @app.post("/api/plans/size")
 def plan_size(body: PlanIn, ctx: C):
-    return PF.size(ctx, body.symbol, body.entry, body.stop, body.target, body.capital, body.risk_pct)
+    return PF.size(ctx, body.symbol, body.entry, body.stop, body.target, body.capital, body.risk_pct, body.product)
+
+
+@app.post("/api/plans/odds")
+def plan_odds(body: OddsIn, ctx: C):
+    """Odds of target before stop: 10,000 bootstrapped paths plus a replay of history. Not a forecast."""
+    return PF.odds(ctx, body.symbol, body.entry, body.stop, body.target, body.capital, body.risk_pct, body.product,
+                   body.horizon, body.runs)
 
 
 @app.post("/api/plans")

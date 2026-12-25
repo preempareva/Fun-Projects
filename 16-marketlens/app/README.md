@@ -41,6 +41,8 @@ Demo sign-in: `demo@marketlens.example`, password `sample-pass-1` (SAMPLE prices
 Copy `.env.example` to `api/.env`. Every value has a working development default.
 - `MARKETLENS_MARKET_PROVIDER=yahoo` (default) or `sample` to never call out.
 - AI analyst (optional, off by default): `MARKETLENS_AI_PROVIDER=anthropic` with `MARKETLENS_ANTHROPIC_API_KEY`, or `ollama` with Ollama running. If the model is unreachable or refuses, Ask falls back to rule answers and says so.
+- `MARKETLENS_NEWS_ENABLED=true` (default) fetches Google News (India) headlines for your stocks when you press "Get news and filings". Set `false` to never call out for news.
+- `MARKETLENS_NSE_DATA=false` (default). Set `true` to also read, from NSE's public website: corporate announcements, SEBI insider-trading disclosures, bulk and block deals, quarterly results from the XBRL filings, and price bands. NSE offers these as web pages, not as an official free API, and restricts automated use, so this is a personal-use opt-in: one request every 3 seconds, cached for `MARKETLENS_INFO_CACHE_MINUTES` (180).
 - `MARKETLENS_WORKER_INLINE=true` (default) runs price refreshes inside the API. Set it to `false` and run `uv run python -m marketlens.worker` for a separate worker.
 
 ## Status
@@ -68,16 +70,22 @@ Copy `.env.example` to `api/.env`. Every value has a working development default
 | Ask (AI analyst via Anthropic or Ollama) | BUILT | Optional; not tried against a live model in this build. |
 | Audit log | BUILT+TESTED | Append-only at the database level. |
 | Live broker orders | PLANNED | Not available on purpose (see Settings, then Broker). |
-| News feed, intraday data, short selling | PLANNED | |
+| NSE market status and holidays (2026), tick sizes, intraday (MIS) charges | BUILT+TESTED | Today says whether NSE is open, why not, and when it next opens. The planner flags prices off NSE's tick and offers tick prices; intraday charges put STT on the sell side only. "Expected last trading day" skips holidays. Added 25 Dec 2026. |
+| Odds simulator on the planner | BUILT+TESTED | 10,000 block-bootstrapped futures from the stock's own daily moves plus a replay of every past day: odds of target before stop, average R before and after charges. Reproducible (fixed seed). Not a forecast. |
+| News, NSE announcements, results, insider trades, bulk and block deals, price bands | BUILT+TESTED | Google News on by default; NSE data opt-in (see Settings). Parsers tested on real saved NSE responses; the refresh job is tested with fake clients; one live refresh of TCS on 25 Dec 2026 saved 62 headlines, 10 announcements and 6 quarters of results. Holding a stock whose insiders sold or pledged adds a "Needs you" item. |
+| Intraday data, short selling | PLANNED | |
 
 ## Honest limits
 
 - **Fundamentals and events are SAMPLE.** No free, licensed source for Indian company financials was available, so these are generated and labelled SAMPLE on every screen.
-- **Yahoo is unofficial.** The chart endpoint is not a supported API, is delayed, is for personal use, and can change or block requests at any time. When it fails, the symbol falls back to SAMPLE and the data line says so. MarketLens never scrapes NSE and never shows a SAMPLE price as real.
-- Sample prices skip weekends but not exchange holidays. Today's bar is ignored until 16:00 IST so a half-finished day is never used.
+- **Yahoo is unofficial.** The chart endpoint is not a supported API, is delayed, is for personal use, and can change or block requests at any time. When it fails, the symbol falls back to SAMPLE and the data line says so. MarketLens never shows a SAMPLE price as real.
+- **NSE data is unofficial and off by default.** With `MARKETLENS_NSE_DATA=true` it reads NSE's public pages slowly and caches them; NSE can block this or change the pages at any time, and its terms restrict automated use. When a read fails, the screen says so and keeps the last saved items. Reported results are three-month figures as filed; there is no year-on-year analysis yet.
+- **The holiday list covers 2026 only.** Other years count weekends only, and the screen says when a date is outside the list. Muhurat trading is not modelled as an open session.
+- **The odds simulator uses daily bars.** It cannot tell whether a stop or a target came first inside one day (it counts the stop), and for intraday plans it only shows whether such moves are usual.
+- SAMPLE prices skip weekends but not exchange holidays (the generator must match the prototype). Today's bar is ignored until 16:00 IST so a half-finished day is never used.
 - Paper market orders fill at the last close (plus slippage), not a live quote. Long positions only, daily bars only. There is no way to reset a paper account yet.
 - Cash deposits and withdrawals are not modelled: the portfolio starts from a cash figure in Settings.
-- No news feed, so "why did it move?" can only point to price, volume and your notes.
+- Headlines are shown as published, with their source; MarketLens does not judge whether news is good or bad, and it does not link a headline to a price move.
 - The login throttle (10 attempts per 15 minutes per address and per email) is held in memory, so it resets when the API restarts and is not shared between API processes.
 - The AI analyst is off by default and has only been tested with a fake model.
 - Every change (POST, PUT, DELETE) needs the header `X-MarketLens: 1`. The web app sends it; a script or curl call without it gets 403 by design (it blocks cross-site form posts). Sign-in through the web app was rechecked on 24 Dec 2026 with both `next dev` and `next start`.
@@ -86,11 +94,11 @@ Copy `.env.example` to `api/.env`. Every value has a working development default
 ## Tests
 
 ```powershell
-cd api; uv run pytest        # 64 tests, against marketlens_test as the restricted app role
+cd api; uv run pytest        # 116 tests, against marketlens_test as the restricted app role
 cd web; npx tsc --noEmit; npm run build
 ```
 
-`test_core.py` (35 tests) covers the price risk profile (beta, weekly move, worst fall), SAMPLE stocks moving with the index, the research snapshot (performance against the index, 52-week range, peer comparison, the checklist rules), indicators, the rule language, the backtester (timing, no look-ahead, pending last-bar signals, gap fills on stops, costs, metrics, split, sensitivity), Indian delivery charges, position sizing, portfolio maths and concentration, signals, theses, the screener, CSV parsing, the risk engine, the sample data and the Yahoo response parser. `test_api.py` (29 tests) covers the research snapshot and risk responses, the Research list, duplicate alerts, the demo-account check, sign-up and sessions, login throttling, the CSRF header, user isolation under RLS, append-only tables and fixed strategy versions, idempotent paper orders, the kill switch and risk limits, limit orders, the strategy lifecycle, imports, live-mode fallback and caching when Yahoo fails, the background refresh job, the broker refusal, Ask, and the demo account.
+`test_core.py` (35 tests) covers the price risk profile (beta, weekly move, worst fall), SAMPLE stocks moving with the index, the research snapshot (performance against the index, 52-week range, peer comparison, the checklist rules), indicators, the rule language, the backtester (timing, no look-ahead, pending last-bar signals, gap fills on stops, costs, metrics, split, sensitivity), Indian delivery charges, position sizing, portfolio maths and concentration, signals, theses, the screener, CSV parsing, the risk engine, the sample data and the Yahoo response parser. `test_api.py` (29 tests) covers the research snapshot and risk responses, the Research list, duplicate alerts, the demo-account check, sign-up and sessions, login throttling, the CSRF header, user isolation under RLS, append-only tables and fixed strategy versions, idempotent paper orders, the kill switch and risk limits, limit orders, the strategy lifecycle, imports, live-mode fallback and caching when Yahoo fails, the background refresh job, the broker refusal, Ask, and the demo account. `test_market_info.py` (15 tests) covers the NSE calendar and market status, tick sizes and rounding, intraday charges, the odds simulator, the odds and sizing routes, and the news and NSE refresh with fake clients (caching, failures recorded, one row per quarter, deals only for our stocks, price bands in the planner, insider selling on Today). `test_nse_parse.py` (37 tests, runs without the database) covers every NSE and Google News parser on saved real responses and the clients' request rules with a mock transport.
 
 ## Layout
 

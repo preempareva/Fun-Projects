@@ -2,7 +2,7 @@
 
 claim_job() takes one queued job with FOR UPDATE SKIP LOCKED, so several workers never take the
 same job. A failed job is retried with a growing delay, then marked failed.
-Jobs: refresh_prices (fetch daily bars one symbol at a time), check_alerts.
+Jobs: refresh_prices (fetch daily bars one symbol at a time), refresh_info (news and NSE filings), check_alerts.
 """
 import logging
 import time
@@ -14,6 +14,7 @@ from .context import Ctx
 from .db import bind_user, new_session
 from .models import Job, User
 from .market import service as M
+from .modules import marketinfo as MI
 from .modules import paper as P
 from .modules import research as RS
 
@@ -40,6 +41,8 @@ def _run(kind: str, payload: dict, user_id: int, job_id: int) -> dict:
             fills = P.process_open(ctx)
             fired = RS.check_alerts(ctx)
             out = {"results": res, "fills": len(fills), "alerts": len(fired)}
+        elif kind == "refresh_info":
+            out = {"results": MI.refresh(ctx, payload.get("symbols") or None, force=bool(payload.get("force")))}
         elif kind == "check_alerts":
             out = {"alerts": len(RS.check_alerts(ctx))}
         else:
