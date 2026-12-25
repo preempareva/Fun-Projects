@@ -337,6 +337,36 @@ def test_relative_performance_against_the_index():
     assert A.relative_performance([], ix, "XYZ")["text"].startswith("Not enough price history")
 
 
+def test_risk_profile_beta_weekly_move_and_drawdown():
+    import random
+    rnd = random.Random(7)
+    ir = [rnd.gauss(0, 0.01) for _ in range(260)]
+    idx, stk = [1000.0], [100.0]
+    for r in ir:
+        idx.append(idx[-1] * (1 + r))
+        stk.append(stk[-1] * (1 + 2 * r))  # moves exactly twice as much as the index every day
+    ib, sb = bars_from(idx), bars_from(stk)
+    p = A.risk_profile(sb, ib, "XYZ", "the index", others_weekly=[0.01, 0.02, 0.03])
+    assert abs(p["beta"] - 2) < 0.02 and p["weekly"] > 1.6 * p["index_weekly"]
+    assert "bumpier than the index" in p["text"] and "Beta 2.00" in p["text"] and p["days"] == 253
+    assert p["max_drawdown"] < 0 and p["drawdown_from"] < p["drawdown_to"] and p["worst_day"] == min(sb[i]["c"] / sb[i - 1]["c"] - 1 for i in range(len(sb) - 252, len(sb)))
+    assert p["level"] in ("low", "medium", "high") and p["median_weekly"] == 0.02
+    calm = A.risk_profile(ib, ib, "IDX", "the index")
+    assert abs(calm["beta"] - 1) < 1e-9 and "about as bumpy as" in calm["text"] and calm["level"] is None
+    assert A.risk_profile(sb[:50], ib, "XYZ") is None
+    alone = A.risk_profile(sb, None, "XYZ")
+    assert alone["beta"] is None and alone["index_weekly"] is None and "Beta" not in alone["text"]
+
+
+def test_sample_stocks_move_with_the_index_like_the_prototype():
+    end = date(2026, 12, 24)
+    ix = sample_bars("NIFTY50", end)
+    for sym in ["RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK", "HINDUNILVR", "ITC", "SBIN", "BHARTIARTL", "LT", "KOTAKBANK", "AXISBANK", "MARUTI", "SUNPHARMA", "TITAN"]:
+        b = A.risk_profile(sample_bars(sym, end), ix, sym)["beta"]
+        assert 0.3 < b < 1.8, (sym, b)
+    assert sample_bars("TCS", end)[-1]["c"] == 4757.02  # same value in tests/unit/marketlens.test.js: the generators match
+
+
 def test_range_position_and_peer_compare():
     b = bars_from([*(100.0 + i for i in range(260)), 150.0], highs=[*(101.0 + i for i in range(260)), 151.0], lows=[*(99.0 + i for i in range(260)), 149.0])
     r = A.range_position(b)

@@ -7,7 +7,7 @@ from ..context import Ctx
 from ..core import analysis as A
 from ..core import indicators as ind
 from ..core.sample import fundamental_facts, sample_fundamentals, today_ist
-from ..errors import invalid, not_found
+from ..errors import conflict, invalid, not_found
 from ..market import service as M
 from ..models import Alert, PaperAccount, PaperOrder, Strategy, Thesis, WatchItem
 
@@ -47,6 +47,18 @@ def watchlist(ctx: Ctx) -> list[dict]:
     return out
 
 
+def overview(ctx: Ctx) -> dict:
+    """Every instrument with its last close, day and month change, trend and whether you watch it: the Research list."""
+    watched = {w.symbol for w in ctx.db.scalars(select(WatchItem)).all()}
+    rows = []
+    for i in M.instruments(ctx):
+        s = M.series(ctx, i.symbol)
+        rows.append({**_quote_of(s), "kind": i.kind, "watching": i.symbol in watched, **_trend_fields(s["bars"])})
+    stocks = [r for r in rows if r["kind"] == "stock"]
+    return {"rows": rows, "summary": A.watch_summary(stocks)["text"].replace(" up today", " stocks up today") if stocks else "",
+            "note": "15 large NSE companies and the Nifty 50 index. Company names are real; results figures are SAMPLE. Prices follow your data setting."}
+
+
 def watch_summary(ctx: Ctx, rows: list[dict] | None = None) -> dict:
     return A.watch_summary(rows if rows is not None else watchlist(ctx))
 
@@ -73,7 +85,8 @@ def unwatch(ctx: Ctx, symbol: str) -> None:
 
 def _alert_dict(a: Alert) -> dict:
     label, unit = A.ALERT_KINDS[a.kind]
-    return {"id": a.id, "symbol": a.symbol, "kind": a.kind, "value": a.value, "active": a.active, "text": f"{label} {a.value:g}{unit}",
+    shown = A.money(a.value, 0 if a.value == int(a.value) else 2) if unit == "₹" else f"{a.value:g}{unit}"
+    return {"id": a.id, "symbol": a.symbol, "kind": a.kind, "value": a.value, "active": a.active, "text": f"{label} {shown}",
             "last_bar": a.last_bar.isoformat() if a.last_bar else None, "last_message": a.last_message,
             "triggered_at": a.triggered_at.isoformat() if a.triggered_at else None}
 
@@ -90,6 +103,9 @@ def add_alert(ctx: Ctx, symbol: str, kind: str, value: float) -> Alert:
         raise invalid("Value must be above 0")
     if kind.startswith("rsi") and not 0 < value < 100:
         raise invalid("RSI is between 0 and 100")
+    same = ctx.db.scalars(select(Alert).where(Alert.symbol == inst.symbol, Alert.kind == kind, Alert.value == value, Alert.active.is_(True))).first()
+    if same:
+        raise conflict("DUPLICATE_ALERT", f"You already have this alert for {inst.symbol}: {_alert_dict(same)['text'].lower()}")
     a = Alert(user_id=ctx.user_id, symbol=inst.symbol, kind=kind, value=value)
     ctx.db.add(a)
     ctx.db.flush()
@@ -150,10 +166,22 @@ def company(ctx: Ctx, symbol: str, days: int = 260) -> dict:
     b = s["bars"]
     rng = A.range_position(b)
     snap = snapshot(ctx, s, rng)
-    return {**_quote_of(s), "chart": chart, "read": plain_read(ctx, s, closes, s50, s200), "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": FUNDAMENTALS_NOTE if f else "",
+    return {**_quote_of(s), "kind": M.instrument(ctx, s["symbol"]).kind, "chart": chart, "risk": risk(ctx, s), "read": plain_read(ctx, s, closes, s50, s200), "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": FUNDAMENTALS_NOTE if f else "",
             "high_52w": max(x["h"] for x in b[-252:]) if b else None, "low_52w": min(x["l"] for x in b[-252:]) if b else None, "range": rng, **snap,
             "signals": signals(ctx, symbol), "theses": th, "watching": ctx.db.get(WatchItem, (ctx.user_id, s["symbol"])) is not None,
             "watchlist": sorted(w.symbol for w in ctx.db.scalars(select(WatchItem)).all())}
+
+
+def risk(ctx: Ctx, s: dict) -> dict | None:
+    """How bumpy the price has been, next to the Nifty 50 and the median stock here. Uses each stock's own price source."""
+    is_index = s["symbol"] == "NIFTY50"
+    idx = None if is_index else M.series(ctx, "NIFTY50")
+    others = [A.avg_weekly_move(M.series(ctx, i.symbol)["bars"]) for i in M.instruments(ctx) if i.kind == "stock"]
+    r = A.risk_profile(s["bars"], idx["bars"] if idx else None, "the Nifty 50" if is_index else s["symbol"],"the Nifty 50" + (" (SAMPLE)" if idx and idx["sample"] else ""), others)
+    if r:
+        r["data"] = M.meta_of(s)
+        r["index_data"] = M.meta_of(idx) if idx else None
+    return r
 
 
 def peer_rows(ctx: Ctx) -> list[dict]:
@@ -203,6 +231,14 @@ def plain_read(ctx: Ctx, s: dict, closes: list[float], s50: list[float], s200: l
                 peers.append({"symbol": i.symbol, "sector": i.sector, "pe": pf.get("pe")})
     r = ind.rsi(closes, 14)[-1] if len(closes) > 14 else None
     fin = lambda v: v if ind.finite(v) else None  # noqa: E731
+    if M.instrument(ctx, s["symbol"]).kind == "index":
+        # an index level is in points, and it has no single company's results to value
+        lines = A.plain_read({"symbol": s["symbol"], "sector": s["sector"], "price": closes[-1], "sma50": fin(s50[-1]), "sma200": fin(s200[-1]), "rsi14": fin(r),
+                              "cross": A.recent_cross(closes, 60)}, [])
+        for ln in lines:
+            ln["text"] = ln["text"].replace("₹", "")
+        return [ln if ln["key"] != "valuation" else {**ln, "headline": "Not shown for an index", "text": "An index is a basket of 50 companies; MarketLens only has SAMPLE results for single companies, so no index P/E is shown.",
+                                                     "why": "Compare single companies on valuation; use the index as the yardstick for price moves."} for ln in lines]
     return A.plain_read({"symbol": s["symbol"], "sector": s["sector"], "price": closes[-1], "sma50": fin(s50[-1]), "sma200": fin(s200[-1]), "rsi14": fin(r),
                          "pe": f.get("pe"), "roe_pct": f.get("roe_pct"), "debt_to_equity": f.get("debt_to_equity"), "cross": A.recent_cross(closes, 60)}, peers)
 

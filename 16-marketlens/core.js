@@ -43,6 +43,8 @@
 
   /* ---------- plain-English glossary (tooltips and the Ask box use it) ---------- */
   const GLOSSARY = {
+    'beta': 'Beta: how much a stock moved, on average, when the index moved 1% in a day. 1 means like the index; above 1, bigger swings; below 1, smaller.',
+    'volatility': 'Volatility: how widely the price swings, as the standard deviation of daily returns scaled to a year. Higher means bumpier.',
     'drawdown': 'Drawdown: how far the value fell from its previous high, in %. A 20% drawdown means it dropped to 80% of its best value.',
     'max drawdown': 'Max drawdown: the worst fall from a high to a later low over the whole period.',
     'sharpe': 'Sharpe ratio: return per unit of ups and downs (daily returns, yearly scale, no risk-free rate). Above 1 is good, below 0 lost money.',
@@ -96,20 +98,33 @@
   function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function gauss(rnd) { let u = 0, v = 0; while (u === 0) u = rnd(); while (v === 0) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
+  /** How strongly a SAMPLE stock follows the SAMPLE Nifty 50 (correlation 0.45 to 0.75, fixed per symbol), so betas look like real large caps. */
+  function marketLink(symbol) { return symbol === INDEX.symbol ? 0 : 0.45 + (hashStr('beta:' + symbol) % 1000) / 1000 * 0.30; }
+  const shockCache = {};
+  /** The SAMPLE index's daily random shocks, one per weekday (the same draws sampleBars uses for it). */
+  function marketShocks(endDay) { if (!shockCache[endDay]) sampleBars(INDEX.symbol, endDay); return shockCache[endDay]; }
+
   /**
-   * SAMPLE daily bars: a random walk with a few regime changes, the same every time for a symbol.
-   * Weekdays only; exchange holidays are not modelled. Not real prices.
+   * SAMPLE daily bars: a random walk with a few regime changes, the same every time for a symbol (and the same as the
+   * real app's generator). Each stock's daily shock mixes its own draw with the index's shock that day, so stocks move
+   * with the market. Weekdays only; exchange holidays are not modelled. Not real prices.
    */
   function sampleBars(symbol, endDay) {
     const m = meta(symbol); if (!m) throw new Error('No sample data for ' + symbol);
+    const isIndex = symbol === INDEX.symbol;
+    const shocks = isIndex ? [] : marketShocks(endDay);
+    const rho = marketLink(symbol), rest = Math.sqrt(1 - rho * rho);
     const rnd = mulberry32(hashStr('ml:' + symbol));
-    const out = []; let close = m.base, regime = 0, regimeLeft = 0;
+    const out = []; let close = m.base, regime = 0, regimeLeft = 0, n = 0;
     for (let d = SAMPLE_START; d <= endDay; d = addDays(d, 1)) {
       if (!isWeekday(d)) continue;
       if (regimeLeft <= 0) { regime = (rnd() - 0.45) * 0.9; regimeLeft = 40 + Math.floor(rnd() * 80); }
       regimeLeft--;
       const dailyVol = m.vol / Math.sqrt(252), mu = (m.drift + regime * m.vol) / 252;
-      const r = mu + dailyVol * gauss(rnd);
+      let z = gauss(rnd);
+      if (isIndex) shocks.push(z); else z = rho * shocks[n] + rest * z;
+      n++;
+      const r = mu + dailyVol * z;
       const open = close * (1 + dailyVol * 0.35 * gauss(rnd));
       const c = Math.max(1, close * Math.exp(r));
       const hi = Math.max(open, c) * (1 + Math.abs(gauss(rnd)) * dailyVol * 0.5);
@@ -118,6 +133,7 @@
       out.push({ d, o: round(open), h: round(hi), l: round(lo), c: round(c), v: vol });
       close = c;
     }
+    if (isIndex) shockCache[endDay] = shocks;
     return out;
   }
 
@@ -851,6 +867,50 @@
     return { low: lo, high: hi, price, pos, fromHigh, fromLow, days: b.length,
       text: 'The last close is ' + where + ' its ' + (b.length >= 250 ? '52-week' : b.length + '-day') + ' range: ' + pct(Math.abs(fromHigh), 1, false) + ' below the high and ' + pct(fromLow, 1, false) + ' above the low.' };
   }
+  /** Average size of a week's move (up or down) over the last n daily bars: non-overlapping 5-day steps back from the last close. */
+  function avgWeeklyMove(bars, n = 252) {
+    const c = (bars || []).slice(-(n + 1)).map(b => b.c).filter(fin), w = [];
+    for (let i = c.length - 1; i - 5 >= 0; i -= 5) if (c[i - 5] > 0) w.push(Math.abs(c[i] / c[i - 5] - 1));
+    return w.length >= 8 ? w.reduce((a, b) => a + b, 0) / w.length : null;
+  }
+  /**
+   * How bumpy the price has been over the last year (or the history there is): typical weekly move next to the index and
+   * the median stock here, yearly volatility, beta against the index, worst fall from a peak and worst day. Same maths as
+   * the real app's risk_profile. Describes the past only. Needs 60+ daily bars.
+   */
+  function riskProfile(bars, idxBars, symbol, indexName = 'the index', othersWeekly = []) {
+    const b = (bars || []).slice(-253).filter(x => fin(x.c) && x.c > 0); if (b.length < 60) return null;
+    const closes = b.map(x => x.c), rets = closes.slice(1).map((c, i) => c / closes[i] - 1);
+    const mean = rets.reduce((a, x) => a + x, 0) / rets.length;
+    const vol = Math.sqrt(rets.reduce((a, x) => a + (x - mean) ** 2, 0) / (rets.length - 1)) * Math.sqrt(252);
+    const weekly = avgWeeklyMove(b, b.length);
+    let beta = null, idxWeekly = null;
+    if (idxBars && idxBars.length) {
+      const ic = new Map(idxBars.filter(x => fin(x.c) && x.c > 0).map(x => [x.d, x.c])), pairs = [];
+      for (let i = 1; i < b.length; i++) if (ic.has(b[i].d) && ic.has(b[i - 1].d)) pairs.push([b[i].c / b[i - 1].c - 1, ic.get(b[i].d) / ic.get(b[i - 1].d) - 1]);
+      if (pairs.length >= 40) {
+        const ms = pairs.reduce((a, p) => a + p[0], 0) / pairs.length, mi = pairs.reduce((a, p) => a + p[1], 0) / pairs.length;
+        const varI = pairs.reduce((a, p) => a + (p[1] - mi) ** 2, 0);
+        if (varI > 0) beta = pairs.reduce((a, p) => a + (p[0] - ms) * (p[1] - mi), 0) / varI;
+      }
+      idxWeekly = avgWeeklyMove(idxBars.filter(x => x.d >= b[0].d), b.length);
+    }
+    let peak = closes[0], peakD = b[0].d, worst = 0, from = null, to = null;
+    for (const x of b) { if (x.c > peak) { peak = x.c; peakD = x.d; } const dd = x.c / peak - 1; if (dd < worst) { worst = dd; from = peakD; to = x.d; } }
+    let wi = 0; rets.forEach((r, i) => { if (r < rets[wi]) wi = i; });
+    const others = (othersWeekly || []).filter(fin), med = others.length >= 3 ? median(others) : null;
+    let text = 'Over ' + (b.length >= 250 ? 'the last year' : 'the last ' + b.length + ' trading days') + ' ' + symbol + ' moved about ' + pct(weekly, 1, false) + ' in a typical week';
+    if (fin(idxWeekly)) {
+      const ratio = idxWeekly ? weekly / idxWeekly : null;
+      const word = fin(ratio) ? (ratio < 0.8 ? 'calmer than' : ratio <= 1.25 ? 'about as bumpy as' : 'bumpier than') : '';
+      text += '; ' + indexName + ' moved about ' + pct(idxWeekly, 1, false) + (word ? ', so ' + symbol + ' has been ' + word + ' the index' : '');
+    }
+    text += '.';
+    if (fin(beta)) text += ' Beta ' + num(beta, 2) + ': on days ' + indexName + ' moved 1%, ' + symbol + ' moved about ' + num(Math.abs(beta), 2) + '% on average' + (beta < 0 ? ' the other way.' : '.');
+    const level = fin(med) && med > 0 ? (weekly / med < 0.8 ? 'low' : weekly / med > 1.25 ? 'high' : 'medium') : null;
+    return { weekly, indexWeekly: idxWeekly, medianWeekly: med, volatility: vol, beta, level, maxDrawdown: worst, drawdownFrom: from, drawdownTo: to,
+      worstDay: rets[wi], worstDayDate: b[wi + 1].d, days: b.length, text };
+  }
   const PEER_FIELDS = [
     { key: 'ret1y', label: '1-year return', fmt: v => pct(v), higher: 'higher 1-year return', lower: 'lower 1-year return' },
     { key: 'pe', label: 'P/E', fmt: v => num(v, 1) + 'x', higher: 'higher P/E', lower: 'lower P/E' },
@@ -1028,7 +1088,7 @@
   return {
     setClock, now, today, localDay, addDays, daysBetween, isWeekday, lastCompleteDay, niceDate, num, money, pct, round, signOf,
     median, trendWord, recentCross, rsiBand, plainRead, watchSummary, movers, vsIndex, backtestVerdict, screenSummary,
-    PERF_PERIODS, relativePerformance, rangePosition, PEER_FIELDS, peerCompare, checklist,
+    PERF_PERIODS, relativePerformance, rangePosition, avgWeeklyMove, riskProfile, marketLink, PEER_FIELDS, peerCompare, checklist,
     GLOSSARY, UNIVERSE, INDEX, SAMPLE_START, meta, hashStr, mulberry32, sampleBars, quarterLabels, sampleFundamentals, fundamentalFacts,
     sma, ema, rsi, highestPrev, lowestPrev, changePct, atr,
     parseCsv, parseDay, parseBarsCsv, parseTransactionsCsv, toCsv,

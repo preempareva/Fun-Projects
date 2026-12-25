@@ -339,7 +339,12 @@ def test_ask_answers_from_rules_and_optional_ai(api):
 def test_demo_sample_account_loads():
     from marketlens import sample
 
+    anon = client_for("nobody-yet@example.com")
+    anon.cookies.clear()
+    before = anon.get("/api/auth/demo").json()
     uid = sample.create_demo()
+    after = anon.get("/api/auth/demo").json()
+    assert after == {"available": True, "email": sample.DEMO_EMAIL, "password": sample.DEMO_PASSWORD} and before == {"available": False}
     c = client_for(sample.DEMO_EMAIL, sample.DEMO_PASSWORD, signup=False)
     t = c.get("/api/today").json()
     assert t["portfolio"]["holdings"] == 8 and len(t["watchlist"]) == 9 and uid
@@ -358,3 +363,28 @@ def test_research_snapshot_peers_and_checklist(api):
     assert lone["group"] == "all" and len(lone["others"]) == 14
     idx = api.get("/api/research/NIFTY50").json()
     assert idx["perf"] is None and idx["peers"] is None and idx["checklist"] is None
+    assert r["kind"] == "stock" and idx["kind"] == "index"
+    assert not any("₹" in ln["text"] for ln in idx["read"]) and next(ln for ln in idx["read"] if ln["key"] == "valuation")["headline"] == "Not shown for an index"
+
+
+def test_research_risk_and_list(api):
+    r = api.get("/api/research/TCS").json()["risk"]
+    assert r["data"]["sample"] and r["index_data"]["sample"] and r["beta"] is not None and r["days"] == 253
+    assert "Nifty 50 (SAMPLE)" in r["text"] and r["level"] in ("low", "medium", "high") and r["max_drawdown"] <= 0
+    ix = api.get("/api/research/NIFTY50").json()["risk"]
+    assert ix["beta"] is None and ix["index_data"] is None and ix["weekly"] > 0
+    api.post("/api/watchlist", json={"symbol": "SBIN"})
+    lst = api.get("/api/research").json()
+    assert len(lst["rows"]) == 16 and "of 15 stocks up" in lst["summary"]
+    sb = next(x for x in lst["rows"] if x["symbol"] == "SBIN")
+    assert sb["watching"] and sb["data"]["sample"] and len(sb["spark"]) == 22 and sb["trend"]["word"]
+    assert next(x for x in lst["rows"] if x["symbol"] == "NIFTY50")["kind"] == "index"
+
+
+def test_duplicate_alerts_are_refused_and_text_reads_well(api):
+    ok = api.post("/api/alerts", json={"symbol": "TCS", "kind": "below", "value": 3500})
+    assert ok.status_code == 200 and ok.json()["alerts"][-1]["text"] == "Price closes below ₹3,500"
+    dup = api.post("/api/alerts", json={"symbol": "tcs", "kind": "below", "value": 3500})
+    assert dup.status_code == 409 and dup.json()["error"]["code"] == "DUPLICATE_ALERT" and "already have" in dup.json()["error"]["message"]
+    assert api.post("/api/alerts", json={"symbol": "TCS", "kind": "below", "value": 3400}).status_code == 200
+    assert api.post("/api/alerts", json={"symbol": "TCS", "kind": "move", "value": 2.5}).json()["alerts"][-1]["text"].endswith("2.5%")

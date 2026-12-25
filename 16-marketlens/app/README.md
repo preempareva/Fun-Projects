@@ -9,7 +9,7 @@ This is the working application. The clickable prototype it grew from is the par
 ## What it does
 
 - **Today.** Portfolio value and day change, the things that need you now (a challenged thesis, a fired alert, stale prices, a paper order waiting), signals on your watchlist and upcoming SAMPLE events.
-- **Research.** Price chart with moving averages and a 52-week range bar, a data line saying where each price came from and when it was fetched, the stock against the Nifty 50 over 1 month, 3 months and 1 year, a "strengths and things to check" list where every line names its rule, a peer table (sector peers, sector median, median of all stocks, Watch buttons), SAMPLE fundamentals with period, source and unit, signals, your theses, and one-tap alert presets ("moves more than 5% in a day", "closes below the 52-week low").
+- **Research.** Price chart with moving averages and a 52-week range bar, a data line saying where each price came from and when it was fetched, the stock against the Nifty 50 over 1 month, 3 months and 1 year, a "strengths and things to check" list where every line names its rule, a peer table (sector peers, sector median, median of all stocks, Watch buttons), "how bumpy the price has been" (typical weekly move next to the Nifty 50 and the median stock here, beta, yearly volatility, worst fall from a peak, worst day), SAMPLE fundamentals with period, source and unit plus a revenue and profit bar chart for the last 8 quarters, signals, your theses, and one-tap alert presets ("moves more than 5% in a day", "closes below the 52-week low"). The Research list shows every stock's last close, day and month change, trend and whether you watch it, sortable by sector or move. The Nifty 50 page is shown in points, not rupees, without trade, alert or thesis buttons.
 - **Theses.** A bull case, a bear case and measurable assumptions ("operating margin at least 24%"). Each assumption is checked against the latest data: On track, Challenged, or Overdue for review.
 - **Portfolio.** Transactions (typed in or CSV), average cost, realised and unrealised P&L, allocation by stock and sector with concentration warnings, value against NIFTY 50, drawdown.
 - **Screener** with presets; every pass and fail is explained per field, and passing stocks go to your watchlist with one button. **Alerts** fire once per daily bar.
@@ -32,7 +32,7 @@ cd api; uv run uvicorn marketlens.main:app --port 8011    # API (keep running)
 cd web; npm install; npm run dev                          # web app on http://localhost:3011
 ```
 
-Demo sign-in: `demo@marketlens.example`, password `sample-pass-1` (SAMPLE prices, never calls out). Or create your own account at `/signup` and choose live (delayed Yahoo prices) or sample data.
+Demo sign-in: `demo@marketlens.example`, password `sample-pass-1` (SAMPLE prices, never calls out). When the demo account exists, the sign-in page offers an "Open the demo account" button. On a server other people can reach, set `MARKETLENS_PUBLIC=1` so `GET /api/auth/demo` stops handing out the demo login. Or create your own account at `/signup` and choose live (delayed Yahoo prices) or sample data.
 
 `scripts/devdb.py stop` stops the database; `wipe` deletes development data. With Docker, `docker compose up -d db` and `cd api; uv run alembic upgrade head` replace `devdb.py init`.
 
@@ -54,6 +54,11 @@ Copy `.env.example` to `api/.env`. Every value has a working development default
 | Today, research, watchlist, alerts, theses, screener | BUILT+TESTED | API tests and a live browser walkthrough. |
 | Research snapshot: vs Nifty 50, 52-week range, peer table, strengths and things to check | BUILT+TESTED | Same rules as the prototype; unit and API tests; browser walkthrough at phone and desktop widths on 24 Dec 2026. |
 | Screener to watchlist, alert presets on Research, phone card tables | BUILT | Checked in a headless browser walkthrough, not by automated web tests. |
+| Price risk card: typical weekly move vs Nifty 50 and the median stock, beta, volatility, worst fall, worst day | BUILT+TESTED | Price-only, so it uses real delayed prices in live mode. Unit test (beta of a stock built to move 2x the index is 2.00) and API test; same maths as the prototype. Added 25 Dec 2026. |
+| SAMPLE prices move with the SAMPLE index | BUILT+TESTED | Each stock's daily shock mixes its own draw with the index's (correlation 0.45 to 0.75 per stock), so SAMPLE betas land between about 0.6 and 1.3 like real large caps instead of near 0. A test pins one close so the Python and browser generators stay identical. |
+| Research list with prices, quarterly results chart, Nifty 50 in points | BUILT | `GET /api/research` is API-tested; the pages were checked in a headless browser at 390px and desktop widths on 25 Dec 2026. |
+| Duplicate alerts refused, readable alert text, demo sign-in button | BUILT+TESTED | A second identical active alert gets 409 `DUPLICATE_ALERT`; alert text reads "Price closes below ₹3,500". `GET /api/auth/demo` is tested. |
+| Load errors with Try again | BUILT | Today, Research, a stock page, the watchlist and the app shell show what failed and a retry button instead of a bare message. |
 | Portfolio, performance against NIFTY 50, drawdown | BUILT+TESTED | |
 | Trade planner, plans, journal | BUILT+TESTED | |
 | Strategy lab: rule language, backtester, out-of-sample split, sensitivity, lifecycle, versions | BUILT+TESTED | Unit tests include no look-ahead, pending signal on the last bar, gap fills on stops and the cost model. |
@@ -81,11 +86,11 @@ Copy `.env.example` to `api/.env`. Every value has a working development default
 ## Tests
 
 ```powershell
-cd api; uv run pytest        # 60 tests, against marketlens_test as the restricted app role
+cd api; uv run pytest        # 64 tests, against marketlens_test as the restricted app role
 cd web; npx tsc --noEmit; npm run build
 ```
 
-`test_core.py` (33 tests) covers the research snapshot (performance against the index, 52-week range, peer comparison, the checklist rules), indicators, the rule language, the backtester (timing, no look-ahead, pending last-bar signals, gap fills on stops, costs, metrics, split, sensitivity), Indian delivery charges, position sizing, portfolio maths and concentration, signals, theses, the screener, CSV parsing, the risk engine, the sample data and the Yahoo response parser. `test_api.py` (27 tests) covers the research snapshot response, sign-up and sessions, login throttling, the CSRF header, user isolation under RLS, append-only tables and fixed strategy versions, idempotent paper orders, the kill switch and risk limits, limit orders, the strategy lifecycle, imports, live-mode fallback and caching when Yahoo fails, the background refresh job, the broker refusal, Ask, and the demo account.
+`test_core.py` (35 tests) covers the price risk profile (beta, weekly move, worst fall), SAMPLE stocks moving with the index, the research snapshot (performance against the index, 52-week range, peer comparison, the checklist rules), indicators, the rule language, the backtester (timing, no look-ahead, pending last-bar signals, gap fills on stops, costs, metrics, split, sensitivity), Indian delivery charges, position sizing, portfolio maths and concentration, signals, theses, the screener, CSV parsing, the risk engine, the sample data and the Yahoo response parser. `test_api.py` (29 tests) covers the research snapshot and risk responses, the Research list, duplicate alerts, the demo-account check, sign-up and sessions, login throttling, the CSRF header, user isolation under RLS, append-only tables and fixed strategy versions, idempotent paper orders, the kill switch and risk limits, limit orders, the strategy lifecycle, imports, live-mode fallback and caching when Yahoo fails, the background refresh job, the broker refusal, Ask, and the demo account.
 
 ## Layout
 

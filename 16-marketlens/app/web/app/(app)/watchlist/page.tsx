@@ -14,10 +14,13 @@ export default function WatchlistPage() {
   const [sym, setSym] = useState("");
   const [alert, setAlert] = useState({ symbol: "", kind: "above", value: "" });
   const a = useAction();
+  const wa = useAction(); // watchlist add/remove, so its errors show by the watchlist, not under alerts
   const sum = useLoad<{ text: string }>("/watchlist/summary");
   const stocks = (inst.data ?? []).filter((i) => i.kind === "stock");
-  const add = () => a.run(async () => { wl.setData(await api.post<Quote[]>("/watchlist", { symbol: sym })); setSym(""); sum.load(); });
-  const remove = (s: string) => a.run(async () => { wl.setData(await api.del<Quote[]>(`/watchlist/${s}`)); sum.load(); });
+  const watched = new Set((wl.data ?? []).map((q) => q.symbol));
+  const addable = stocks.filter((i) => !watched.has(i.symbol));
+  const add = () => wa.run(async () => { wl.setData(await api.post<Quote[]>("/watchlist", { symbol: sym })); setSym(""); sum.load(); });
+  const remove = (s: string) => wa.run(async () => { wl.setData(await api.del<Quote[]>(`/watchlist/${s}`)); sum.load(); });
   const src = commonSource((wl.data ?? []).map((q) => q.data));
   const summary = sum.data?.text ?? "";
   const addAlert = () => a.run(async () => { await api.post("/alerts", { ...alert, value: Number(alert.value) }); setAlert({ ...alert, value: "" }); al.load(); });
@@ -34,12 +37,14 @@ export default function WatchlistPage() {
           <h2 style={{ margin: 0 }}>Watchlist <DataTag data={src} /></h2>
           <div className="row">
             <select aria-label="Stock to add" value={sym} onChange={(e) => setSym(e.target.value)} style={{ maxWidth: 260 }}>
-              <option value="">Choose a stock…</option>
-              {stocks.map((i) => <option key={i.symbol} value={i.symbol}>{i.symbol} · {i.name}</option>)}
+              <option value="">{addable.length || !stocks.length ? "Choose a stock…" : "You watch every stock here"}</option>
+              {addable.map((i) => <option key={i.symbol} value={i.symbol}>{i.symbol} · {i.name}</option>)}
             </select>
-            <button className="primary" disabled={!sym || a.busy} onClick={add}>Add</button>
+            <button className="primary" disabled={!sym || wa.busy} onClick={add}>Add</button>
           </div>
         </div>
+        {wa.error ? <p className="err" role="alert">{wa.error}</p> : null}
+        {wl.error && !wl.data ? <p className="err" role="alert">Could not load your watchlist: {wl.error} <button className="link small" onClick={wl.load}>Try again</button></p> : null}
         {wl.data?.length ? (
           <>
             <Insight>{summary}</Insight>
@@ -55,12 +60,12 @@ export default function WatchlistPage() {
                   <td className="hide-m nowrap"><Spark values={q.spark} label={q.symbol} /> <small className="muted">{pct(q.chg1m)}</small></td>
                   <td data-label="Trend"><TrendTag t={q.trend} /></td>
                   <td className="num hide-m">{num(q.rsi14, 0)}</td><td className="num hide-m"><Change v={q.above_sma200} dp={1} /></td>
-                  <td><button className="link small" onClick={() => remove(q.symbol)}>Remove</button></td>
+                  <td><button className="link small" disabled={wa.busy} aria-label={`Remove ${q.symbol} from your watchlist`} onClick={() => remove(q.symbol)}>Remove</button></td>
                 </tr>
               ))}</tbody>
             </table></div>
           </>
-        ) : <Empty title="Nothing on your watchlist">Choose a stock above to follow it.</Empty>}
+        ) : !wl.data ? <p className="muted" role="status">Loading…</p> : <Empty title="Nothing on your watchlist">Choose a stock above, or use the <Link href="/screener">Screener</Link> to find some.</Empty>}
       </section>
       <div>
         <section className="card" style={{ marginTop: "1rem" }}>
@@ -82,7 +87,7 @@ export default function WatchlistPage() {
           {al.data?.alerts.length ? (
             <table className="tbl"><tbody>{al.data.alerts.map((x) => (
               <tr key={x.id}><td><b>{x.symbol}</b> {x.text}{x.last_message ? <div className="small warn">Last fired: {x.last_message}</div> : null}</td>
-                <td><button className="link small" onClick={() => delAlert(x.id)}>Delete</button></td></tr>
+                <td><button className="link small" disabled={a.busy} aria-label={`Delete alert: ${x.symbol} ${x.text}`} onClick={() => delAlert(x.id)}>Delete</button></td></tr>
             ))}</tbody></table>
           ) : <Empty title="No alerts yet">For example: &ldquo;TCS closes below ₹3,000&rdquo; or &ldquo;moves more than 3% in a day&rdquo;.</Empty>}
         </section>

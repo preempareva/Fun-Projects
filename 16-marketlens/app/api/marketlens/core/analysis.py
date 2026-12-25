@@ -518,6 +518,74 @@ def range_position(bars: list[dict]) -> dict | None:
             "text": f"The last close is {where} its {span} range: {fmt_pct(abs(from_high), 1, False)} below the high and {fmt_pct(from_low, 1, False)} above the low."}
 
 
+def _weekly_moves(closes: list[float]) -> list[float]:
+    """Size of each 5-trading-day move, stepping back from the last close (non-overlapping weeks)."""
+    out, i = [], len(closes) - 1
+    while i - 5 >= 0:
+        if closes[i - 5] > 0:
+            out.append(abs(closes[i] / closes[i - 5] - 1))
+        i -= 5
+    return out
+
+
+def avg_weekly_move(bars: list[dict], n: int = 252) -> float | None:
+    """Average size of a week's move (up or down) over the last n daily bars."""
+    w = _weekly_moves([b["c"] for b in (bars or [])[-(n + 1):] if _fin(b.get("c"))])
+    return sum(w) / len(w) if len(w) >= 8 else None
+
+
+def risk_profile(bars: list[dict], idx_bars: list[dict] | None, symbol: str, index_name: str = "the index", others_weekly: list | None = None) -> dict | None:
+    """How bumpy the price has been over the last year (or the history there is): the average weekly move next to the index
+    and the median stock here, yearly volatility, beta against the index, the worst fall from a peak and the worst day.
+    Price-only and descriptive: it says how the price moved, not how it will move. Needs 60+ daily bars."""
+    b = [x for x in (bars or [])[-253:] if _fin(x.get("c")) and x["c"] > 0]
+    if len(b) < 60:
+        return None
+    closes = [x["c"] for x in b]
+    rets = [closes[i] / closes[i - 1] - 1 for i in range(1, len(closes))]
+    mean = sum(rets) / len(rets)
+    vol = math.sqrt(sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(252)
+    weekly = avg_weekly_move(b, len(b))
+    # beta: daily returns on the days both have a close, against the index's return over the same pair of days
+    beta = idx_weekly = None
+    if idx_bars:
+        ic = {x["d"]: x["c"] for x in idx_bars if _fin(x.get("c")) and x["c"] > 0}
+        pairs = [(b[i]["c"] / b[i - 1]["c"] - 1, ic[b[i]["d"]] / ic[b[i - 1]["d"]] - 1) for i in range(1, len(b)) if b[i]["d"] in ic and b[i - 1]["d"] in ic]
+        if len(pairs) >= 40:
+            ms, mi = sum(p[0] for p in pairs) / len(pairs), sum(p[1] for p in pairs) / len(pairs)
+            var_i = sum((p[1] - mi) ** 2 for p in pairs)
+            if var_i > 0:
+                beta = sum((p[0] - ms) * (p[1] - mi) for p in pairs) / var_i
+        start = b[0]["d"]
+        idx_weekly = avg_weekly_move([x for x in idx_bars if x["d"] >= start], len(b))
+    peak, peak_d, worst, worst_from, worst_to = closes[0], b[0]["d"], 0.0, None, None
+    for x in b:
+        if x["c"] > peak:
+            peak, peak_d = x["c"], x["d"]
+        dd = x["c"] / peak - 1
+        if dd < worst:
+            worst, worst_from, worst_to = dd, peak_d, x["d"]
+    wi = min(range(len(rets)), key=lambda i: rets[i])
+    others = [v for v in (others_weekly or []) if _fin(v)]
+    med = median(others) if len(others) >= 3 else None
+    span = "the last year" if len(b) >= 250 else f"the last {len(b)} trading days"
+    text = f"Over {span} {symbol} moved about {fmt_pct(weekly, 1, False)} in a typical week"
+    if _fin(idx_weekly):
+        ratio = weekly / idx_weekly if idx_weekly else None
+        word = ("calmer than" if ratio < 0.8 else "about as bumpy as" if ratio <= 1.25 else "bumpier than") if _fin(ratio) else ""
+        text += f"; {index_name} moved about {fmt_pct(idx_weekly, 1, False)}" + (f", so {symbol} has been {word} the index" if word else "")
+    text += "."
+    if _fin(beta):
+        text += f" Beta {fmt_num(beta, 2)}: on days {index_name} moved 1%, {symbol} moved about {fmt_num(abs(beta), 2)}% on average" + (" the other way." if beta < 0 else ".")
+    level = None
+    if _fin(med) and med > 0:
+        r = weekly / med
+        level = "low" if r < 0.8 else "high" if r > 1.25 else "medium"
+    return {"weekly": weekly, "index_weekly": idx_weekly, "median_weekly": med, "volatility": vol, "beta": beta, "level": level,
+            "max_drawdown": worst, "drawdown_from": str(worst_from) if worst_from else None, "drawdown_to": str(worst_to) if worst_to else None,
+            "worst_day": rets[wi], "worst_day_date": str(b[wi + 1]["d"]), "days": len(b), "text": text}
+
+
 PEER_FIELDS = [
     ("ret1y", "1-year return", "higher 1-year return", "lower 1-year return"),
     ("pe", "P/E", "higher P/E", "lower P/E"),

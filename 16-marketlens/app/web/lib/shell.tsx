@@ -26,7 +26,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const reload = useCallback(() => { api.get<Me>("/me").then(setMe).catch((e) => setErr(e.message)); }, []);
   useEffect(reload, [reload]);
   useEffect(() => { setMore(false); }, [path]);
-  if (!me) return <div className="auth card">{err || "Loading…"}</div>;
+  if (!me) return (
+    <div className="auth card" role={err ? "alert" : "status"}>
+      {err ? <><b>MarketLens could not start.</b><p className="small muted">{err}</p><button className="primary" onClick={() => { setErr(""); reload(); }}>Try again</button></> : "Loading…"}
+    </div>
+  );
   const logout = async () => {
     await api.post("/auth/logout");
     location.href = "/login";

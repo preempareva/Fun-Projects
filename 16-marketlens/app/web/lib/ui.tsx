@@ -43,6 +43,59 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
   return <div className="empty"><b>{title}</b>{children ? <div className="small muted">{children}</div> : null}</div>;
 }
 
+/** A failed load: what went wrong and a way to try again. */
+export function ErrorBox({ error, retry, children }: { error: string; retry?: () => void; children?: React.ReactNode }) {
+  return (
+    <div className="card errbox" role="alert">
+      <b>Could not load this page.</b>
+      <p className="small">{error}</p>
+      <div className="row">{retry ? <button className="primary" onClick={retry}>Try again</button> : null}{children}</div>
+    </div>
+  );
+}
+
+/** Grouped bars per period (for example revenue and profit per quarter), with values on hover/focus and a text summary for screen readers. */
+export function BarChart({ labels, series, format, height = 170, summary }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; format: (v: number) => string; height?: number; summary: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  // draw at the real width so the quarter labels stay readable on phones
+  const wrap = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(640);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(260, Math.round(el.clientWidth))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const all = series.flatMap((s) => s.values).filter((v) => isFinite(v));
+  if (!labels.length || !all.length) return null;
+  const H = height, L = 8, R = 8, T = 10, B = 22;
+  const hi = Math.max(0, ...all), lo = Math.min(0, ...all), span = hi - lo || 1;
+  const y = (v: number) => T + ((hi - v) / span) * (H - T - B);
+  const slot = (W - L - R) / labels.length, gap = slot * 0.22, bw = (slot - gap) / series.length;
+  return (
+    <div className="chart" ref={wrap}>
+      <div className="legend">{series.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>)}</div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} onPointerLeave={() => setHover(null)}>
+        <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="grid" />
+        {labels.map((lab, i) => (
+          <g key={lab} onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0} aria-label={`${lab}: ${series.map((s) => `${s.name} ${format(s.values[i])}`).join(", ")}`}>
+            <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill={hover === i ? "var(--hover, rgba(127,127,127,.12))" : "transparent"} />
+            {series.map((s, k) => {
+              const v = s.values[i];
+              return isFinite(v) ? <rect key={s.name} x={L + i * slot + gap / 2 + k * bw} y={Math.min(y(v), y(0))} width={Math.max(1, bw - 2)} height={Math.max(1, Math.abs(y(v) - y(0)))} rx={2} fill={s.color} /> : null;
+            })}
+            <text x={L + i * slot + slot / 2} y={H - 6} textAnchor="middle" className="axis">{lab}</text>
+          </g>
+        ))}
+      </svg>
+      {hover != null ? (
+        <div className="tooltip small"><b>{labels[hover]}</b>{series.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}: {format(s.values[hover])}</span>)}</div>
+      ) : <div className="tooltip small muted">Move over or tab to a bar to see its numbers</div>}
+    </div>
+  );
+}
+
 export function Change({ v, dp = 2 }: { v: number | null | undefined; dp?: number }) {
   return <span className={tone(v == null ? v : v * 100, dp)}>{pct(v, dp)}</span>;
 }

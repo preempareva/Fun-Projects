@@ -349,3 +349,27 @@ test('checklist: strengths and things to check, each from a stated rule; debt sk
   assert.match(bank.notes[0], /not used for banks/);
   assert.equal(C.checklist({ roePct: 8 }).text, '0 strengths, 1 thing to check.');
 });
+
+test('riskProfile: beta, weekly move against the index, worst fall and worst day', () => {
+  const rnd = C.mulberry32(7), ir = Array.from({ length: 260 }, () => (rnd() - 0.5) * 0.04);
+  const idx = [1000], stk = [100];
+  ir.forEach(r => { idx.push(idx[idx.length - 1] * (1 + r)); stk.push(stk[stk.length - 1] * (1 + 2 * r)); });
+  const ib = bars(idx), sb = bars(stk);
+  const p = C.riskProfile(sb, ib, 'XYZ', 'the index', [0.01, 0.02, 0.03]);
+  near(p.beta, 2, 0.02); assert.ok(p.weekly > 1.6 * p.indexWeekly); assert.equal(p.days, 253); assert.equal(p.medianWeekly, 0.02);
+  assert.match(p.text, /bumpier than the index/); assert.match(p.text, /Beta 2\.00/);
+  assert.ok(p.maxDrawdown < 0 && p.drawdownFrom < p.drawdownTo);
+  near(C.riskProfile(ib, ib, 'IDX').beta, 1, 1e-9);
+  assert.equal(C.riskProfile(sb.slice(0, 50), ib, 'XYZ'), null);
+  const alone = C.riskProfile(sb, null, 'XYZ'); assert.equal(alone.beta, null); assert.doesNotMatch(alone.text, /Beta/);
+});
+
+test('SAMPLE stocks move with the SAMPLE index (realistic betas) and match the real app generator', () => {
+  const end = '2026-12-24', ix = C.sampleBars('NIFTY50', end);
+  for (const u of C.UNIVERSE) {
+    const r = C.riskProfile(C.sampleBars(u.symbol, end), ix, u.symbol);
+    assert.ok(r.beta > 0.3 && r.beta < 1.8, u.symbol + ' beta ' + r.beta);
+  }
+  // the same value is asserted in the real app's tests (test_core.py), so the two generators stay identical
+  assert.equal(C.sampleBars('TCS', end).at(-1).c, 4757.02);
+});

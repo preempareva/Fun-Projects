@@ -85,8 +85,24 @@ def _gauss(rnd) -> float:
 _cache: dict[tuple[str, date], list[dict]] = {}
 
 
+def market_link(symbol: str) -> float:
+    """How strongly a SAMPLE stock's daily moves follow the SAMPLE Nifty 50 (correlation 0.45 to 0.75, fixed per symbol).
+    Real large caps move with the index, so their beta lands near 0.6 to 1.3; independent random walks would show ~0."""
+    return 0.0 if symbol == INDEX["symbol"] else 0.45 + (hash_str("beta:" + symbol) % 1000) / 1000 * 0.30
+
+
+def _market_shocks(end: date) -> list[float]:
+    """The SAMPLE Nifty 50's daily random shock, one per weekday, in order (the same draws sample_bars uses for it)."""
+    key = ("_shocks", end)
+    if not _cache.get(key):
+        _cache.pop((INDEX["symbol"], end), None)  # regenerate the index so its shocks are recorded again
+        sample_bars(INDEX["symbol"], end)
+    return _cache[key]  # type: ignore[return-value]
+
+
 def sample_bars(symbol: str, end: date | None = None) -> list[dict]:
-    """Daily SAMPLE bars from 2024-01-01 to `end` (weekdays only, holidays not modelled)."""
+    """Daily SAMPLE bars from 2024-01-01 to `end` (weekdays only, holidays not modelled). Each stock's daily shock mixes its
+    own random draw with the SAMPLE Nifty 50's shock on the same day (see market_link), so stocks move with the index."""
     m = meta(symbol)
     if not m:
         raise KeyError(f"No sample data for {symbol}")
@@ -94,8 +110,12 @@ def sample_bars(symbol: str, end: date | None = None) -> list[dict]:
     key = (symbol, end)
     if key in _cache:
         return _cache[key]
+    is_index = symbol == INDEX["symbol"]
+    shocks: list[float] = [] if is_index else _market_shocks(end)
+    rho = market_link(symbol)
+    rest = math.sqrt(1 - rho * rho)
     rnd = mulberry32(hash_str("ml:" + symbol))
-    out, close, regime, left = [], float(m["base"]), 0.0, 0
+    out, close, regime, left, n = [], float(m["base"]), 0.0, 0, 0
     d = SAMPLE_START
     while d <= end:
         if d.weekday() < 5:
@@ -104,7 +124,13 @@ def sample_bars(symbol: str, end: date | None = None) -> list[dict]:
                 left = 40 + math.floor(rnd() * 80)
             left -= 1
             dv, mu = m["vol"] / math.sqrt(252), (m["drift"] + regime * m["vol"]) / 252
-            r = mu + dv * _gauss(rnd)
+            z = _gauss(rnd)
+            if is_index:
+                shocks.append(z)
+            else:
+                z = rho * shocks[n] + rest * z
+            n += 1
+            r = mu + dv * z
             o = close * (1 + dv * 0.35 * _gauss(rnd))
             c = max(1.0, close * math.exp(r))
             h = max(o, c) * (1 + abs(_gauss(rnd)) * dv * 0.5)
@@ -116,6 +142,8 @@ def sample_bars(symbol: str, end: date | None = None) -> list[dict]:
     if len(_cache) > 200:
         _cache.clear()
     _cache[key] = out
+    if is_index:
+        _cache[("_shocks", end)] = shocks  # type: ignore[assignment]
     return out
 
 

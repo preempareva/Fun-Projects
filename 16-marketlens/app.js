@@ -316,6 +316,7 @@
       lineChart([{ name: 'Close', color: 'var(--s1)', points: pts(closes) }, { name: '50-day average', color: 'var(--s2)', points: pts(s50) }, { name: '200-day average', color: 'var(--s3)', points: pts(s200) }], { h: 240, fmt: v => num(v, 0), tipFmt: v => money(v) }) +
       rangeBar(C.rangePosition(b)) + '</div>' +
       snapshotCard(sym, f, b) +
+      riskCard(sym, b) +
       plainReadCard(sym, f, closes) +
       '<div class="card"><div class="row"><h3 style="margin:0">Key numbers</h3><span class="spacer"></span>' + (ff ? '<span class="tag-sample">SAMPLE</span>' : '') + '</div>' +
       (ff ? '<p class="small muted">Latest quarter ' + E(ff.period) + ' (ended ' + E(niceDate(ff.periodEnd)) + '). Amounts in ' + E(ff.unit) + '. Sample results are generated, not the company\'s real figures.</p><div class="facts">' +
@@ -367,6 +368,23 @@
         (ck.checks.length ? '<ul class="checklist">' + ck.checks.map(x => item(x, 'check', '!')).join('') + '</ul>' : '') +
         (!ck.strengths.length && !ck.checks.length ? '<p class="small">No rule fired: every number sits between the usual "strong" and "weak" lines.</p>' : '') +
         ck.notes.map(n => '<p class="small muted" style="margin:.3rem 0 0">' + E(n) + '</p>').join('') + '</div>' : '') + '</div>';
+  }
+  /** How bumpy the price has been: typical weekly move next to the index and the median stock here, beta, worst fall, worst day. */
+  function riskCard(sym, b) {
+    const isIdx = sym === C.INDEX.symbol, idx = isIdx ? null : barsOf(C.INDEX.symbol);
+    const others = symbols().filter(x => x !== C.INDEX.symbol).map(x => C.avgWeeklyMove(barsOf(x) || []));
+    const r = C.riskProfile(b, idx, isIdx ? 'the Nifty 50' : sym, 'the Nifty 50 (sample)', others); if (!r) return '';
+    const fact = (label, value, sub, cls) => '<div class="fact"><span>' + label + '</span><b class="' + (cls || '') + '">' + value + '</b><small>' + (sub || '') + '</small></div>';
+    const lv = ['low', 'medium', 'high'].indexOf(r.level || '');
+    return '<div class="card" id="r-risk"><div class="row"><h3 style="margin:0">How bumpy the price has been</h3><span class="spacer"></span>' + cardSample([sym]) + '</div><p class="insight">' + E(r.text) + '</p>' +
+      (lv >= 0 ? '<div style="max-width:420px"><div class="small">Typical weekly move against the 15 stocks here: <b>' + E(r.level) + '</b></div><div class="gauge" role="img" aria-label="Bumpiness ' + E(r.level) + ' compared with the 15 stocks here">' +
+        [0, 1, 2].map(i => '<span class="' + (i <= lv ? 'on' : '') + '"></span>').join('') + '</div><div class="gauge-l" aria-hidden="true"><span>Calmer</span><span>Middle</span><span>Bumpier</span></div></div>' : '') +
+      '<div class="facts">' + fact('Typical weekly move', pct(r.weekly, 1, false), isIdx ? '' : E(sym)) +
+      (isIdx ? '' : fact('Nifty 50 weekly move', pct(r.indexWeekly, 1, false), 'sample index') + fact('Beta vs Nifty 50' + tip('beta'), num(r.beta, 2), '1 = moves like the index')) +
+      fact('Yearly volatility' + tip('volatility'), pct(r.volatility, 0, false), 'from daily closes') +
+      fact('Worst fall from a peak', pct(r.maxDrawdown, 1), r.drawdownFrom ? E(niceDate(r.drawdownFrom)) + ' to ' + E(niceDate(r.drawdownTo)) : '', 'down') +
+      fact('Worst single day', pct(r.worstDay, 1), E(niceDate(r.worstDayDate)), r.worstDay < 0 ? 'down' : '') + '</div>' +
+      '<p class="small muted" style="margin:.4rem 0 0">From daily closes over ' + (r.days >= 250 ? 'the last year' : 'the last ' + r.days + ' trading days') + '. It describes how the price moved, not how it will move: a bumpier price swings further both ways.</p></div>';
   }
   /** The stock next to the others in its sector, with the sector median and the median of every stock here. */
   function peerCard(sym) {

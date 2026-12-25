@@ -13,7 +13,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from . import worker
@@ -184,6 +184,19 @@ def health(db: DB):
     return {"ok": True}
 
 
+@app.get("/api/auth/demo")
+def demo_account(db: DB):
+    """Whether the SAMPLE-data demo account exists here (made by `python -m marketlens.sample`), so the sign-in page can offer it.
+    Its password is public on purpose: the account holds only made-up data. Set MARKETLENS_PUBLIC=1 on any
+    server other people can reach, and the endpoint reports no demo account."""
+    import os
+    if os.environ.get("MARKETLENS_PUBLIC") == "1":
+        return {"available": False}
+    from .sample import DEMO_EMAIL, DEMO_PASSWORD
+    there = bool(db.execute(text("select email_taken(:e)"), {"e": DEMO_EMAIL}).scalar())
+    return {"available": there, **({"email": DEMO_EMAIL, "password": DEMO_PASSWORD} if there else {})}
+
+
 @app.post("/api/auth/signup")
 def signup(body: SignupIn, request: Request, response: Response, db: DB):
     _throttle("signup:" + _ip(request), 20)
@@ -302,6 +315,12 @@ def clear_prices(symbol: str, ctx: C):
 @app.get("/api/today")
 def today(ctx: C):
     return {**RS.today(ctx), "disclaimer": DISCLAIMER}
+
+
+@app.get("/api/research")
+def research_list(ctx: C):
+    """Every instrument with last close, day and month change and trend, for the Research list."""
+    return RS.overview(ctx)
 
 
 @app.get("/api/research/{symbol}")

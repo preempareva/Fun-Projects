@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, DataMeta, day, inr, num, pct, Quote, Read, Signal, Thesis, tone } from "@/lib/api";
 import { RefreshPrices } from "@/lib/refresh";
 import { useAction, useLoad, useMe } from "@/lib/shell";
-import { Change, DataLine, DataTag, Empty, Help, Insight, LineChart, PlainRead, SignalCard, Term } from "@/lib/ui";
+import { BarChart, Change, DataLine, DataTag, Empty, ErrorBox, Help, Insight, LineChart, PlainRead, SignalCard, Term } from "@/lib/ui";
 
 type Research = Quote & {
   read?: Read[];
@@ -17,7 +17,39 @@ type Research = Quote & {
   perf: { rows: { key: string; label: string; stock: number | null; index: number | null; gap: number | null }[]; text: string; index_data: DataMeta } | null;
   peers: Peers | null;
   checklist: { strengths: CheckItem[]; checks: CheckItem[]; notes: string[]; text: string } | null;
+  kind?: "stock" | "index";
+  risk: Risk | null;
 };
+type Risk = { weekly: number; index_weekly: number | null; median_weekly: number | null; volatility: number; beta: number | null; level: "low" | "medium" | "high" | null;
+  max_drawdown: number; drawdown_from: string | null; drawdown_to: string | null; worst_day: number; worst_day_date: string; days: number; text: string; data: DataMeta };
+
+/** How bumpy the price has been: weekly moves next to the index and the median stock here, beta, worst fall and worst day. */
+function RiskCard({ r, symbol, isIndex }: { r: Risk; symbol: string; isIndex: boolean }) {
+  const lv = ["low", "medium", "high"].indexOf(r.level ?? "");
+  return (
+    <section className="card" style={{ marginTop: "1rem" }} aria-labelledby="risk-h">
+      <div className="row spread"><h2 id="risk-h" style={{ margin: 0 }}>How bumpy the price has been</h2><DataTag data={r.data} /></div>
+      <Insight>{r.text}</Insight>
+      {lv >= 0 ? (
+        <div style={{ maxWidth: 420 }}>
+          <div className="small">Typical weekly move against the 15 stocks here: <b>{r.level}</b></div>
+          <div className="gauge" role="img" aria-label={`Bumpiness ${r.level} compared with the 15 stocks here`}>{[0, 1, 2].map((i) => <span key={i} className={i <= lv ? "on" : ""} />)}</div>
+          <div className="gauge-l" aria-hidden="true"><span>Calmer</span><span>Middle</span><span>Bumpier</span></div>
+        </div>
+      ) : null}
+      <div className="metrics">
+        <div className="metric"><small>Typical weekly move, {symbol}</small><b>{pct(r.weekly, 1, false)}</b></div>
+        {!isIndex ? <div className="metric"><small>Typical weekly move, Nifty 50</small><b>{pct(r.index_weekly, 1, false)}</b></div> : null}
+        {r.median_weekly != null && !isIndex ? <div className="metric"><small>Median of the 15 stocks here</small><b>{pct(r.median_weekly, 1, false)}</b></div> : null}
+        {!isIndex ? <div className="metric"><small><Term tip="How much the stock moved on average when the Nifty 50 moved 1% in a day, over the last year. 1 = same as the index, above 1 = bigger swings, below 1 = smaller.">Beta</Term> vs Nifty 50</small><b>{num(r.beta, 2)}</b></div> : null}
+        <div className="metric"><small><Term tip="Standard deviation of daily returns, scaled to a year. A common single number for how widely the price swings.">Yearly volatility</Term></small><b>{pct(r.volatility, 0, false)}</b></div>
+        <div className="metric"><small>Worst fall from a peak</small><b className="down">{pct(r.max_drawdown, 1)}</b>{r.drawdown_from ? <small>{day(r.drawdown_from)} to {day(r.drawdown_to)}</small> : null}</div>
+        <div className="metric"><small>Worst single day</small><b className={tone(r.worst_day * 100, 1)}>{pct(r.worst_day, 1)}</b><small>{day(r.worst_day_date)}</small></div>
+      </div>
+      <p className="small muted">From daily closes over {r.days >= 250 ? "the last year" : `the last ${r.days} trading days`}. It describes how the price moved, not how it will move: a bumpier price swings further both ways.</p>
+    </section>
+  );
+}
 type CheckItem = { key: string; text: string; rule: string };
 type PeerRow = { symbol: string; name?: string; sector: string } & Record<string, number | string | null | undefined>;
 type Peers = { symbol: string; sector: string; peers: PeerRow[]; others: PeerRow[]; sector_median: Record<string, number | null> | null; all_median: Record<string, number | null>; text: string; group: string; group_size: number; columns: { key: string; label: string }[] };
@@ -59,60 +91,73 @@ export default function ResearchPage() {
   const [range, setRange] = useState(260);
   const { data: r, error, load } = useLoad<Research>(`/research/${symbol}?days=${range}`);
   const a = useAction();
+  const ha = useAction(); // header and peer actions: watch, alerts (their errors show next to them)
   const [form, setForm] = useState<null | { title: string; bull: string; bear: string; review_date: string; metric: string; op: string; value: string; text: string }>(null);
-  const [ev, setEv] = useState({ text: "", stance: "supports" });
+  // evidence drafts per thesis, so typing under one thesis does not fill the box under another
+  const [evs, setEvs] = useState<Record<number, { text: string; stance: string }>>({});
+  const evOf = (id: number) => evs[id] ?? { text: "", stance: "supports" };
+  const setEv = (id: number, v: { text: string; stance: string }) => setEvs((m) => ({ ...m, [id]: v }));
   const [alertOpen, setAlertOpen] = useState(false);
   const [alertMsg, setAlertMsg] = useState("");
-  const addAlert = (kind: string, value: number, label: string) => a.run(async () => { await api.post("/alerts", { symbol: symbol.toUpperCase(), kind, value }); setAlertMsg(`Alert set: ${label}.`); });
-  if (error) return <p className="err">{error} <Link href="/research">Back to the list</Link></p>;
-  if (!r) return <p className="muted">Loading {symbol}…</p>;
+  const addAlert = (kind: string, value: number, label: string) => ha.run(async () => { setAlertMsg(""); await api.post("/alerts", { symbol: symbol.toUpperCase(), kind, value }); setAlertMsg(`Alert set: ${label}.`); });
+  if (error && !r) return <ErrorBox error={error} retry={load}><Link href="/research">Back to the list</Link></ErrorBox>;
+  if (!r) return <p className="muted" role="status">Loading {symbol.toUpperCase()}…</p>;
   const f = r.facts;
+  const isIndex = r.kind === "index" || r.sector === "Index";
+  /** An index level is in points, not rupees. */
+  const lvl = (v: number | null | undefined) => (isIndex ? num(v, 2) : inr(v));
+  const q = r.fundamentals?.quarters ?? [];
   const saveThesis = () => a.run(async () => {
     if (!form) return;
     await api.post("/theses", { symbol: r.symbol, title: form.title, bull: form.bull, bear: form.bear, review_date: form.review_date || null,
       assumptions: form.metric ? [{ text: form.text, metric: form.metric, op: form.op, value: Number(form.value) }] : form.text ? [{ text: form.text }] : [] });
     setForm(null); load();
   });
-  const addEvidence = (id: number) => a.run(async () => { await api.post(`/theses/${id}/evidence`, ev); setEv({ text: "", stance: "supports" }); load(); });
+  const addEvidence = (id: number) => a.run(async () => { await api.post(`/theses/${id}/evidence`, evOf(id)); setEv(id, { text: "", stance: "supports" }); load(); });
   const reviewed = (id: number) => a.run(async () => { const d = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10); await api.post(`/theses/${id}/review`, { next_review: d }); load(); });
   return (
     <>
       <div className="row spread">
-        <div><h1>{r.symbol} · {r.name}</h1><p className="lead">{r.sector} · last close <b>{inr(r.close)}</b> <Change v={r.change_pct} /> on {day(r.day)}</p></div>
+        <div><h1>{r.symbol} · {r.name}</h1><p className="lead">{isIndex ? "Index of 50 large NSE companies · last level" : `${r.sector} · last close`} <b>{lvl(r.close)}</b>{isIndex ? " points" : ""} <Change v={r.change_pct} /> on {day(r.day)} <DataTag data={r.data} /></p></div>
         <div className="row">
-          {r.watching ? <span className="pill">On your watchlist</span> : <button onClick={() => a.run(async () => { await api.post("/watchlist", { symbol: r.symbol }); load(); })}>Add to watchlist</button>}
-          <button aria-expanded={alertOpen} onClick={() => { setAlertOpen(!alertOpen); setAlertMsg(""); }}>Set an alert</button>
-          <Link className="btn" href={`/plan?symbol=${r.symbol}&entry=${r.close ?? ""}`}>Plan a trade</Link>
-          {me.settings.data_mode === "live" ? <RefreshPrices symbols={[r.symbol]} onDone={load} label="Refresh this stock" /> : null}
+          {isIndex ? null : r.watching ? <span className="pill">On your watchlist</span> : <button disabled={ha.busy} onClick={() => ha.run(async () => { await api.post("/watchlist", { symbol: r.symbol }); load(); })}>Add to watchlist</button>}
+          {isIndex ? null : <button aria-expanded={alertOpen} aria-controls="alert-panel" onClick={() => { setAlertOpen(!alertOpen); setAlertMsg(""); ha.setError(""); }}>Set an alert</button>}
+          {isIndex ? null : <Link className="btn" href={`/plan?symbol=${r.symbol}&entry=${r.close ?? ""}`}>Plan a trade</Link>}
+          {me.settings.data_mode === "live" ? <RefreshPrices symbols={[r.symbol]} onDone={load} label={isIndex ? "Refresh the index" : "Refresh this stock"} /> : null}
         </div>
       </div>
+      {error ? <p className="err" role="alert">Could not reload: {error} <button className="link small" onClick={load}>Try again</button></p> : null}
+      {ha.error && !alertOpen ? <p className="err" role="alert">{ha.error}</p> : null}
       {alertOpen ? (
-        <section className="card" aria-label="Set an alert">
+        <section className="card" aria-label="Set an alert" id="alert-panel">
           <h2 style={{ marginTop: 0 }}>Tell me when {r.symbol}…</h2>
-          <p className="small muted">Checked on each daily close; each alert tells you once per close. You can see and turn alerts off in Watchlist &amp; alerts.</p>
-          <div className="row">{ALERT_PRESETS(r).map((p) => <button key={p.label} disabled={a.busy} onClick={() => addAlert(p.kind, p.value, p.label)}>{p.label}</button>)}</div>
+          <p className="small muted">Checked on each daily close; each alert tells you once per close. You can see and turn alerts off in <Link href="/watchlist">Watchlist &amp; alerts</Link>.</p>
+          <div className="row">{ALERT_PRESETS(r).map((p) => <button key={p.label} disabled={ha.busy} onClick={() => addAlert(p.kind, p.value, p.label)}>{p.label}</button>)}</div>
           <p className="ok-text" role="status">{alertMsg}</p>
+          <p className="err" role="alert">{ha.error}</p>
         </section>
       ) : null}
       <Help id="research" title="Reading this page">
         <ul>
           <li>The chart shows daily closes with the 50-day and 200-day <Term tip="Average close of the last N days, to see the trend.">moving averages</Term>.</li>
-          <li>Key numbers come from the latest quarter; each says its period and source. Results here are SAMPLE because no free licensed source is connected.</li>
-          <li>A thesis is your reason for owning the stock. Add a measurable line (for example ROE at least 15%) and MarketLens flags it when new data crosses it.</li>
+          {isIndex ? <li>An index is measured in points, not rupees, and cannot be bought directly here. Use it as the yardstick each stock page compares against.</li> : <>
+            <li>Key numbers come from the latest quarter; each says its period and source. Results here are SAMPLE because no free licensed source is connected.</li>
+            <li>&ldquo;How bumpy the price has been&rdquo; uses real price history when live prices are on: the typical weekly move, <Term tip="How much the stock moved on average when the Nifty 50 moved 1% in a day.">beta</Term> and the worst falls.</li>
+            <li>A thesis is your reason for owning the stock. Add a measurable line (for example ROE at least 15%) and MarketLens flags it when new data crosses it.</li></>}
         </ul>
       </Help>
       <section className="card">
-        <div className="row spread"><h2>Price (₹ per share, daily close)</h2>
-          <div className="row">{[[66, "3M"], [260, "1Y"], [2000, "All"]].map(([d, l]) => <button key={l} className={range === d ? "primary" : ""} onClick={() => setRange(d as number)}>{l}</button>)}</div></div>
-        <LineChart dates={r.chart.map((p) => p.d)} series={[
+        <div className="row spread"><h2>{isIndex ? "Index level (points, daily close)" : "Price (₹ per share, daily close)"}</h2>
+          <div className="seg" role="group" aria-label="Chart period">{([[66, "3M", "3 months"], [260, "1Y", "1 year"], [2000, "All", "All history"]] as const).map(([d, l, full]) => <button key={l} aria-pressed={range === d} aria-label={full} onClick={() => setRange(d)}>{l}</button>)}</div></div>
+        <LineChart format={isIndex ? (v) => num(v, 2) : undefined} axis={isIndex ? (v) => num(v, 0) : undefined} dates={r.chart.map((p) => p.d)} series={[
           { name: "Close", color: "var(--s1)", values: r.chart.map((p) => p.c) },
           { name: "50-day average", color: "var(--s2)", values: r.chart.map((p) => p.sma50) },
           { name: "200-day average", color: "var(--s3)", values: r.chart.map((p) => p.sma200), dashed: true },
         ]} />
         {r.range ? (
           <div className="range52">
-            <div className="row spread small"><span>52-week low {inr(r.range.low)}</span><span>high {inr(r.range.high)}</span></div>
-            <div className="range-track" role="img" aria-label={`Last close ${inr(r.range.price)}, ${num(r.range.pos * 100)}% of the way from the 52-week low to the high`}><span className="range-mark" style={{ left: `${(r.range.pos * 100).toFixed(1)}%` }} /></div>
+            <div className="row spread small"><span>52-week low {lvl(r.range.low)}</span><span>high {lvl(r.range.high)}</span></div>
+            <div className="range-track" role="img" aria-label={`Last close ${lvl(r.range.price)}, ${num(r.range.pos * 100)}% of the way from the 52-week low to the high`}><span className="range-mark" style={{ left: `${(r.range.pos * 100).toFixed(1)}%` }} /></div>
             <p className="small muted" style={{ margin: ".3rem 0 0" }}>{r.range.text}</p>
           </div>
         ) : null}
@@ -145,9 +190,10 @@ export default function ResearchPage() {
           ) : null}
         </div>
       ) : null}
-      <PlainRead lines={r.read ?? []} asOf={r.day} data={r.data} />
+      {r.risk ? <RiskCard r={r.risk} symbol={r.symbol} isIndex={isIndex} /> : null}
+      <div style={{ marginTop: "1rem" }}><PlainRead lines={r.read ?? []} asOf={r.day} data={r.data} /></div>
       <div className="grid two" style={{ marginTop: "1rem" }}>
-        <section className="card">
+        {isIndex ? null : <section className="card">
           <h2>Key numbers {f ? <span className="muted small">({f.period}, {f.source})</span> : null}</h2>
           {f ? (
             <div className="metrics">
@@ -158,21 +204,29 @@ export default function ResearchPage() {
               <div className="metric"><small><Term tip="Return on equity: yearly profit as a % of shareholders' money.">ROE</Term> (latest year)</small><b>{num(f.roe_pct, 1)}%</b></div>
               <div className="metric"><small>Debt to equity (x)</small><b>{num(f.debt_to_equity, 2)}</b></div>
             </div>
-          ) : <Empty title="No company results for an index" />}
+          ) : <Empty title="No company results for this stock" />}
+          {q.length >= 2 ? (
+            <>
+              <h3 className="h3" style={{ marginTop: ".8rem" }}>Revenue and net profit by quarter <span className="muted small">({r.fundamentals!.unit.split(" (")[0]}, SAMPLE)</span></h3>
+              <BarChart labels={q.map((x) => x.period.replace(/^(Q\d) FY(\d+)$/, "$1 '$2"))} format={(v) => num(v)}
+                series={[{ name: "Revenue", color: "var(--s1)", values: q.map((x) => x.revenue) }, { name: "Net profit", color: "var(--s2)", values: q.map((x) => x.net_profit) }]}
+                summary={`Revenue went from ${num(q[0].revenue)} in ${q[0].period} to ${num(q[q.length - 1].revenue)} in ${q[q.length - 1].period}; net profit from ${num(q[0].net_profit)} to ${num(q[q.length - 1].net_profit)}. SAMPLE figures.`} />
+            </>
+          ) : null}
           {r.fundamentals ? (
             <details><summary className="small">Last 8 quarters ({r.fundamentals.unit})</summary>
               <div className="table-wrap"><table className="tbl"><thead><tr><th>Quarter</th><th className="num">Revenue</th><th className="num">Net profit</th><th className="num">Op. margin %</th><th className="num">EPS ₹</th></tr></thead>
                 <tbody>{r.fundamentals.quarters.map((q) => <tr key={q.period}><td>{q.period}</td><td className="num">{num(q.revenue)}</td><td className="num">{num(q.net_profit)}</td><td className="num">{num(q.op_margin_pct, 1)}</td><td className="num">{num(q.eps, 2)}</td></tr>)}</tbody></table></div>
             </details>) : null}
           {r.fundamentals_note ? <p className="dataline"><span className="tag tag-sample">SAMPLE</span> {r.fundamentals_note}</p> : null}
-        </section>
+        </section>}
         <section className="card">
           <h2>Signals on the last close</h2>
           {r.signals.length ? r.signals.map((s) => <SignalCard key={s.id} s={s} />) : <Empty title="No rule fired on the last close">Rules checked: new 20-day high, cross above or below the 50-day average, RSI below 30.</Empty>}
         </section>
       </div>
-      {r.peers ? <PeerCard p={r.peers} watchlist={r.watchlist} onWatch={(s) => a.run(async () => { await api.post("/watchlist", { symbol: s }); load(); })} busy={a.busy} /> : null}
-      <section className="card" style={{ marginTop: "1rem" }}>
+      {r.peers ? <PeerCard p={r.peers} watchlist={r.watchlist} onWatch={(s) => ha.run(async () => { await api.post("/watchlist", { symbol: s }); load(); })} busy={ha.busy} /> : null}
+      {isIndex ? null : <section className="card" style={{ marginTop: "1rem" }}>
         <div className="row spread"><h2>Your thesis</h2>{!form ? <button onClick={() => setForm({ title: "", bull: "", bear: "", review_date: "", metric: "", op: ">=", value: "", text: "" })}>Write a thesis</button> : null}</div>
         {form ? (
           <div>
@@ -202,14 +256,14 @@ export default function ResearchPage() {
             <p className="small muted">Review by {day(t.review_date)}{t.check.overdue ? " (overdue)" : ""} · <button className="link small" onClick={() => reviewed(t.id)}>Mark reviewed (next in 90 days)</button></p>
             {t.evidence.length ? <ul className="small">{t.evidence.map((e, i) => <li key={i}>{day(e.d)} · <b>{e.stance}</b>: {e.text}</li>)}</ul> : null}
             <div className="row">
-              <input aria-label="New evidence" placeholder="New evidence, e.g. results beat estimates" value={ev.text} onChange={(e) => setEv({ ...ev, text: e.target.value })} style={{ flex: 1, minWidth: 180 }} />
-              <select aria-label="Stance" value={ev.stance} onChange={(e) => setEv({ ...ev, stance: e.target.value })} style={{ width: "auto" }}><option value="supports">supports</option><option value="challenges">challenges</option><option value="neutral">neutral</option></select>
-              <button disabled={!ev.text || a.busy} onClick={() => addEvidence(t.id)}>Add</button>
+              <input aria-label={`New evidence for "${t.title}"`} placeholder="New evidence, e.g. results beat estimates" value={evOf(t.id).text} onChange={(e) => setEv(t.id, { ...evOf(t.id), text: e.target.value })} style={{ flex: 1, minWidth: 180 }} />
+              <select aria-label="Stance" value={evOf(t.id).stance} onChange={(e) => setEv(t.id, { ...evOf(t.id), stance: e.target.value })} style={{ width: "auto" }}><option value="supports">supports</option><option value="challenges">challenges</option><option value="neutral">neutral</option></select>
+              <button disabled={!evOf(t.id).text.trim() || a.busy} onClick={() => addEvidence(t.id)}>Add</button>
             </div>
           </div>
         )) : !form ? <Empty title="No thesis yet">Writing down why you own a stock makes it easier to know when to stop owning it.</Empty> : null}
         <p className="err" role="alert">{a.error}</p>
-      </section>
+      </section>}
     </>
   );
 }

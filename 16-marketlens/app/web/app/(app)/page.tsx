@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { day, inr, Quote, Signal } from "@/lib/api";
+import { day, inr, num, Quote, Signal } from "@/lib/api";
 import { RefreshPrices } from "@/lib/refresh";
 import { useLoad, useMe } from "@/lib/shell";
-import { Change, commonSource, Gain, DataTag, Empty, Help, Insight, Kpi, RowTag, SignalCard, Spark } from "@/lib/ui";
+import { Change, commonSource, Gain, DataTag, Empty, ErrorBox, Help, Insight, Kpi, RowTag, SignalCard, Spark } from "@/lib/ui";
 
 type Today = {
   index: Quote; watchlist: Quote[]; movers: Quote[]; signals: Signal[]; watch_summary: string;
@@ -17,8 +17,8 @@ type Today = {
 export default function TodayPage() {
   const { me } = useMe();
   const { data: t, error, load } = useLoad<Today>("/today");
-  if (error) return <p className="err">{error}</p>;
-  if (!t) return <p className="muted">Loading your briefing…</p>;
+  if (error && !t) return <><h1>Today</h1><ErrorBox error={error} retry={load} /></>;
+  if (!t) return <p className="muted" role="status">Loading your briefing…</p>;
   const c = t.data.counts;
   const moversSrc = commonSource(t.movers.map((m) => m.data));
   return (
@@ -35,7 +35,7 @@ export default function TodayPage() {
         </ul>
       </Help>
       <div className="grid kpis">
-        <Kpi label="Nifty 50, last close" value={inr(t.index.close, 0)} sub={<><Change v={t.index.change_pct} /> · <DataTag data={t.index.data} /></>} />
+        <Kpi label="Nifty 50, last close (points)" value={<Link href="/research/NIFTY50" className="kpi-link">{num(t.index.close, 0)}</Link>} sub={<><Change v={t.index.change_pct} /> · <DataTag data={t.index.data} /></>} />
         <Kpi label="Your account value" value={inr(t.portfolio.total, 0)} sub={<>unrealised <Gain v={t.portfolio.unrealized} /></>} />
         <Kpi label="Needs you" value={t.needs.length} hot={t.needs.length > 0} sub="items below" />
         <Kpi label="Paper account (SIMULATED)" value={inr(t.paper.equity, 0)} sub={<><Gain v={t.paper.pnl} /> since start</>} hot={t.paper.kill_switch} />
@@ -71,10 +71,13 @@ export default function TodayPage() {
         </section>
         <section className="card">
           <h2>Coming up</h2>
-          <table className="tbl"><tbody>{t.events.map((e) => <tr key={e.symbol + e.d}><td>{day(e.d)}</td><td>{e.symbol}</td><td className="small">{e.what}</td></tr>)}</tbody></table>
-          <p className="dataline"><span className="tag tag-sample">SAMPLE</span> No free licensed corporate-calendar feed is connected; dates are illustrative.</p>
+          {t.events.length ? <>
+            <table className="tbl"><tbody>{t.events.map((e) => <tr key={e.symbol + e.d}><td className="nowrap">{day(e.d)}</td><td><Link href={`/research/${e.symbol}`}>{e.symbol}</Link></td><td className="small">{e.what}</td></tr>)}</tbody></table>
+            <p className="dataline"><span className="tag tag-sample">SAMPLE</span> No free licensed corporate-calendar feed is connected; dates are illustrative.</p>
+          </> : <Empty title="Nothing coming up">Results dates appear here for stocks on your watchlist.</Empty>}
           <h2 style={{ marginTop: "1rem" }}>Data today</h2>
-          <p className="small">{Object.entries(c).map(([k, v]) => `${v} ${k === "yahoo" ? "delayed (Yahoo)" : k === "csv" ? "from your CSV" : "SAMPLE"}`).join(" · ")}</p>
+          <p className="small">{Object.entries(c).map(([k, v]) => `${v} ${v === 1 ? "price" : "prices"} ${k === "yahoo" ? "delayed from Yahoo Finance" : k === "csv" ? "from your CSV" : "SAMPLE (generated, not real)"}`).join(" · ")}
+            {t.data.mode === "sample" ? <> · <Link href="/settings">Switch to live prices</Link></> : null}</p>
           {t.data.stale.length ? <p className="small warn">Old prices: {t.data.stale.join(", ")}</p> : null}
         </section>
       </div>
