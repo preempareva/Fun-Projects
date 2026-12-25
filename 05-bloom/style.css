@@ -54,3 +54,7 @@ body.gift-mode .panel, body.gift-mode .ai-fab { display: none; }
 :root[data-theme=light] .chip .dot, :root[data-theme=light] .form-info::before { box-shadow: inset 0 0 0 1px rgba(42, 23, 32, .22); }
 /* theme toggle (floating, top right): on a phone the all-apps and "?" buttons sit there too, so it goes to their left */
 @media (max-width: 760px) { :root { --tt-top: .7rem; --tt-right: 6.6rem; } body.gift-mode { --tt-right: 3.8rem; } }
+/* gift composer: "Sign it" is off by default, so the link stays anonymous */
+.sign-row { margin-top: .7rem; gap: .45rem; align-items: center; flex-wrap: wrap; font-size: .85rem; }
+.sign-row small { font-size: .75rem; }
+.gift-card #gift-from { letter-spacing: .04em; font-size: .9rem; }

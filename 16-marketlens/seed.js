@@ -10,8 +10,12 @@
   'use strict';
 
   const cache = new Map();
-  /** SAMPLE daily bars up to the last complete weekday. */
+  let provider = null, live = false;
+  /** In LIVE mode the page hands over real daily bars: the sample investor then trades at real closes. */
+  function setProvider(fn) { provider = fn; live = !!fn; cache.clear(); }
+  /** SAMPLE daily bars up to the last complete weekday (or the live bars, once a provider is set). */
   function barsFor(symbol) {
+    if (provider) return provider(symbol) || [];
     const end = C.lastCompleteDay(C.today()); const key = symbol + '@' + end;
     if (!cache.has(key)) cache.set(key, C.sampleBars(symbol, end));
     return cache.get(key);
@@ -41,7 +45,7 @@
 
     const s = {
       v: 1, seq: 1, created: C.now(),
-      profile: { name: 'Sample investor', sample: true },
+      profile: { name: live ? 'Sample investor (made-up trades at real closes)' : 'Sample investor', sample: true, live },
       startCash: 700000,
       settings: { costs: Object.assign({}, C.DEFAULT_COSTS), risk: Object.assign({}, C.DEFAULT_RISK), limits: { stockPct: 25, sectorPct: 40 }, capital: 700000, riskPct: 1 },
       watchlist: ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY', 'ICICIBANK', 'ITC', 'LT', 'MARUTI', 'TITAN'],
@@ -73,7 +77,7 @@
     const r1 = C.backtest(bars1, st1), h1 = C.buyAndHold(bars1), sp1 = C.splitTest(bars1, st1);
     const slim = eq => eq.map(p => ({ d: p.d, v: Math.round(p.v) }));
     s.strategies.push({ id: 'ST-1', name: '20-day breakout', symbol: 'ICICIBANK', status: 'Paper', created: C.now(),
-      versions: [{ v: 1, rules: st1, createdAt: C.now(), results: { at: C.now(), dataLabel: 'SAMPLE prices', metrics: r1.metrics, from: r1.from, to: r1.to,
+      versions: [{ v: 1, rules: st1, createdAt: C.now(), results: { at: C.now(), dataLabel: live ? 'Yahoo daily closes (live)' : 'SAMPLE prices', metrics: r1.metrics, from: r1.from, to: r1.to,
         holdMetrics: h1.metrics, equity: slim(r1.equity), holdEquity: slim(h1.equity), trades: r1.trades, pendingAtEnd: r1.pendingAtEnd, split: { date: sp1.splitDate, inSample: sp1.inSample.metrics, outOfSample: sp1.outOfSample.metrics, holdIn: sp1.holdIn, holdOut: sp1.holdOut } } }],
       history: [{ to: 'Tested', at: C.now(), version: 1 }, { to: 'Paper', at: C.now(), version: 1 }] });
     s.strategies.push({ id: 'ST-2', name: 'Trend follower', symbol: 'INFY', status: 'Draft', created: C.now(),
@@ -90,5 +94,5 @@
     return s;
   }
 
-  return { build, barsFor, sampleEvents };
+  return { build, barsFor, sampleEvents, setProvider };
 });

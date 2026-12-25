@@ -558,12 +558,27 @@ async function run() {
       if (!/^Tulip/.test($(w, 'form-info').textContent)) log('bloom', false, 'form picker: ' + $(w, 'form-info').textContent);
       $(w, 'g-to').value = 'Maa'; $(w, 'g-msg').value = 'Happy birthday';
       log('bloom', hasCanvas && chips === 2, `canvas ${hasCanvas}, bouquet chips ${chips}`); errs(w, 'bloom');
-      // gift link round trip
+      // short gift link from the Copy button (clipboard captured): anonymous unless "Sign it" is ticked
+      let copied = ''; Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: { writeText: async s => { copied = s; } } });
+      $(w, 'g-from').value = 'Preem'; click($(w, 'btn-gift')); await sleep(200);
+      const anon = copied, frag = anon.split('#')[1] || '', ga = frag && w.BloomGift.decode('#' + frag);
+      $(w, 'g-sign').checked = true; $(w, 'g-sign').dispatchEvent(new w.Event('change')); click($(w, 'btn-gift')); await sleep(200);
+      const signed = w.BloomGift.decode('#' + (copied.split('#')[1] || ''));
+      const toastOk = [...w.document.querySelectorAll('.toast')].some(t => /Gift link copied/.test(t.textContent));
+      log('bloom-link', /^b[\w-]+$/.test(frag) && frag.length < 40 && ga.to === 'Maa' && ga.from === '' && ga.flowers.length === 2 && signed.from === 'Preem' && toastOk,
+        `#${frag} (${frag.length} chars), to ${ga && ga.to}, from "${ga && ga.from}", signed from "${signed && signed.from}", toast ${toastOk}`);
+      // the new short link opens titled for the recipient, with no sender
+      const w3 = await frame('../05-bloom/#' + frag); await sleep(2500);
+      click($(w3, 'btn-open')); await sleep(2600);
+      const t3 = `${$(w3, 'gift-from').textContent} / ${$(w3, 'gift-to').textContent} / ${$(w3, 'gift-msg').textContent} / ${$(w3, 'gift-list').textContent}`;
+      log('bloom-gift-short', $(w3, 'gift-to').textContent === 'A bouquet for Maa' && $(w3, 'gift-from').textContent === 'Grown and gathered with care' && !/Preem/.test(t3) && $(w3, 'gift-msg').textContent === 'Happy birthday'
+        && $(w3, 'gift-list').textContent === 'Inside: a sunflower and some lavender.' && !w3.document.querySelector('#gift a') && !!$(w3, 'btn-replay'), t3); errs(w3, 'bloom-gift-short');
+      // an old "#g=" JSON link still opens (it carried a "from", which the sender typed, so it shows)
       const payload = { f: [['Maa', 5, 2, 3], ['Ria', 7, 1, 4, 'lily']], to: 'Maa', msg: 'Happy birthday', from: 'P' };
       const b64 = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       const w2 = await frame('../05-bloom/#g=' + b64); await sleep(2500);
       click($(w2, 'btn-open')); await sleep(2600);
-      log('bloom-gift', $(w2, 'gift-to').textContent === 'For Maa' && $(w2, 'gift-msg').textContent === 'Happy birthday', `${$(w2, 'gift-from').textContent} / ${$(w2, 'gift-to').textContent} / ${$(w2, 'gift-msg').textContent}`); errs(w2, 'bloom-gift');
+      log('bloom-gift', $(w2, 'gift-to').textContent === 'A bouquet for Maa' && $(w2, 'gift-from').textContent === 'From P' && $(w2, 'gift-msg').textContent === 'Happy birthday', `${$(w2, 'gift-from').textContent} / ${$(w2, 'gift-to').textContent} / ${$(w2, 'gift-msg').textContent}`); errs(w2, 'bloom-gift');
     },
     async bloomextras() {
       // loading note goes away, remove + Undo, Save does not duplicate, keyboard chips, link summary, gift "Inside" list and replay
@@ -684,9 +699,11 @@ async function run() {
       log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}, brief ${brief}, late filter ${lateFilter}/${lateCards}, find ${found}, buy list ${buyRows}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"; back -> ${backTo}`); errs(w, 'opspilot');
     },
     async marketlens() {
-      const w = await frame('../16-marketlens/'); await sleep(900);
+      // ?data=sample: deterministic SAMPLE prices, no network (the live /api path is checked by hand and by the api unit tests)
+      const w = await frame('../16-marketlens/?data=sample'); await sleep(900);
       const d = w.document, q = sel => d.querySelector(sel), text = sel => (q(sel) || {}).textContent || '';
       const st = w.__ml.state;
+      const sampleMode = w.__ml.mode === 'sample' && !!q('#mode-banner .mode.sample') && /SAMPLE DATA/.test(text('#mode-banner')) && !!q('#t-market');
       const kpis = d.querySelectorAll('#v-today .kpi').length, needs = d.querySelectorAll('#t-needs .need').length;
       const sampleLabel = /SAMPLE/.test(text('#data-line'));
       click(q('#nav [data-v=research]')); await sleep(200);
@@ -712,6 +729,22 @@ async function run() {
       const tested = !!(v1.results && v1.results.metrics && v1.results.split);
       click(q('#nav [data-v=ask]')); await sleep(150); click(q('[data-q="Should I buy TCS?"]')); await sleep(200);
       const ans = text('#answers .answer');
+      // day-trade screens (ports of the india-* skills) on SAMPLE 5-minute bars
+      w.__ml.go('scan'); await sleep(150); click(q('#sc-run')); await sleep(900);
+      const scanRows = d.querySelectorAll('#sc-table tbody tr').length;
+      w.__ml.go('entry', { sym: 'RELIANCE' }); await sleep(300);
+      const entrySt = text('#en-out .stp'), orOk = /Opening range 9:15-9:30/.test(text('#en-out'));
+      click(q('#en-plan')); await sleep(300);
+      const riskChecks = d.querySelectorAll('#tr-risk .checks li').length, exitOk = /Stop|Refused/.test(text('#tr-exit')), sizeOk = !!q('#tr-size'), paperOff = q('#tr-paper').disabled;
+      w.__ml.go('timemachine'); await sleep(300); click(q('#tm-run')); await sleep(2500);
+      const tm1 = text('#tm-out .facts'); click(q('#tm-run')); await sleep(2500); const tm2 = text('#tm-out .facts');
+      const tmOk = /Target first[\d.]+%/.test(tm1) && tm1 === tm2 && !!q('#tm-replay');
+      w.__ml.go('news'); await sleep(200);
+      const newsOk = d.querySelectorAll('#nw-ann .newslist li').length >= 1 && /SAMPLE/.test(text('#nw-ann')) && /need live data/.test(text('#nw-hl'));
+      w.__ml.go('insiders'); await sleep(200);
+      const insOk = !!q('#in-deals') && !!q('#in-pit') && /SAMPLE/.test(text('#in-pit'));
+      const dayOk = scanRows === 15 && /^(TRIGGERED|WAITING|EXPIRED|FORMING|CLOSED|NOT-OPEN|NO-DATA)$/.test(entrySt) && orOk && riskChecks >= 5 && exitOk && sizeOk && paperOff && tmOk && newsOk && insOk;
+      log('marketlens-daytrade', sampleMode && dayOk, `sample mode ${sampleMode}; scan rows ${scanRows}; entry ${entrySt} (OR ${orOk}); exit ${exitOk}, size ${sizeOk}, risk checks ${riskChecks}, paper button off in SAMPLE ${paperOff}; time machine same seed same odds ${tmOk} (${tm1.slice(0, 40)}); news ${newsOk}; insiders ${insOk}`);
       const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && snap && /\d+ shares/.test(shares) &&
         st.paper.orders.length === before + 2 && placed.status === 'filled' && placed.simulated === true && blocked.status === 'rejected' && /Kill switch/.test(blocked.reason) &&
         tested && /does not tell you to buy or sell/.test(ans);

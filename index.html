@@ -97,8 +97,8 @@
 <header class="hero">
   <p class="eyebrow">Preem Pareva <b>/</b> Projects</p>
   <h1>Everything I&rsquo;ve <span class="serif-accent">built.</span></h1>
-  <p>Browser apps, Power BI dashboards, research and work case studies in one place. The apps run in your browser and keep your data on your device; each one shows a short "How it works" on your first visit.</p>
-  <ul class="stats" aria-label="What is here"><li><b>17</b> apps</li><li><b>7</b> dashboards</li><li><b>1</b> paper</li><li><b>6</b> case studies</li></ul>
+  <p>Research, Power BI dashboards, work case studies and browser apps in one place. The apps run in your browser and keep your data on your device; each one shows a short "How it works" on your first visit.</p>
+  <ul class="stats" aria-label="What is here"><li><b>1</b> paper</li><li><b>7</b> dashboards</li><li><b>6</b> case studies</li><li><b>17</b> apps</li></ul>
   <nav class="links" aria-label="Links"><a class="primary" href="https://preempareva.vercel.app">See my portfolio ↗</a><a href="https://github.com/preempareva/Fun-Projects">Source of this site</a></nav>
 </header>
 <main id="projects" tabindex="-1">
@@ -107,42 +107,26 @@
     <input id="q" type="search" placeholder="Search: try offline, 3D, Power BI or SQL" autocomplete="off" enterkeyhint="go" aria-describedby="status">
     <div class="chips" id="chips" role="group" aria-label="Show">
       <button type="button" aria-pressed="true" data-g="">All</button>
-      <button type="button" aria-pressed="false" data-g="apps">Apps</button>
-      <button type="button" aria-pressed="false" data-g="data">Data &amp; BI</button>
       <button type="button" aria-pressed="false" data-g="research">Research</button>
+      <button type="button" aria-pressed="false" data-g="data">Data &amp; BI</button>
       <button type="button" aria-pressed="false" data-g="work">Work</button>
+      <button type="button" aria-pressed="false" data-g="apps">Apps</button>
     </div>
     <p id="status" class="sr-only" role="status" aria-live="polite"></p>
   </div>
-  <section class="group" id="fun" data-g="apps">
-  <p class="eyebrow">01 / Apps</p>
-  <h2>Things I <em>made.</em> <span class="count"></span></h2>
-  <p class="sub">Seventeen browser apps. Every app works without AI; turn it on for better writing and photo reading, inside Claude, with Ollama on your computer, or with your own Claude key.</p>
+  <section class="group" id="research" data-g="research">
+  <p class="eyebrow">01 / Research</p>
+  <h2>Work that got <em>published.</em> <span class="count"></span></h2>
+  <p class="sub">College work that became a published paper.</p>
   <div class="apps">
-    <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico" aria-hidden="true">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth tools</span></div></div></a>
-    <a class="app" style="--c:#38bdf8" href="02-media-sorter/" data-t="tools offline"><div class="ico" aria-hidden="true">🗂️</div><div><h3>Media Sorter <span class="num">02</span></h3><p>Sees what is in each photo, groups events, finds duplicates, and sorts the folder, with undo or a zip copy.</p><div class="tags"><span>files</span><span>vision</span><span>duplicates</span></div></div></a>
-    <a class="app" style="--c:#a3e635" href="03-notch-prompter/" data-t="tools offline"><div class="ico" aria-hidden="true">🎙️</div><div><h3>NotchPrompter <span class="num">03</span></h3><p>Teleprompter next to your webcam that can follow your voice. The Windows version is hidden from screen shares.</p><div class="tags"><span>meetings</span><span>voice</span></div></div></a>
-    <a class="app" style="--c:#e07a4a" href="04-closetly/" data-t="tools offline"><div class="ico" aria-hidden="true">👕</div><div><h3>Closetly <span class="num">04</span></h3><p>Wardrobe app: removes photo backgrounds, picks outfits for the weather, packs for trips, and checks new buys.</p><div class="tags"><span>ML cutout</span><span>PWA</span></div></div></a>
-    <a class="app" style="--c:#ff8fb8" href="05-bloom/" data-t="create offline"><div class="ico" aria-hidden="true">🌸</div><div><h3>Bloom <span class="num">05</span></h3><p>A 3D flower grown from a name. Make a bouquet and send it as a link.</p><div class="tags"><span>3D</span><span>gift</span></div></div></a>
-    <a class="app" style="--c:#4fd1c5" href="06-puff-tracker/" data-t="tools offline"><div class="ico" aria-hidden="true">💨</div><div><h3>Puff Tracker <span class="num">06</span></h3><p>Offline puff counter with a daily budget, taper mode, cravings log and charts.</p><div class="tags"><span>habits</span><span>PWA</span></div></div></a>
-    <a class="app" style="--c:#ffb347" href="07-chat-verdict/" data-t="play offline"><div class="ico" aria-hidden="true">💬</div><div><h3>Chat Verdict <span class="num">07</span></h3><p>How balanced is your WhatsApp or iMessage chat? Scores are based on real counts.</p><div class="tags"><span>private</span><span>charts</span></div></div></a>
-    <a class="app" style="--c:#ffcc33" href="08-freebuy/" data-t="play offline"><div class="ico" aria-hidden="true">🪙</div><div><h3>Freebuy <span class="num">08</span></h3><p>Pretend shop with prices that move with demand, a mini game, and a tamper-evident wallet.</p><div class="tags"><span>game</span><span>SHA-256</span></div></div></a>
-    <a class="app" style="--c:#f5a524" href="09-project-planner/" data-t="tools offline"><div class="ico" aria-hidden="true">📐</div><div><h3>Project Planner <span class="num">09</span></h3><p>One line to a schedule: critical path, Gantt chart, team load and what-if slips.</p><div class="tags"><span>Gantt</span><span>export</span></div></div></a>
-    <a class="app" style="--c:#3ddc84" href="10-footed/" data-t="play"><div class="ico" aria-hidden="true">🧾</div><div><h3>Footed <span class="num">10</span></h3><p>Joke app: swipe on people asking you to pay their bill, or pitch your own to the judges.</p><div class="tags"><span>satire</span><span>swipe</span></div></div></a>
-    <a class="app" style="--c:#ff6fae" href="11-lyric-lab/" data-t="create offline"><div class="ico" aria-hidden="true">🎵</div><div><h3>Lyric Lab <span class="num">11</span></h3><p>Song lyrics in English, Hinglish or Hindi. Lock the lines you like and rewrite the rest.</p><div class="tags"><span>writing</span><span>chords</span></div></div></a>
-    <a class="app" style="--c:#ff7f50" href="12-reel-lab/" data-t="create offline"><div class="ico" aria-hidden="true">🎬</div><div><h3>Reel Lab <span class="num">12</span></h3><p>Your content team: scripts, hooks, an editor that saves MP4s, trial-reel versions, carousels and a calendar.</p><div class="tags"><span>video</span><span>carousel</span></div></div></a>
-    <a class="app" style="--c:#7c7cf5" href="13-preem-os/" data-t="create offline"><div class="ico" aria-hidden="true">🗓️</div><div><h3>Preem OS <span class="num">13</span></h3><p>Personal dashboard: calendar with office days and leave, gym and runs, CAT / CET / GMAT syllabus ticks, projects and a concert ticklist.</p><div class="tags"><span>dashboard</span><span>tracker</span></div></div></a>
-    <a class="app" style="--c:#e8002d" href="14-pit-wall/" data-t="play offline"><div class="ico" aria-hidden="true">🏎️</div><div><h3>Ferrari Pit Wall <span class="num">14</span></h3><p>F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results.</p><div class="tags"><span>3D</span><span>F1</span></div></div></a>
-    <a class="app" style="--c:#4fb3a9" href="15-opspilot/" data-t="tools offline"><div class="ico" aria-hidden="true">📦</div><div><h3>OpsPilot <span class="num">15</span></h3><p>Orders, stock and exceptions for a small manufacturer. Reads POs from PDFs, email and WhatsApp, and a person checks every field.</p><div class="tags"><span>operations</span><span>inventory</span></div></div></a>
-    <a class="app" style="--c:#338ced" href="16-marketlens/" data-t="tools offline"><div class="ico" aria-hidden="true">📈</div><div><h3>MarketLens <span class="num">16</span></h3><p>Research Indian shares, track why you own them, backtest simple strategies and practise with paper trades. Sample data, never advice.</p><div class="tags"><span>investing</span><span>backtesting</span></div></div></a>
-    <a class="app" style="--c:#1f6f5c" href="17-tenderbridge/" data-t="tools offline"><div class="ico" aria-hidden="true">📜</div><div><h3>TenderBridge <span class="num">17</span></h3><p>Tenders, bids and contracts for a small manufacturer. Reads each tender with page-cited clauses, checks eligibility against your documents, and tracks the bid, the contract and the payments.</p><div class="tags"><span>tenders</span><span>contracts</span></div></div></a>
+    <a class="app" style="--c:#6366f1" href="research/nft-ticketing/" data-t="blockchain web3 ethereum nft paper ieee ipd"><div class="ico" aria-hidden="true">🎟️</div><div><h3>Festival NFT ticketing</h3><p>Third-year IPD project and IEEE HSWTech-2025 paper: festival tickets as NFTs, with a resale market that pays the organiser 10% of every resale.</p><div class="tags"><span>Solidity</span><span>Next.js</span><span>Ethereum</span></div></div></a>
   </div>
   </section>
 
   <section class="group" id="data" data-g="data">
   <p class="eyebrow">02 / Data &amp; BI</p>
   <h2>Dashboards that <em>explain.</em> <span class="count"></span></h2>
-  <p class="sub">Power BI dashboards, from the data cleaning to the final report. Each page lists the questions it answers, its report pages and measures, screenshots, and the .pbix to download.</p>
+  <p class="sub">Power BI dashboards, from the data cleaning to the final report. Each page tells the story behind it, what the data showed, the report screens and how it was built, with the .pbix to download.</p>
   <div class="apps">
     <a class="app" style="--c:#f97316" href="bi/audit-risk/"><div class="ico" aria-hidden="true">🛡️</div><div><h3>Enterprise Audit Risk Analytics</h3><p>Finance, procurement, HR and audit risk in one six-page report: spend vs budget, vendors, attrition and control risk by department.</p><div class="tags"><span>Power BI</span><span>DAX</span><span>data modelling</span></div></div></a>
     <a class="app" style="--c:#22c55e" href="bi/cricket-best-11/"><div class="ico" aria-hidden="true">🏏</div><div><h3>T20 Cricket: the best 11</h3><p>Scouting a T20 World Cup side from ball-by-ball data: every player scored for their role, then a final 11.</p><div class="tags"><span>Power BI</span><span>Python</span><span>pandas</span></div></div></a>
@@ -154,17 +138,8 @@
   </div>
   </section>
 
-  <section class="group" id="research" data-g="research">
-  <p class="eyebrow">03 / Research</p>
-  <h2>Work that got <em>published.</em> <span class="count"></span></h2>
-  <p class="sub">College work that became a published paper.</p>
-  <div class="apps">
-    <a class="app" style="--c:#6366f1" href="research/nft-ticketing/" data-t="blockchain web3 ethereum nft paper ieee ipd"><div class="ico" aria-hidden="true">🎟️</div><div><h3>Festival NFT ticketing</h3><p>Third-year IPD project and IEEE HSWTech-2025 paper: festival tickets as NFTs, with a resale market that pays the organiser 10% of every resale.</p><div class="tags"><span>Solidity</span><span>Next.js</span><span>Ethereum</span></div></div></a>
-  </div>
-  </section>
-
   <section class="group" id="work" data-g="work">
-  <p class="eyebrow">04 / Work</p>
+  <p class="eyebrow">03 / Work</p>
   <h2>Problems I <em>solved.</em> <span class="count"></span></h2>
   <p class="sub">Problems I solved at RP Tech India and Media.net. The code belongs to those companies, so each card opens the case study on my portfolio.</p>
   <div class="apps">
@@ -174,6 +149,31 @@
     <a class="app" style="--c:#3b82f6" href="https://preempareva.vercel.app/work/warehouse-observability" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🔭</div><div><h3>Warehouse observability <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>A query-performance dashboard showing who uses the warehouse, where time goes and when queries queue.</p><div class="tags"><span>SQL</span><span>Redshift</span><span>Tableau</span></div></div></a>
     <a class="app" style="--c:#f43f5e" href="https://preempareva.vercel.app/work/bot-traffic-check" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🕵️</div><div><h3>Bot traffic check <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Was flagged bot traffic costing money? A 99.7% match showed crawler re-hits, not a revenue leak.</p><div class="tags"><span>SQL</span><span>data quality</span></div></div></a>
     <a class="app" style="--c:#f59e0b" href="https://preempareva.vercel.app/work/metric-investigations" target="_blank" rel="noopener"><div class="ico" aria-hidden="true">🔎</div><div><h3>Metric investigations <span class="ext" aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></h3><p>Funnel drops, reporting mismatches and experiment readouts turned into written causes and next steps.</p><div class="tags"><span>SQL</span><span>product analytics</span></div></div></a>
+  </div>
+  </section>
+
+  <section class="group" id="fun" data-g="apps">
+  <p class="eyebrow">04 / Apps</p>
+  <h2>Things I <em>made.</em> <span class="count"></span></h2>
+  <p class="sub">Seventeen browser apps. Every app works without AI; turn it on for better writing and photo reading, inside Claude, with Ollama on your computer, or with your own Claude key.</p>
+  <div class="apps">
+    <a class="app" style="--c:#338ced" href="16-marketlens/" data-t="tools offline"><div class="ico" aria-hidden="true">📈</div><div><h3>MarketLens <span class="num">16</span></h3><p>Research Indian shares on live NSE prices, track why you own them, scan charts and time, size and risk-check practice day trades. Paper trades only, never advice.</p><div class="tags"><span>investing</span><span>backtesting</span></div></div></a>
+    <a class="app" style="--c:#1f6f5c" href="17-tenderbridge/" data-t="tools offline"><div class="ico" aria-hidden="true">📜</div><div><h3>TenderBridge <span class="num">17</span></h3><p>Tenders, bids and contracts for a small manufacturer. Reads each tender with page-cited clauses, checks eligibility against your documents, and tracks the bid, the contract and the payments.</p><div class="tags"><span>tenders</span><span>contracts</span></div></div></a>
+    <a class="app" style="--c:#4fb3a9" href="15-opspilot/" data-t="tools offline"><div class="ico" aria-hidden="true">📦</div><div><h3>OpsPilot <span class="num">15</span></h3><p>Orders, stock and exceptions for a small manufacturer. Reads POs from PDFs, email and WhatsApp, and a person checks every field.</p><div class="tags"><span>operations</span><span>inventory</span></div></div></a>
+    <a class="app" style="--c:#e8002d" href="14-pit-wall/" data-t="play offline"><div class="ico" aria-hidden="true">🏎️</div><div><h3>Ferrari Pit Wall <span class="num">14</span></h3><p>F1 setup sim with a 3D wind tunnel, lap telemetry, pit strategy and a Ferrari season review from real results.</p><div class="tags"><span>3D</span><span>F1</span></div></div></a>
+    <a class="app" style="--c:#7c7cf5" href="13-preem-os/" data-t="create offline"><div class="ico" aria-hidden="true">🗓️</div><div><h3>Preem OS <span class="num">13</span></h3><p>Personal dashboard: calendar with office days and leave, gym and runs, CAT / CET / GMAT syllabus ticks, projects and a concert ticklist.</p><div class="tags"><span>dashboard</span><span>tracker</span></div></div></a>
+    <a class="app" style="--c:#ff9f1c" href="01-tripper/" data-t="tools"><div class="ico" aria-hidden="true">🏍️</div><div><h3>Tripper <span class="num">01</span></h3><p>Ride navigator with a handlebar pod mirror, turn-by-turn voice, live GPS or simulated rides, and GPX logs.</p><div class="tags"><span>maps</span><span>bluetooth tools</span></div></div></a>
+    <a class="app" style="--c:#ff7f50" href="12-reel-lab/" data-t="create offline"><div class="ico" aria-hidden="true">🎬</div><div><h3>Reel Lab <span class="num">12</span></h3><p>Your content team: scripts, hooks, an editor that saves MP4s, trial-reel versions, carousels and a calendar.</p><div class="tags"><span>video</span><span>carousel</span></div></div></a>
+    <a class="app" style="--c:#f5a524" href="09-project-planner/" data-t="tools offline"><div class="ico" aria-hidden="true">📐</div><div><h3>Project Planner <span class="num">09</span></h3><p>One line to a schedule: critical path, Gantt chart, team load and what-if slips.</p><div class="tags"><span>Gantt</span><span>export</span></div></div></a>
+    <a class="app" style="--c:#38bdf8" href="02-media-sorter/" data-t="tools offline"><div class="ico" aria-hidden="true">🗂️</div><div><h3>Media Sorter <span class="num">02</span></h3><p>Sees what is in each photo, groups events, finds duplicates, and sorts the folder, with undo or a zip copy.</p><div class="tags"><span>files</span><span>vision</span><span>duplicates</span></div></div></a>
+    <a class="app" style="--c:#e07a4a" href="04-closetly/" data-t="tools offline"><div class="ico" aria-hidden="true">👕</div><div><h3>Closetly <span class="num">04</span></h3><p>Wardrobe app: removes photo backgrounds, picks outfits for the weather, packs for trips, and checks new buys.</p><div class="tags"><span>ML cutout</span><span>PWA</span></div></div></a>
+    <a class="app" style="--c:#ff6fae" href="11-lyric-lab/" data-t="create offline"><div class="ico" aria-hidden="true">🎵</div><div><h3>Lyric Lab <span class="num">11</span></h3><p>Song lyrics in English, Hinglish or Hindi. Lock the lines you like and rewrite the rest.</p><div class="tags"><span>writing</span><span>chords</span></div></div></a>
+    <a class="app" style="--c:#ffb347" href="07-chat-verdict/" data-t="play offline"><div class="ico" aria-hidden="true">💬</div><div><h3>Chat Verdict <span class="num">07</span></h3><p>How balanced is your WhatsApp or iMessage chat? Scores are based on real counts.</p><div class="tags"><span>private</span><span>charts</span></div></div></a>
+    <a class="app" style="--c:#a3e635" href="03-notch-prompter/" data-t="tools offline"><div class="ico" aria-hidden="true">🎙️</div><div><h3>NotchPrompter <span class="num">03</span></h3><p>Teleprompter next to your webcam that can follow your voice. The Windows version is hidden from screen shares.</p><div class="tags"><span>meetings</span><span>voice</span></div></div></a>
+    <a class="app" style="--c:#ffcc33" href="08-freebuy/" data-t="play offline"><div class="ico" aria-hidden="true">🪙</div><div><h3>Freebuy <span class="num">08</span></h3><p>Pretend shop with prices that move with demand, a mini game, and a tamper-evident wallet.</p><div class="tags"><span>game</span><span>SHA-256</span></div></div></a>
+    <a class="app" style="--c:#4fd1c5" href="06-puff-tracker/" data-t="tools offline"><div class="ico" aria-hidden="true">💨</div><div><h3>Puff Tracker <span class="num">06</span></h3><p>Offline puff counter with a daily budget, taper mode, cravings log and charts.</p><div class="tags"><span>habits</span><span>PWA</span></div></div></a>
+    <a class="app" style="--c:#ff8fb8" href="05-bloom/" data-t="create offline"><div class="ico" aria-hidden="true">🌸</div><div><h3>Bloom <span class="num">05</span></h3><p>A 3D flower grown from a name. Make a bouquet and send it as a link.</p><div class="tags"><span>3D</span><span>gift</span></div></div></a>
+    <a class="app" style="--c:#3ddc84" href="10-footed/" data-t="play"><div class="ico" aria-hidden="true">🧾</div><div><h3>Footed <span class="num">10</span></h3><p>Joke app: swipe on people asking you to pay their bill, or pitch your own to the judges.</p><div class="tags"><span>satire</span><span>swipe</span></div></div></a>
   </div>
   </section>
 

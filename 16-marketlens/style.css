@@ -271,3 +271,47 @@ details.more > summary { cursor: pointer; color: var(--muted); font-size: .88rem
 .gauge span.on { background: var(--s1); }
 .gauge-l { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: .72rem; color: var(--muted); margin-bottom: .4rem; }
 .gauge-l span:nth-child(2) { text-align: center; } .gauge-l span:last-child { text-align: right; }
+
+/* ---------- live data, market status, day-trade screens ---------- */
+.mode { border-radius: var(--radius-sm); padding: .6rem .85rem; margin-bottom: .8rem; font-size: .9rem; }
+.mode.sample { background: color-mix(in srgb, var(--sample) 16%, var(--panel)); border: 2px solid var(--sample); }
+.mode.sample b { color: var(--sample); letter-spacing: .05em; margin-right: .35rem; }
+.mode.live-loading { background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.mode a { color: var(--accent); font-weight: 600; }
+.tag-live { display: inline-block; font-size: .68rem; font-weight: 700; letter-spacing: .05em; color: var(--up); border: 1px solid color-mix(in srgb, var(--up) 50%, transparent); border-radius: 4px; padding: 0 .35em; vertical-align: middle; }
+.sample-pill.live-pill { color: var(--up); border-color: color-mix(in srgb, var(--up) 55%, var(--line)); }
+.mkt { display: inline-block; font-size: .78rem; padding: .05em .5em; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: normal; }
+.mkt-open, .mkt-closing-auction { color: var(--up); border-color: color-mix(in srgb, var(--up) 50%, transparent); }
+.mkt-holiday, .mkt-weekend { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.src { margin: .2rem 0 .5rem; }
+.stp { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .05em; padding: .1em .55em; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
+.stp-triggered, .stp-ok { color: var(--up); border-color: color-mix(in srgb, var(--up) 55%, transparent); background: color-mix(in srgb, var(--up) 10%, transparent); }
+.stp-waiting, .stp-forming { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.stp-expired, .stp-closed, .stp-not-open, .stp-no-data { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.stp-blocked { color: var(--down); border-color: color-mix(in srgb, var(--down) 55%, transparent); background: color-mix(in srgb, var(--down) 10%, transparent); }
+.chip { display: inline-block; font-size: .74rem; padding: .05em .5em; margin: .1em 0; border-radius: 99px; border: 1px solid var(--line); background: var(--panel-2); }
+.chip.hot { border-color: color-mix(in srgb, var(--warn) 60%, transparent); color: var(--warn); }
+.clockbar .pill.replay { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.clockbar .pill.live { color: var(--up); border-color: color-mix(in srgb, var(--up) 55%, transparent); }
+label.inline { display: inline-flex; align-items: center; gap: .35rem; margin: 0 .6rem 0 0; font-weight: 400; }
+label.inline input[type=radio] { width: auto; }
+ul.lines { margin: .5rem 0; padding-left: 1.1rem; font-size: .9rem; }
+pre.plain { white-space: pre-wrap; font-family: var(--mono); font-size: .78rem; background: var(--panel-2); border-radius: var(--radius-sm); padding: .55rem .7rem; margin: .5rem 0; overflow-x: auto; }
+.checks li.bad::before { content: '✕ '; color: var(--down); }
+.checks li.bad { color: var(--text); }
+.checks li.warn::before { content: '! '; color: var(--warn); }
+.checks li b { font-weight: 600; margin-right: .25rem; }
+tr.binds td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.err-box { border: 1px dashed color-mix(in srgb, var(--down) 55%, transparent); color: var(--text); }
+.daychart svg { width: 100%; height: auto; display: block; }
+.daychart .gl { stroke: var(--line); stroke-width: 1; }
+.daychart .ax { fill: var(--muted); font-size: 11px; }
+.oddsbar { display: flex; height: 14px; border-radius: 99px; overflow: hidden; margin: .4rem 0 .6rem; background: var(--panel-2); }
+.oddsbar span { display: block; height: 100%; }
+.oddsbar .o-t { background: var(--up); } .oddsbar .o-f { background: var(--muted); opacity: .6; } .oddsbar .o-s { background: var(--down); }
+.newslist { list-style: none; margin: 0; padding: 0; }
+.newslist li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.newslist li.imp { border-left: 3px solid var(--warn); padding-left: .55rem; }
+.newslist li p { margin: .2rem 0; color: var(--muted); }
+.newslist a { word-break: break-word; }
+.row input[list] { width: auto; max-width: 14rem; flex: 0 1 14rem; }

@@ -14,7 +14,7 @@ import path from 'node:path';
 import net from 'node:net';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIN = process.platform === 'win32';
@@ -137,12 +137,36 @@ const TYPES = {
   '.csv': 'text/csv; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.ics': 'text/calendar', '.gpx': 'application/gpx+xml',
 };
 
+// /api/<name> and /api/<name>/ run api/<name>.mjs (the same files Vercel deploys as functions).
+const apiHandlers = new Map();
+function apiJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+async function serveApi(name, req, res) {
+  const file = path.join(ROOT, 'api', name + '.mjs');
+  if (!/^[a-z]+$/.test(name) || name.startsWith('_') || !fs.existsSync(file)) {
+    return apiJson(res, 404, { ok: false, error: 'No such API endpoint.', code: 'NOT_FOUND', source: 'MarketLens' });
+  }
+  try {
+    if (!apiHandlers.has(name)) apiHandlers.set(name, import(pathToFileURL(file).href).then(m => m.default));
+    await (await apiHandlers.get(name))(req, res);
+  } catch (err) {
+    apiHandlers.delete(name);
+    console.error(`[api/${name}] ${(err && err.stack) || err}`);
+    if (!res.headersSent) apiJson(res, 500, { ok: false, error: 'The local API handler crashed: ' + ((err && err.message) || err), code: 'UPSTREAM', source: 'MarketLens' });
+    else res.end();
+  }
+}
+
 async function serveStatic() {
   let port = 8080;
   while (!(await portFree(port))) { port++; if (port > 8120) { console.error('Ports 8080-8120 are all busy.'); process.exit(2); } }
   const server = http.createServer((req, res) => {
     let p;
     try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); return res.end(); }
+    const api = p.match(/^\/api\/([^/]*)\/?$/);
+    if (api) return serveApi(api[1], req, res);
     let file = path.join(ROOT, p);
     if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {

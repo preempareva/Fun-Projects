@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MarketLens</title>
-<meta name="claude:search" content="Personal investing research and practice desk for Indian shares: daily briefing, watchlists, company research with a thesis tracker, portfolio with P&L, allocation and drawdown, an explainable screener, alerts, a trade planner with position sizing, a strategy lab with honest backtests, simulated paper trading with a kill switch, and a trade journal. Sample data, clearly labelled. Not investment advice.">
+<meta name="claude:search" content="Personal investing research and practice desk for Indian shares: daily briefing, watchlists, company research with a thesis tracker, portfolio with P&L, allocation and drawdown, an explainable screener, alerts, a trade planner with position sizing, a strategy lab with honest backtests, simulated paper trading with a kill switch, and a trade journal. Live NSE prices (Yahoo, delayed) with NSE filings and Google News, day-trade practice screens ported from the india-* skills (scanner, entry timer, exit, budget, risk check, time machine), SAMPLE data fallback clearly labelled. Never trades. Not investment advice.">
 <script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
@@ -25,6 +25,7 @@
       <button data-cmd="csv-tx">Transactions (.csv)</button>
       <button data-cmd="csv-journal">Journal (.csv)</button>
       <hr>
+      <a class="btn" id="mode-switch" href="?data=sample">Use SAMPLE data</a>
       <button data-cmd="sample">Reload the sample investor</button>
       <button data-cmd="empty" class="danger">Start fresh (empty)</button>
     </div>
@@ -40,6 +41,14 @@
     <button data-v="research" data-primary>Research</button>
     <button data-v="portfolio" data-primary>Portfolio <b data-count="portfolio"></b></button>
     <button data-v="screener">Screener</button>
+    <span class="nav-group">Day trade practice</span>
+    <button data-v="scan">Chart scanner</button>
+    <button data-v="entry">Entry timer</button>
+    <button data-v="trade"><span class="lbl-full">Exit, size &amp; risk</span><span class="lbl-short">Exit &amp; risk</span></button>
+    <button data-v="timemachine">Time machine</button>
+    <span class="nav-group">News &amp; filings</span>
+    <button data-v="news">News</button>
+    <button data-v="insiders">Insiders &amp; deals</button>
     <span class="nav-group">Practise</span>
     <button data-v="plan">Plan a trade</button>
     <button data-v="lab">Strategy lab</button>
@@ -52,12 +61,19 @@
   </nav>
 
   <main class="main">
-    <p class="disclaimer" role="note"><b>Research and practice tool.</b> Not investment advice, no returns are promised, and practice trades are simulated. <span id="data-line"></span></p>
+    <div id="mode-banner" aria-live="polite"></div>
+    <p class="disclaimer" role="note"><b>Research and practice tool.</b> Not investment advice, no returns are promised, and practice trades are SIMULATED: MarketLens never connects to a broker or places a real order. <span id="data-line"></span></p>
     <section id="v-today" class="view"></section>
     <section id="v-watchlist" class="view hidden"></section>
     <section id="v-research" class="view hidden"></section>
     <section id="v-portfolio" class="view hidden"></section>
     <section id="v-screener" class="view hidden"></section>
+    <section id="v-scan" class="view hidden"></section>
+    <section id="v-entry" class="view hidden"></section>
+    <section id="v-trade" class="view hidden"></section>
+    <section id="v-timemachine" class="view hidden"></section>
+    <section id="v-news" class="view hidden"></section>
+    <section id="v-insiders" class="view hidden"></section>
     <section id="v-plan" class="view hidden"></section>
     <section id="v-lab" class="view hidden"></section>
     <section id="v-paper" class="view hidden"></section>
@@ -66,7 +82,7 @@
       <div class="card">
         <form id="ask-form" class="row" autocomplete="off"><input id="ask-q" placeholder="Ask about your portfolio, a stock, a word like drawdown..." style="flex:1"><button class="primary">Ask</button></form>
         <div class="chips" id="ask-chips"></div>
-        <p class="muted small">Answers use only the data in this app and show the numbers they used. MarketLens does not tell you to buy or sell, and cannot know why a price moved: it has no news feed.</p>
+        <p class="muted small">Answers use only the data in this app and show the numbers they used. MarketLens does not tell you to buy or sell, and cannot know why a price moved. For headlines and filings, see News.</p>
       </div>
       <div id="answers"></div>
     </section>
@@ -79,7 +95,10 @@
 
 <script src="../shared/ai.js"></script>
 <script src="core.js"></script>
+<script src="trading.js"></script>
 <script src="seed.js"></script>
+<script src="live.js"></script>
+<script src="daytrade.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

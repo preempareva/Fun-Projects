@@ -9,6 +9,8 @@ Tags are explained in [the root README](../README.md#status-tags).
 |---|---|
 | Flower from a name, sliders, bouquet | BUILT+TESTED (smoke) |
 | Gift link with message and "Tap to bloom" reveal | BUILT+TESTED (smoke) |
+| Short gift links: the bouquet is packed into bits in the fragment (`#b...`, no JSON; defaults left out, repeated flower names stored once), e.g. 2 roses and a tulip for Riya is `#bER6KMAI0UAMBtFKAFESAkhSEg` (27 characters, was 166). Old `#g=` links still open | BUILT+TESTED (unit: round trip, old links, broken links; smoke: bloom-link, bloom-gift-short, bloom-gift) |
+| Anonymous gifts: the gift view says "A bouquet for Riya" (or "A bouquet for you" with no name) and never names the sender unless they tick "Sign it with my name" (off by default). Copy shows a toast with the link length; Share uses the phone share sheet | BUILT+TESTED (unit + smoke; gift view checked by screenshot in light and dark) |
 | PNG and 6-second WebM export | BUILT |
 | Offline PWA (app files network first, three.js cached) | BUILT |
 | Smooth petals: the old per-vertex jitter that made petals look crumpled is gone; fuzz now adds soft, low-frequency ruffles | BUILT (checked by screenshot) |
@@ -32,7 +34,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 - **Flower from a name**: the name picks the flower (unless you choose one) and one of that flower's real colours (unless you choose one), plus the petal count and arrangement. The petals use a parametric shape laid out in a phyllotaxis spiral, around a seed head, on a stem with leaves. Lavender, hydrangea and baby's breath have their own builders (a spike of buds, a dome of florets, branching sprays).
 - **Controls** for growth, fuzz and spin, plus orbit and zoom.
 - **Bouquet** of up to 13 flowers. Save the ones you like.
-- **Gift link**: the bouquet, the recipient's name and a message are encoded in the link itself, so no server is needed. The person who opens it sees "Tap to bloom".
+- **Gift link**: the bouquet, the recipient's name and a message are packed into a short link (`giftcode.js`), so no server is needed. The person who opens it sees "A bouquet for <name>" and "Tap to bloom". It does not say who sent it unless the sender ticks "Sign it". The flower names (the seeds that shape each flower) are in the link in lower case, but are never shown.
 - **Export** a PNG, or a 6-second WebM video of the flower blooming.
 
 ## Run

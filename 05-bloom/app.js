@@ -5,11 +5,12 @@ import { buildFlower, buildSprig, species, FORMS, SPECIES } from './flower.js';
 
 const $ = id => document.getElementById(id);
 const { toast, download, esc } = window.FP;
+const Gift = window.BloomGift; // giftcode.js: short gift links (and old ones)
 // someone opening a gift link should see the gift, not instructions
-if (!/[#&]g=/.test(location.hash)) window.FP.help({ key: 'bloom', title: 'How Bloom works', steps: [
+if (!Gift.isGift(location.hash)) window.FP.help({ key: 'bloom', title: 'How Bloom works', steps: [
   'Type a name. A 3D flower grows from it; the same name always grows the same flower.',
   'Press "Add to bouquet". Pick another flower type (rose, sunflower, lavender...) or name and add more, up to 13. They are tied together, wrapped and ribboned.',
-  'Under "Send it as a gift", write who it is for and press "Copy gift link". Send the link: it opens and blooms for them.'],
+  'Under "Send it as a gift", write who it is for and press "Copy gift link". The short link opens and blooms for them. It does not say who sent it unless you tick "Sign it".'],
   note: 'Drag the flower to turn it, scroll to zoom.' });
 const SAVED_KEY = 'bloom.saved';
 
@@ -263,10 +264,14 @@ function renderChips() {
 function updateGiftSummary() {
   const list = bouquet.length ? bouquet : [params()];
   const what = describeFlowers(list);
-  $('g-summary').textContent = `The link holds ${bouquet.length ? `${bouquet.length} flower${bouquet.length > 1 ? 's' : ''} (${what})` : `one flower (${what})`}, the wrap and your note. It blooms when they open it; no sign-up needed.`;
+  const signed = $('g-sign').checked && $('g-from').value.trim();
+  $('g-summary').textContent = `The link holds ${bouquet.length ? `${bouquet.length} flower${bouquet.length > 1 ? 's' : ''} (${what})` : `one flower (${what})`}, the wrap and your note. ${signed ? 'It is signed with your name.' : 'It does not say who sent it.'} It blooms when they open it; no sign-up needed.`;
   const n = $('g-msg').value.length; $('g-count').textContent = n ? `${n}/300` : '';
 }
 $('g-msg').addEventListener('input', updateGiftSummary);
+$('g-from').addEventListener('input', updateGiftSummary);
+// anonymous by default: the sender's name goes in only when they tick "Sign it"
+$('g-sign').onchange = () => { $('g-from-row').classList.toggle('hidden', !$('g-sign').checked); if ($('g-sign').checked) $('g-from').focus(); updateGiftSummary(); };
 const getSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
 const setParams = p => {
   $('name').value = p.name; $('grow').value = p.grow; $('fuzz').value = p.fuzz; $('spin').value = p.spin; $('form').value = p.form || '';
@@ -298,20 +303,22 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- gift links ---------- */
-const b64u = s => { const bytes = new TextEncoder().encode(s); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-const unb64u = s => { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
-function giftPayload() {
-  const list = bouquet.length ? bouquet : [params()];
-  const f = list.map(p => {
-    const a = [p.name, p.grow, p.fuzz, p.spin];
-    if (p.form || p.color != null) a.push(p.form || '');
-    if (p.color != null) a.push(p.color);
-    return a;
-  });
-  return { f, w: currentWrap(), to: $('g-to').value.trim(), msg: $('g-msg').value.trim(), from: $('g-from').value.trim() };
+// Short links: the bouquet is packed into a few bytes in the fragment (giftcode.js). No sender unless they sign it.
+function giftData() {
+  return { flowers: bouquet.length ? bouquet : [params()], wrap: currentWrap(), to: $('g-to').value.trim(), msg: $('g-msg').value.trim(),
+    from: $('g-sign').checked ? $('g-from').value.trim() : '' };
 }
-const giftUrl = () => location.href.split('#')[0] + '#g=' + b64u(JSON.stringify(giftPayload()));
-$('btn-gift').onclick = async () => { const url = giftUrl(); try { await navigator.clipboard.writeText(url); toast('Gift link copied. Paste it anywhere.'); } catch { showLink(url); } };
+// the page's own address without ?query (a one-flower deep link) or index.html, so the link stays short
+function baseUrl() {
+  const path = location.protocol.startsWith('http') ? location.pathname.replace(/index\.html$/, '') : location.pathname;
+  return (location.origin && location.origin !== 'null' ? location.origin : location.protocol + '//') + path;
+}
+const giftUrl = () => baseUrl() + '#' + Gift.encode(giftData());
+const giftTitle = to => to ? `A bouquet for ${to}` : 'A bouquet for you';
+$('btn-gift').onclick = async () => {
+  const url = giftUrl();
+  try { await navigator.clipboard.writeText(url); toast(`Gift link copied (${url.length} characters). Paste it anywhere.`); } catch { showLink(url); }
+};
 // copy was refused (and native prompt() is blocked inside Claude): show the link to copy by hand
 function showLink(url) {
   const d = document.createElement('dialog'); d.className = 'fp-confirm';
@@ -323,21 +330,25 @@ function showLink(url) {
 // phones: send it straight from the share sheet (shown only where the browser has one)
 if (navigator.share && !window.claude) $('btn-share').classList.remove('hidden');
 $('btn-share').onclick = async () => {
-  const g = giftPayload();
-  try { await navigator.share({ title: 'A bouquet for ' + (g.to || 'you'), text: g.from ? `${g.from} grew you a bouquet.` : 'Someone grew you a bouquet.', url: giftUrl() }); }
-  catch (e) { if (e && e.name !== 'AbortError') $('btn-gift').click(); }
+  const g = giftData();
+  try {
+    await navigator.share({ title: giftTitle(g.to), text: g.from ? `${g.from} grew you a bouquet.` : 'A bouquet, grown just for you.', url: giftUrl() });
+    toast('Gift link shared.');
+  } catch (e) { if (e && e.name !== 'AbortError') $('btn-gift').click(); }
 };
 // inside Claude new windows are blocked, so the preview plays right here
-$('btn-preview').onclick = () => { if (window.claude) openGift(giftPayload()); else open(giftUrl(), '_blank'); };
+$('btn-preview').onclick = () => { if (window.claude) openGift(giftData()); else open(giftUrl(), '_blank'); };
 
 function openGift(g) {
   document.body.classList.add('gift-mode'); fit(); // no panel in a gift: centre the bouquet again
-  const list = g.f.map(([name, grow, fuzz, spin, form, color]) => ({ name, grow, fuzz, spin, form: form || undefined, color: color === '' || color == null ? undefined : color }));
-  giftWrap = WRAPS[g.w] ? g.w : 'kraft';
+  const list = g.flowers;
+  giftWrap = WRAPS[g.wrap] ? g.wrap : 'kraft';
   rebuild(list, false, true); flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 0;
   $('gift').classList.remove('hidden');
-  $('gift-from').textContent = g.from ? `A bouquet from ${g.from}` : 'Someone grew you a bouquet';
-  $('gift-to').textContent = g.to ? `For ${g.to}` : 'For you';
+  // titled for the person it is for; the sender shows only when they signed it
+  $('gift-from').textContent = g.from ? `From ${g.from}` : 'Grown and gathered with care';
+  $('gift-to').textContent = giftTitle(g.to);
+  document.title = giftTitle(g.to) + ' - Bloom';
   // what is inside: "2 roses, a sunflower and some lavender"
   const inside = describeFlowers(list);
   $('btn-open').onclick = () => {
@@ -352,7 +363,7 @@ function openGift(g) {
   $('btn-replay').onclick = () => { flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 1; };
 }
 // pasting another gift link into the same tab only changes the hash: load it properly
-addEventListener('hashchange', () => { if (/#g=/.test(location.hash) || document.body.classList.contains('gift-mode')) location.reload(); });
+addEventListener('hashchange', () => { if (Gift.isGift(location.hash) || document.body.classList.contains('gift-mode')) location.reload(); });
 
 /* ---------- export ---------- */
 $('btn-png').onclick = () => { renderer.render(scene, camera); renderer.domElement.toBlob(b => download((params().name || 'bloom') + '.png', b), 'image/png'); };
@@ -424,9 +435,10 @@ if (firstVisit) $('bq-note').classList.remove('hidden');
 renderChips();
 // deep link to one flower: ?name=Ria&form=lily&grow=6
 { const q = new URLSearchParams(location.search); if (q.get('name')) setParams({ name: q.get('name'), grow: +q.get('grow') || 5, fuzz: q.has('fuzz') ? +q.get('fuzz') : 2, spin: q.has('spin') ? +q.get('spin') : 3, form: FORMS.includes(q.get('form')) ? q.get('form') : '', color: q.has('color') ? +q.get('color') : null }); }
-const m = location.hash.match(/#g=([\w-]+)/);
-if (m) { try { openGift(JSON.parse(unb64u(m[1]))); } catch { toast('That gift link looks broken.'); refresh(true); } }
-else refresh(true);
+let gift = null, giftBroken = false;
+try { gift = Gift.decode(location.hash); } catch { giftBroken = true; }
+if (gift) openGift(gift);
+else { if (giftBroken) toast('That gift link looks broken. It may have been cut short when it was pasted.'); refresh(true); }
 loop();
 window.__bloomReady = true; $('boot').remove();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

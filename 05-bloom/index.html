@@ -59,9 +59,11 @@
   <div id="saved" class="chips"></div>
 
   <h3 class="step"><b>3</b> Send it as a gift</h3>
-  <label for="g-to">Who is this bouquet for?</label><input id="g-to" placeholder="Maa" maxlength="40">
+  <label for="g-to">Who is it for?</label><input id="g-to" placeholder="Riya" maxlength="40" autocomplete="off">
+  <small class="muted">They see "A bouquet for Riya". Leave it empty for "A bouquet for you".</small>
   <label for="g-msg">Message <small class="muted" id="g-count"></small></label><textarea id="g-msg" rows="2" maxlength="300" placeholder="Happy birthday. These never wilt."></textarea>
-  <label for="g-from">From</label><input id="g-from" placeholder="Preem" maxlength="40">
+  <label class="row sign-row"><input type="checkbox" id="g-sign"> Sign it with my name <small class="muted">(off: it stays anonymous)</small></label>
+  <div id="g-from-row" class="hidden"><label for="g-from">Your name</label><input id="g-from" placeholder="Your name" maxlength="40" autocomplete="off"></div>
   <div class="row" style="margin-top:.6rem"><button class="primary" id="btn-gift">Copy gift link</button><button id="btn-share" class="hidden" title="Send with your phone's share sheet">Share</button><button id="btn-preview">Preview</button></div>
   <small class="muted" id="g-summary">The person opens the link and the bouquet blooms. No sign-up needed.</small>
 
@@ -83,6 +85,7 @@
 </div>
 
 <script src="../shared/ai.js"></script>
+<script src="giftcode.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
