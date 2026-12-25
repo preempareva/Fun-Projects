@@ -333,7 +333,6 @@ function openGift(g) {
     }, 2200);
   };
   $('btn-replay').onclick = () => { flowers.forEach(f => f.setBloom(0)); bloomT = 0; bloomTarget = 1; };
-  $('gift-make').onclick = e => { e.preventDefault(); location.href = location.href.split('#')[0]; };
 }
 // pasting another gift link into the same tab only changes the hash: load it properly
 addEventListener('hashchange', () => { if (/#g=/.test(location.hash) || document.body.classList.contains('gift-mode')) location.reload(); });

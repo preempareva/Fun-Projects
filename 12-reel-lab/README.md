@@ -9,7 +9,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 
 | Area | What it does | Status |
 |---|---|---|
-| Home | Greeting, upcoming ideas, a quick idea box (Reel / Slides / Not sure), the pipeline, a weekly review | BUILT+TESTED (walkthrough) |
+| Home | Greeting, upcoming ideas, a quick idea box (Reel / Slides / Not sure), the pipeline, and a weekly review laid out as the next 7 days (free days show as free) | BUILT+TESTED (walkthrough) |
 | Your profile (Brain) | Your niche, audience, voice, offer, comment word, proof and pillars. Every AI prompt reads it. Sample creator, backup download and restore | BUILT+TESTED |
 | Strategist | Add inspo posts with their numbers, rank outliers against each account's median, "why these work" | BUILT+TESTED |
 | Scriptwriter | Paste a winner, pick a mode, get 3 scripts in your voice; save, put on the calendar, open in the editor or carousel; copy the prompt | BUILT+TESTED |
@@ -25,7 +25,7 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Results | Score out of 100 with reasons, pick the winner or top 3, your stats by hand or CSV, "analyse my stats" | BUILT+TESTED |
 | Social manager | Queue, draft a comment reply, approve before copying, DM writer | BUILT+TESTED |
 | Brand deals | Find brands, track status and notes, rough rate guide, pitch with approval | BUILT+TESTED |
-| My Instagram | On first run (or when only the old Maya sample is there) my real public profile loads: @preempareva, 1,143 followers and 309 following, bio, highlights as pillars, the dates of my last 12 grid posts (all carousels) on the calendar, plus 4 post ideas and 5 hooks. Snapshot of 24 Dec 2026; likes, views and captions need a login, so Results starts empty. "Load my Instagram profile" in Your profile reloads it | BUILT+TESTED (smoke: seeds) |
+| My Instagram | On first run (or when only the old Maya sample is there) my real public profile loads: @preempareva, 1,143 followers and 309 following, bio, highlights as pillars, the dates of my last 12 grid posts (all carousels, numbered) on the calendar, plus 6 post ideas built from real things and placed on real dates (an every-concert reel on New Year's Eve, my 2026 Apple Music Replay on 1 Jan, Seedhe Maut 4 times ranked, the 2027 concert bucket list, on Thursdays, the account's usual day) and 5 hooks that do not repeat them. A browser that loaded the first version is upgraded once, keeping anything I added or edited. Snapshot of 24 Dec 2026; likes, views and captions need a login, so Results starts empty. "Load my Instagram profile" in Your profile reloads it | BUILT+TESTED (smoke: seeds) |
 | Posting rhythm (Home) | A square per week for the last 52 weeks and the next 4 (filled = posted, dashed = planned), last post, posts in 90 days, usual and longest gap, most-used weekday, week streak, and an optional posts-a-week goal with "this week: N of goal". Built only from the dates of posts marked posted (the real grid dates for the loaded profile); nothing is guessed | BUILT+TESTED (unit: reel-packs; smoke: reelmine) |
 | Results: numbers for a posted post | Pick a posted post (e.g. a real grid post) to fill the title and type; the stat keeps that post's date. Engagement column, empty-state note, a check when likes exceed views | BUILT+TESTED (smoke: reelmine) |
 | Safe restore | A partial or hand-edited backup (missing lists, text instead of a list) is filled in, so no page crashes | BUILT+TESTED (smoke: reelmine) |

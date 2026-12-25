@@ -154,6 +154,8 @@
     updateNav(0);
   }
   const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // a planned route's arrival is "if you left now": keep it current while the route sits on screen
+  setInterval(() => { if (route && !ride) $('r-arrive').textContent = 'arrive ' + clock(Date.now() + route.duration * 1000); }, 30000);
   const fmtMin = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s / 60) % 60} min` : `${Math.max(1, Math.round(s / 60))} min`;
   $('steps').onclick = e => { const li = e.target.closest('li'); if (!li || !route) return; const s = route.steps[+li.dataset.i]; if (s && s.loc) map.flyTo(s.loc, 17, { duration: .6 }); };
   $('steps').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('steps').onclick(e); } };
@@ -247,7 +249,10 @@
     $('p-then').textContent = then ? 'then ' + G.shortTurn(then) : ''; $('p-then').classList.toggle('hidden', !then);
     const left = Math.max(0, route.total - d);
     const avg = ride && ride.moving > 30 ? ride.dist / ride.moving : route.total / Math.max(1, route.duration);
-    const eta = Date.now() + left / Math.max(1, avg) * 1000;
+    // arrival as a clock time. A practice ride runs 4x fast on its own clock (ride.moving), so its "now" is the
+    // start plus simulated seconds; adding simulated time to the real clock made the ETA slide earlier like a countdown
+    const rideNow = ride ? (ride.sim ? ride.start + ride.moving * 1000 : Date.now()) : Date.now();
+    const eta = rideNow + left / Math.max(1, avg) * 1000;
     $('p-eta').classList.toggle('off', !!rerouting);
     $('p-eta').textContent = rerouting ? 'Off route · rerouting...' : `${G.fmtDist(left)} left · ETA ${clock(eta)}`;
     if (ride) $('r-arrive').textContent = 'arrive ' + clock(eta);

@@ -72,8 +72,9 @@
       const b = S().brain, hr = new Date().getHours();
       const greet = hr < 5 ? 'Late night' : hr < 12 ? 'Morning' : hr < 17 ? 'Afternoon' : 'Evening';
       const today = App.iso(new Date());
-      const ideas = S().posts.filter(p => p.status === 'idea' || p.status === 'scripted').sort((a, c) => (a.date || '9') < (c.date || '9') ? -1 : 1).slice(0, 4);
-      const upcoming = S().posts.filter(p => p.date >= today && p.status !== 'posted').sort((a, c) => (a.date + a.time) < (c.date + c.time) ? -1 : 1).slice(0, 4);
+      const inWeek = d => { if (!d) return false; const x = new Date(today + 'T00:00:00'); x.setDate(x.getDate() + 6); return d >= today && d <= App.iso(x); };
+      const ideas = S().posts.filter(p => (p.status === 'idea' || p.status === 'scripted') && !inWeek(p.date) && !(p.date && p.date < today)).sort((a, c) => (a.date || '9') < (c.date || '9') ? -1 : 1).slice(0, 4);
+      const week7 = Array.from({ length: 7 }, (_, i) => { const x = new Date(); x.setDate(x.getDate() + i); return App.iso(x); });
       let kind = 'reel';
       root.innerHTML = `
         <div class="row"><a class="badge" href="#brain">Your profile is ${App.brainPct()}% filled in · scripts and captions use it</a><span class="spacer"></span><span class="tiny">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></div>
@@ -85,7 +86,7 @@
         <div class="steps-row">${[['strategist', 'Strategy', "what's working"], ['scripts', 'Script', 'in your voice'], ['footage', 'Footage', 'sorted for you'], ['create', 'Edit', 'your looks'], ['trial', 'Trial reels', '20 a day'], ['calendar', 'Schedule', 'your calendar']].map(s => `<a class="step btn" href="#${s[0]}"><b>${s[1]}</b><small>${s[2]}</small></a>`).join('')}</div>
         ${rhythmCard(today)}
         <div class="row"><h2 style="margin:0">Weekly review</h2><span class="spacer"></span><a class="btn ghost" href="#calendar">Open the plan</a><button class="primary" id="review-run">Run it now</button></div>
-        <div class="idea-cards" style="margin-top:.6rem">${upcoming.map(p => `<button class="idea-card" data-open="${p.id}"><b>${esc(p.title)}</b><small class="tiny">${App.fmtDay(p.date)} · ${p.status}${p.trial ? ' · trial reel' : ''}</small></button>`).join('') || '<div class="tiny">Nothing planned from today on.</div>'}</div>
+        <div class="week-strip" style="margin-top:.6rem">${week7.map(dd => { const ps = S().posts.filter(p => p.date === dd); return `<div class="wday${dd === today ? ' now' : ''}${ps.length ? '' : ' empty'}"><small class="tiny">${new Date(dd + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</small>${ps.map(p => `<button class="wpost" data-open="${p.id}" title="${esc(p.title)}">${esc(p.title)}<small>${p.status}${p.trial ? ' · trial' : ''}</small></button>`).join('') || '<span class="tiny">free</span>'}</div>`; }).join('')}</div>
         <div class="card hidden" id="review-out"></div>`;
       q(root, '#home-kind').onclick = e => { const x = e.target.closest('[data-k]'); if (!x) return; kind = x.dataset.k; [...e.currentTarget.children].forEach(c => c.classList.toggle('on', c === x)); };
       q(root, '#home-idea').onsubmit = e => {
@@ -121,6 +122,16 @@
   /* ================= Brain ================= */
   // Snapshot of the public @preempareva page (no login): followers, bio, highlights and grid post dates only.
   const MINE_ASOF = '24 Dec 2026';
+  // [title, date (YYYY-MM-DD, or "n" for the n-th Thursday from today, or '' for someday), kind, trial, why].
+  // Thursdays start at the 2nd so the first one never lands on the New Year's Eve post.
+  const MINE_IDEAS = [
+    ['Reel: every concert this year, 1 second each', '2026-12-31', 'reel', false, 'New Year\'s Eve post. Highlights: Concerts, Travis, $xSM.'],
+    ['Carousel: my 2026 Replay, 38,026 minutes (The Weeknd, Travis Scott, Drake)', '2027-01-01', 'carousel', false, 'Apple Music Replay 2026: top songs DUMBO, No Pole, Ran To Atlanta.'],
+    ['Carousel: Seedhe Maut 4 times, ranked (Delhi, Lunchbreak Tour Mumbai, College rivals, Rolling Loud)', '2', 'carousel', false, 'From the concert list in Preem OS.'],
+    ['Trial reel: POV you said one drink', '3', 'reel', true, 'Nightlife pillar; a trial reel goes to non-followers first.'],
+    ['Carousel: 2027 concert bucket list (The Weeknd, Drake, 21 Savage, Don Toliver, Central Cee)', '4', 'carousel', false, 'Still on the list in Preem OS.'],
+    ['Reel: ranking my chai spots in Mumbai', '', 'reel', false, 'Chai and kalesh pillar, no date yet.'],
+  ];
   const MINE_POSTS = ['2026-12-24', '2026-05-11', '2026-02-02', '2025-12-06', '2025-11-27', '2025-11-09', '2025-10-26', '2025-09-18', '2025-05-15', '2025-01-07', '2025-01-04', '2024-07-10'];
   V.brain = {
     title: 'Your profile',
@@ -196,28 +207,47 @@
       Store.replace(Object.assign({}, S(), st, { projects: S().projects, versions: S().versions }));
       toast('Sample creator loaded. Look around: every page has something now. "Clear everything" in Your profile removes it.', 6000); App.route();
     },
+    /** One-time upgrade of the first profile seed (24 Dec): renames the "Carousel posted" grid items and swaps the
+     * four generic ideas and five hooks for the dated ones, leaving anything the user added or changed alone. */
+    upgradeMine() {
+      const st = S(); if (!st.mine || st.mineV >= 2) return false;
+      const OLD_IDEAS = ['Reel: 2026 in concerts, 1 second each', 'Carousel: best Mumbai nights of the year', 'Trial reel: POV you said one drink', 'Reel: ranking my chai spots'];
+      const OLD_HOOKS = ['POV: you said one drink', 'Rating every concert I went to this year', 'Mumbai nights, a thread', 'Chai first, plans later', 'The plot always wins'];
+      const keep = st.posts.filter(p => !(OLD_IDEAS.includes(p.title) && p.status === 'idea' && !p.caption));
+      const grid = keep.filter(p => /^Carousel posted /.test(p.title)).sort((a, b) => a.date < b.date ? 1 : -1);
+      const fmt = x => new Date(x + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      grid.forEach((p, i) => { p.title = `Grid post ${grid.length - i} · ${fmt(p.date)}`; });
+      const now = new Date(), thursday = n => { const x = new Date(now); x.setDate(x.getDate() + ((4 - x.getDay() + 7) % 7 || 7) + 7 * (n - 1)); return App.iso(x); };
+      const add = MINE_IDEAS.filter(([t]) => !keep.some(p => p.title === t)).map(([title, date, kind, trial, note]) => ({ id: Store.uid(), title, kind, trial: !!trial, status: 'idea',
+        date: date ? (date.length === 10 ? date : thursday(+date)) : '', time: '20:00', caption: '', projectId: '', versionId: '', approved: false, approvedSig: '', note: note || '', created: Date.now() }));
+      st.posts = keep.concat(add);
+      st.hooks = st.hooks.filter(h => !(h.source === 'mine' && !h.used && OLD_HOOKS.includes(h.text)));
+      ['4 Seedhe Maut shows later, here is the ranking', '38,026 minutes of music and this is what won', '30 artists live and I still have not seen The Weeknd', 'Mumbai at 2am hits different', 'Chai first, plans later']
+        .forEach(t => { if (!st.hooks.some(h => h.text.toLowerCase() === t.toLowerCase())) st.hooks.push({ id: Store.uid(), text: t, style: guessStyle(t), source: 'mine', used: 0, created: Date.now() }); });
+      st.mineV = 2; Store.save(); return true;
+    },
     /** Preem's real public Instagram profile (snapshot MINE_ASOF). Only what the public page shows: no likes or
      * views, no captions, so posted grid items carry their date only and Results starts empty. */
     loadMine() {
       const now = new Date(), d = n => { const x = new Date(now); x.setDate(x.getDate() + n); return App.iso(x); };
       const mk = (title, date, status, kind, trial) => ({ id: Store.uid(), title, kind: kind || (/carousel/i.test(title) ? 'carousel' : 'reel'), trial: !!trial, status, date, time: '20:00', caption: '', projectId: '', versionId: '', approved: false, approvedSig: '', note: '', created: Date.now() });
       const fmt = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      const thursday = n => { const x = new Date(now); x.setDate(x.getDate() + ((4 - x.getDay() + 7) % 7 || 7) + 7 * (n - 1)); const v = App.iso(x); return v; };
       const st = {
         brain: { name: 'Preem', handle: '@preempareva', followers: '1143', niche: 'concerts, nightlife and chai in Mumbai', audience: 'friends and Mumbai people into gigs and nights out', voice: 'doing it for the plot: funny, honest, a bit chaotic', offer: '', cta: '', proof: ['1,143 followers, 309 following (' + MINE_ASOF + ')', 'bio: Doing it for the plot ✨ Concerts, Nightlife, Kalesh and Tea · Mumbai 📍', 'highlights: Dosti, Concerts, Narc, Thumke, Vroom, Travis, YJHD, $xSM', 'also on Threads @preempareva'], pillars: ['concerts', 'nightlife', 'dosti (friends)', 'chai and kalesh', 'travel and drives'], avoid: '' },
         inspo: [],
-        hooks: ['POV: you said one drink', 'Rating every concert I went to this year', 'Mumbai nights, a thread', 'Chai first, plans later', 'The plot always wins'].map(t => ({ id: Store.uid(), text: t, style: guessStyle(t), source: 'mine', used: 0, created: Date.now() })),
+        hooks: ['4 Seedhe Maut shows later, here is the ranking', '38,026 minutes of music and this is what won', '30 artists live and I still have not seen The Weeknd', 'Mumbai at 2am hits different', 'Chai first, plans later'].map(t => ({ id: Store.uid(), text: t, style: guessStyle(t), source: 'mine', used: 0, created: Date.now() })),
         posts: [
-          ...MINE_POSTS.map(x => mk('Carousel posted ' + fmt(x), x, 'posted', 'carousel')),
-          mk('Reel: 2026 in concerts, 1 second each', d(2), 'idea', 'reel'),
-          mk('Carousel: best Mumbai nights of the year', d(4), 'idea', 'carousel'),
-          mk('Trial reel: POV you said one drink', d(6), 'idea', 'reel', true),
-          mk('Reel: ranking my chai spots', null, 'idea', 'reel'),
+          ...MINE_POSTS.map((x, i) => mk(`Grid post ${MINE_POSTS.length - i} · ${fmt(x)}`, x, 'posted', 'carousel')),
+          // ideas from what is real: the year-end dates, the concert list and the 2026 Apple Music Replay (Preem OS),
+          // placed on the evening the account usually posts (Thursday is its most-used day)
+          ...MINE_IDEAS.map(([title, date, kind, trial, note]) => Object.assign(mk(title, date ? (date.length === 10 ? date : thursday(+date)) : '', 'idea', kind, trial), { note: note || '' })),
         ].map(p => Object.assign(p, { date: p.date || '' })),
         stats: [],
       };
-      st.sample = false; st.mine = true;
+      st.sample = false; st.mine = true; st.mineV = 2;
       Store.replace(Object.assign({}, S(), st, { projects: S().projects, versions: S().versions }));
-      toast('My Instagram profile loaded: ' + MINE_POSTS.length + ' grid posts and 4 ideas. Add likes and views per post in Results.', 6000); App.route();
+      toast('My Instagram profile loaded: ' + MINE_POSTS.length + ' grid posts and ' + MINE_IDEAS.length + ' ideas. Add likes and views per post in Results.', 6000); App.route();
     },
   };
 

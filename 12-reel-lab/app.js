@@ -201,6 +201,7 @@
       const empty = !Store.state.posts.length && !Store.state.brain.name && !Store.state.projects.length;
       if (new URLSearchParams(location.search).has('demo')) setTimeout(() => views.brain.loadSample && views.brain.loadSample(), 50);
       else if (first && (empty || Store.state.sample === true)) setTimeout(() => views.brain.loadMine && views.brain.loadMine(), 50);
+      else if (Store.state.mine && views.brain.upgradeMine && views.brain.upgradeMine()) setTimeout(() => App.route(), 0);
     },
   };
 })();

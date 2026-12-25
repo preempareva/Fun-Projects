@@ -63,6 +63,8 @@ const {ME,NOTION,REPLAY,PLAYLISTS,SEED}=window.PREEM_DATA, BUCKET=window.PREEM_D
 const NOTION_MN=(NOTION.pages.find(p=>/media/i.test(p[0]))||[])[2]||'';
 const amSearch=q=>'https://music.apple.com/in/search?term='+encodeURIComponent(q);
 function seed(){
+  // records logged in the artifact ship in data.js (LOG); add each once, keeping anything newer this browser has
+  Object.entries(window.PREEM_DATA.LOG||{}).forEach(([c,recs])=>{if(!S.data[c])return;let ch=false;Object.entries(recs).forEach(([id,r])=>{const l=S.data[c][id];if(!l||(r.u||0)>(l.u||0)){S.data[c][id]=r;ch=true;if(S.db){try{S.db.doc(c+'/'+id).set(r)}catch(e){}}}});if(ch)saveLocal(c)});
   // concert ticklist: fixed ids, added once per artist, so ticks made in the app are never overwritten
   if(!(meta('bucketSeed').v>=1)){
     BUCKET.forEach(([artist,seen,times,notes],i)=>{const id='bk_'+artist.toLowerCase().replace(/[^a-z0-9]+/g,'_');if(!S.data.bucket[id])put('bucket',id,{artist,seen:!!seen,times:times||(seen?1:0),notes:notes||[],o:i+1})});

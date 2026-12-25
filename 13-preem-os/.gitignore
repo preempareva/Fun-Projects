@@ -1,6 +1,3 @@
-# Personal data: names, links and listening stats. Copy js/data.example.js to js/data.js and fill it in.
-js/data.js
-
 node_modules/
 shots/
 .DS_Store

@@ -193,3 +193,12 @@ textarea { min-height: 6em; }
   .day { min-height: 64px; } .pchip { font-size: .62rem; padding: .15rem .3rem; }
 }
 @media (max-width: 480px) { .month { gap: .2rem; } .day { padding: .2rem; min-height: 54px; } .day .dn button { display: none; } }
+
+/* Home: this week as seven days, so the review shows gaps instead of repeating the idea cards */
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .45rem; }
+.wday { border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; padding: .5rem; display: grid; gap: .35rem; align-content: start; min-height: 86px; }
+.wday.now { border-color: var(--accent, #e0457b); }
+.wday.empty { opacity: .6; border-style: dashed; }
+.wpost { text-align: left; font-size: .8rem; line-height: 1.25; padding: .35rem .45rem; border-radius: 8px; display: grid; gap: .1rem; overflow-wrap: anywhere; }
+.wpost small { opacity: .7; font-size: .7rem; }
+@media (max-width: 760px) { .week-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

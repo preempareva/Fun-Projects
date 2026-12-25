@@ -1,5 +1,5 @@
 /* Sample data so the app runs from a fresh clone. Copy this file to js/data.js and put your own in it;
-   js/data.js loads first and is ignored by git, so this sample is only used when it is missing. */
+   js/data.js loads first, so this sample is only used when it is missing. */
 window.PREEM_DATA = window.PREEM_DATA || {
   ME: { name: 'Alex', role: 'Analyst', goalDate: '2027-05-31', goalText: 'Lean build' },
   NOTION: { synced: '', pages: [] }, // [title, description, https link]

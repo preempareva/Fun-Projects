@@ -25,6 +25,11 @@ CALLCENTER = PROJECTS / "Work" / "BI projects" / "Call center"
 GH_ANALYST = "https://github.com/preempareva/Analyst"
 
 
+def own_shots(slug: str) -> list[Path]:
+    """Report pages captured from the .pbix files in Power BI Desktop (tools/bi-shots/<slug>/page-NN.png)."""
+    return sorted((ROOT / "tools" / "bi-shots" / slug).glob("page-*.png"))
+
+
 def gh_raw(rel: str) -> str:
     return f"{GH_ANALYST}/raw/main/" + urllib.parse.quote(rel)
 
@@ -80,7 +85,7 @@ BI = [
         "extra_pbix": [("Stage 3 report", "Cricket top 11/Stage-3.pbix")],
         "pdf": ANALYST / "Cricket top 11" / "Paramaeter Scoping.pdf",
         "notebook": ANALYST / "Cricket top 11" / "t20_data_preprocessing.ipynb",
-        "shots": [],
+        "shots": own_shots("cricket-best-11"),
     },
     {
         "slug": "zomato-sentiment", "ico": "🍽️", "c": "#ef4444",
@@ -104,7 +109,7 @@ BI = [
                   ("Churn", "Customers at risk, tech and admin tickets, monthly and yearly charges, contract type, payment method and demographics")],
         "data": "Telecom customer table: contract, charges, tickets, payment method and demographics.",
         "tools": ["Power BI", "DAX"],
-        "dir": "Churn demographics", "pbix": "Churn demographics/churn deographics dashboard.pbix", "shots": [],
+        "dir": "Churn demographics", "pbix": "Churn demographics/churn deographics dashboard.pbix", "shots": own_shots("customer-churn"),
     },
     {
         "slug": "hr-analytics", "ico": "👥", "c": "#0ea5e9",
@@ -119,7 +124,7 @@ BI = [
         "data": "An HR attrition dataset and a two-year employee snapshot (FY19 to FY20).",
         "tools": ["Power BI", "DAX"],
         "dir": "HR", "pbix": "HR/Company HR dashboard.pbix",
-        "extra_pbix": [("Employees by year", "HR/employe by year dashboard.pbix")], "shots": [],
+        "extra_pbix": [("Employees by year", "HR/employe by year dashboard.pbix")], "shots": own_shots("hr-analytics"),
     },
     {
         "slug": "sales", "ico": "🛒", "c": "#eab308",
@@ -129,7 +134,7 @@ BI = [
         "pages": [("Overview", "Total sales and quantity, sales by month and city, a product treemap and the hourly pattern, with month, day and city slicers")],
         "data": "Twelve monthly order files combined into one sales table.",
         "tools": ["Power BI", "DAX"],
-        "dir": "Sales", "pbix": "Sales/sales dashboard.pbix", "shots": [],
+        "dir": "Sales", "pbix": "Sales/sales dashboard.pbix", "shots": own_shots("sales"),
     },
     {
         "slug": "call-center", "ico": "📞", "c": "#14b8a6",
@@ -139,7 +144,7 @@ BI = [
         "pages": [("Overview", "Satisfaction gauge, answered and resolved split, speed of answer, calls per month and an agent table, with agent and date slicers")],
         "data": "A call log with agent, date, answered, resolved, speed of answer and satisfaction rating.",
         "tools": ["Power BI", "DAX"],
-        "dir": None, "pbix": None, "local_pbix": CALLCENTER / "call center dashboard.pbix", "shots": [],
+        "dir": None, "pbix": None, "local_pbix": CALLCENTER / "call center dashboard.pbix", "shots": own_shots("call-center"),
     },
 ]
 

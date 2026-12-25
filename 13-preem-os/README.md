@@ -29,7 +29,7 @@ Any static server works, for example `python -m http.server`. Opening `index.htm
 
 ## Your data
 
-- `js/data.js` holds personal facts: your name and role, the goal date, Notion links, listening stats, playlists, the concert ticklist (`BUCKET`), office holidays (`HOLIDAYS`) and the projects to load on first run. Projects and the ticklist are loaded once with fixed ids, so ticks made in the app are never overwritten. Git ignores it, so it never reaches the repo.
+- `js/data.js` holds personal facts: your name and role, the goal date, Notion links, listening stats, playlists, the concert ticklist (`BUCKET`), office holidays (`HOLIDAYS`) and the projects to load on first run. Projects and the ticklist are loaded once with fixed ids, so ticks made in the app are never overwritten. It is committed and published with the site, so the live page matches the Claude artifact; `LOG` carries records logged in the artifact, added once per browser and never over a newer local save.
 - `js/data.example.js` is the public sample. It is used only when `js/data.js` is missing, which is how a fresh clone runs.
 - Everything you log (days, runs, study sessions, syllabus ticks, body measurements, events and leave, tasks, projects, gigs, the concert ticklist) is stored in the browser's `localStorage` under keys that start with `preemos:`. **Settings → Export data** saves it all as JSON.
 - When the page runs as a Claude artifact with the `db` capability, it also mirrors every record to that store. Data then follows you across devices: the newest write wins for each record.
@@ -40,7 +40,7 @@ Any static server works, for example `python -m http.server`. Opening `index.htm
 index.html            markup and script order
 css/style.css         dark theme, layout, calendar grid
 js/data.example.js    sample personal data (committed)
-js/data.js            your personal data (git-ignored)
+js/data.js            your personal data (published)
 js/core.js            helpers, storage and sync, training, exam and calendar models, nav, charts
 js/home-calendar.js   Home and Calendar tabs, event forms
 js/gym-exams.js       Gym and Exams tabs, gym, run, body, study and mock forms
