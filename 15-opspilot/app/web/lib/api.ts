@@ -86,6 +86,12 @@ export type Doc = {
 export const statusClass = (s: string) => "st-" + s.toLowerCase().replace(/\s+/g, "-");
 export const confClass = (c: number) => (c >= 0.85 ? "ok" : c >= 0.6 ? "mid" : "low");
 export const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-export const inr = (v: string | number | null | undefined) =>
+/** "2026-12-24" as "24 Dec 2026", read as a calendar day (no time-zone shift). */
+export const day = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+};
+export const inr =(v: string | number | null | undefined) =>
   v == null || v === "" ? "" : "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 export const qty = (v: string | number | null | undefined) => (v == null || v === "" ? "" : Number(v).toLocaleString("en-IN"));

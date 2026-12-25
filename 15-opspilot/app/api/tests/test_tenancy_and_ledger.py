@@ -119,6 +119,10 @@ def test_import_count_never_overwrites_ledger(sample):
     assert res == {"opening": 0, "same": 1, "conflicts": 1, "unknown": ["ZZ-9"]}
     exc = sample.run(lambda c: [e for e in O.X.list_open(c) if e.code == "IMPORT_CONFLICT"])
     assert len(exc) == 1
+    # an operator can neither take the count nor wave it away: both settle what the stock is
+    for accept in (True, False):
+        with pytest.raises(AppError):
+            sample.run(lambda c: INV.resolve_import_conflict(c, exc[0].id, accept), role="operator")
     sample.run(lambda c: INV.resolve_import_conflict(c, exc[0].id, True))
     pid = exc[0].ref_id
     assert sample.run(lambda c: INV.on_hand(c, pid)) == 500

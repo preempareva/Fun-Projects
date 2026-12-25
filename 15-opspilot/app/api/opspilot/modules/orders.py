@@ -50,6 +50,11 @@ def money(v: Decimal) -> str:
     return ("-" if n < 0 else "") + "₹" + s
 
 
+def day(d: date | None) -> str:
+    """24 Dec 2026: how people read a date (ISO dates stay in the API fields)."""
+    return f"{d.day} {d:%b %Y}" if d else ""
+
+
 def total(o: Order) -> Decimal:
     return sum((l.qty * l.price for l in o.lines), Decimal(0))
 
@@ -158,13 +163,13 @@ def create(ctx: Ctx, customer_id: int, lines: list[dict], po_number: str = "", p
                for i, l in enumerate(clean, start=1)]
     ctx.db.add(o)
     ctx.db.flush()
-    _event(ctx, o, None, "Draft", f"Created from {source}")
+    _event(ctx, o, None, "Draft", {"manual": "Entered by hand", "document": "Made from a checked document"}.get(source, f"Created from {source}"))
     ctx.audit("order.create", "order", o.number, f"{cust.name}, {len(clean)} lines, {money(total(o))}")
     warnings = []
     for d in find_duplicates(ctx, cust.id, o.po_number, clean, exclude=o.id):
         warnings.append(f"{d['reason']} ({d['order'].number})")
         X.raise_exc(ctx, "DUPLICATE_PO", f"DUP:{o.id}", "order", o.id,
-                    f"{d['reason']} as {d['order'].number} ({money(total(d['order']))}, created {d['order'].created_at.date()}).",
+                    f"{d['reason']} as {d['order'].number} ({money(total(d['order']))}, created {day(d['order'].created_at.date())}).",
                     {"other_id": d["order"].id, "other": d["order"].number, "strength": d["strength"]})
     warnings += _check_lines(ctx, o, clean)
     if warnings:
@@ -190,7 +195,7 @@ def update_lines(ctx: Ctx, order_id: int, lines: list[dict], expected_version: i
     dups = find_duplicates(ctx, o.customer_id, o.po_number, clean, exclude=o.id)
     for d in dups:
         X.raise_exc(ctx, "DUPLICATE_PO", f"DUP:{o.id}", "order", o.id,
-                    f"{d['reason']} as {d['order'].number} ({money(total(d['order']))}, created {d['order'].created_at.date()}).",
+                    f"{d['reason']} as {d['order'].number} ({money(total(d['order']))}, created {day(d['order'].created_at.date())}).",
                     {"other_id": d["order"].id, "other": d["order"].number, "strength": d["strength"]})
     if not dups:
         X.resolve_key(ctx, f"DUP:{o.id}", "Lines changed; no longer matches another order")
@@ -300,6 +305,6 @@ def scan_late(ctx: Ctx, today: date) -> None:
     for o in ctx.db.scalars(select(Order).where(Order.status.in_(["Confirmed", "Backordered", "Allocated", "Picking", "Packed"]))).all():
         key = f"LATE:{o.id}"
         if o.due_date and o.due_date < today:
-            X.raise_exc(ctx, "DISPATCH_LATE", key, "order", o.id, f"{o.number} promised {o.due_date}, still {o.status}.")
+            X.raise_exc(ctx, "DISPATCH_LATE", key, "order", o.id, f"{o.number} promised {day(o.due_date)}, still {o.status}.")
         else:
             X.resolve_key(ctx, key, "No longer late")

@@ -6,7 +6,7 @@ This is the clickable prototype stage (M1) of the product spec *OpsPilot – Fin
 
 **Run it:** double-click `run.cmd` in this folder. Pick 1 for this browser prototype, or 2 for the full OpsPilot app: it starts the database, API and web together, loads the sample data the first time, opens the browser, and Ctrl+C stops all of it.
 
-The real application (FastAPI and Postgres with row-level security per company, a Next.js web app, a job worker that reads documents, 50 tests) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design decisions. Its history came in with it.
+The real application (FastAPI and Postgres with row-level security per company, a Next.js web app, a job worker that reads documents, 51 tests, and a sample company with a week of back-dated orders, stock moves and exceptions) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design decisions. Its history came in with it.
 
 ## Try this
 1. **Today** opens with "In plain words": a short list of what needs you, most urgent first (late orders, approvals, backordered orders and whether purchases on order will release them, documents to check, money claimed but not banked). Every line and every tile opens its screen already filtered. Below that are the exceptions that need you, the order pipeline and recent activity. A new company sees a four-step "Get started" checklist instead of empty screens.
@@ -45,6 +45,7 @@ The real application (FastAPI and Postgres with row-level security per company, 
 | Assistant | BUILT+TESTED | Rule answers come from the data and are read-only. AI is used only for questions the rules cannot answer, given a snapshot of the data, and the answer is labelled as such. |
 | Today brief, buy list, late and due-soon filters, setup checklist | BUILT+TESTED | Unit tests and the smoke test. Read-only: worked out from the data, never changes anything. |
 | Quick find and keyboard shortcuts (/ or Ctrl+K, N) | BUILT+TESTED | Search is unit tested (every word must match, exact ids first); the shortcut is in the smoke test. |
+| Browser Back button between screens | BUILT+TESTED | Each screen is a history entry (`#orders`, `#stock`...); the smoke test goes back from Ask to Exceptions. |
 | Audit trail, CSV exports, JSON backup and restore | BUILT | Exports are checked by hand. |
 | Multi-user, server, login, email or WhatsApp integrations, GST invoicing, offline sync | PLANNED | The spec's M2 to M4 stages. This prototype stores one workspace per browser. |
 

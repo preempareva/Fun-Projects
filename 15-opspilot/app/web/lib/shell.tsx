@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { api, Me } from "./api";
 import { QuickFind } from "./find";
 
-type Shared = { me: Me; can: (a: string) => boolean; refresh: () => void; counts: Record<string, number> };
+type Shared = { me: Me; can: (a: string) => boolean; refresh: () => void; reloadMe: () => Promise<void>; counts: Record<string, number> };
 const Ctx = createContext<Shared | null>(null);
 export const useMe = () => useContext(Ctx)!;
 
@@ -19,6 +19,9 @@ const NAV = [
   ["/audit", "Audit log", ""],
   ["/settings", "Settings", ""],
 ] as const;
+const BADGE: Record<string, string> = {
+  documents_waiting: "documents to check", needs_review: "orders need review", high: "high-priority exceptions", to_buy: "products to buy",
+};
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -28,20 +31,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(() => {
     api.get<{ kpis: Record<string, number> }>("/today").then((t) => setCounts(t.kpis)).catch(() => {});
   }, []);
-  useEffect(() => {
-    api.get<Me>("/me").then(setMe).catch((e) => setErr(e.message));
-    refresh();
-  }, [refresh]);
+  const reloadMe = useCallback(() => api.get<Me>("/me").then(setMe).catch((e) => setErr(e.message)), []);
+  useEffect(() => { reloadMe(); }, [reloadMe]);
+  // badge counts: once on load and again on every page change
   useEffect(refresh, [path, refresh]);
-  if (!me) return <div className="auth card">{err || "Loading…"}</div>;
+  if (!me) return (
+    <div className="auth card" role={err ? "alert" : "status"}>
+      {err ? <><p>{err}</p><button onClick={() => location.reload()}>Try again</button></> : "Loading…"}
+    </div>
+  );
   const logout = async () => {
     await api.post("/auth/logout");
     location.href = "/login";
   };
   return (
-    <Ctx.Provider value={{ me, can: (a) => me.can.includes(a), refresh, counts }}>
+    <Ctx.Provider value={{ me, can: (a) => me.can.includes(a), refresh, reloadMe, counts }}>
+      <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <div className="brand"><span>◆</span> OpsPilot <span className="muted small">· {me.company.name}</span></div>
+        <div className="brand" title={me.company.name}><span aria-hidden="true">◆</span> OpsPilot <span className="muted small">· {me.company.name}</span></div>
         <div className="row">
           <QuickFind />
           <span className="who small muted">{me.user.name} ({me.user.role})</span>
@@ -55,12 +62,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
             const n = key ? counts[key] : 0;
             return (
               <Link key={href} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
-                {label} {n ? <b>{n}</b> : null}
+                {label} {n ? <b title={`${n} ${BADGE[key]}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {n} {BADGE[key]}</span></b> : null}
               </Link>
             );
           })}
         </nav>
-        <main className="main">{children}</main>
+        <main className="main" id="main" tabIndex={-1}>{children}</main>
       </div>
     </Ctx.Provider>
   );

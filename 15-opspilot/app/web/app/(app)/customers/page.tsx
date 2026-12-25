@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, Customer } from "@/lib/api";
 import { useAction, useMe } from "@/lib/shell";
@@ -28,8 +29,9 @@ export default function CustomersPage() {
         <table className="tbl">
           <thead><tr><th>Name</th><th>GSTIN</th><th>City</th><th>Phone</th><th className="num">Credit days</th><th>Also known as</th></tr></thead>
           <tbody>
-            {rows?.map((c) => <tr key={c.id}><td>{c.name}</td><td className="mono">{c.gstin ?? ""}</td><td>{c.city}</td><td>{c.phone}</td><td className="num">{c.credit_days}</td><td className="small muted">{c.aliases.join(", ")}</td></tr>)}
-            {rows && !rows.length && <tr><td colSpan={6} className="muted">No customers yet.</td></tr>}
+            {rows?.map((c) => <tr key={c.id}><td><Link href={`/orders?q=${encodeURIComponent(c.name)}`} title="See this customer's orders">{c.name}</Link></td><td className="mono">{c.gstin ?? ""}</td><td>{c.city}</td><td>{c.phone}</td><td className="num">{c.credit_days}</td><td className="small muted">{c.aliases.join(", ")}</td></tr>)}
+            {rows && !rows.length && <tr><td colSpan={6} className="muted">No customers yet. Add one below or import a spreadsheet.</td></tr>}
+            {!rows && <tr><td colSpan={6} className="muted">{a.error || "Loading…"}</td></tr>}
           </tbody>
         </table>
       </div>

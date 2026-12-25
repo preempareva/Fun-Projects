@@ -6,7 +6,7 @@ import { useAction, useMe } from "@/lib/shell";
 type U = { id: number; name: string; email: string; role: string; active: boolean };
 
 export default function SettingsPage() {
-  const { me, can } = useMe();
+  const { me, can, reloadMe } = useMe();
   const [limits, setLimits] = useState({ approval_limit: me.company.approval_limit, price_tolerance_pct: me.company.price_tolerance_pct });
   const [users, setUsers] = useState<U[]>([]);
   const [nu, setNu] = useState({ name: "", email: "", role: "operator" });
@@ -17,13 +17,17 @@ export default function SettingsPage() {
   const loadUsers = useCallback(() => { if (can("users.manage")) api.get<U[]>("/users").then(setUsers).catch(() => {}); }, [can]);
   useEffect(() => { loadUsers(); }, [loadUsers]);
 
-  const saveLimits = () => a.run(async () => { await api.patch("/company", limits); setSaved("Saved."); });
+  const saveLimits = () => a.run(async () => { await api.patch("/company", limits); await reloadMe(); setSaved("Rules saved. They apply to orders checked from now on."); });
   const addUser = () => a.run(async () => {
     const r = await api.post<{ temporary_password: string; user: U }>("/users", nu);
     setTemp(`${r.user.email} can sign in with ${r.temporary_password}. Share it privately; it is shown only once.`);
     setNu({ name: "", email: "", role: "operator" }); loadUsers();
   });
-  const patch = (id: number, body: Partial<U>) => a.run(async () => { await api.patch(`/users/${id}`, body); loadUsers(); });
+  const patch = (id: number, body: Partial<U>) => a.run(async () => {
+    const u = users.find((x) => x.id === id);
+    if (body.active === false && !window.confirm(`Deactivate ${u?.name ?? "this person"}? They are signed out at once and cannot sign in until reactivated.`)) return;
+    await api.patch(`/users/${id}`, body); loadUsers();
+  });
   const changePw = () => a.run(async () => { await api.post("/me/password", pw); setPw({ old: "", new: "" }); setSaved("Password changed. Other sessions were signed out."); });
 
   return (

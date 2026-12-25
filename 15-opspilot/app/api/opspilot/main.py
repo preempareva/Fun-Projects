@@ -612,7 +612,9 @@ def resolve(exc_id: int, body: ResolveIn, ctx: C):
     e = ctx.db.get(ExceptionItem, exc_id)
     if not e:
         raise not_found("Exception")
-    if e.code == "IMPORT_CONFLICT" and body.accept is not None:
+    if e.code == "IMPORT_CONFLICT":
+        if body.accept is None:
+            raise AppError("BAD_MOVE", "Choose the counted figure or keep the ledger", 409)
         return V.exception(INV.resolve_import_conflict(ctx, exc_id, body.accept))
     if e.code in ("APPROVAL_NEEDED",):
         raise AppError("BAD_MOVE", "Approve or cancel the order instead", 409)

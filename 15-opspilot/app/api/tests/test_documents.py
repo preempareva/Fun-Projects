@@ -56,6 +56,8 @@ def test_rules_read_whatsapp_and_flag_injection(sample):
     assert ex["flags"][0]["code"] == "INJECTION_SUSPECT"
     assert ex["due"]["value"] == "2026-12-26" and "assumed 2026" in ex["due"]["source"]
     assert ex["po_number"]["conf"] == 0.5 and ex["needs_review"]
+    # no "Date:" label in a chat: the first message's date is the order date
+    assert ex["po_date"]["value"] == "2026-12-21" and "first chat message" in ex["po_date"]["source"]
 
 
 def test_length_in_item_name_is_not_the_quantity(sample):

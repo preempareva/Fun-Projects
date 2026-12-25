@@ -76,7 +76,10 @@
     document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n ? (b.dataset.count === 'exceptions' && C.openExceptions(s).some(e => e.sev === 'high') ? 'hot' : '') : ''; });
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
   }
-  function go(v) { view = v; if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v); document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.id !== 'v-' + v)); render(); window.scrollTo(0, 0); }
+  const VIEWS = ['today', 'inbox', 'orders', 'exceptions', 'stock', 'capture', 'masters', 'audit', 'ask'];
+  // each screen is a history entry, so the browser's Back button returns to the previous screen
+  function go(v, push = true) { view = v; if (location.hash !== '#' + v) history[push ? 'pushState' : 'replaceState'](null, '', '#' + v); document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.id !== 'v-' + v)); render(); window.scrollTo(0, 0); }
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) go(h, false); });
   $('nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
   $('as-user').onchange = e => { s.userId = e.target.value; save(); render(); FP.toast('Now acting as ' + me().name + ' (' + C.ROLES[me().role] + ')'); };
 
@@ -713,5 +716,5 @@
   C.scan(s); save();
   window.__ops = { get state() { return s; } };
   const h = location.hash.slice(1);
-  go(['today', 'inbox', 'orders', 'exceptions', 'stock', 'capture', 'masters', 'audit', 'ask'].includes(h) ? h : 'today');
+  go(VIEWS.includes(h) ? h : 'today', false);
 })();

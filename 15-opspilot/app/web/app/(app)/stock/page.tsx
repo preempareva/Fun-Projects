@@ -1,9 +1,10 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, inr, Product, qty, ReorderRow, when } from "@/lib/api";
 import { useAction, useMe } from "@/lib/shell";
 
+const MOVE: Record<string, string> = { opening: "Opening stock", receipt: "Goods received", dispatch: "Dispatched", adjustment: "Adjustment", return: "Customer return" };
 type Move = { id: number; qty: string; type: string; ref: string; note: string; at: string };
 type ImportResult = { added?: number; updated?: number; skipped?: unknown[]; opening?: number; same?: number; conflicts?: number; unknown?: string[] };
 
@@ -35,6 +36,10 @@ function Stock() {
   const [plan, setPlan] = useState<ReorderRow[]>([]);
   const [onlyBuy, setOnlyBuy] = useState(sp.get("buy") === "1");
   const a = useAction();
+  const imp = useAction();
+  const detail = useRef<HTMLElement>(null);
+  // on a phone the ledger sits below the long product list: bring it into view when a product is picked
+  const pick = (id: number) => { setSel(id); if (window.innerWidth < 860) setTimeout(() => detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const load = useCallback(() => {
     api.get<Product[]>("/products").then(setRows).catch((e) => a.setError(e.message));
     api.get<ReorderRow[]>("/stock/reorder").then(setPlan).catch(() => setPlan([]));
@@ -51,7 +56,7 @@ function Stock() {
     setMv({ ...mv, qty: "", ref: "", note: "" }); load(); refresh();
   });
   const setBlocked = () => a.run(async () => { await api.post(`/products/${sel}/block`, { qty: block || "0", note: mv.note }); setBlock(""); load(); refresh(); });
-  const importCsv = (kind: string) => a.run(async () => {
+  const importCsv = (kind: string) => imp.run(async () => {
     const r = await api.post<ImportResult>(`/import/${kind}`, { csv });
     setResult(describeImport(kind, r)); setCsv(""); load(); refresh();
   });
@@ -67,8 +72,8 @@ function Stock() {
               <thead><tr><th>Product</th><th className="num">Available</th><th className="num">Backorders need</th><th className="num">Projected</th><th className="num">Reorder at</th><th className="num">Suggested buy</th><th>Supplier</th></tr></thead>
               <tbody>
                 {plan.map((r) => (
-                  <tr key={r.product_id} onClick={() => setSel(r.product_id)} style={{ cursor: "pointer" }}>
-                    <td><button className="link mono" onClick={() => setSel(r.product_id)}>{r.code}</button> {r.name}{r.orders.length > 0 && <div className="small muted">waiting: {r.orders.join(", ")}</div>}</td>
+                  <tr key={r.product_id} onClick={() => pick(r.product_id)} style={{ cursor: "pointer" }}>
+                    <td><button className="link mono" onClick={(e) => { e.stopPropagation(); pick(r.product_id); }}>{r.code}</button> {r.name}{r.orders.length > 0 && <div className="small muted">waiting: {r.orders.join(", ")}</div>}</td>
                     <td className="num">{qty(r.available)}</td><td className="num">{Number(r.waiting) ? qty(r.waiting) : ""}</td>
                     <td className={`num ${r.status === "buy" ? "neg" : ""}`}>{qty(r.projected)}</td><td className="num">{qty(r.reorder_level)}</td>
                     <td className="num">{r.status === "buy" ? <b>{qty(r.suggest)} {r.unit}</b> : <span className="pill ok-pill">Free stock covers the backorders</span>}</td>
@@ -89,8 +94,8 @@ function Stock() {
             <thead><tr><th>Code</th><th>Name</th><th className="num">On hand</th><th className="num">Reserved</th><th className="num">Blocked</th><th className="num">Available</th><th className="num">Price</th></tr></thead>
             <tbody>
               {shown?.map((r) => (
-                <tr key={r.id} onClick={() => setSel(r.id)} style={{ cursor: "pointer", background: r.id === sel ? "var(--panel-2)" : undefined }}>
-                  <td><button className="link mono" onClick={() => setSel(r.id)}>{r.code}</button></td><td>{r.name}</td>
+                <tr key={r.id} onClick={() => pick(r.id)} style={{ cursor: "pointer", background: r.id === sel ? "var(--panel-2)" : undefined }}>
+                  <td><button className="link mono" aria-pressed={r.id === sel} onClick={(e) => { e.stopPropagation(); pick(r.id); }}>{r.code}</button></td><td>{r.name}</td>
                   <td className="num">{qty(r.on_hand)}</td><td className="num">{qty(r.reserved)}</td><td className="num">{qty(r.blocked)}</td>
                   <td className={`num ${r.low ? "neg" : ""}`}>{qty(r.available)}{r.low ? " ▼" : ""}</td><td className="num">{inr(r.price)}</td>
                 </tr>
@@ -101,7 +106,7 @@ function Stock() {
           </table>
           <p className="small muted">Available to promise = on hand − reserved for orders − blocked. ▼ = below reorder level.</p>
         </section>
-        <section className="card">
+        <section className="card" ref={detail} aria-live="polite">
           {p ? (
             <>
               <h2><span className="mono">{p.code}</span> {p.name}</h2>
@@ -128,7 +133,7 @@ function Stock() {
               <p className="err" role="alert">{a.error}</p>
               <h2 style={{ marginTop: "1rem" }}>Ledger</h2>
               <ul className="timeline">
-                {moves.map((m) => <li key={m.id}><b className={Number(m.qty) < 0 ? "neg" : ""}>{Number(m.qty) > 0 ? "+" : ""}{qty(m.qty)}</b> {m.type} {m.ref && <span className="mono">{m.ref}</span>} <span className="muted small">{when(m.at)}</span>{m.note && <div className="small">{m.note}</div>}</li>)}
+                {moves.map((m) => <li key={m.id}><b className={Number(m.qty) < 0 ? "neg" : ""}>{Number(m.qty) > 0 ? "+" : ""}{qty(m.qty)}</b> {MOVE[m.type] ?? m.type} {m.ref && <span className="mono">{m.ref}</span>} <span className="muted small">{when(m.at)}</span>{m.note && <div className="small">{m.note}</div>}</li>)}
                 {!moves.length && <li className="muted">No movements.</li>}
               </ul>
             </>
@@ -141,9 +146,10 @@ function Stock() {
           <p className="small muted">Paste CSV with a header row. Products: code, name, unit, price, cost, reorder, supplier. Stock count: code, qty (first count becomes opening stock; later differences become exceptions and never overwrite the ledger).</p>
           <textarea value={csv} onChange={(e) => setCsv(e.target.value)} aria-label="CSV" placeholder={"code,name,price,reorder\nHB-M10-50,Hex Bolt M10 x 50,6.5,2000"} />
           <div className="row" style={{ marginTop: ".6rem" }}>
-            <button disabled={a.busy || !csv.trim()} onClick={() => importCsv("products")}>Import products</button>
-            <button disabled={a.busy || !csv.trim()} onClick={() => importCsv("stock")}>Import stock count</button>
+            <button disabled={imp.busy || !csv.trim()} onClick={() => importCsv("products")}>Import products</button>
+            <button disabled={imp.busy || !csv.trim()} onClick={() => importCsv("stock")}>Import stock count</button>
           </div>
+          <p className="err" role="alert">{imp.error}</p>
           {result && <p className="ok-text mono small">{result}</p>}
         </section>
       )}

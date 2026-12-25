@@ -184,6 +184,10 @@ def extract(text: str, customers: list[dict], products: list[dict], today: date,
     due_raw = near(r"\b(?:Deliver(?:y)?\s*(?:by|date|before)|Required\s*(?:by|on)|Due\s*(?:date|by)?|Dispatch\s*by)\s*[:\-]?\s*"
                    r"([0-9]{1,4}[/.\-][0-9]{1,2}[/.\-][0-9]{2,4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9},?\s+\d{4}|\d{1,2}[/.\-]\d{1,2}(?![/.\-\d]))")
     pd, dd = parse_date(date_raw, today), parse_date(due_raw, today)
+    if not pd and (m := re.match(r"\s*\[(\d{1,2}/\d{1,2}/\d{2,4}),", text)):
+        # an exported WhatsApp chat: the order was placed on the day of its first message
+        if parsed := parse_date(m[1], today):
+            date_raw, pd = m[1], {**parsed, "conf": 0.8, "note": "date of the first chat message"}
 
     def dated(raw: str | None, parsed: dict | None, missing: str) -> dict:
         if not parsed:

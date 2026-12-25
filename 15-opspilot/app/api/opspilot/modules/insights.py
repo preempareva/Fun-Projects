@@ -77,7 +77,7 @@ def brief(ctx: Ctx, today: date, plan: list[dict] | None = None) -> list[dict]:
     soon = [o for o in open_orders if order_flags(o, today)["due_soon"]]
     if late:
         add("high", f"{_plural(len(late), 'order is', 'orders are')} past the promised date: "
-            + _list3([f"{o.number} ({names.get(o.customer_id, '?')}, due {o.due_date}, {o.status})" for o in late]) + ".", "/orders?due=late")
+            + _list3([f"{o.number} ({names.get(o.customer_id, '?')}, due {O.day(o.due_date)}, {o.status})" for o in late]) + ".", "/orders?due=late")
     approvals = ctx.db.scalars(select(ExceptionItem).where(ExceptionItem.status == "open", ExceptionItem.code == "APPROVAL_NEEDED")).all()
     if approvals:
         nums = dict(ctx.db.execute(select(Order.id, Order.number).where(Order.id.in_([e.ref_id for e in approvals]))).all())
@@ -149,7 +149,7 @@ def search(ctx: Ctx, q: str, limit: int = 12) -> list[dict]:
                                    .where(*every(Order.number, Order.po_number, Customer.name)).order_by(Order.id.desc()).limit(limit)).all():
         exact = o.number.lower() == ql or (o.po_number or "").lower() == ql
         out.append((0 if exact else 1, 0, {"type": "order", "id": o.id, "label": f"{o.number} · {cname}",
-                                           "sub": f"{o.status} · {O.money(O.total(o))}" + (f" · due {o.due_date}" if o.due_date else ""),
+                                           "sub": f"{o.status} · {O.money(O.total(o))}" + (f" · due {O.day(o.due_date)}" if o.due_date else ""),
                                            "href": f"/orders/{o.id}"}))
     for c in ctx.db.scalars(select(Customer).where(*every(Customer.name, Customer.city, func.coalesce(Customer.gstin, ""), Customer.phone)).limit(limit)).all():
         out.append((0 if c.name.lower() == ql else 1, 1, {"type": "customer", "id": c.id, "label": c.name,

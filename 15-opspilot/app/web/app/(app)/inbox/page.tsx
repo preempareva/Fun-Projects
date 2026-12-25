@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, Doc, when } from "@/lib/api";
+import { api, confClass, Doc, when } from "@/lib/api";
 import { useAction, useMe } from "@/lib/shell";
 
 const STATUS: Record<string, string> = { queued: "Reading…", needs_review: "Needs review", order_created: "Order created", rejected: "Rejected", failed: "Could not read" };
 
 export default function InboxPage() {
   const { refresh } = useMe();
+  const router = useRouter();
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [text, setText] = useState("");
   const [name, setName] = useState("");
@@ -23,12 +25,17 @@ export default function InboxPage() {
     return () => clearTimeout(t);
   }, [docs, load, refresh]);
 
-  const paste = () => a.run(async () => { await api.post("/documents/paste", { name: name || "Pasted text", kind, text }); setText(""); setName(""); load(); });
+  // straight to the review screen: it shows "Reading…" until the reader is done
+  const paste = () => a.run(async () => {
+    const d = await api.post<Doc>("/documents/paste", { name: name || "Pasted text", kind, text });
+    setText(""); setName(""); refresh(); router.push(`/inbox/${d.id}`);
+  });
   const upload = () => a.run(async () => {
     const f = file.current?.files?.[0];
     if (!f) throw new Error("Choose a file first");
     const fd = new FormData(); fd.append("file", f); fd.append("kind", kind);
-    await api.post("/documents/upload", fd); if (file.current) file.current.value = ""; load();
+    const d = await api.post<Doc>("/documents/upload", fd); if (file.current) file.current.value = "";
+    refresh(); router.push(`/inbox/${d.id}`);
   });
 
   return (
@@ -60,11 +67,13 @@ export default function InboxPage() {
                 <tr key={d.id}>
                   <td><Link href={`/inbox/${d.id}`}>{d.number}</Link></td>
                   <td>{d.name}{d.flags ? <span className="pill" style={{ color: "var(--bad)", marginLeft: 6 }}>flagged</span> : null}</td>
-                  <td className={d.status === "needs_review" ? "warn" : d.status === "failed" ? "neg" : ""}>{STATUS[d.status] ?? d.status}</td>
+                  <td className={`nowrap ${d.status === "needs_review" ? "warn" : d.status === "failed" ? "neg" : ""}`}>{STATUS[d.status] ?? d.status}
+                    {d.status === "needs_review" && d.overall != null && <span className={`conf ${confClass(d.overall)}`} title="Lowest field confidence">{Math.round(d.overall * 100)}%</span>}</td>
                   <td className="small muted">{when(d.created_at)}</td>
                 </tr>
               ))}
-              {docs && !docs.length && <tr><td colSpan={4} className="muted">No documents yet.</td></tr>}
+              {docs && !docs.length && <tr><td colSpan={4} className="muted">No documents yet. Paste a purchase order email or WhatsApp chat on the left, or upload a PDF.</td></tr>}
+              {!docs && <tr><td colSpan={4} className="muted">Loading…</td></tr>}
             </tbody>
           </table></div>
         </section>

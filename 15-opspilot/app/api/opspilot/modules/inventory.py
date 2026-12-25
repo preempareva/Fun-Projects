@@ -126,6 +126,7 @@ def import_count(ctx: Ctx, rows: list[dict]) -> dict:
 
 def resolve_import_conflict(ctx: Ctx, exc_id: int, accept: bool):
     from ..models import ExceptionItem
+    ctx.require("stock.adjust")  # either answer settles what the stock really is: a manager's call
     e = ctx.db.get(ExceptionItem, exc_id)
     if not e or e.code != "IMPORT_CONFLICT" or e.status != "open":
         raise invalid("Not an open stock count conflict")

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { api, inr, OrderDetail, Product, qty, statusClass, when } from "@/lib/api";
+import { api, day, inr, OrderDetail, Product, qty, statusClass, when } from "@/lib/api";
 import { ExcCard } from "@/lib/exc";
 import { EditLine, LinesEditor, toApi } from "@/lib/lines";
 import { useAction, useMe } from "@/lib/shell";
@@ -11,6 +11,26 @@ const LABEL: Record<string, string> = {
   Confirmed: "Confirm", Allocated: "Allocate stock", Picking: "Start picking", Packed: "Mark packed", Dispatched: "Dispatch",
   Delivered: "Mark delivered", Closed: "Close", "On Hold": "Put on hold", Resume: "Resume", Cancelled: "Cancel order",
 };
+
+const STEPS = ["Draft", "Confirmed", "Allocated", "Picking", "Packed", "Dispatched", "Delivered", "Closed"];
+const CHANNEL: Record<string, string> = { manual: "entered by hand", phone: "taken by phone", "walk-in": "walk-in", email: "email", whatsapp: "WhatsApp" };
+
+/** Where the order is on its way from draft to closed. Backordered sits at the stock step; On Hold keeps the step it was paused at. */
+function Progress({ o }: { o: OrderDetail }) {
+  if (o.status === "Cancelled") return null;
+  const at = o.status === "On Hold" ? (o.hold_from ?? "Draft") : o.status;
+  const idx = STEPS.indexOf(at === "Needs Review" ? "Draft" : at === "Backordered" ? "Allocated" : at);
+  return (
+    <ol className="steps" aria-label={`Progress: ${o.status}`}>
+      {STEPS.map((s, i) => {
+        const cur = i === idx;
+        const label = cur && at === "Backordered" ? "Waiting for stock" : cur && at === "Needs Review" ? "Needs review" : s === "Allocated" ? "Stock reserved" : s;
+        const cls = i < idx ? "done" : cur ? (o.status === "On Hold" || at === "Backordered" || at === "Needs Review" ? "cur stuck" : "cur") : "";
+        return <li key={s} className={cls} aria-current={cur ? "step" : undefined}>{label}{cur && o.status === "On Hold" ? " (on hold)" : ""}</li>;
+      })}
+    </ol>
+  );
+}
 
 export default function OrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -27,6 +47,7 @@ export default function OrderPage() {
 
   const move = (to: string) => a.run(async () => {
     if ((to === "Cancelled" || to === "On Hold") && !note.trim()) throw new Error("Write a short reason in the note box first");
+    if (to === "Cancelled" && !window.confirm(`Cancel ${o.number}? Reserved stock goes back to available. This cannot be undone.`)) return;
     const r = await api.post<{ result: string; short?: { code: string; need: string; available: string }[]; order: OrderDetail }>(`/orders/${o.id}/move`, { to, note, version: o.version });
     setO(r.order); setNote(""); refresh();
     setMsg(r.result === "needs_approval" ? "Above the approval limit: sent to a manager or the owner." :
@@ -43,11 +64,12 @@ export default function OrderPage() {
         <Link href="/orders">All orders</Link>
       </div>
       <p className="small muted">
-        {o.po_number && <>PO <span className="mono">{o.po_number}</span> · </>}{o.channel} · {o.certainty}
-        {o.due_date && <> · promised {o.due_date}</>}
+        {o.po_number && <>PO <span className="mono">{o.po_number}</span> · </>}{CHANNEL[o.channel] ?? o.channel} · {o.certainty}
+        {o.due_date && <> · promised <span className={o.late ? "neg" : o.due_soon ? "warn" : ""}>{day(o.due_date)}{o.late ? " (late)" : ""}</span></>}
         {o.document_id && <> · <Link href={`/inbox/${o.document_id}`}>source document</Link></>}
       </p>
-      {o.exceptions.map((e) => <ExcCard key={e.id} e={e} onDone={load} />)}
+      <Progress o={o} />
+      {o.exceptions.map((e) => <ExcCard key={e.id} e={e} onDone={load} here="order" />)}
       {msg && <div className="note">{msg}</div>}
       <div className="grid two">
         <section className="card">

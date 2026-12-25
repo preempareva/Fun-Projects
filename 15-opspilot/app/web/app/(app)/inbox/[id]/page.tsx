@@ -69,8 +69,8 @@ export default function ReviewPage() {
       {ex?.flags.map((f, i) => (
         <div key={i} className="flag-bad"><b>Suspicious text:</b> “{f.text}”. OpsPilot treated it as text and did not act on it. The order cannot be confirmed until a person checks this with the customer and resolves the flag.</div>
       ))}
-      {d.exceptions?.filter((e) => e.code !== "INJECTION_SUSPECT").map((e) => <ExcCard key={e.id} e={e} onDone={load} />)}
-      {d.exceptions?.filter((e) => e.code === "INJECTION_SUSPECT").map((e) => <ExcCard key={e.id} e={e} onDone={load} />)}
+      {d.exceptions?.filter((e) => e.code === "INJECTION_SUSPECT").map((e) => <ExcCard key={e.id} e={e} onDone={load} here="document" />)}
+      {d.exceptions?.filter((e) => e.code !== "INJECTION_SUSPECT").map((e) => <ExcCard key={e.id} e={e} onDone={load} here="document" />)}
       <div className="review">
         <section className="card">
           <div className="row spread">
