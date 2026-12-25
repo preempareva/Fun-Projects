@@ -6,6 +6,8 @@
 const R = []; window.__results = null;
 const log = (app, ok, msg) => { R.push({ app, ok, msg }); document.getElementById('out').textContent = R.map(r => (r.ok ? 'PASS ' : 'FAIL ') + r.app + ': ' + r.msg).join('\n'); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// wait until fn() is truthy (polls every 100 ms, gives up after ms); fixed sleeps were flaky late in a full run
+const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(100); } return null; };
 function frame(url, before) {
   return new Promise(res => {
     document.querySelectorAll('iframe').forEach(f => f.remove());
@@ -313,13 +315,13 @@ async function run() {
       errs(w, 'footed-coach');
     },
     async notch() {
-      const w = await frame('../03-notch-prompter/'); await sleep(300);
+      const w = await frame('../03-notch-prompter/'); await until(() => $(w, 'btn-start') && w.document.querySelector('#script .cue')); await sleep(200);
       // markup: sections, cues and emphasis from the default script
       const secs = w.document.querySelectorAll('#sections [data-jump]').length, cues = w.document.querySelectorAll('#script .cue').length, ems = w.document.querySelectorAll('#script .em').length;
       // countdown shows first, then scrolling starts
       click($(w, 'btn-start')); await sleep(300); const cdShown = !$(w, 'n-count').classList.contains('hidden'); await sleep(2400);
       const cdGone = $(w, 'n-count').classList.contains('hidden');
-      await sleep(1200); const tr = $(w, 'script').style.transform; click($(w, 'btn-start'));
+      await until(() => { const t = $(w, 'script').style.transform; return t && t !== 'translateY(0px)'; }, 5000); const tr = $(w, 'script').style.transform; click($(w, 'btn-start'));
       $(w, 'target').value = 1; $(w, 'target').dispatchEvent(new w.Event('input')); click($(w, 'btn-fit')); await sleep(200);
       const time = $(w, 'n-time').textContent;
       click(w.document.querySelector('#sections [data-jump="2"]')); await sleep(300); const sec = $(w, 'n-sec').textContent;
@@ -339,8 +341,8 @@ async function run() {
       $(w, 'countdown').checked = false; $(w, 'countdown').dispatchEvent(new w.Event('change'));
       $(w, 'text').value = 'A short closing line.'; $(w, 'text').dispatchEvent(new w.Event('input')); await sleep(350);
       $(w, 'speed').value = 200; $(w, 'speed').dispatchEvent(new w.Event('input'));
-      click($(w, 'btn-start')); await sleep(4000); const endState = $(w, 'n-state').textContent, endBtn = $(w, 'btn-start').textContent;
-      click($(w, 'btn-start')); await sleep(150); const again = $(w, 'n-state').textContent, trAgain = $(w, 'script').style.transform; click($(w, 'btn-start'));
+      click($(w, 'btn-start')); await until(() => $(w, 'n-state').textContent === 'end of script', 10000); const endState = $(w, 'n-state').textContent, endBtn = $(w, 'btn-start').textContent;
+      click($(w, 'btn-start')); await until(() => $(w, 'n-state').textContent === 'scrolling', 3000); const again = $(w, 'n-state').textContent, trAgain = $(w, 'script').style.transform; click($(w, 'btn-start'));
       const yAgain = -parseFloat((trAgain.match(/translateY\((-?[\d.]+)px\)/) || [0, 0])[1]);
       log('notch-extras', draftOk && /takes ~/.test(est) && cdByClick && cdCancelled && nSaved === 1 && nAfterDel === 0 && nAfterUndo === 1 && endState === 'end of script' && endBtn === 'Start again' && again === 'scrolling' && yAgain < 100,
         `draft saved ${draftOk}, "${est}", click starts ${cdByClick} cancels ${cdCancelled}, saved ${nSaved} -> del ${nAfterDel} -> undo ${nAfterUndo}, end "${endState}" button "${endBtn}", again "${again}" at y ${yAgain}`);
@@ -348,7 +350,7 @@ async function run() {
     },
     async closetly() {
       localStorage.setItem('closetly.cutmode', 'fast'); // the smart (ML) path has its own test: closetsmart
-      const w = await frame('../04-closetly/'); await sleep(1200);
+      const w = await frame('../04-closetly/'); await until(() => $(w, 'btn-add')); await sleep(300);
       for (const [name, color, cat] of [['shirt.png', '#2255cc', 'Tops'], ['jeans.png', '#223344', 'Bottoms'], ['shoes.png', '#eeeeee', 'Shoes']]) {
         click($(w, 'btn-add')); await sleep(100);
         setFiles(w, $(w, 'i-photo'), [await canvasFile(w, name, color, '#f4f0e8')]); await sleep(900);
@@ -390,11 +392,12 @@ async function run() {
       errs(w, 'closetsmart');
     },
     async closetsample() {
-      await new Promise(r => { const q = indexedDB.deleteDatabase('closetly'); q.onsuccess = q.onerror = q.onblocked = () => r(); });
-      const w = await frame('../04-closetly/'); await sleep(1000);
+      document.querySelectorAll('iframe').forEach(f => f.remove()); // close the last Closetly frame so the delete is not blocked
+      await new Promise(r => { const q = indexedDB.deleteDatabase('closetly'); q.onsuccess = q.onerror = q.onblocked = () => r(); setTimeout(r, 3000); });
+      const w = await frame('../04-closetly/'); await until(() => w.document.querySelector('[data-sample]'));
       const btn = w.document.querySelector('[data-sample]'); if (!btn) return log('closetsample', false, 'no sample button on an empty closet');
-      click(btn); await sleep(2500);
-      click(w.document.querySelector('#tabs [data-tab=closet]')); await sleep(300);
+      click(btn); await sleep(1500);
+      click(w.document.querySelector('#tabs [data-tab=closet]')); await until(() => w.document.querySelectorAll('#closet .tile').length >= 13); await sleep(200);
       const n = w.document.querySelectorAll('#closet .tile').length;
       click(w.document.querySelector('#tabs [data-tab=today]')); await sleep(300);
       click($(w, 'btn-wear-today')); await sleep(800);
@@ -627,11 +630,11 @@ async function run() {
         `route: ${summary} ${arrive}; steps ${steps}; pod speed ${speed}, next ${dist} ${$(w, 'p-street').textContent} "${thenEl && thenEl.textContent}"; ${eta}; trip ${trip} km; ring ${ring}%; log totals ${kpis}; recent places ${recent}; locked ${rideLocked}, reroute blocked ${routeBlocked}, short ride skipped ${shortSkipped}`); errs(w, 'tripper');
     },
     async pitwall() {
-      const w = await frame('../14-pit-wall/#garage'); await sleep(1800);
+      const w = await frame('../14-pit-wall/#garage'); await until(() => /\d:\d\d\.\d{3}/.test((w.document.querySelector('#lapT') || {}).textContent)); await sleep(800);
       const d = w.document, q = s => d.querySelector(s), go = async (v, ms = 700) => { w.location.hash = '#' + v; await sleep(ms); };
       const three = !!(w.Car3D && w.Car3D.ok), car = three ? !q('#c3wrap').hidden : q('#car').children.length > 0;
       const lap1 = q('#lapT').textContent, tracks = q('#track').options.length;
-      const fw = q('#s-fw'); fw.value = +fw.max; fw.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(300);
+      const fw = q('#s-fw'); fw.value = +fw.max; fw.dispatchEvent(new w.Event('input', { bubbles: true })); await until(() => q('#lapT').textContent !== lap1, 4000);
       const lap2 = q('#lapT').textContent, checks = d.querySelectorAll('#checks li').length;
       await go('telemetry');
       const traces = d.querySelectorAll('#speed path, #speed polyline').length, tower = d.querySelectorAll('#tower tr').length, map = d.querySelectorAll('#map line, #map path, #map polyline, #map circle').length;
@@ -842,7 +845,7 @@ async function run() {
     },
   };
   const only = new URLSearchParams(location.search).get('only');
-  for (const [k, fn] of Object.entries(tests)) { if (only && !only.split(',').includes(k)) continue; try { await fn(); } catch (e) { log(k, false, 'harness exception: ' + e.message); } }
+  for (const [k, fn] of Object.entries(tests)) { if (only && !only.split(',').includes(k)) continue; window.__current = k; try { await fn(); } catch (e) { log(k, false, 'harness exception: ' + e.message); } }
   window.__results = R;
 }
 run();

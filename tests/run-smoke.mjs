@@ -34,7 +34,11 @@ const exe = candidates.find(p => fs.existsSync(p));
 if (!exe) { console.error('No Edge or Chrome found. Set BROWSER=path to one.'); process.exit(2); }
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'funprojects-smoke-'));
 const dbgPort = 9300 + Math.floor(Math.random() * 500);
-const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream', `--user-data-dir=${profile}`, `--remote-debugging-port=${dbgPort}`, 'about:blank'], { stdio: 'ignore' });
+const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--no-first-run', '--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream',
+  // keep timers and animation frames at full speed for the whole run: without these Edge throttles a page it thinks is
+  // in the background, and a long run stalls part-way (the teleprompter stops scrolling, sleeps never return)
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+  '--disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion', `--user-data-dir=${profile}`, `--remote-debugging-port=${dbgPort}`, 'about:blank'], { stdio: 'ignore' });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let code = 1;
@@ -45,8 +49,16 @@ try {
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const pending = new Map();
-  ws.addEventListener('message', ev => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
+  // a native alert/confirm left open in an app frame would freeze the whole test page, so accept it and say so
+  const dialogs = [];
+  ws.addEventListener('message', ev => {
+    const m = JSON.parse(ev.data);
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    if (m.method === 'Page.javascriptDialogOpening') { dialogs.push(`${m.params.type}: ${m.params.message}`.slice(0, 120)); ws.send(JSON.stringify({ id: ++id, method: 'Page.handleJavaScriptDialog', params: { accept: true } })); }
+  });
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  await send('Page.enable');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/tests/smoke.html${only ? '?only=' + only : ''}` });
   const t0 = Date.now();
   while (Date.now() - t0 < 600000) {
@@ -57,11 +69,17 @@ try {
       const results = JSON.parse(v);
       for (const x of results) console.log((x.ok ? 'PASS ' : 'FAIL ') + x.app + ': ' + x.msg);
       code = results.every(x => x.ok) ? 0 : 1;
+      if (dialogs.length) console.log('\nDialogs accepted by the runner:\n  ' + dialogs.join('\n  '));
       console.log(`\n${results.filter(x => x.ok).length}/${results.length} passed`);
       break;
     }
   }
-  if (code === 1 && Date.now() - t0 >= 600000) console.log('Timed out');
+  if (code === 1 && Date.now() - t0 >= 600000) {
+    // say where it stopped: the results so far and the test that never finished
+    const r = await send('Runtime.evaluate', { expression: 'JSON.stringify({ current: window.__current, done: R })', returnByValue: true });
+    try { const p = JSON.parse(r.result.result.value); for (const x of p.done) console.log((x.ok ? 'PASS ' : 'FAIL ') + x.app + ': ' + x.msg); console.log(`Timed out in "${p.current}" after ${p.done.length} results`); }
+    catch { console.log('Timed out'); }
+  }
   ws.close();
 } finally {
   browser.kill(); server.close();
