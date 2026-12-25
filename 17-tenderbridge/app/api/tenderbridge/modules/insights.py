@@ -7,6 +7,7 @@ from ..models import ChangeRequest, Contract, Delivery, Invoice, Milestone, Tend
 from ..security import can
 from . import advice as AD
 from . import contracts as K
+from . import prebid as PB
 from . import profile as P
 from . import tenders as T
 from . import workspace as W
@@ -42,6 +43,9 @@ def needs_you(ctx: Ctx) -> list[dict]:
             push("high", f"Corrigendum changed {t.title}", "; ".join(c["label"] + (f": {c['old']} to {c['new']}" if c["old"] and c["new"] else f" {c['type']}") for c in ch),
                  "tender", t.id, "changes", "The bid must follow the new terms" + (f"; {n_re} task{'s were' if n_re > 1 else ' was'} reopened" if n_re else "")
                  + ". Readiness stays red until someone marks it as read.")
+        pq = PB.needs_you(ctx, t)
+        if pq:
+            push("medium", pq["title"], pq["detail"], "tender", t.id, "prebid", pq["why"])
         if t.flags:
             push("high", f"Instruction-like text in {t.title}", f'"{t.flags[0]["text"]}" was treated as plain text. Check the document with the buyer.', "tender", t.id, "requirements",
                  "A planted line could mislead whoever evaluates the bid. Nothing was changed because of it.")

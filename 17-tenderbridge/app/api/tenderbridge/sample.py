@@ -12,6 +12,7 @@ from .db import bind_tenant, new_session
 from .models import Task, User
 from .modules import auth as A
 from .modules import contracts as K
+from .modules import prebid as PB
 from .modules import profile as P
 from .modules import tenders as T
 from .modules import workspace as W
@@ -299,13 +300,23 @@ def load(password: str = "sample-password-1", domain: str = "sample.example") ->
 
         def first_read(c):
             for r in T.active_reqs(c, T.get(c, pump)):
-                if r.key == "experience_min":
-                    T.review(c, r.id, "confirm", ambiguous_note='Asked at the pre-bid meeting: "similar" means supply of pump sets of 5 HP or more. Minutes to follow.')
-                elif float(r.confidence) >= 0.85 and not r.ambiguous:
+                if float(r.confidence) >= 0.85 and not r.ambiguous:
                     T.review(c, r.id, "confirm")
         run("vikram", first_read)
+
+        def ask_buyer(c):
+            # the "similar work" clause goes to the buyer in writing before the pre-bid meeting
+            exp = next(r for r in T.active_reqs(c, T.get(c, pump)) if r.key == "experience_min")
+            q = PB.add(c, pump, PB.suggested_question(exp), requirement_id=exp.id)
+            PB.update(c, pump, q["id"], "sent", via="Email to the Board's tender cell")
+            T.review(c, exp.id, "confirm", ambiguous_note='Tender cell said on the phone that "similar" means supply of pump sets of 5 HP or more. '
+                                                         'Asked in writing as pre-bid query 1; the reply comes with the meeting minutes.')
+        run("vikram", ask_buyer)
         when(8)
         run("vikram", lambda c: T.decide(c, pump, "bid", "Core product, buyer in our city; eligible once the BIS licence renewal arrives", 30))
+        run("vikram", lambda c: PB.add(c, pump, "If commissioning is held up for reasons on the Board's side, does the 24-month warranty still run "
+                                       "from commissioning, or from delivery plus a fixed period?", section="6.4", page=3,
+                                       clause="6.4 Warranty: 24 months from the date of commissioning."))
         run("anita", lambda c: A.share_tender(c, pump, ids["kulkarni"]))
 
         def workspace(c):

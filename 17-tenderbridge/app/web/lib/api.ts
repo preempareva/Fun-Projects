@@ -109,8 +109,22 @@ export type TenderDetail = Omit<TenderSummary, "flags"> & {
   submissions?: { id: number; status: string; portal_ref: string; error: string; by: string; at: string }[];
   shared_with?: { user_id: number; name: string; granted_at: string; revoked_at: string | null }[];
   bid_score?: BidScore | null;
+  prebid: Prebid;
 };
-export type User = { id: number; name: string; email: string; role: string; role_label: string; active: boolean; revoked_at: string | null; revoked_reason: string };
+export type PrebidQuery = {
+  id: number; requirement_id: number | null; section: string; page: number | null; clause: string; question: string;
+  status: "draft" | "sent" | "answered" | "dropped"; by: string; at: string; sent_on: string | null; sent_via: string;
+  answer: string; answered_on: string | null; answered_by: string;
+};
+export type Prebid = {
+  queries: PrebidQuery[];
+  suggestions: { requirement_id: number; label: string; section: string; page: number | null; clause: string; why: string; question: string }[];
+  meeting: { date: string; days: number; page: number | null; section: string } | null;
+  counts: Record<PrebidQuery["status"], number>;
+  status_labels: Record<PrebidQuery["status"], string>;
+  can_send_letter: boolean;
+};
+export type User ={ id: number; name: string; email: string; role: string; role_label: string; active: boolean; revoked_at: string | null; revoked_reason: string };
 export type NeedsYou = { severity: "high" | "medium" | "low"; title: string; detail: string; kind: string; ref: number; tab: string; why?: string };
 export type TimelineItem = { date: string; time: string; kind: "bid" | "meeting" | "expiry" | "milestone" | "invoice" | "msme" | "deposit"; label: string; detail: string;
   ref_kind: string; ref: number; tab: string; days: number };

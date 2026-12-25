@@ -60,7 +60,7 @@ def test_tender_flow_over_http_with_csv(client):
     v = client.get(f"/api/tenders/{tid}/versions/1").json()
     assert v["checksum_ok"] and v["text"].startswith("SAMPLE")
     csv = client.get(f"/api/tenders/{tid}/checklist.csv")
-    assert csv.status_code == 200 and csv.text.startswith("requirement,value") and "Bid submission deadline" in csv.text
+    assert csv.status_code == 200 and csv.text.startswith("\ufeffrequirement,value") and "Bid submission deadline" in csv.text
     up = client.post("/api/tenders/upload", files={"file": ("nit.txt", TENDER.replace("SWB/2026/01", "SWB/2026/05").encode(), "text/plain")},
                      data={"title": "Uploaded (sample)", "channel": "gem"}, headers=H)
     assert up.status_code == 200 and up.json()["versions"][0]["file_name"] == "nit.txt"

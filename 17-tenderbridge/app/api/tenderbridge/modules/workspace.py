@@ -1,6 +1,5 @@
 """The bid workspace: tasks with owners and a review gate, evidence from the vault, the pricing
 worksheet and approvals, the readiness review, sign-off, the submission log and the result."""
-from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -12,7 +11,7 @@ from ..models import Approval, PriceLine, Submission, Task, TaskEvidence, Tender
 from ..security import PERMS
 from . import profile as P
 from . import tenders as T
-from .common import clean, dec, day, today
+from .common import clean, dec, day, now, today
 
 FLOW = {
     "Not started": ["In progress", "Needs evidence"],
@@ -29,7 +28,7 @@ DONE = ("Approved", "Submitted", "Complete")
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return now().isoformat(timespec="seconds")
 
 
 def _task(ctx: Ctx, task_id: int) -> tuple[Task, Tender]:
@@ -194,7 +193,7 @@ def confirm_quote(ctx: Ctx, line_id: int, ref: str, unit_cost: object = None) ->
     before = line.unit_cost
     if unit_cost not in (None, ""):
         line.unit_cost = dec(unit_cost, "Unit cost")
-    line.basis, line.quote_ref, line.confirmed_at = "written", clean(ref, 200), datetime.now(timezone.utc)
+    line.basis, line.quote_ref, line.confirmed_at = "written", clean(ref, 200), now()
     if before != line.unit_cost:
         _clear_approval(t, "A confirmed price differs from the verbal one: approve again.")
     ctx.audit("pricing.confirm", "tender", t.number, f"{line.item}: written quote {line.quote_ref}")

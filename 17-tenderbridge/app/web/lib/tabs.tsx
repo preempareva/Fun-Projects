@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, confClass, dayText, inr, Me, pct, PricingRisks, ReadyCheck, Requirement, Task, TenderDetail, User, VaultDoc, when } from "./api";
+import { api, confClass, dayText, inr, Me, pct, Prebid, PrebidQuery, PricingRisks, ReadyCheck, Requirement, Task, TenderDetail, User, VaultDoc, when } from "./api";
 import { ScoreCard } from "./opp";
 import { Empty, Help, useAction } from "./shell";
 
@@ -93,7 +93,8 @@ export function Overview({ t, set, can, go }: P) {
             <div key={r.id}>
               <dt>{r.label}</dt>
               <dd>{r.display} <Cite r={r} />{r.risk ? <div className="warn small">{r.risk}</div> : null}
-                {r.key === "penalty_ld" && ld && ld.worst != null ? (
+                {/* only once there is a price: an unpriced bid would read "worst case ₹0" */}
+                {r.key === "penalty_ld" && ld && ld.worst ? (
                   <div className={"small" + (ld.margin_left != null && ld.margin_left < 0 ? " late" : "")}>
                     Worst case {inr(ld.worst)}; that leaves {ld.margin_left != null && ld.margin_left < 0 ? `a loss of ${inr(-ld.margin_left)}` : `${inr(ld.margin_left)} of margin`}.
                   </div>
@@ -470,7 +471,7 @@ function RiskCard({ rk }: { rk: PricingRisks }) {
     <div className="card" style={{ marginTop: "1rem" }}>
       <h2>Money at risk</h2>
       <ul className="risks">
-        {ld && ld.worst != null && (
+        {ld && ld.worst ? (
           <li className={ld.margin_left != null && ld.margin_left < 0 ? "bad-row" : ""}>
             <b>Late delivery, worst case: {inr(ld.worst)}</b> (penalty capped at {ld.cap_pct}% of the order).{" "}
             {ld.margin_left != null && ld.margin_left < 0
@@ -478,7 +479,7 @@ function RiskCard({ rk }: { rk: PricingRisks }) {
               : <>Your margin of {inr(ld.margin)} would fall to {inr(ld.margin_left)}.</>}
             {ld.per_week ? <> Each week late costs about {inr(ld.per_week)}{ld.weeks_to_wipe != null ? `; ${ld.weeks_to_wipe} weeks late wipes out the margin` : ""}.</> : null}
           </li>
-        )}
+        ) : null}
         {(emd.amount > 0 || emd.note) && (
           <li>
             <b>EMD: {emd.mode === "exempt" ? "exempt" : `${inr(emd.amount)} by ${emd.mode === "bg" ? "bank guarantee" : "online payment"}, costing ${inr(emd.cost)}`}</b>
@@ -606,6 +607,153 @@ export function Changes({ t, set, reload, can }: P) {
         </details>
       )}
       <p className="err" role="alert">{a.error}</p>
+    </>
+  );
+}
+
+/* ---------- pre-bid queries ---------- */
+
+const PQ_PILL: Record<PrebidQuery["status"], string> = { draft: "warn", sent: "", answered: "good", dropped: "" };
+
+function QueryRow({ n, q, t, set, edit }: { n: number; q: PrebidQuery; t: TenderDetail; set: (t: TenderDetail) => void; edit: boolean }) {
+  const a = useAction();
+  const [mode, setMode] = useState<"" | "edit" | "sent" | "answered">("");
+  const [text, setText] = useState(q.question);
+  const [via, setVia] = useState("Email to the tender cell");
+  const [answer, setAnswer] = useState("");
+  const act = (action: string, body: Record<string, string> = {}) =>
+    a.run(async () => { set(await api.post<TenderDetail>(`/tenders/${t.id}/prebid/${q.id}`, { action, ...body })); setMode(""); });
+  const live = ["Reviewing", "Bidding", "Ready"].includes(t.stage);
+  return (
+    <li className={"pq pq-" + q.status}>
+      <div className="row spread">
+        <b>Query {n}{q.section ? ` · clause ${q.section}` : ""}</b>
+        <span className="row">
+          {q.page ? <span className="cite">Page {q.page}</span> : null}
+          <span className={"pill " + PQ_PILL[q.status]}>{t.prebid.status_labels[q.status]}</span>
+        </span>
+      </div>
+      {q.clause ? <div className="clause">&ldquo;{q.clause}&rdquo;</div> : null}
+      {mode === "edit" ? (
+        <div className="field"><label htmlFor={`pq-e-${q.id}`}>Question</label><textarea id={`pq-e-${q.id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></div>
+      ) : <p className={q.status === "dropped" ? "muted" : ""}>{q.question}</p>}
+      <div className="small muted">
+        Drafted by {q.by}{q.sent_on ? ` · sent ${dayText(q.sent_on)} (${q.sent_via})` : ""}{q.answered_on ? ` · reply recorded ${dayText(q.answered_on)} by ${q.answered_by}` : ""}
+      </div>
+      {q.answer ? <div className="note"><b>Buyer&apos;s reply:</b> {q.answer}</div> : null}
+      {edit && live && (
+        <>
+          <div className="row" style={{ marginTop: ".4rem" }}>
+            {q.status === "draft" && mode !== "edit" && <button className="small" onClick={() => setMode("edit")}>Edit</button>}
+            {mode === "edit" && <button className="small primary" disabled={a.busy} onClick={() => act("edit", { question: text })}>Save</button>}
+            {q.status === "draft" && <button className="small" onClick={() => setMode(mode === "sent" ? "" : "sent")}>Mark as sent</button>}
+            {(q.status === "draft" || q.status === "sent") && <button className="small" onClick={() => setMode(mode === "answered" ? "" : "answered")}>Record the reply</button>}
+            {(q.status === "draft" || q.status === "sent") && <button className="small" disabled={a.busy} onClick={() => act("dropped")}>Drop</button>}
+            {q.status === "dropped" && <button className="small" disabled={a.busy} onClick={() => act("reopen")}>Reopen</button>}
+          </div>
+          {mode === "sent" && (
+            <div className="row" style={{ marginTop: ".4rem" }}>
+              <input className="grow" aria-label="How it was sent" value={via} onChange={(e) => setVia(e.target.value)} placeholder="Email to the tender cell, portal clarification form, letter…" />
+              <button className="small primary" disabled={a.busy} onClick={() => act("sent", { via })}>Save</button>
+            </div>
+          )}
+          {mode === "answered" && (
+            <div className="field" style={{ marginTop: ".4rem" }}>
+              <label htmlFor={`pq-a-${q.id}`}>The buyer&apos;s reply, and where it came from (minutes, corrigendum, email)</label>
+              <textarea id={`pq-a-${q.id}`} rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} />
+              {q.requirement_id ? <p className="small muted">The reply is also recorded as how the unclear clause is to be read, so the eligibility check stops asking.</p> : null}
+              <button className="small primary" disabled={a.busy || !answer.trim()} onClick={() => act("answered", { answer })}>Save reply</button>
+            </div>
+          )}
+        </>
+      )}
+      <p className="err" role="alert">{a.error}</p>
+    </li>
+  );
+}
+
+function Suggestion({ s, t, set }: { s: Prebid["suggestions"][number]; t: TenderDetail; set: (t: TenderDetail) => void }) {
+  const a = useAction();
+  const [text, setText] = useState(s.question);
+  return (
+    <li className="pq">
+      <div className="row spread"><b>{s.label}</b><Cite r={s} /></div>
+      <div className="clause">&ldquo;{s.clause}&rdquo;</div>
+      <div className="flag-warn small">{s.why}</div>
+      <div className="field"><label htmlFor={`sg-${s.requirement_id}`}>Draft question (edit before adding)</label>
+        <textarea id={`sg-${s.requirement_id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></div>
+      <button className="small primary" disabled={a.busy || text.trim().length < 10}
+        onClick={() => a.run(async () => set(await api.post<TenderDetail>(`/tenders/${t.id}/prebid`, { question: text, requirement_id: s.requirement_id })))}>Add as a query</button>
+      <p className="err" role="alert">{a.error}</p>
+    </li>
+  );
+}
+
+export function PrebidTab({ t, set, can }: P) {
+  const pb = t.prebid;
+  const a = useAction();
+  const [f, setF] = useState({ section: "", page: "", clause: "", question: "" });
+  const live = ["Reviewing", "Bidding", "Ready"].includes(t.stage);
+  const edit = can("req.edit") && live;
+  const shown = pb.queries.filter((q) => q.status !== "dropped");
+  const dropped = pb.queries.filter((q) => q.status === "dropped");
+  const m = pb.meeting;
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    a.run(async () => {
+      set(await api.post<TenderDetail>(`/tenders/${t.id}/prebid`, { ...f, page: f.page ? Number(f.page) : null }));
+      setF({ section: "", page: "", clause: "", question: "" });
+    });
+  };
+  return (
+    <>
+      <Help id="prebid" title="Questions to the buyer before you bid">
+        Most tenders take written questions before the pre-bid meeting, in a table: serial number, clause, page, the clause as written and the
+        clarification you want. Every clause the reading marked unclear is drafted below as a question. Send them, then record the buyer&apos;s reply
+        (from the minutes or a corrigendum). A reply on an unclear eligibility clause becomes the agreed reading. After the meeting buyers rarely answer new questions.
+      </Help>
+      <div className={m && m.days >= 0 && m.days <= 7 && (pb.counts.draft || pb.suggestions.length) ? "flag-warn" : "note"}>
+        {m ? (
+          m.days >= 0
+            ? <><b>Pre-bid meeting {m.days === 0 ? "today" : m.days === 1 ? "tomorrow" : `in ${m.days} days`}</b> ({dayText(m.date)}{m.date.length > 10 ? ` ${m.date.slice(11, 16)}` : ""}). </>
+            : <><b>The pre-bid meeting was on {dayText(m.date)}.</b> Record the replies from its minutes. </>
+        ) : <><b>No pre-bid meeting date found in the tender.</b> Check its key dates; many buyers still take written questions until a set date. </>}
+        {pb.counts.draft} draft, {pb.counts.sent} sent and waiting, {pb.counts.answered} answered.
+      </div>
+      {pb.suggestions.length > 0 && edit && (
+        <div className="card">
+          <h2>Unclear clauses not asked yet ({pb.suggestions.length})</h2>
+          <ul className="pq-list">{pb.suggestions.map((s) => <Suggestion key={s.requirement_id} s={s} t={t} set={set} />)}</ul>
+        </div>
+      )}
+      <div className="card">
+        <div className="row spread">
+          <h2>Queries ({shown.length})</h2>
+          {shown.length > 0 && <a className="btn small" href={`/api/tenders/${t.id}/prebid.csv`} download>Download the query table (CSV)</a>}
+        </div>
+        {shown.length ? <ul className="pq-list">{shown.map((q) => <QueryRow key={q.id} n={pb.queries.indexOf(q) + 1} q={q} t={t} set={set} edit={edit} />)}</ul>
+          : <Empty>No queries yet.{edit && pb.suggestions.length ? " Start from the unclear clauses above." : ""}</Empty>}
+        {dropped.length > 0 && (
+          <details className="more"><summary>Dropped ({dropped.length})</summary>
+            <ul className="pq-list">{dropped.map((q) => <QueryRow key={q.id} n={pb.queries.indexOf(q) + 1} q={q} t={t} set={set} edit={edit} />)}</ul>
+          </details>
+        )}
+      </div>
+      {edit && (
+        <details className="card more">
+          <summary>Ask about another clause</summary>
+          <form onSubmit={add} style={{ marginTop: ".6rem" }}>
+            <div className="row">
+              <div className="field" style={{ maxWidth: 140 }}><label htmlFor="pq-s">Clause no.</label><input id="pq-s" value={f.section} onChange={(e) => setF({ ...f, section: e.target.value })} placeholder="6.4" /></div>
+              <div className="field" style={{ maxWidth: 110 }}><label htmlFor="pq-p">Page</label><input id="pq-p" type="number" min="1" value={f.page} onChange={(e) => setF({ ...f, page: e.target.value })} /></div>
+            </div>
+            <div className="field"><label htmlFor="pq-c">Clause as written (copy from the tender)</label><textarea id="pq-c" rows={2} required value={f.clause} onChange={(e) => setF({ ...f, clause: e.target.value })} /></div>
+            <div className="field"><label htmlFor="pq-q">Your question</label><textarea id="pq-q" rows={3} required minLength={10} value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} /></div>
+            <button className="primary" disabled={a.busy}>Add query</button>
+            <p className="err" role="alert">{a.error}</p>
+          </form>
+        </details>
+      )}
     </>
   );
 }

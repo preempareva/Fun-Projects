@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .models import Company
+from .modules.common import now
 from .security import require
 
 
@@ -17,6 +18,8 @@ class Ctx:
     role: str
     request_id: str = ""
     _company: Company | None = field(default=None, repr=False)
+    # read-only lookups remembered for this request (cleared by the writes that change them)
+    cache: dict = field(default_factory=dict, repr=False)
 
     @property
     def company(self) -> Company:
@@ -30,10 +33,10 @@ class Ctx:
     def audit(self, action: str, entity: str, entity_id: object = "", detail: str = "", auto: bool = False) -> None:
         # a plain INSERT without RETURNING: an external consultant may write audit rows but never read them back
         self.db.execute(text(
-            "insert into audit_log (company_id, user_id, user_name, role, action, entity, entity_id, detail, request_id) "
-            "values (:c, :u, :n, :r, :a, :e, :i, :d, :q)"),
+            "insert into audit_log (company_id, user_id, user_name, role, action, entity, entity_id, detail, request_id, created_at) "
+            "values (:c, :u, :n, :r, :a, :e, :i, :d, :q, :t)"),
             {"c": self.company_id, "u": None if auto else self.user_id, "n": "TenderBridge check" if auto else self.user_name,
-             "r": "auto" if auto else self.role, "a": action, "e": entity, "i": str(entity_id), "d": detail[:4000], "q": self.request_id})
+             "r": "auto" if auto else self.role, "a": action, "e": entity, "i": str(entity_id), "d": detail[:4000], "q": self.request_id, "t": now()})
 
     def next_number(self, name: str, prefix: str) -> str:
         """Gap-free per-company numbering; the row lock gives concurrent requests different numbers."""

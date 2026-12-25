@@ -404,7 +404,9 @@ def timeline(ctx: Ctx, days: int = 30) -> list[dict]:
             add(t.deadline, "bid", f"Bid deadline: {t.title}", f"Quote {short_money(v)}" if v else "", "tender", t.id, "overview")
         pb = T.req_by_key(ctx, t, "prebid")
         if pb and isinstance(pb.value, str):
-            add(pb.value, "meeting", f"Pre-bid meeting: {t.title}", "Ask about unclear clauses here", "tender", t.id, "requirements")
+            open_q = sum(1 for q in (t.prebid_queries or []) if q.get("status") in ("draft", "sent"))
+            add(pb.value, "meeting", f"Pre-bid meeting: {t.title}",
+                f"{open_q} open quer{'ies' if open_q != 1 else 'y'} for the buyer" if open_q else "Ask about unclear clauses here", "tender", t.id, "prebid")
     if can(ctx.role, "vault.view"):
         for d, v, _s, _n in P.documents(ctx):
             if v and v.expires_on:

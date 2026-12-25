@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
+from .modules.common import now
 
 Money = Numeric(16, 2)
 
@@ -20,7 +21,8 @@ def _company() -> Mapped[int]:
 
 
 def _created() -> Mapped[datetime]:
-    return mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    # stamped in Python on the business date (common.now), so backdated sample history reads true; the server default stays as a fallback
+    return mapped_column(DateTime(timezone=True), nullable=False, default=now, server_default=func.now())
 
 
 def _fk(table: str, nullable: bool = False) -> Mapped:
@@ -132,6 +134,7 @@ class Tender(Base):
     signoff: Mapped[dict | None] = mapped_column(JSONB)
     outcome: Mapped[dict | None] = mapped_column(JSONB)
     emd_refund: Mapped[dict | None] = mapped_column(JSONB)
+    prebid_queries: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     created_at: Mapped[datetime] = _created()
 
 

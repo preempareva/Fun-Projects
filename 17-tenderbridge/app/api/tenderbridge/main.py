@@ -31,6 +31,7 @@ from .modules import advice as AD
 from .modules import auth as A
 from .modules import contracts as K
 from .modules import insights as I
+from .modules import prebid as PB
 from .modules import profile as P
 from .modules import tenders as T
 from .modules import workspace as W
@@ -663,19 +664,61 @@ def outcome(tender_id: int, body: OutcomeIn, ctx: C):
     return V.tender_detail(ctx, W.record_outcome(ctx, tender_id, body.result, body.reason, body.our_rank, body.l1_price))
 
 
+def csv_response(rows: list[dict], filename: str, header: list[str] | None = None) -> Response:
+    buf = io.StringIO()
+    # a byte-order mark first, so Excel on Windows reads the file as UTF-8 and shows ₹ instead of garbled characters
+    buf.write("\ufeff")
+    fields = list(rows[0].keys()) if rows else (header or [])
+    if fields:
+        w = csv.DictWriter(buf, fieldnames=fields)
+        w.writeheader()
+        for r in rows:
+            # a cell starting with = + - @ (or a tab / carriage return) would run as a formula in a spreadsheet
+            w.writerow({k: ("'" + str(v)) if str(v)[:1] in ("=", "+", "-", "@", "\t", "\r") else v for k, v in r.items()})
+    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"content-disposition": f'attachment; filename="{filename}"'})
+
+
 @app.get("/api/tenders/{tender_id}/checklist.csv")
 def checklist(tender_id: int, ctx: C):
     t = T.get(ctx, tender_id)
-    rows = W.checklist(ctx, t)
-    buf = io.StringIO()
-    if rows:
-        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        for r in rows:
-            # a cell starting with = + - @ would run as a formula in a spreadsheet
-            w.writerow({k: ("'" + str(v)) if str(v)[:1] in ("=", "+", "-", "@") else v for k, v in r.items()})
-    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"content-disposition": f'attachment; filename="{t.number}-checklist.csv"'})
+    return csv_response(W.checklist(ctx, t), f"{t.number}-checklist.csv")
+
+
+# ---------- pre-bid queries ----------
+
+class PrebidIn(BaseModel):
+    question: str = Field(max_length=2000)
+    requirement_id: int | None = None
+    section: str = Field("", max_length=80)
+    page: int | None = Field(None, ge=1, le=10000)
+    clause: str = Field("", max_length=2000)
+
+
+class PrebidUpdateIn(BaseModel):
+    action: str
+    question: str = Field("", max_length=2000)
+    via: str = Field("", max_length=120)
+    answer: str = Field("", max_length=2000)
+
+
+@app.post("/api/tenders/{tender_id}/prebid")
+def prebid_add(tender_id: int, body: PrebidIn, ctx: C):
+    PB.add(ctx, tender_id, body.question, body.requirement_id, body.section, body.page, body.clause)
+    return V.tender_detail(ctx, T.get(ctx, tender_id))
+
+
+@app.post("/api/tenders/{tender_id}/prebid/{qid}")
+def prebid_update(tender_id: int, qid: int, body: PrebidUpdateIn, ctx: C):
+    PB.update(ctx, tender_id, qid, body.action, body.question, body.via, body.answer)
+    return V.tender_detail(ctx, T.get(ctx, tender_id))
+
+
+@app.get("/api/tenders/{tender_id}/prebid.csv")
+def prebid_csv(tender_id: int, ctx: C):
+    t = T.get(ctx, tender_id)
+    return csv_response(PB.letter_rows(ctx, t), f"{t.number}-prebid-queries.csv",
+                        ["S.No", "Tender reference", "Clause / section", "Page", "Clause as written in the tender", "Query / clarification sought", "Status", "Buyer's reply"])
 
 
 # ---------- contracts ----------

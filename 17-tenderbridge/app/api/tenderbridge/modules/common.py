@@ -1,6 +1,6 @@
 """Small helpers shared by the modules: dates, decimals, clean text."""
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from ..errors import invalid
@@ -11,6 +11,15 @@ _today_override: date | None = None
 def today() -> date:
     """The business date. Tests move it; everything date-dependent asks here."""
     return _today_override or date.today()
+
+
+def now() -> datetime:
+    """The business moment: the real time of day on the business date. Records stamped while the sample loader
+    or a test has moved the date carry that date, so cycle times and the audit trail add up."""
+    if _today_override is None:
+        return datetime.now(timezone.utc)
+    local = datetime.now().astimezone()  # the business date is a local date, so pair it with the local time of day
+    return datetime.combine(_today_override, local.timetz())
 
 
 def set_today(d: date | None) -> None:

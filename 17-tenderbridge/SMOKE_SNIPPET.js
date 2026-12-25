@@ -26,6 +26,10 @@
       const before = amc.requirements.filter(r => r.status === 'confirmed').length;
       click(q('[data-act=confirm-high]')); await sleep(200);
       const confirmed = amc.requirements.filter(r => r.status === 'confirmed').length - before;
+      // pre-bid queries: the unclear clauses become a drafted query table; an unpriced bid offers no "Approve ₹0"
+      const pqRows = w.TBCore.prebidRows(st(), amc.id), prebid = !!q('[data-act=csv-prebid]') && pqRows.length >= 2 && pqRows.some(r => /similar work/.test(r['Query / clarification sought']));
+      w.__tb.go('tender', { id: amc.id, tab: 'pricing' }); await sleep(200);
+      const noZeroApprove = !q('[data-act=price-approve]') && !q('[data-act=price-phone]');
       // pricing: verbal price blocks approval
       w.__tb.go('tender', { id: pump.id, tab: 'pricing' }); await sleep(200);
       const noApprove = !q('[data-act=price-approve]') && /verbal/i.test(q('#main').textContent);
@@ -40,6 +44,6 @@
       w.__tb.go('money'); await sleep(200);
       const segs = d.querySelectorAll('#main .aging-seg').length, blocker = /Biggest blocker/.test(q('#main').textContent), msme = /MSMED Act 2006/.test(q('#main').textContent);
       const deposits = /Deposits with buyers/.test(q('#main').textContent) && /Refund due/.test(q('#main').textContent), interest = /Interest owed/.test(q('#main').textContent);
-      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
-      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}`); errs(w, 'tenderbridge');
+      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
+      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}`); errs(w, 'tenderbridge');
     },

@@ -1451,7 +1451,28 @@
   }
 
   /* ---------- exports ---------- */
-  function toCsv(rows) { if (!rows.length) return ''; const h = Object.keys(rows[0]); const q = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }; return [h.join(',')].concat(rows.map(r => h.map(k => q(r[k])).join(','))).join('\n'); }
+  // a cell starting with = + - @ (or tab / CR) would run as a formula in a spreadsheet, so it gets a leading apostrophe
+  function toCsv(rows) { if (!rows.length) return ''; const h = Object.keys(rows[0]); const q = v => { let t = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }; return [h.join(',')].concat(rows.map(r => h.map(k => q(r[k])).join(','))).join('\n'); }
+
+  /** A plain draft question to the buyer for an unclear clause (the pre-bid query). */
+  function prebidQuestion(r) {
+    const no = ((r.section || '').match(/^\s*((?:section|clause)\s+[\dIVX]+(?:\.\d+)*|\d+(?:\.\d+)*)/i) || [])[1] || '';
+    const where = no ? (/^(section|clause)/i.test(no) ? no : 'clause ' + no) : 'this clause';
+    const a = (r.ambiguous || '').toLowerCase();
+    if (/similar/.test(a)) return 'Please define "similar work" in ' + where + ': which items, capacities or kinds of work will be accepted as similar, and is a supply-only order accepted?';
+    if (/average|every year/.test(a)) return 'Please confirm whether the turnover in ' + where + ' is the average of the last three financial years or the minimum needed in each of those years, and which financial years are counted.';
+    if (/equivalent/.test(a)) return 'Please list the certificates or standards that will be accepted as "equivalent" in ' + where + '.';
+    if (/no (amount|order value)/.test(a)) return 'Please state the minimum value required in ' + where + '.';
+    return 'Please clarify how ' + where + ' will be evaluated: ' + r.ambiguous;
+  }
+  /** The usual pre-bid query table (S.No, clause, page, clause as written, clarification sought) for every unclear clause not yet settled. */
+  function prebidRows(s, tenderId) {
+    const t = tender(s, tenderId);
+    return activeReqs(t).filter(r => r.ambiguous && !r.ambiguousNote && r.status !== 'removed').map((r, i) => ({
+      'S.No': i + 1, 'Tender reference': t.ref || t.id, 'Clause / section': r.section || '', Page: r.page || '',
+      'Clause as written in the tender': r.clause, 'Query / clarification sought': prebidQuestion(r),
+    }));
+  }
   function checklistRows(s, tenderId) {
     const t = tender(s, tenderId);
     return activeReqs(t).filter(r => r.status !== 'removed').map(r => {
@@ -1472,7 +1493,7 @@
     readiness, signOff, recordSubmission, recordOutcome, nextAction,
     contract, createContract, ackDifferences, addMilestone, completeMilestone, milestoneState, addDelivery, recordReceipt, setAcceptance, raiseChange, decideChange,
     addInvoice, invoiceState, addPayment, closeShort, aging,
-    addUser, shareTender, revokeUser, needsYou, insights, toCsv, checklistRows,
+    addUser, shareTender, revokeUser, needsYou, insights, toCsv, checklistRows, prebidQuestion, prebidRows,
     shortMoney, barRows, tenderValue, approvalStatus, ldRisk, pricingRisks, readinessChecklist, eligibilitySummary, tendersBlockedByDoc,
     blockedText, agingStrip, invoiceAcceptance, msmeStatus, biggestBlocker, timeline, contractSummary,
     msmeInterest, setBankRate, fitWith, buyerRecord, bidScore, deposits, recordDepositReturn, setOrderQty, toIcs,

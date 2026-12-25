@@ -1,6 +1,5 @@
 """After the award: contract, milestones, shipments, acceptance, change requests, invoices,
 payments (part payments, UPI, TDS) and receivables aging."""
-from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -11,7 +10,7 @@ from ..extraction.rules import money
 from ..models import Approval, ChangeRequest, Contract, Delivery, Invoice, Milestone, Payment, Tender
 from . import tenders as T
 from . import workspace as W
-from .common import add_days, clean, day, dec, today
+from .common import add_days, clean, day, dec, now, today
 
 ACCEPT = {"pending": "Awaiting acceptance", "verbal": "Verbal acceptance (unverified)", "certified": "Accepted in writing", "rejected": "Rejected"}
 INV_CHANNELS = {"portal": "Buyer portal", "email": "Email", "physical": "Physical copy"}
@@ -61,7 +60,7 @@ def ack_differences(ctx: Ctx, contract_id: int, note: str) -> Contract:
     c = get(ctx, contract_id)
     if not clean(note):
         raise invalid("Note what was agreed about the difference")
-    c.diff_ack = {"by": ctx.user_name, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "note": clean(note)}
+    c.diff_ack = {"by": ctx.user_name, "at": now().isoformat(timespec="seconds"), "note": clean(note)}
     ctx.audit("contract.diff_ack", "contract", c.id, clean(note))
     return c
 
@@ -85,7 +84,7 @@ def complete_milestone(ctx: Ctx, milestone_id: int, note: str = "") -> Milestone
         raise not_found("Milestone")
     if m.done_at:
         raise conflict("ALREADY", "Already done")
-    m.done_at, m.note = datetime.now(timezone.utc), clean(note)
+    m.done_at, m.note = now(), clean(note)
     ctx.audit("contract.milestone_done", "contract", m.contract_id, m.title + (f" ({clean(note)})" if note else ""))
     return m
 
@@ -174,7 +173,7 @@ def decide_change(ctx: Ctx, change_id: int, approve: bool) -> ChangeRequest:
     if ch.status != "Pending approval":
         raise conflict("BAD_MOVE", f"Already {ch.status.lower()}")
     c = get(ctx, ch.contract_id)
-    ch.status, ch.decided_by, ch.decided_at = ("Approved" if approve else "Rejected"), ctx.user_name, datetime.now(timezone.utc)
+    ch.status, ch.decided_by, ch.decided_at = ("Approved" if approve else "Rejected"), ctx.user_name, now()
     if approve:
         c.value = c.value + ch.value_change
         if ch.days_change and c.ends_on:
@@ -240,7 +239,7 @@ def record_deposit_return(ctx: Ctx, kind: str, ref: int, returned_on: object, no
     """The buyer gave back the EMD (kind "emd", ref = tender id) or the performance guarantee (kind "pbg", ref = contract id)."""
     ctx.require("money.edit")
     d0 = day(returned_on, "Returned on", True)
-    rec = {"date": d0.isoformat(), "ref": clean(note, 200), "by": ctx.user_name, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    rec = {"date": d0.isoformat(), "ref": clean(note, 200), "by": ctx.user_name, "at": now().isoformat(timespec="seconds")}
     if kind == "emd":
         t = T.get(ctx, ref)
         if t.emd_refund:

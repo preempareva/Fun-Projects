@@ -26,7 +26,7 @@ cd api && uv run python -m tenderbridge.worker                   # reads uploade
 cd web && npm install && npm run dev                              # web app on http://localhost:3012
 ```
 
-Sample logins (password `sample-password-1`): `anita@sample.example` (owner), `vikram@` (bid manager), `farah@` (finance), `suresh@` (operations), `kulkarni@` (external consultant, sees one shared tender only), all `@sample.example`. The sample includes a lost bid whose ₹40,000 EMD is still with the buyer, and invoices that name their shipments.
+Sample logins (password `sample-password-1`): `anita@sample.example` (owner), `vikram@` (bid manager), `farah@` (finance), `suresh@` (operations), `kulkarni@` (external consultant, sees one shared tender only), all `@sample.example`. The sample includes a lost bid whose ₹40,000 EMD is still with the buyer, invoices that name their shipments, and on the pump tender one pre-bid query sent and one still a draft six days before the meeting.
 
 Stop the database with `uv run --project api python scripts/devdb.py stop`. `devdb.py wipe` empties the dev data. Docker users can use `docker-compose.yml` instead of the embedded Postgres.
 
@@ -37,7 +37,7 @@ uv run --project api pytest api/tests      # needs the dev database running; use
 cd web && npx tsc --noEmit && npm run build
 ```
 
-Last run (Dec 24 2026): 61 pytest tests passed; `tsc` clean; `next build` succeeded (13 routes). The new bid score, deposits, MSME interest, shipment links and calendar export were also walked through the running API with the sample company. An earlier headless-browser walk through the running app (web, API, worker and Postgres together) passed 24 of 24 checks, including the 390px phone width; it was not re-run after this round.
+Last run (Dec 25 2026): 67 pytest tests passed; `tsc` clean; `next build` succeeded (13 routes). The pre-bid queries flow (add a suggested query, mark it sent, record the reply, download the table) was walked in a headless browser against the running web, API and Postgres with the sample company, at desktop width and 390px (no sideways scroll, no console errors).
 
 ### Settings
 
@@ -67,12 +67,13 @@ Environment variables start with `TENDERBRIDGE_` (see `.env.example`). The impor
 | Pricing worksheet: costs, freight, GST, margin, EMD cost (bank guarantee or online), what-if scenarios | BUILT+TESTED | |
 | Price approvals with an owner threshold; verbal supplier quotes block approval; phone approvals recorded as informal | BUILT+TESTED | |
 | Readiness review, typed sign-off, submission log (failed attempts recorded as failed) | BUILT+TESTED | The app never submits |
-| Checklist export as CSV (formula-safe) and print | BUILT+TESTED (CSV) | Print uses the browser |
+| Checklist export as CSV (formula-safe) and print | BUILT+TESTED (CSV) | Print uses the browser. CSVs start with a byte-order mark so Excel on Windows shows ₹ correctly |
+| Pre-bid queries ("Pre-bid queries" tab) | BUILT+TESTED | Migration 0004. Every unclear clause (undefined "similar", average vs each year, "or equivalent") is drafted as a question with its clause and page. Draft, sent (how), answered (the buyer's reply) or dropped; only drafts can be edited. A reply on an unclear clause becomes its agreed reading, so eligibility stops asking. Download as the usual query table (S.No, clause, page, clause as written, clarification sought, reply). Today warns from 7 days before the pre-bid meeting if clauses are unasked or drafts unsent; the timeline counts open queries. Consultants can draft on shared tenders |
 | Contract from a won tender, differences from the approved quote or quantity flagged | BUILT+TESTED | |
 | Milestones, shipments (transport document required), receipt, acceptance (verbal = unverified with a follow-up) | BUILT+TESTED | |
 | Change requests (phone or meeting needs participants; only the owner approves; only approved changes move value or dates) | BUILT+TESTED | |
 | Invoices with channel and proof, payments (part, UPI, TDS, UTR required), over-payment refused, close as short, receivables aging | BUILT+TESTED | |
-| Today list, insights (funnel, win rate, loss and no-bid reasons, cycle time) | BUILT+TESTED | |
+| Today list, insights (funnel, win rate, loss and no-bid reasons, cycle time) | BUILT+TESTED | Records are stamped on the business date, so the backdated sample shows real cycle times (days to decide, days to submit) and a dated audit trail. The vault is read in two queries per request instead of two per document: on the sample, Today went from about 1,600 queries and 2.2 s to about 170 queries and under 0.8 s |
 | Bid score out of 100 on each live tender and in "Bid or no bid?" | BUILT+TESTED | Eligibility 30, fit with your products and sectors 20, time 15, margin 15 (neutral until priced or without price access), buyer's payment record 10, money tied up and penalties 10, each with its reason. A hard rule not met always reads "No bid, unless a partner covers the hard rule". None for consultants |
 | Deposits with buyers: EMD refund due after a loss, guarantee release after the warranty, "Mark returned" | BUILT+TESTED | Migration 0003. Overdue refunds (over 30 days) and guarantee releases go to Today; releases are on the timeline |
 | MSME interest estimate per late invoice | BUILT+TESTED | Compound, monthly rests, three times the RBI bank rate (company setting, default 5.5%, owner only). Floor of what is owed, counted from the 45-day limit. Points to the MSME ODR portal |

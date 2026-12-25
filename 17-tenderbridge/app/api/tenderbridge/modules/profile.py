@@ -118,6 +118,7 @@ def _add_version(ctx: Ctx, d: VaultDocument, file_name: str, data: bytes | None,
                      storage_key=key, sha256=storage.digest(payload), issued_on=issued, expires_on=expires, created_by=ctx.user_id)
     ctx.db.add(v)
     ctx.db.flush()
+    ctx.cache.pop("vault", None)
     return v
 
 
@@ -145,12 +146,22 @@ def verify(ctx: Ctx, doc_id: int) -> VaultDocument:
 
 
 def documents(ctx: Ctx) -> list[tuple[VaultDocument, VaultVersion | None, dict, int]]:
-    out = []
-    for d in ctx.db.scalars(select(VaultDocument).order_by(VaultDocument.id)).all():
-        v = current(ctx, d.id)
-        n = len(ctx.db.scalars(select(VaultVersion.id).where(VaultVersion.document_id == d.id)).all())
-        out.append((d, v, status(ctx, v), n))
-    return out
+    """Every document with its current version, status and version count.
+
+    Two queries, remembered for the rest of the request (eligibility, Today and the bid score each ask many times);
+    any vault write in this request clears it. The status is worked out fresh each call because it depends on today().
+    """
+    rows = ctx.cache.get("vault")
+    if rows is None:
+        docs = ctx.db.scalars(select(VaultDocument).order_by(VaultDocument.id)).all()
+        latest: dict[int, VaultVersion] = {}
+        count: dict[int, int] = {}
+        for v in ctx.db.scalars(select(VaultVersion).order_by(VaultVersion.document_id, VaultVersion.v)).all():
+            latest[v.document_id] = v
+            count[v.document_id] = count.get(v.document_id, 0) + 1
+        rows = [(d, latest.get(d.id), count.get(d.id, 0)) for d in docs]
+        ctx.cache["vault"] = rows
+    return [(d, v, status(ctx, v), n) for d, v, n in rows]
 
 
 def best(ctx: Ctx, type_: str) -> tuple[VaultDocument | None, VaultVersion | None, dict]:

@@ -51,4 +51,9 @@ Contract (differences from the approved quote or tender quantity flagged until t
 
 ## Tests
 
-`api/tests/` runs against a real Postgres database (`tenderbridge_test`) as the app role, so row-level security and triggers are part of every test. Each test starts from empty tables. Files: `test_tenders.py` (intake, citations, AI merge, idempotent jobs, corrigendum, eligibility), `test_workspace.py` (review gate, evidence, pricing, approvals, readiness, submission), `test_contracts.py` (differences, acceptance, change requests, payments, aging), `test_tenancy_and_access.py` (two companies, consultant scope, revocation, append-only), `test_api.py` (HTTP, CSRF header, roles, uploads, CSV, the whole sample company).
+`api/tests/` runs against a real Postgres database (`tenderbridge_test`) as the app role, so row-level security and triggers are part of every test. Each test starts from empty tables. Files: `test_tenders.py` (intake, citations, AI merge, idempotent jobs, corrigendum, eligibility), `test_workspace.py` (review gate, evidence, pricing, approvals, readiness, submission), `test_contracts.py` (differences, acceptance, change requests, payments, aging), `test_tenancy_and_access.py` (two companies, consultant scope, revocation, append-only), `test_api.py` (HTTP, CSRF header, roles, uploads, CSV, the whole sample company), `test_prebid.py` (pre-bid queries, the reply settling an unclear clause, the CSV table, business-dated records, the per-request vault cache).
+
+## Per-request cache and business-dated records
+
+- `Ctx.cache` holds read-only lookups for one request. The vault (`profile.documents`) is read in two queries and remembered there; any vault write in the same request clears it. Document status is recomputed on every call because it depends on the business date.
+- `common.now()` is the real time of day on the business date. Model `created_at` defaults, audit rows and history stamps use it, so the sample loader (which moves the date back step by step) produces true cycle times. Session tokens and login throttling still use the real clock.

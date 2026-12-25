@@ -3,10 +3,10 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, dayText, TenderDetail } from "@/lib/api";
 import { Risk, useMe } from "@/lib/shell";
-import { Changes, Eligibility, Overview, Pricing, Requirements, Sharing, Submit, Tasks } from "@/lib/tabs";
+import { Changes, Eligibility, Overview, PrebidTab, Pricing, Requirements, Sharing, Submit, Tasks } from "@/lib/tabs";
 
 const TABS = [
-  ["overview", "Overview"], ["requirements", "Requirements"], ["eligibility", "Eligibility"], ["workspace", "Tasks"],
+  ["overview", "Overview"], ["requirements", "Requirements"], ["prebid", "Pre-bid queries"], ["eligibility", "Eligibility"], ["workspace", "Tasks"],
   ["pricing", "Price"], ["submit", "Submit"], ["changes", "Versions & changes"], ["sharing", "Sharing"],
 ] as const;
 
@@ -43,6 +43,8 @@ export default function TenderPage() {
   };
   const shown = TABS.filter(([k]) => (k !== "pricing" || t.pricing) && (k !== "submit" || t.readiness) && (k !== "eligibility" || t.eligibility) && (k !== "sharing" || can("users.manage")));
   const unread = t.amendments.filter((a) => !a.acknowledged_by && a.changes.length).length;
+  // open queries plus unclear clauses not asked yet: what still needs doing before the pre-bid meeting
+  const openQ = t.prebid.counts.draft + t.prebid.counts.sent + t.prebid.suggestions.length;
   const props = { t, set: setT, reload: load, can, me, go: pick };
   return (
     <>
@@ -68,12 +70,13 @@ export default function TenderPage() {
       <div className="tabs" role="tablist">
         {shown.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)}>
-            {l}{k === "changes" && unread ? ` (${unread} new)` : ""}
+            {l}{k === "changes" && unread ? ` (${unread} new)` : ""}{k === "prebid" && openQ ? ` (${openQ})` : ""}
           </button>
         ))}
       </div>
       {tab === "overview" && <Overview {...props} />}
       {tab === "requirements" && <Requirements {...props} />}
+      {tab === "prebid" && <PrebidTab {...props} />}
       {tab === "eligibility" && <Eligibility {...props} />}
       {tab === "workspace" && <Tasks {...props} />}
       {tab === "pricing" && <Pricing {...props} />}

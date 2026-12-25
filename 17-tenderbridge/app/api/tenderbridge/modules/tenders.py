@@ -2,7 +2,7 @@
 corrigendum comparison, eligibility and the bid / no-bid decision."""
 import io
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -17,7 +17,7 @@ from ..extraction import rules as R
 from ..models import Amendment, Job, Requirement, Task, Tender, TenderVersion, User
 from ..security import can
 from . import profile as P
-from .common import add_days, clean, today
+from .common import add_days, clean, now, today
 
 CHANNELS = {"portal": "Tender portal", "email": "Email", "whatsapp": "WhatsApp forward", "paper": "Paper copy", "gem": "GeM"}
 LIVE = ("Reviewing", "Bidding", "Ready")
@@ -118,7 +118,7 @@ def create(ctx: Ctx, title: str, buyer: str = "", ref: str = "", channel: str = 
     if data is None and not (text or "").strip():
         raise invalid("Paste the tender text or upload a text-based PDF")
     t = Tender(company_id=ctx.company_id, number=ctx.next_number("tender", "TB"), title=clean(title, 200), buyer=clean(buyer, 200), ref=clean(ref, 120),
-               channel=channel, source_url=clean(url, 500), received_at=received_at or datetime.now(timezone.utc), owner_id=ctx.user_id,
+               channel=channel, source_url=clean(url, 500), received_at=received_at or now(), owner_id=ctx.user_id,
                pricing=blank_pricing())
     ctx.db.add(t)
     ctx.db.flush()
@@ -301,7 +301,7 @@ def _amend(ctx: Ctx, t: Tender, vno: int, ex: dict) -> Amendment:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return now().isoformat(timespec="seconds")
 
 
 def acknowledge(ctx: Ctx, tender_id: int, version: int) -> Amendment:
@@ -310,7 +310,7 @@ def acknowledge(ctx: Ctx, tender_id: int, version: int) -> Amendment:
     a = ctx.db.scalars(select(Amendment).where(Amendment.tender_id == t.id, Amendment.version == version)).first()
     if not a:
         raise not_found("Corrigendum")
-    a.acknowledged_by, a.acknowledged_at = ctx.user_name, datetime.now(timezone.utc)
+    a.acknowledged_by, a.acknowledged_at = ctx.user_name, now()
     ctx.audit("tender.amend_ack", "tender", t.number, f"v{version} changes read")
     return a
 

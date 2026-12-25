@@ -134,6 +134,14 @@ button.small { min-height: 30px; padding: .25em .65em; font-size: .85rem; }
 .conf.ok { color: var(--good); } .conf.mid { color: var(--warn); } .conf.low { color: var(--bad); }
 .req { padding: .7rem 0; border-bottom: 1px solid var(--line); }
 .req:last-child { border-bottom: 0; }
+/* pre-bid queries */
+.pq-list { list-style: none; padding: 0; margin: 0; }
+.pq { padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.pq:last-child { border-bottom: 0; }
+.pq p { margin: .3rem 0; overflow-wrap: anywhere; }
+.pq .note, .pq .flag-warn { margin: .4rem 0; }
+.pq textarea { width: 100%; }
+.pq-dropped p { text-decoration: line-through; }
 .diff del { background: color-mix(in srgb, var(--bad) 12%, #fff); text-decoration: line-through; }
 .diff ins { background: color-mix(in srgb, var(--good) 14%, #fff); text-decoration: none; }
 .check { list-style: none; padding: 0; margin: 0; }

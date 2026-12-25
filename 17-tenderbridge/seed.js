@@ -218,7 +218,7 @@ Street light poles, Ref SNP/SL/2027/01
     when(9, 10);
     const pump = C.createTender(s, { title: 'Submersible pump sets - Sample Municipal Water Board', buyer: 'Sample Municipal Water Board, Indore', ref: 'SMWB/PUMP/2026/14', channel: 'portal', url: 'https://example.invalid/tenders/14', publishedOn: day(12), receivedAt: at(9).toISOString(), fileName: 'SMWB-PUMP-14.pdf', text: X.PUMPS_V1 });
     C.activeReqs(pump).forEach(r => { if (r.conf >= 0.85 && !r.ambiguous) C.reviewRequirement(s, pump.id, r.id, { action: 'confirm' }); });
-    const exp = C.reqByKey(pump, 'experience_min'); if (exp) C.reviewRequirement(s, pump.id, exp.id, { action: 'confirm', ambiguousResolved: 'Asked at the pre-bid meeting: "similar" means supply of pump sets of 5 HP or more. Minutes to follow.' });
+    const exp = C.reqByKey(pump, 'experience_min'); if (exp) C.reviewRequirement(s, pump.id, exp.id, { action: 'confirm', ambiguousResolved: 'Tender cell said on the phone that "similar" means supply of pump sets of 5 HP or more. Asked in writing as a pre-bid query; the reply comes with the meeting minutes.' });
     when(8);
     C.decide(s, pump.id, { choice: 'bid', rationale: 'Core product, buyer in our city; eligible once the BIS licence renewal arrives', effortHours: 30 });
     s.userId = 'U-1'; C.shareTender(s, 'U-5', pump.id);

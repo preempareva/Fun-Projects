@@ -7,6 +7,7 @@ from .models import (AuditEntry, ChangeRequest, Contract, Delivery, Invoice, Mil
 from .modules import advice as AD
 from .modules import auth as A
 from .modules import contracts as K
+from .modules import prebid as PB
 from .modules import profile as P
 from .modules import tenders as T
 from .modules import workspace as W
@@ -69,6 +70,7 @@ def tender_detail(ctx: Ctx, t: Tender) -> dict:
         "amendments": [{"version": a.version, "changes": a.changes, "reopened": a.reopened, "acknowledged_by": a.acknowledged_by,
                         "acknowledged_at": iso(a.acknowledged_at)} for a in T.amendments(ctx, t)],
         "tasks": [task(ctx, k, vault) for k in T.tasks(ctx, t)],
+        "prebid": PB.overview(ctx, t),
         # a consultant cannot see the vault, so they get no eligibility verdict rather than a misleading one
         "eligibility": T.eligibility(ctx, t) if vault else None,
     })
