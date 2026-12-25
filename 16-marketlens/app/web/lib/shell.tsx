@@ -10,12 +10,12 @@ export const useMe = () => useContext(Ctx)!;
 
 const NAV: [string, [string, string][]][] = [
   ["Invest", [["/", "Today"], ["/watchlist", "Watchlist & alerts"], ["/research", "Research"], ["/portfolio", "Portfolio"], ["/screener", "Screener"]]],
-  ["Practise", [["/plan", "Plan a trade"], ["/strategies", "Strategy lab"], ["/paper", "Paper trading"], ["/journal", "Journal"]]],
+  ["Practise", [["/plan", "Plan a trade"], ["/strategies", "Strategy lab"], ["/paper", "Paper trading"], ["/watch", "Market watch"], ["/journal", "Journal"]]],
   ["More", [["/ask", "Ask"], ["/settings", "Settings & data"]]],
 ];
 /** Phone nav: four primary pages always visible, the rest behind "More" (no sideways scrolling at 390px). */
 const PRIMARY: [string, string][] = [["/", "Today"], ["/watchlist", "Watchlist"], ["/research", "Research"], ["/portfolio", "Portfolio"]];
-const SHORT: Record<string, string> = { "/screener": "Screener", "/plan": "Plan", "/strategies": "Strategies", "/paper": "Paper", "/journal": "Journal", "/ask": "Ask", "/settings": "Settings" };
+const SHORT: Record<string, string> = { "/screener": "Screener", "/plan": "Plan", "/strategies": "Strategies", "/paper": "Paper", "/watch": "Watch", "/journal": "Journal", "/ask": "Ask", "/settings": "Settings" };
 const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 export function Shell({ children }: { children: React.ReactNode }) {

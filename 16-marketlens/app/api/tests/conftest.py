@@ -27,7 +27,7 @@ from marketlens.modules import marketinfo as MI
 from marketlens.modules import auth as AU
 
 TABLES = ("jobs, audit_log, journal, paper_fills, paper_orders, paper_accounts, strategy_versions, strategies, plans, theses, "
-          "transactions, alerts, watchlist, user_bars, price_fetches, price_bars, market_items, market_fetches, users")
+          "transactions, alerts, watchlist, user_bars, price_fetches, price_bars, market_items, market_fetches, watch_predictions, watch_runs, users")
 _owner = create_engine(settings().migration_database_url)
 reset_engine()
 

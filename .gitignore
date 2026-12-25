@@ -7,3 +7,4 @@ node_modules/
 .DS_Store
 Thumbs.db
 .vercel
+!16-marketlens/app/api/marketlens/data/*.csv

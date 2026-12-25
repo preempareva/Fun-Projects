@@ -33,6 +33,7 @@ from .modules import paper as P
 from .modules import portfolio as PF
 from .modules import research as RS
 from .modules import strategies as ST
+from .modules import watch as WA
 from .security import make_token, read_token
 
 log = logging.getLogger("marketlens.api")
@@ -314,6 +315,12 @@ def info_refresh(body: RefreshIn, background: BackgroundTasks, ctx: C):
 @app.get("/api/info/{symbol}")
 def info(symbol: str, ctx: C):
     return MI.for_symbol(ctx, M.instrument(ctx, symbol).symbol)
+
+
+@app.get("/api/watch")
+def watch_report(ctx: C):
+    """The market watcher's forward test: latest calls, graded record, movers. It never trades."""
+    return WA.report(ctx.db)
 
 
 @app.get("/api/jobs/{job_id}")
