@@ -128,6 +128,22 @@ try {
   const im = await ev(`(async()=>{await importJSON(new File([JSON.stringify({bucket:{bk_qa:{artist:'QA band',seen:false,u:Date.now()+1}}})],'all.json'));const r=one('bucket','bk_qa');drop('bucket','bk_qa');return r?r.artist:''})()`);
   console.log(`${im === 'QA band' ? 'PASS' : 'FAIL'} import data: ${im || 'nothing'}`);
   if (im !== 'QA band') fails.push('import');
+  // Export saves a .json file in a normal browser (it used to only copy to the clipboard outside Claude)
+  const ex = await ev(`(async()=>{let name='',size=0;const oc=HTMLAnchorElement.prototype.click,ou=URL.createObjectURL;
+    URL.createObjectURL=b=>{size=b.size;return 'blob:qa'};HTMLAnchorElement.prototype.click=function(){name=this.download};
+    try{await exportJSON()}finally{HTMLAnchorElement.prototype.click=oc;URL.createObjectURL=ou}return {name,size}})()`);
+  const exOk = /^preemos-\d{4}-\d\d-\d\d\.json$/.test(ex.name) && ex.size > 100;
+  console.log(`${exOk ? 'PASS' : 'FAIL'} export file: ${ex.name || 'none'} (${ex.size} bytes)`);
+  if (!exOk) fails.push('export');
+  // a missing measurement shows a dash and opens the form; forms are dialogs that give focus back; a new day redraws
+  const ux = await ev(`(()=>{const b=one('body','b_qa');drop('body','b_qa');go('home');const cells=[...document.querySelectorAll('.stats [role=button]')];
+    const dash=cells.map(c=>c.querySelector('.sv').textContent).join('');cells[0]&&cells[0].click();const s=document.querySelector('#sheet');
+    const opened=s.classList.contains('on')&&/Measurements/.test(s.innerText),role=s.getAttribute('role');closeSheet();put('body','b_qa',b);render();
+    const btn=document.querySelector('#nav button');btn.focus();openSettings();closeSheet();const back=document.activeElement===btn;
+    drawnDay='2000-01-01';dayCheck();return {n:cells.length,dash,opened,role,back,day:drawnDay===today()}})()`);
+  const uxOk = ux.n === 2 && ux.dash === '––' && ux.opened && ux.role === 'dialog' && ux.back && ux.day;
+  console.log(`${uxOk ? 'PASS' : 'FAIL'} home and sheets: ${ux.n} empty measurement cells "${ux.dash}", opens form ${ux.opened}, sheet role ${ux.role}, focus back ${ux.back}, new day redraws ${ux.day}`);
+  if (!uxOk) fails.push('home/sheet ux');
   if (errs.length) { fails.push('script errors'); console.log('script errors:\n' + errs.join('\n')); }
   console.log(fails.length ? `\n${fails.length} failed: ${fails.join(', ')}` : '\nall passed');
   code = fails.length ? 1 : 0;

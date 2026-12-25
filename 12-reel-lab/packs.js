@@ -116,6 +116,43 @@
     return { niche: key, tags, groups: { topic: topicTags, broad: N.broad.slice(0, 2).map(tagify), mid: N.mid.slice(0, 4).map(tagify), niche: N.niche.slice(0, 4).map(tagify) } };
   }
 
-  const api = { bpmFromTaps, detectBPM, hookPack, hashtagPack, guessNiche, NICHES: Object.keys(NICHES) };
+  /* ---------- posting rhythm ---------- */
+  /**
+   * How often you post, from real post dates only (YYYY-MM-DD). `planned` = dated posts not out yet.
+   * Returns the last post, gaps between posts, posts in the last 30/90 days, the weekday used most,
+   * a week streak and one cell per week (Monday start) for the last `back` weeks and the next `ahead`.
+   */
+  function postingRhythm(posted, planned, today, back = 52, ahead = 4) {
+    const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+    const day = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    const iso = t => new Date(t).toISOString().slice(0, 10);
+    const D = 864e5, T = day(today);
+    const P = [...new Set((posted || []).filter(ok))].filter(s => day(s) <= T).sort();
+    const F = (planned || []).filter(ok).filter(s => day(s) >= T);
+    const gaps = []; for (let i = 1; i < P.length; i++) gaps.push(Math.round((day(P[i]) - day(P[i - 1])) / D));
+    const sorted = gaps.slice().sort((a, b) => a - b);
+    const median = !sorted.length ? null : sorted.length % 2 ? sorted[sorted.length >> 1] : Math.round((sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2);
+    const last = P[P.length - 1] || null;
+    const within = n => P.filter(s => T - day(s) < n * D).length;
+    const wd = [0, 0, 0, 0, 0, 0, 0]; P.forEach(s => wd[new Date(day(s)).getUTCDay()]++);
+    const topN = Math.max(...wd), WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const monday = T - ((new Date(T).getUTCDay() + 6) % 7) * D;
+    const weeks = [];
+    for (let k = -(back - 1); k <= ahead; k++) {
+      const a = monday + k * 7 * D, b = a + 7 * D;
+      weeks.push({ start: iso(a), posted: P.filter(s => day(s) >= a && day(s) < b).length, planned: F.filter(s => day(s) >= a && day(s) < b).length, current: k === 0, future: k > 0 });
+    }
+    // streak: weeks in a row with a post, counting back from this week (or last week, if this week has none yet)
+    let streak = 0; const past = weeks.filter(w => !w.future);
+    for (let i = past.length - 1 - (past[past.length - 1] && !past[past.length - 1].posted ? 1 : 0); i >= 0 && past[i].posted; i--) streak++;
+    return {
+      count: P.length, last, daysSince: last ? Math.round((T - day(last)) / D) : null,
+      in30: within(30), in90: within(90), medianGap: median, longestGap: sorted.length ? sorted[sorted.length - 1] : null,
+      topWeekday: P.length >= 3 && topN >= 2 ? WD[wd.indexOf(topN)] : null, streak, weeks,
+      thisWeek: weeks.find(w => w.current) || { posted: 0, planned: 0 },
+    };
+  }
+
+  const api = { bpmFromTaps, detectBPM, hookPack, hashtagPack, guessNiche, postingRhythm, NICHES: Object.keys(NICHES) };
   if (typeof module === 'object' && module.exports) module.exports = api; else window.ReelPacks = api;
 })();

@@ -17,7 +17,12 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Markdown summary: status, milestones table, task checklist per phase, risks; download or copy | BUILT+TESTED (unit and smoke) |
 | Delete with undo | BUILT |
 | My projects on first run: a personal timeline of every project from Notion, GitHub and the portfolio (college and research, analytics portfolio, learning, personal tools, Fun Projects apps and products), from `mine.js`. Dates marked `~` are estimates to fix in the Plan tab. Delete it like any project and it does not come back | BUILT+TESTED (smoke: seeds) |
-| Gantt "Fit all": the whole timeline on one screen with a month, quarter or year grid; on by default for My projects, the zoom slider turns it off | BUILT (screenshot checked) |
+| Gantt "Fit to screen": the whole timeline on one screen with a month, quarter or year grid, plus a range (everything, last 2 years, last 12 months, last 3 months; bars that ended earlier show "◀ month"); on by default for My projects, the zoom slider turns it off; re-fits on resize and on a phone | BUILT+TESTED (smoke: plannermine) |
+| Gantt rows grouped under a coloured header per phase or area; click a bar or name to open its row in the Plan tab; dashed bars = estimated dates; "today" label no longer clipped | BUILT+TESTED (smoke: plannermine) |
+| My projects view: its own Overview (finished, in progress, planned, finished this year, dates to check; recently finished; by area; now and next), no deadline, no team tabs (People, What-if hidden) | BUILT+TESTED (smoke: plannermine) |
+| My projects Plan tab: start and end date pickers, a "~" box to mark or clear an estimate, "+ item" and "Add area" that start today; editing a start keeps the end date | BUILT+TESTED (smoke: plannermine) |
+| Delete a task with Undo; board cards move with the arrow keys; tabs work with the arrow keys and announce the selected tab | BUILT+TESTED (smoke: plannermine covers undo) |
+| Scheduler calendar grows with the plan (it stopped at 1,200 working days, about 4.6 years) | BUILT+TESTED (unit) |
 | Team samples: the checkout sample and "Community meetup (sample)" no longer load on a fresh first run; `?demo=1` opens the checkout sample | BUILT+TESTED (smoke: plannersample) |
 
 ## Features

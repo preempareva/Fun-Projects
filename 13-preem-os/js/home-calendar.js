@@ -39,14 +39,16 @@ function vHome(){
   const wd=workDay(t), shut=gymClosed(t);
   const tg=d.gym?`<b>${esc(musclesOf(d).map(m=>MN[m]).join(' + ')||d.split||'Session')}</b> done today.`
     :shut?`<b>Gym closed</b> · ${shut.toLowerCase()} Monday. A run or home abs still counts.`
-    :`Not trained yet.${gap?` Longest gap: <b>${MN[gap[0]]}</b>, ${gap[1]==null?'never trained':gap[1]+' days'}.`:''}`;
+    :gap&&gap[1]==null&&MUSCLES.every(([m])=>lastHit(m)==null)?'No gym sessions logged yet. Tap <b>Log gym</b> and pick the muscles you trained.'
+    :`Not trained yet.${gap?` Longest gap: <b>${MN[gap[0]]}</b>, ${gap[1]==null?'not trained in 4 months':gap[1]+' days'}.`:''}`;
   // the day ring: one arc per habit, each one a button
   const C=100,R=80,pt=a=>[C+R*Math.cos(a*Math.PI/180),C+R*Math.sin(a*Math.PI/180)].map(v=>v.toFixed(1)).join(' ');
   const arcs=habits.map(([k,l,on,col],i)=>{const st=360/habits.length,a0=-90+i*st+5,a1=a0+st-10;
     return `<path d="M ${pt(a0)} A ${R} ${R} 0 0 1 ${pt(a1)}" class="arc ${on?'on':''}" style="--c:${col}" onclick="habitTap('${k}')"><title>${l}</title></path>`}).join('');
   const goalPct=Math.max(2,Math.min(100,Math.round((1-goalLeft/daysBetween('2026-12-01',ME.goalDate))*100)));
-  const stats=[[Math.max(0,Math.ceil(goalLeft/7)),'weeks to goal',''],[last&&last.kg?last.kg:'Log','kg',first&&last&&first!==last&&first.kg&&last.kg?((last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)+' since '+short(first.date)):(last&&last.kg?'weight':'not logged yet')],
-    [last&&last.waist?last.waist:'Log','cm waist',last&&last.waist?'':'not logged yet'],[absWk+'/3','abs this week',absWk>=3?'on track':''],[kmWk.toFixed(1),'km run',''],[fmtMin(studyWk),'studied','']];
+  // a missing measurement shows a dash and the cell opens the measurement form (it used to read "Log" as if it were a value)
+  const stats=[[Math.max(0,Math.ceil(goalLeft/7)),'weeks to goal',''],[last&&last.kg?last.kg:'–','kg',first&&last&&first!==last&&first.kg&&last.kg?((last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)+' since '+short(first.date)):(last&&last.kg?'weight':'tap to log'),last&&last.kg?'':'logBody()'],
+    [last&&last.waist?last.waist:'–','cm waist',last&&last.waist?'':'tap to log',last&&last.waist?'':'logBody()'],[absWk+'/3','abs this week',absWk>=3?'on track':''],[kmWk.toFixed(1),'km run',''],[fmtMin(studyWk),'studied','']];
 
   return `
   <section class="hero">
@@ -77,7 +79,7 @@ function vHome(){
     </div>
   </section>
 
-  <div class="stats">${stats.map(([v,l,s])=>`<div><div class="sv">${esc(v)}</div><div class="hint">${esc(l)}</div>${s?`<div class="hint" style="color:var(--violet2)">${esc(s)}</div>`:''}</div>`).join('')}</div>
+  <div class="stats">${stats.map(([v,l,s,a])=>`<div${a?` role="button" tabindex="0" style="cursor:pointer" onclick="${a}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${a}}" aria-label="${esc(l)}: not logged yet, open the measurement form"`:''}><div class="sv">${esc(v)}</div><div class="hint">${esc(l)}</div>${s?`<div class="hint" style="color:var(--violet2)">${esc(s)}</div>`:''}</div>`).join('')}</div>
 
   <div class="grid">
     <div class="card full">

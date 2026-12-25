@@ -26,6 +26,14 @@ h2{font-size:15px;margin:28px 0 10px;font-weight:600;color:var(--mute)}
 .tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--flow);outline-offset:2px}
 .head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
 .lede{margin:6px 0 0;color:var(--mute);max-width:75ch;font-size:14px}
+/* a long intro under the title, not beside it: side by side the title sank to the bottom of a tall empty block */
+.head:has(.lede){display:block}
+.realrace{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--red);border-radius:4px;background:var(--panel);font-size:14px;color:var(--mute);line-height:1.55}
+.realrace b{color:var(--ink);font-weight:600}
+.realrace .k{display:block;font-size:12px;color:var(--dim);margin-bottom:2px}
+#races tbody tr[data-round]{cursor:pointer}
+#races tbody tr[data-round]:hover td,#races tbody tr[data-round]:focus-visible td{background:var(--panel2)}
+#races tbody tr[data-round]:focus-visible{outline:2px solid var(--flow);outline-offset:-2px}
 .pick{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
 select,input[type=number]{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:44px}
 input[type=number]{font-family:"JetBrains Mono",monospace}

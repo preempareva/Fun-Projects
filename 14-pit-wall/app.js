@@ -62,7 +62,10 @@ function trk() {
   const rs = races(), r = rs.find(x => x.round == S.track) || rs[rs.length - 1];
   const p = TRACKS[r.circuit] || GENERIC;
   const fl = r.ferrari.map(f => ({ t: secs(f.fastestLapTime), c: f.code })).filter(x => x.t).sort((a, b) => a.t - b.t)[0];
-  const laps = Math.max(0, ...r.ferrari.map(f => +f.laps || 0)) || Math.round(305 / p[0]);
+  // race distance: the laps of a Ferrari that finished; if both retired or were lapped, the laps that first pass 305 km
+  // (taking the max Ferrari laps alone would make a double retirement a 20-lap race)
+  const fin = r.ferrari.filter(f => f.status === 'Finished').map(f => +f.laps || 0);
+  const laps = fin.length ? Math.max(...fin) : Math.max(0, ...r.ferrari.map(f => +f.laps || 0), Math.ceil(305 / p[0]));
   return { r, km: p[0], share: p[1], slow: p[2], med: p[3], fast: p[4], bump: p[5], kerb: p[6], pit: p[7], laps, best: fl ? fl.t : null, bestBy: fl ? fl.c : null, known: !!TRACKS[r.circuit] };
 }
 function car(su, t) {
@@ -562,7 +565,9 @@ function stratBase(t) { return (t.best || lapOf(DEF, t)) + 1.2; }
 function degScale(t) { return .8 + .8 * t.fast / (t.slow + t.med + t.fast); }
 function strategy() {
   const t = trk(), base = stratBase(t), ds = degScale(t);
-  if (!S.plans || sum(S.plans[0].stints.map(s => s.len)) !== t.laps) S.plans = defPlans(t.laps);
+  // saved plans must all add up to this race's laps (an empty or hand-edited save used to crash the tab)
+  const okPlan = p => p && Array.isArray(p.stints) && p.stints.length > 0 && p.stints.every(s => s && TY[s.c] && s.len > 0) && sum(p.stints.map(s => s.len)) === t.laps;
+  if (!Array.isArray(S.plans) || !S.plans.length || !S.plans.every(okPlan)) S.plans = defPlans(t.laps);
   const L = t.laps, sc = S.sc > 0 && S.sc <= L - 1 ? S.sc : 0;
   const scSel = $('#sc'); if (scSel) { if (scSel.options.length !== L - 1) scSel.innerHTML = '<option value="0">No safety car</option>' + Array.from({ length: L - 2 }, (_, i) => `<option value="${i + 2}">Lap ${i + 2}</option>`).join(''); scSel.value = String(sc); }
   const res = S.plans.map(p => raceRun(p.stints, t, base, ds, sc));
@@ -579,6 +584,12 @@ function strategy() {
     ['One-stop window', win.lo === win.hi ? `Lap ${win.lo}` : `L${win.lo}–L${win.hi}`, `${TY[win.a].n} → ${TY[win.b].n}, within 1 s of the best lap ${win.at}`],
     ['Fastest plan', fmtRace(best.tot), `Plan ${String.fromCharCode(65 + bi)}${sc ? `, safety car lap ${sc}` : ''}`]
   ].map(([k, v, n]) => `<div><span class="k">${k}</span><b>${v}</b><small>${n}</small></div>`).join('');
+  // the real race, from the season data: grid to flag for both Ferraris, the winner and Ferrari's fastest lap
+  const rr = t.r, drv = { LEC: 'Leclerc', HAM: 'Hamilton' };
+  const rline = f => `<b>${esc(drv[f.code] || f.code)}</b> P${esc(f.grid || '–')} → ${dnf(f) ? `out on lap ${esc(f.laps)} (${esc(f.status)})` : 'P' + esc(f.positionText)}${f.points ? `, ${esc(f.points)} pts` : ''}`;
+  $('#realRace').innerHTML = rr.ferrari && rr.ferrari.length
+    ? `<span class="k">The real ${esc(rr.name)}, ${esc(rr.date)}</span> ${rr.ferrari.map(rline).join(' · ')}${rr.winner ? ` · won by ${esc(rr.winner)}${rr.winnerTeam ? ' (' + esc(rr.winnerTeam) + ')' : ''}` : ''}${t.best ? ` · Ferrari fastest lap ${fmtLap(t.best)} (${esc(t.bestBy)})` : ''}. Pit stop data is not in the results feed, so the plans below are the model's, not what Ferrari ran.`
+    : `<span class="k">${esc(rr.name)}, ${esc(rr.date)}</span> Not run yet. The plans use the model's race distance of ${L} laps.`;
   $('#plans').innerHTML = S.plans.map((p, i) => {
     const r = res[i]; let lap = 0;
     const bar = p.stints.map((s, j) => `<button class="seg ${s.c}" style="flex:${s.len}" data-p="${i}" data-s="${j}" aria-label="Stint ${j + 1}: ${TY[s.c].n}, ${s.len} laps. Tap to change compound"><b>${TY[s.c].n}</b><span>${s.len} laps</span></button>`).join('');
@@ -727,7 +738,7 @@ function season() {
   } else $('#h2h').innerHTML = '<p class="note">Head-to-head appears once both drivers have raced.</p>';
   const cell = f => !f ? '' : `P${esc(f.grid)} → ${dnf(f) ? 'DNF, lap ' + esc(f.laps) : 'P' + esc(f.positionText)}`;
   $('#races').innerHTML = '<thead><tr><th>Rd</th><th>Race</th><th>Winner</th><th>Leclerc</th><th>Hamilton</th><th>Ferrari pts</th></tr></thead><tbody>' +
-    races().map(r => `<tr class="${r.round == S.track ? 'sel' : ''}"><td>${esc(r.round)}</td><td>${esc(r.name)}</td><td class="${/ferrari/i.test(r.winnerTeam || '') ? 'w' : ''}">${esc(r.winner || 'Not run yet')}</td><td>${cell(r.ferrari.find(f => f.code === 'LEC'))}</td><td>${cell(r.ferrari.find(f => f.code === 'HAM'))}</td><td>${r.ferrari.length ? pts(r) : ''}</td></tr>`).join('') + '</tbody>';
+    races().map(r => `<tr class="${r.round == S.track ? 'sel' : ''}" data-round="${esc(r.round)}" tabindex="0" title="Open ${esc(r.name)} in Strategy" aria-label="Round ${esc(r.round)}, ${esc(r.name)}: open in Strategy"><td>${esc(r.round)}</td><td>${esc(r.name)}</td><td class="${/ferrari/i.test(r.winnerTeam || '') ? 'w' : ''}">${esc(r.winner || 'Not run yet')}</td><td>${cell(r.ferrari.find(f => f.code === 'LEC'))}</td><td>${cell(r.ferrari.find(f => f.code === 'HAM'))}</td><td>${r.ferrari.length ? pts(r) : ''}</td></tr>`).join('') + '</tbody>';
   const latest = SEASONS[SEASONS.length - 1];
   $('#srcNote').textContent = `Results from the ${D.source}, fetched ${D.fetched}: ${D.roundsCompleted} rounds.` + (latest && latest.year === D.season && !(D.calendar || []).length ? ` The next season's calendar wasn't in the data source when this was fetched.` : '');
 }
@@ -789,6 +800,10 @@ function bind() {
     strategy(); save();
   });
   $('#sc').onchange = e => { S.sc = +e.target.value; strategy(); save(); };
+  // a race row in the season table opens that circuit's strategy
+  const openRound = tr => { if (!tr) return; S.track = +tr.dataset.round; S.plans = null; S.sc = 0; $('#track').value = S.track; $('#optOut').textContent = ''; save(); if (location.hash === '#strategy') render('strategy'); else location.hash = 'strategy'; };
+  $('#races').addEventListener('click', e => openRound(e.target.closest('tr[data-round]')));
+  $('#races').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const tr = e.target.closest('tr[data-round]'); if (tr) { e.preventDefault(); openRound(tr); } } });
   $('#addPlan').onclick =() => { const t = trk(); S.plans.push(defPlans(t.laps)[S.plans.length % 4]); strategy(); save(); };
   $('#opt').onclick = () => { $('#opt').textContent = 'Working…'; setTimeout(() => { optimise(); $('#opt').textContent = 'Find the fastest strategy'; }, 20); };
   $('#play').onclick = playLap;
@@ -821,7 +836,7 @@ async function start(saved) {
     await loadSeason(S.season);
     $('#seasonSel').value = S.season;
   } catch (e) {
-    document.querySelector('main').insertAdjacentHTML('afterbegin', '<p class="band note">Season data could not load.</p>');
+    document.querySelector('main').insertAdjacentHTML('afterbegin', `<p class="band note" role="alert">Season data could not load${location.protocol === 'file:' ? ': this page was opened straight from disk, and browsers block its data files there. Open it with run.cmd (it starts a small local server).' : ` (${esc(e.message || e)}). Reload to try again.`}</p>`);
     return;
   }
   $('#ws').value = S.ws;

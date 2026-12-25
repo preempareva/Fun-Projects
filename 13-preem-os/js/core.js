@@ -15,14 +15,16 @@ const now=()=>Date.now();
 const sum=a=>a.reduce((s,x)=>s+(+x||0),0);
 const fmtMin=m=>m>=60?Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':''):(m||0)+'m';
 const weekStart=ds=>addDays(ds,-dObj(ds).getDay()); // weeks run Sunday to Saturday
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)}
+function toast(m){const t=$('#toast');if(!t)return;t.setAttribute('role','status');t.setAttribute('aria-live','polite');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),Math.max(1800,Math.min(5000,m.length*55)))}
 
 /* ---------- store: localStorage first, db mirror when available ---------- */
 const COLS=['days','tasks','projects','cet','events','concerts','tunes','meta','runs','study','body','bucket'];
 const S={db:null,data:{}};
 const LK=c=>'preemos:'+c;
 function loadLocal(){COLS.forEach(c=>{try{S.data[c]=JSON.parse(localStorage.getItem(LK(c))||'{}')||{}}catch(e){S.data[c]={}}})}
-function saveLocal(c){try{localStorage.setItem(LK(c),JSON.stringify(S.data[c]||{}))}catch(e){}}
+// a full or blocked localStorage used to fail silently, so a log looked saved and was gone on reload: say so once
+let saveWarned=false;
+function saveLocal(c){try{localStorage.setItem(LK(c),JSON.stringify(S.data[c]||{}))}catch(e){if(!saveWarned){saveWarned=true;setTimeout(()=>toast(S.db?'This browser could not save locally; your Claude sync still has it.':'Could not save in this browser (storage full or blocked). Export your data in Settings.'),0)}}}
 function put(col,id,patch){
   const cur=S.data[col][id]||{};
   const next={...cur,...patch,u:now()};
@@ -177,13 +179,22 @@ let TAB=(()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h))return h;
 function go(t){TAB=t;try{localStorage.setItem('preemos:tab',t)}catch(e){}if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);render();window.scrollTo({top:0})}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==TAB){TAB=h;render()}});
 function drawNav(){
-  $('#nav').innerHTML=TABS.map(([k,l,p])=>`<button data-t="${k}" class="${k===TAB?'on':''}" aria-label="${l}"><svg viewBox="0 0 24 24">${p}</svg><span>${l}</span></button>`).join('');
+  $('#nav').innerHTML=TABS.map(([k,l,p])=>`<button data-t="${k}" class="${k===TAB?'on':''}" aria-label="${l}"${k===TAB?' aria-current="page"':''}><svg viewBox="0 0 24 24">${p}</svg><span>${l}</span></button>`).join('');
   $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 }
 
 /* ---------- sheet ---------- */
-function sheet(html,after){$('#sheetIn').innerHTML=html;$('#sheet').classList.add('on');$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};after&&after()}
-function closeSheet(){$('#sheet').classList.remove('on')}
+// forms open in a bottom sheet: announce it as a dialog, move focus into it, and give focus back on close
+let sheetFrom=null;
+function sheet(html,after){
+  const s=$('#sheet');if(!s.classList.contains('on'))sheetFrom=document.activeElement;
+  $('#sheetIn').innerHTML=html;s.classList.add('on');s.setAttribute('role','dialog');s.setAttribute('aria-modal','true');
+  const lbl=$('#sheetIn .chead .lbl');if(lbl)s.setAttribute('aria-label',lbl.textContent.trim());
+  s.onclick=e=>{if(e.target.id==='sheet')closeSheet()};after&&after();
+  // focus the sheet itself, not its first field: on a phone a focused text field pops the keyboard over the form
+  const box=$('#sheetIn');box.tabIndex=-1;try{box.focus({preventScroll:true})}catch(e){}
+}
+function closeSheet(){const s=$('#sheet');if(!s.classList.contains('on'))return;s.classList.remove('on');if(sheetFrom&&document.contains(sheetFrom))try{sheetFrom.focus({preventScroll:true})}catch(e){}sheetFrom=null}
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 const sheetHead=(t,cls='v')=>`<div class="chead"><div class="lbl ${cls}" style="font-size:14px">${t}</div><button class="btn sm" onclick="closeSheet()">Close</button></div>`;
 

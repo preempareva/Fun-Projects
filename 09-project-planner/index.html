@@ -43,32 +43,32 @@
       <span id="p-status" class="pill"></span>
       <span class="muted" id="p-dates"></span>
     </div>
-    <nav class="tabs" id="tabs">
-      <button data-tab="overview" class="active">Overview</button>
-      <button data-tab="plan">Plan</button>
-      <button data-tab="gantt">Gantt</button>
-      <button data-tab="board">Board</button>
-      <button data-tab="people">People and capacity</button>
-      <button data-tab="whatif">What if it slips?</button>
-      <button data-tab="report">Report</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Project views">
+      <button data-tab="overview" class="active" role="tab" aria-selected="true">Overview</button>
+      <button data-tab="plan" role="tab" aria-selected="false">Plan</button>
+      <button data-tab="gantt" role="tab" aria-selected="false">Gantt</button>
+      <button data-tab="board" role="tab" aria-selected="false">Board</button>
+      <button data-tab="people" role="tab" aria-selected="false">People and capacity</button>
+      <button data-tab="whatif" role="tab" aria-selected="false">What if it slips?</button>
+      <button data-tab="report" role="tab" aria-selected="false">Report</button>
     </nav>
 
     <section data-view="overview">
       <div class="grid kpis" id="kpis"></div>
       <div class="grid two">
-        <div class="card"><h3>Milestones</h3><div id="milestones"></div></div>
-        <div class="card"><div class="row"><h3 style="margin:0">Risks</h3><span class="spacer"></span></div><ul id="risks" class="risks"></ul></div>
+        <div class="card"><h3 id="h-milestones">Milestones</h3><div id="milestones"></div></div>
+        <div class="card"><div class="row"><h3 style="margin:0" id="h-risks">Risks</h3><span class="spacer"></span></div><ul id="risks" class="risks"></ul></div>
       </div>
       <div class="grid two">
-        <div class="card"><div class="row"><h3 style="margin:0">Capacity by team</h3><span class="spacer"></span><button id="btn-balance">Auto-balance open tasks</button></div><div id="capacity"></div></div>
-        <div class="card"><h3>Overdue and next 7 days</h3><div id="upcoming"></div></div>
+        <div class="card"><div class="row"><h3 style="margin:0" id="h-capacity">Capacity by team</h3><span class="spacer"></span><button id="btn-balance">Auto-balance open tasks</button></div><div id="capacity"></div></div>
+        <div class="card"><h3 id="h-upcoming">Overdue and next 7 days</h3><div id="upcoming"></div></div>
       </div>
     </section>
 
     <section data-view="plan" class="hidden">
       <div class="row no-print" style="margin-bottom:.8rem">
         <button id="btn-add-phase">Add phase</button>
-        <span class="muted">Dependencies: type task numbers, e.g. <span class="kbd">3, 5</span>. Duration is in working days; 0 = milestone. Red marks the critical path.</span>
+        <span class="muted" id="plan-hint">Dependencies: type task numbers, e.g. <span class="kbd">3, 5</span>. Duration is in working days; 0 = milestone. Red marks the critical path.</span>
       </div>
       <div class="table-wrap"><table class="plan" id="plan-table"></table></div>
     </section>
@@ -77,10 +77,14 @@
       <div class="row no-print" style="margin-bottom:.6rem">
         <label class="row" style="margin:0"><input type="checkbox" id="g-baseline" checked> Show baseline</label>
         <label class="row" style="margin:0"><input type="checkbox" id="g-arrows" checked> Dependency arrows</label>
-        <label class="muted" title="Squeeze the whole timeline into the screen width"><input type="checkbox" id="g-fit"> Fit all</label>
-        <span class="muted">Zoom</span><input type="range" id="g-zoom" min="8" max="40" value="18" style="width:140px">
+        <label class="row" style="margin:0" title="Squeeze the whole timeline into the screen width"><input type="checkbox" id="g-fit"> Fit to screen</label>
+        <select id="g-range" aria-label="Time range to fit" style="width:auto" class="hidden">
+          <option value="0">Everything</option><option value="730">Last 2 years</option><option value="365">Last 12 months</option><option value="91">Last 3 months</option>
+        </select>
+        <span class="muted">Zoom</span><input type="range" id="g-zoom" min="8" max="40" value="18" style="width:140px" aria-label="Zoom">
       </div>
       <div class="gantt-wrap card" id="gantt"></div>
+      <p class="muted small no-print" id="g-hint">Click a bar to edit it in the Plan tab.</p>
     </section>
 
     <section data-view="board" class="hidden">

@@ -180,6 +180,8 @@ async function importJSON(f){
 async function exportJSON(){
   const json=JSON.stringify(S.data,null,2), name='preemos-'+today()+'.json';
   try{const dl=await claude.use('downloads');if(dl&&dl.save){await dl.save({filename:name,data:new Blob([json],{type:'application/json'})});toast('Exported');return}}catch(e){}
+  // in a normal browser, save a file (it used to only copy to the clipboard outside Claude)
+  if(typeof claude==='undefined'){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Saved '+name);return}catch(e){}}
   try{await navigator.clipboard.writeText(json);toast('Copied to clipboard')}catch(e){toast('Export unavailable here')}
 }
 
@@ -190,3 +192,9 @@ function render(){
   drawNav();
 }
 loadLocal(); render(); connectDB();
+// left open past midnight (a phone tab), the page kept showing yesterday as "today": redraw when the date changes,
+// checked every minute and when the tab comes back, unless a form is open
+let drawnDay=today();
+function dayCheck(){if(today()!==drawnDay&&!$('#sheet').classList.contains('on')){drawnDay=today();render()}}
+setInterval(dayCheck,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)dayCheck()});

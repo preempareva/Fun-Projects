@@ -40,8 +40,28 @@
     return { order: order.concat(cyclic), succ, cyclic: new Set(cyclic) };
   }
 
+  // working days the calendar must hold: enough for the latest "start after" date plus every task run back to back
+  // at its slowest (part-time, leave). 1,200 days (~4.6 years) was a fixed cap, so a long personal timeline ran off the end.
+  function calendarLength(p) {
+    let span = 0, work = 0;
+    (p.tasks || []).forEach(t => {
+      if (t.startAfter && p.start && t.startAfter > p.start) span = Math.max(span, Math.ceil((toUTC(t.startAfter) - toUTC(p.start)) / DAY));
+      work += t.duration > 0 ? Math.ceil(t.duration * 10) : 0; // 0.5 days/week stretches a task 10x
+    });
+    (p.members || []).forEach(m => (m.leave || []).forEach(l => { if (l.from) work += Math.ceil((toUTC(l.to || l.from) - toUTC(l.from)) / DAY) + 1; }));
+    return Math.max(1200, span + work + 30);
+  }
+
+  /** Working days from a to b, both included (at least 1). Used to turn a date range into a duration. */
+  function workdaysInclusive(a, b, holidays) {
+    if (!a || !b || b < a) return 1;
+    const hol = new Set(holidays || []); let n = 0;
+    for (let s = a; s <= b; s = addDays(s, 1)) { const w = weekday(s); if (w !== 0 && w !== 6 && !hol.has(s)) n++; }
+    return Math.max(1, n);
+  }
+
   function compute(p) {
-    const cal = calendar(p.start, p.holidays);
+    const cal = calendar(p.start, p.holidays, calendarLength(p));
     const members = new Map((p.members || []).map(m => [m.id, m]));
     const leaveIdx = new Map();
     (p.members || []).forEach(m => {
@@ -136,7 +156,7 @@
     return n;
   }
 
-  const api = { compute, diff, simulateSlip, calendar, addDays, toUTC, fromUTC, weekKey, workdaysBetween };
+  const api = { compute, diff, simulateSlip, calendar, calendarLength, addDays, toUTC, fromUTC, weekKey, workdaysBetween, workdaysInclusive };
   root.Schedule = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

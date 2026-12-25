@@ -14,6 +14,8 @@ Tags are explained in [the root README](../README.md#status-tags).
 | Telemetry: lap simulated on the real circuit outline, track map replay, timing tower, speed, throttle, brake, gear and g traces | BUILT+TESTED (smoke: traces, map and a running replay clock) |
 | Strategy: plans with stops, safety car what-if, lap-time trace, tyre wear curves, one-stop pit window, fastest-strategy search | BUILT+TESTED (smoke: 5 KPIs, safety car band, all charts, search result). Safety car and warm-up numbers are model choices, not F1 data |
 | Season review from real 2026 results | BUILT+TESTED (smoke: KPIs and the race table) |
+| Strategy: "The real race" line (both Ferraris grid to flag, retirements, winner, Ferrari's fastest lap) from the season data; a race row in Season opens that circuit's strategy (click or Enter) | BUILT+TESTED (smoke: pitwallrace) |
+| Robustness: a broken saved plan list falls back to the default plans; race distance comes from a Ferrari that finished (or the first lap past 305 km), so a double retirement no longer shortens the race; a clear message when the data files cannot load (for example opened from disk) | BUILT+TESTED (smoke: pitwallrace covers the plans) |
 | Weekly data refresh (`tools/refresh.ps1`) | BUILT (Windows Task Scheduler on one PC) |
 
 ## Data

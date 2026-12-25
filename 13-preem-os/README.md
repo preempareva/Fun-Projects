@@ -59,7 +59,16 @@ This opens the app in headless Edge or Chrome (set `BROWSER` to point at another
 - with your `js/data.js` on a desktop viewport;
 - with the sample data on a 390 px phone viewport.
 
-Each run draws every tab and opens every form. It fails on any script error, a tab that does not draw, a form that does not open, or a page wider than the screen. It also checks that the gym log is muscles only, calendar weeks start on Sunday, the syllabus follows Notion order and filters by exam, ticks save, the concert ticklist loads, office, leave and weekend days are told apart, and the gym shows closed on the 1st and 3rd Monday only.
+Each run draws every tab and opens every form. It fails on any script error, a tab that does not draw, a form that does not open, or a page wider than the screen. It also checks that the gym log is muscles only, calendar weeks start on Sunday, the syllabus follows Notion order and filters by exam, ticks save, the concert ticklist loads, office, leave and weekend days are told apart, and the gym shows closed on the 1st and 3rd Monday only. It also checks that Export saves a `.json` file in a normal browser, that an empty weight or waist shows a dash and opens the measurement form, that forms open as dialogs and give focus back when closed, and that a new day redraws the page.
+
+## Recent fixes (Dec 2026)
+
+- **Export data** saves a `preemos-<date>.json` file in a normal browser; before, outside Claude it only copied to the clipboard.
+- Left open past midnight, the page now redraws for the new day (checked every minute and when the tab comes back; not while a form is open).
+- If the browser cannot save (storage full or blocked), a message says so once instead of failing silently.
+- Home: an empty weight or waist shows "–" and "tap to log" (it showed "Log" as if it were a value); with no gym sessions at all, the training line says how to start instead of "Chest, never trained".
+- Forms open as dialogs for screen readers and give focus back when closed; the current tab is marked in the bottom bar; messages stay up longer when they are long.
+- Storage format and your data files are unchanged.
 
 `npm run shots` also saves screenshots of every tab to `shots/`.
 

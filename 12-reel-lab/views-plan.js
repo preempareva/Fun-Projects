@@ -32,6 +32,40 @@
   App.addHook = addHook; App.hookScore = hookScore;
 
   /* ================= Home ================= */
+  // Posting rhythm: built only from the dates of posts marked "posted" (real grid dates for the loaded profile),
+  // plus dated plans ahead. No views or likes are guessed. The weekly goal is the one setting it adds.
+  function rhythmCard(today) {
+    const posts = S().posts, goal = +S().goal || 0;
+    const r = ReelPacks.postingRhythm(posts.filter(p => p.status === 'posted').map(p => p.date), posts.filter(p => p.status !== 'posted').map(p => p.date), today);
+    const ago = n => n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago';
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    const fmtW = s => App.parseDay(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const cells = r.weeks.map(w => {
+      const lvl = w.posted ? Math.min(3, w.posted) : 0;
+      const tip = `Week of ${fmtW(w.start)}: ${w.posted ? plural(w.posted, 'post') : 'no posts'}${w.planned ? ', ' + w.planned + ' planned' : ''}`;
+      return `<i class="rh-c l${lvl}${w.planned && !w.posted ? ' plan' : ''}${w.current ? ' now' : ''}${w.future ? ' fut' : ''}" title="${tip}"></i>`;
+    }).join('');
+    const goalSel = `<label class="tiny rh-goal">Goal <select id="rh-goal" aria-label="Posts a week goal">${[0, 1, 2, 3, 4, 5, 7].map(n => `<option value="${n}" ${n === goal ? 'selected' : ''}>${n ? n + ' a week' : 'none'}</option>`).join('')}</select></label>`;
+    if (!r.count && !r.weeks.some(w => w.planned)) {
+      return `<div class="card rhythm" id="rhythm"><div class="row"><h2 style="margin:0">Posting rhythm</h2><span class="spacer"></span>${goalSel}</div><p class="tiny">Mark a post as posted in Calendar (or load your Instagram profile in Your profile) to see how often you post.</p></div>`;
+    }
+    const tw = r.thisWeek, done = tw.posted + tw.planned;
+    const facts = [
+      r.last ? `Last post <b>${ago(r.daysSince)}</b> (${fmtW(r.last)})` : 'No posts yet',
+      `<b>${r.in90}</b> in the last 90 days`,
+      r.medianGap != null ? `usually <b>${plural(r.medianGap, 'day')}</b> between posts` : '',
+      r.longestGap != null ? `longest gap ${plural(r.longestGap, 'day')}` : '',
+      r.topWeekday ? `most posts on a <b>${r.topWeekday}</b>` : '',
+      r.streak > 1 ? `<b>${r.streak}</b> weeks in a row` : '',
+    ].filter(Boolean);
+    const goalLine = goal ? `<p class="rh-goalline ${done >= goal ? 'ok' : ''}">This week: ${tw.posted} posted${tw.planned ? ` + ${tw.planned} planned` : ''} of ${goal}. ${done >= goal ? 'On track.' : `Plan ${goal - done} more in <a href="#calendar">Calendar</a>.`}</p>` : '';
+    return `<div class="card rhythm" id="rhythm"><div class="row"><h2 style="margin:0">Posting rhythm</h2><span class="spacer"></span>${goalSel}</div>
+      <div class="rh-grid" role="img" aria-label="Posts per week for the last 52 weeks and the next 4: ${r.weeks.filter(w => w.posted && !w.future).length} weeks with a post">${cells}</div>
+      <div class="rh-key tiny"><span>52 weeks ago</span><span class="spacer"></span><i class="rh-c l1"></i> posted <i class="rh-c plan"></i> planned <i class="rh-c now"></i> this week<span class="spacer"></span><span>4 weeks ahead</span></div>
+      <p class="rh-facts">${facts.join(' · ')}.</p>${goalLine}
+      <p class="tiny">From the dates of posts marked posted${S().mine ? ' (your real grid dates, snapshot ' + esc(MINE_ASOF) + ')' : ''}. Nothing here is guessed.</p></div>`;
+  }
+
   V.home = {
     title: 'Home',
     render(root) {
@@ -49,6 +83,7 @@
           <div class="row seg" id="home-kind"><button type="button" class="on" data-k="reel">Reel</button><button type="button" data-k="carousel">Slides</button><button type="button" data-k="unsure">Not sure</button></div></div>
         <p class="tiny" style="text-align:center;margin-top:.6rem">Every post takes the same road: idea, script, footage, edit, trial reels, schedule.</p>
         <div class="steps-row">${[['strategist', 'Strategy', "what's working"], ['scripts', 'Script', 'in your voice'], ['footage', 'Footage', 'sorted for you'], ['create', 'Edit', 'your looks'], ['trial', 'Trial reels', '20 a day'], ['calendar', 'Schedule', 'your calendar']].map(s => `<a class="step btn" href="#${s[0]}"><b>${s[1]}</b><small>${s[2]}</small></a>`).join('')}</div>
+        ${rhythmCard(today)}
         <div class="row"><h2 style="margin:0">Weekly review</h2><span class="spacer"></span><a class="btn ghost" href="#calendar">Open the plan</a><button class="primary" id="review-run">Run it now</button></div>
         <div class="idea-cards" style="margin-top:.6rem">${upcoming.map(p => `<button class="idea-card" data-open="${p.id}"><b>${esc(p.title)}</b><small class="tiny">${App.fmtDay(p.date)} · ${p.status}${p.trial ? ' · trial reel' : ''}</small></button>`).join('') || '<div class="tiny">Nothing planned from today on.</div>'}</div>
         <div class="card hidden" id="review-out"></div>`;
@@ -59,6 +94,8 @@
         toast(kind === 'unsure' ? `Added as ${k === 'carousel' ? 'slides' : 'a reel'}.` : 'Idea added.'); App.route();
       };
       root.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (!o) return; App.current.ideaId = o.dataset.open; App.go('scripts'); });
+      const goal = q(root, '#rh-goal');
+      if (goal) goal.onchange = () => { S().goal = +goal.value || 0; Store.save(); App.route(); };
       q(root, '#review-run').onclick = async () => {
         const out = q(root, '#review-out'); out.classList.remove('hidden'); out.textContent = 'Reviewing your week...';
         const week = []; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() + i); week.push(App.iso(d)); }

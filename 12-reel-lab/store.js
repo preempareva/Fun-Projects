@@ -22,12 +22,24 @@
     stats: [],    // {id,title,date,views,likes,comments,saves,shares,kind,hook}
     sorter: {},   // mediaId -> category override
     seen: {},
+    goal: 0,      // posts a week to aim for (Home > Posting rhythm); 0 = no goal
   });
+  // a partial or hand-edited backup (or an old save) must not crash a page: fill missing parts, keep lists as lists
+  function normalize(obj) {
+    const e = EMPTY(), s = Object.assign(e, obj && typeof obj === 'object' ? obj : {});
+    s.brain = Object.assign(EMPTY().brain, s.brain && typeof s.brain === 'object' ? s.brain : {});
+    ['proof', 'pillars'].forEach(k => { if (!Array.isArray(s.brain[k])) s.brain[k] = s.brain[k] ? String(s.brain[k]).split(/\n|,/).map(x => x.trim()).filter(Boolean) : []; });
+    ['posts', 'inspo', 'scripts', 'hooks', 'projects', 'brands', 'stats'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+    ['versions', 'sorter', 'seen'].forEach(k => { if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {}; });
+    s.posts = s.posts.filter(p => p && typeof p === 'object').map(p => Object.assign({ id: uid(), title: 'Untitled', kind: 'reel', status: 'idea', date: '', time: '19:00' }, p));
+    s.stats = s.stats.filter(x => x && typeof x === 'object');
+    return s;
+  }
 
   let state = EMPTY(), persistent = true;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) state = Object.assign(EMPTY(), JSON.parse(raw));
+    if (raw) state = normalize(JSON.parse(raw));
   } catch { persistent = false; }
 
   let timer = 0;
@@ -121,7 +133,8 @@
     uid, today, save,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     reset() { state = EMPTY(); save(); },
-    replace(obj) { state = Object.assign(EMPTY(), obj); save(); },
+    replace(obj) { state = normalize(obj); save(); },
+    normalize,
     addMedia, loadMedia, loadAll, delFile, media,
     async mediaPersistent() { return !!(await db()); },
   };

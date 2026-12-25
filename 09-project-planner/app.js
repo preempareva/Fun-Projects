@@ -16,7 +16,7 @@
     'Press "New project" and describe it in one line, or add tasks with how long each takes and who does it.',
     'Overview shows how it is going: progress, what is late, and the tasks with no spare time (a delay there moves the end date).',
     'Gantt and Board show the plan; "What if it slips?" shows the new end date if a task takes longer.'],
-    note: 'A sample project is loaded. Export saves the plan as a spreadsheet, a calendar file or a summary.' });
+    note: '"My projects" is your own timeline: fix a date marked ~ in the Plan tab. "New project" plans a team project; ?demo=1 opens a sample. Export saves a spreadsheet, a calendar file or a summary.' });
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { projects: [], current: null }; } catch { return { projects: [], current: null }; } }
   function persist() { localStorage.setItem(KEY, JSON.stringify(DB)); }
@@ -28,6 +28,11 @@
   const phaseColor = id => PHASE_COLORS[Math.max(0, P.phases.findIndex(p => p.id === id)) % PHASE_COLORS.length];
   const fmt = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '-';
   const fmtY = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+  const fmtM = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '-';
+  const isEst = t => /^~ /.test(t.title);
+  const bare = t => t.title.replace(/^~ /, '');
+  const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const statusLabel = s => (STATUSES.find(x => x[0] === s) || [s, s || 'To do'])[1];
   const taskNo = () => { const m = new Map(); orderedTasks().forEach((t, i) => m.set(t.id, i + 1)); return m; };
   function orderedTasks() { const out = []; P.phases.forEach(ph => P.tasks.filter(t => t.phaseId === ph.id).forEach(t => out.push(t))); P.tasks.filter(t => !phase(t.phaseId)).forEach(t => out.push(t)); return out; }
   const isOverdue = t => t.status !== 'done' && R.tasks[t.id] && R.tasks[t.id].end < today;
@@ -53,11 +58,13 @@
     const out = [];
     if (P.mine) {
       // personal timeline: team risks (overload, key person, scope creep) do not apply; show what matters to one person
-      const doing = P.tasks.filter(t => t.status === 'doing'), est = P.tasks.filter(t => /^~ /.test(t.title));
+      const doing = P.tasks.filter(t => t.status === 'doing'), est = P.tasks.filter(isEst);
       const thisYear = P.tasks.filter(t => t.status === 'done' && R.tasks[t.id] && R.tasks[t.id].end.slice(0, 4) === today.slice(0, 4));
-      if (doing.length) out.push({ sev: 'low', text: `In progress: ${doing.map(t => t.title.replace(/^~ /, '')).join(', ')}.` });
+      const pastEnd = P.tasks.filter(t => t.status !== 'done' && R.tasks[t.id] && R.tasks[t.id].end < today);
+      if (doing.length) out.push({ sev: 'low', text: `In progress: ${doing.map(bare).join(', ')}.` });
       out.push({ sev: 'low', text: `${thisYear.length} finished in ${today.slice(0, 4)}, ${P.tasks.filter(t => t.status === 'done').length} in all.` });
-      if (est.length) out.push({ sev: 'med', text: `${est.length} have estimated dates (marked ~). Fix them in the Plan tab: set the start date and the length.` });
+      if (pastEnd.length) out.push({ sev: 'med', text: `Past the planned end but not marked done: ${pastEnd.map(bare).join(', ')}. Mark it done or move the end date in the Plan tab.` });
+      if (est.length) out.push({ sev: 'med', text: `${est.length} have estimated dates (marked ~). Fix them in the Plan tab: set the start and end dates, then untick ~.` });
       return out;
     }
     if (P.deadline && R.endDate > P.deadline) {
@@ -135,15 +142,65 @@
     $('export-menu').classList.toggle('hidden', !P);
     if (!P) return;
     DB.current = P.id;
+    if (P.mine && P.deadline) P.deadline = ''; // a personal timeline has no deadline; older saves set one to the last end date
     R = SCH.compute(P);
     const st = status();
     $('p-name').textContent = P.name;
     $('p-status').className = 'pill ' + st.cls; $('p-status').textContent = st.text;
-    $('p-dates').textContent = `${fmtY(P.start)} to ${fmtY(R.endDate)}${P.deadline ? ' (deadline ' + fmtY(P.deadline) + ')' : ''}`;
+    $('p-dates').textContent = P.mine ? `${fmtM(P.start)} to ${fmtM(R.endDate)}, ${P.tasks.length} projects`
+      : `${fmtY(P.start)} to ${fmtY(R.endDate)}${P.deadline ? ' (deadline ' + fmtY(P.deadline) + ')' : ''}`;
+    // team-only tabs (people, slips) mean nothing on a one-person timeline
+    const hidden = P.mine ? ['people', 'whatif'] : [];
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('hidden', hidden.includes(b.dataset.tab)));
+    if (hidden.includes(tab)) showTab('overview');
+    $('btn-add-phase').textContent = P.mine ? 'Add area' : 'Add phase';
+    $('plan-hint').innerHTML = P.mine ? 'Set the start and end dates to fix an estimate, then untick <span class="kbd">~</span>. "+ item" adds a project to an area.'
+      : 'Dependencies: type task numbers, e.g. <span class="kbd">3, 5</span>. Duration is in working days; 0 = milestone. Red marks the critical path.';
     ({ overview: renderOverview, plan: renderPlan, gantt: renderGantt, board: renderBoard, people: renderPeople, whatif: renderWhatIf, report: renderReport })[tab]();
+  }
+  function showTab(name) {
+    tab = name;
+    document.querySelectorAll('#tabs button').forEach(x => { const on = x.dataset.tab === name; x.classList.toggle('active', on); x.setAttribute('aria-selected', on); });
+    document.querySelectorAll('section[data-view]').forEach(s => s.classList.toggle('hidden', s.dataset.view !== name));
+  }
+
+  // overview of a personal timeline: what is finished, running and next, per area; no capacity or critical path
+  function renderMineOverview() {
+    const by = s => P.tasks.filter(t => t.status === s);
+    const done = by('done'), doing = by('doing'), todo = P.tasks.filter(t => t.status !== 'done' && t.status !== 'doing');
+    const yr = today.slice(0, 4), thisYear = done.filter(t => R.tasks[t.id].end.slice(0, 4) === yr).length, est = P.tasks.filter(isEst).length;
+    $('kpis').innerHTML = [
+      ['Finished', done.length, `<small class="muted">of ${P.tasks.length}</small>`],
+      ['In progress', doing.length, '<small class="muted">running now</small>'],
+      ['Planned', todo.length, '<small class="muted">not started</small>'],
+      ['Finished in ' + yr, thisYear, ''],
+      ['Dates to check', est, `<small class="muted">${est ? 'marked ~, fix in Plan' : 'all exact'}</small>`],
+    ].map(([l, v, x]) => `<div class="card kpi"><div class="muted">${l}</div><b>${v}</b>${x}</div>`).join('');
+    $('h-milestones').textContent = 'Recently finished';
+    const recent = done.slice().sort((a, b) => R.tasks[b.id].end.localeCompare(R.tasks[a.id].end)).slice(0, 8);
+    $('milestones').innerHTML = recent.length ? recent.map(t => `<div class="ms"><span class="d">${fmtM(R.tasks[t.id].end)}</span><span style="color:${phaseColor(t.phaseId)}" aria-hidden="true">&#9679;</span><span style="flex:1">${esc(bare(t))}${isEst(t) ? ' <small class="muted" title="estimated date">~</small>' : ''}</span></div>`).join('') : '<div class="muted">Nothing marked done yet.</div>';
+    $('h-risks').textContent = 'Summary';
+    $('risks').innerHTML = risks().map(r => `<li class="sev-${r.sev}"><span style="color:var(--text)">${esc(r.text)}</span></li>`).join('');
+    $('h-capacity').textContent = 'By area';
+    $('btn-balance').classList.add('hidden');
+    $('capacity').innerHTML = P.phases.map(ph => {
+      const ts = P.tasks.filter(t => t.phaseId === ph.id); if (!ts.length) return '';
+      const d = ts.filter(t => t.status === 'done').length, run = ts.filter(t => t.status === 'doing').length;
+      const span = `${fmtM(ts.map(t => R.tasks[t.id].start).sort()[0])} to ${fmtM(ts.map(t => R.tasks[t.id].end).sort().pop())}`;
+      return `<div class="cap-row area" title="${esc(span)}"><span style="color:${phaseColor(ph.id)}">${esc(ph.name)}</span><div class="bar" role="img" aria-label="${d} of ${ts.length} done"><div style="width:${d / ts.length * 100}%;background:${phaseColor(ph.id)}"></div></div><small class="muted">${d}/${ts.length} done${run ? `, ${run} running` : ''}</small></div>`;
+    }).join('') || '<div class="muted">No areas yet. Add one in the Plan tab.</div>';
+    $('h-upcoming').textContent = 'Now and next';
+    const next = doing.concat(todo).sort((a, b) => R.tasks[a.id].end.localeCompare(R.tasks[b.id].end)).slice(0, 10);
+    $('upcoming').innerHTML = next.length ? next.map(t => {
+      const s = R.tasks[t.id], late = s.end < today, upcoming = t.status !== 'doing' && s.start > today;
+      return `<div class="ms"><span class="d" style="${late ? 'color:var(--bad)' : ''}">${late ? 'ended ' + fmt(s.end) : upcoming ? 'starts ' + fmt(s.start) : 'ends ' + fmtM(s.end)}</span><span style="flex:1">${esc(bare(t))}</span><span class="pill">${statusLabel(t.status)}</span></div>`;
+    }).join('') : '<div class="muted">Nothing running or planned. Add the next project with "+ item" in the Plan tab.</div>';
   }
 
   function renderOverview() {
+    if (P.mine) return renderMineOverview();
+    $('h-milestones').textContent = 'Milestones'; $('h-risks').textContent = 'Risks'; $('h-capacity').textContent = 'Capacity by team'; $('h-upcoming').textContent = 'Overdue and next 7 days';
+    $('btn-balance').classList.remove('hidden');
     const pr = progress();
     const over = P.tasks.filter(isOverdue).length;
     const done = P.tasks.filter(t => t.status === 'done' && t.duration > 0).length, all = P.tasks.filter(t => t.duration > 0).length;
@@ -178,35 +235,75 @@
     $('upcoming').innerHTML = up.length ? up.slice(0, 12).map(t => `<div class="ms"><span class="d ${isOverdue(t) ? 'late' : ''}" style="${isOverdue(t) ? 'color:var(--bad)' : ''}">${isOverdue(t) ? 'overdue' : 'due ' + fmt(R.tasks[t.id].end)}</span><span style="flex:1">${esc(t.title)}</span><small class="muted">${esc((member(t.ownerId) || {}).name || 'unassigned')}</small></div>`).join('') : '<div class="muted">Nothing due in the next 7 days.</div>';
   }
 
+  // personal timeline: each row is a dated project, edited by its start and end dates (no owners, dependencies or slack)
+  function renderMinePlan() {
+    const no = taskNo();
+    const stat = t => `<select data-f="status" aria-label="Status">${STATUSES.map(([k, l]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    let html = '<tr><th>#</th><th>Project</th><th title="Ticked = the dates are an estimate">~</th><th>Start</th><th>End</th><th>Work days</th><th>Status</th><th></th></tr>';
+    P.phases.forEach(ph => {
+      html += `<tr class="phase-row"><td colspan="8"><span style="color:${phaseColor(ph.id)}" aria-hidden="true">&#9632;</span> <input value="${esc(ph.name)}" data-phase="${ph.id}" aria-label="Area name" class="phase-name" size="${Math.max(12, ph.name.length + 2)}">
+        <button data-addtask="${ph.id}" style="float:right">+ item</button></td></tr>`;
+      P.tasks.filter(t => t.phaseId === ph.id).forEach(t => {
+        const s = R.tasks[t.id], late = t.status !== 'done' && s.end < today;
+        html += `<tr data-id="${t.id}" class="${isEst(t) ? 'est' : ''}">
+          <td class="muted">${no.get(t.id)}</td>
+          <td><input class="title" data-f="title" value="${esc(bare(t))}" aria-label="Project name"></td>
+          <td><input type="checkbox" data-f="est" ${isEst(t) ? 'checked' : ''} aria-label="Dates are an estimate" title="Ticked = the dates are an estimate"></td>
+          <td><input type="date" data-f="startAfter" value="${t.startAfter || s.start}" aria-label="Start date"></td>
+          <td><input type="date" data-f="endDate" value="${s.end}" aria-label="End date" style="${late ? 'color:var(--bad)' : ''}"></td>
+          <td class="muted">${t.duration}</td>
+          <td>${stat(t)}</td>
+          <td><button data-del="${t.id}" class="ghost" title="Delete" aria-label="Delete ${esc(bare(t))}">&times;</button></td></tr>`;
+      });
+    });
+    $('plan-table').innerHTML = html;
+  }
+  // the timeline starts at its earliest project, so moving a start earlier must move the plan start too
+  function syncMineStart() { const s = P.tasks.map(t => t.startAfter).filter(validDate).sort()[0]; if (s) P.start = s; }
+
   function renderPlan() {
+    if (P.mine) return renderMinePlan();
     const no = taskNo();
     const opts = sel => '<option value="">-</option>' + P.members.map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
     let html = '<tr><th>#</th><th>Task</th><th>Owner</th><th>Days</th><th>Depends on</th><th>Status</th><th>Start</th><th>End</th><th>Slack</th><th></th></tr>';
     P.phases.forEach(ph => {
-      html += `<tr class="phase-row"><td colspan="10"><span style="color:${phaseColor(ph.id)}">&#9632;</span> <input value="${esc(ph.name)}" data-phase="${ph.id}" style="width:auto;display:inline-block;font-weight:700;background:transparent;border-color:transparent">
+      html += `<tr class="phase-row"><td colspan="10"><span style="color:${phaseColor(ph.id)}">&#9632;</span> <input value="${esc(ph.name)}" data-phase="${ph.id}" aria-label="Phase name" class="phase-name" size="${Math.max(12, ph.name.length + 2)}">
         <button data-addtask="${ph.id}" style="float:right">+ task</button></td></tr>`;
       P.tasks.filter(t => t.phaseId === ph.id).forEach(t => {
         const s = R.tasks[t.id];
         html += `<tr data-id="${t.id}" class="${s.critical ? 'crit' : ''} ${t.duration === 0 ? 'ms-row' : ''}">
           <td class="muted">${no.get(t.id)}</td>
-          <td><input class="title" data-f="title" value="${esc(t.title)}"></td>
-          <td><select data-f="ownerId">${opts(t.ownerId)}</select></td>
-          <td><input class="num" type="number" min="0" data-f="duration" value="${t.duration}"></td>
-          <td><input data-f="deps" value="${(t.deps || []).map(d => no.get(d)).filter(Boolean).join(', ')}" style="width:6rem"></td>
-          <td><select data-f="status">${STATUSES.map(([k, l]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+          <td><input class="title" data-f="title" value="${esc(t.title)}" aria-label="Task name"></td>
+          <td><select data-f="ownerId" aria-label="Owner">${opts(t.ownerId)}</select></td>
+          <td><input class="num" type="number" min="0" data-f="duration" value="${t.duration}" aria-label="Working days"></td>
+          <td><input data-f="deps" value="${(t.deps || []).map(d => no.get(d)).filter(Boolean).join(', ')}" style="width:6rem" aria-label="Depends on task numbers"></td>
+          <td><select data-f="status" aria-label="Status">${STATUSES.map(([k, l]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
           <td class="${isOverdue(t) ? '' : ''}">${fmt(s.start)}</td><td style="${isOverdue(t) ? 'color:var(--bad)' : ''}">${fmt(s.end)}</td>
           <td>${s.critical ? '<b style="color:var(--crit)">0</b>' : s.slack + 'd'}</td>
-          <td><button data-del="${t.id}" class="ghost" title="Delete">&times;</button></td></tr>`;
+          <td><button data-del="${t.id}" class="ghost" title="Delete" aria-label="Delete ${esc(t.title)}">&times;</button></td></tr>`;
       });
     });
     $('plan-table').innerHTML = html;
   }
   $('plan-table').addEventListener('change', e => {
     const el = e.target;
-    if (el.dataset.phase) { phase(el.dataset.phase).name = el.value; return commit(); }
+    if (el.dataset.phase) { phase(el.dataset.phase).name = el.value.trim() || phase(el.dataset.phase).name; return commit(); }
     const row = el.closest('tr[data-id]'); if (!row) return;
     const t = P.tasks.find(x => x.id === row.dataset.id); const f = el.dataset.f;
-    if (f === 'duration') t.duration = Math.max(0, +el.value || 0);
+    if (P.mine && f === 'title') { const v = el.value.trim().replace(/^~\s*/, ''); if (v) t.title = (isEst(t) ? '~ ' : '') + v; }
+    else if (f === 'est') t.title = (el.checked ? '~ ' : '') + bare(t);
+    else if (f === 'startAfter') {
+      if (!validDate(el.value)) return render();
+      const end = R.tasks[t.id].end; // keep the end date, so fixing a start does not move where the bar ends
+      t.startAfter = el.value; t.duration = SCH.workdaysInclusive(el.value, end >= el.value ? end : el.value, P.holidays);
+      if (P.mine) syncMineStart();
+    } else if (f === 'endDate') {
+      const st = t.startAfter || R.tasks[t.id].start;
+      if (!validDate(el.value)) return render();
+      if (el.value < st) { toast('The end date is before the start date (' + fmtY(st) + ').'); return render(); }
+      t.duration = SCH.workdaysInclusive(st, el.value, P.holidays);
+    }
+    else if (f === 'duration') t.duration = Math.max(0, +el.value || 0);
     else if (f === 'deps') {
       const byNo = new Map([...taskNo()].map(([id, n]) => [n, id]));
       t.deps = el.value.split(/[,\s]+/).map(Number).filter(Boolean).map(n => byNo.get(n)).filter(id => id && id !== t.id);
@@ -215,9 +312,22 @@
   });
   $('plan-table').addEventListener('click', e => {
     if (e.target.dataset.del) {
-      const id = e.target.dataset.del;
+      const id = e.target.dataset.del, proj = P;
+      const idx = P.tasks.findIndex(t => t.id === id), gone = P.tasks[idx]; if (!gone) return;
+      const usedBy = P.tasks.filter(t => (t.deps || []).includes(id)).map(t => t.id);
       P.tasks = P.tasks.filter(t => t.id !== id); P.tasks.forEach(t => { t.deps = (t.deps || []).filter(d => d !== id); });
       commit();
+      toast(`Deleted "${bare(gone)}".`, { ms: 6000, action: 'Undo', onAction: () => {
+        proj.tasks.splice(Math.min(idx, proj.tasks.length), 0, gone);
+        proj.tasks.forEach(t => { if (usedBy.includes(t.id)) t.deps = (t.deps || []).concat(id); });
+        commit();
+      } });
+    } else if (e.target.dataset.addtask && P.mine) {
+      // a new personal project starts today and runs two weeks; edit the dates in its row
+      P.tasks.push({ id: GEN.uid('t'), title: 'New project', phaseId: e.target.dataset.addtask, team: 'Me', ownerId: (P.members[0] || {}).id || '', startAfter: today, duration: 10, deps: [], status: 'todo' });
+      commit();
+      const inp = document.querySelector(`#plan-table tr[data-id="${P.tasks[P.tasks.length - 1].id}"] input.title`);
+      if (inp) { inp.focus(); inp.select(); }
     } else if (e.target.dataset.addtask) {
       const phId = e.target.dataset.addtask; const inPh = P.tasks.filter(t => t.phaseId === phId && t.duration > 0);
       const last = inPh[inPh.length - 1];
@@ -228,6 +338,11 @@
     }
   });
   $('btn-add-phase').onclick = () => {
+    if (P.mine) {
+      const ph = { id: GEN.uid('ph'), name: 'New area' }; P.phases.push(ph);
+      P.tasks.push({ id: GEN.uid('t'), title: 'New project', phaseId: ph.id, team: 'Me', ownerId: (P.members[0] || {}).id || '', startAfter: today, duration: 10, deps: [], status: 'todo' });
+      return commit();
+    }
     const ph = { id: GEN.uid('ph'), name: 'New phase' }; P.phases.push(ph);
     const prevMs = P.tasks.filter(t => t.milestone).pop();
     const t = { id: GEN.uid('t'), title: 'New task', phaseId: ph.id, duration: 3, deps: prevMs ? [prevMs.id] : [], status: 'todo' };
@@ -236,73 +351,118 @@
   };
 
   let ganttFor = null;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const nextMonth = d => { const [y, m] = d.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; };
   function renderGantt() {
-    if (ganttFor !== P.id) { ganttFor = P.id; $('g-fit').checked = !!P.mine; } // a multi-year personal timeline opens fitted
-    const rows = orderedTasks();
-    const start = P.start, endD = [R.endDate, P.deadline || R.endDate, ...Object.values(P.baseline ? P.baseline.tasks : {}).map(b => b.end)].sort().pop();
-    const days = Math.round((SCH.toUTC(endD) - SCH.toUTC(start)) / 864e5) + 10;
-    const LW = 260, RH = 26, TOP = 40;
-    // "Fit" squeezes the whole span into the visible width (years of work on one screen); otherwise px per day from the slider
-    const fitW = ($('gantt').clientWidth || 1100) - LW - 16;
-    const z = $('g-fit').checked ? Math.max(0.2, fitW / days) : +$('g-zoom').value;
-    const W = LW + days * z, H = TOP + rows.length * RH + 10;
-    const xOf = d => LW + (SCH.toUTC(d) - SCH.toUTC(start)) / 864e5 * z;
-    let svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">`;
+    if (ganttFor !== P.id) { ganttFor = P.id; $('g-fit').checked = !!P.mine; $('g-range').value = '0'; } // a multi-year personal timeline opens fitted
+    const fit = $('g-fit').checked;
+    $('g-range').classList.toggle('hidden', !fit);
+    $('g-baseline').closest('label').classList.toggle('hidden', !P.baseline);
+    $('g-arrows').closest('label').classList.toggle('hidden', !P.tasks.some(t => (t.deps || []).length));
+    // rows: a header per phase, then its tasks (a roadmap reads by area, not as one long list)
+    const rows = [];
+    P.phases.forEach(ph => { const ts = P.tasks.filter(t => t.phaseId === ph.id); if (ts.length) { rows.push({ ph }); ts.forEach(t => rows.push({ t })); } });
+    const loose = P.tasks.filter(t => !phase(t.phaseId)); if (loose.length) { rows.push({ ph: { id: '', name: 'No phase' } }); loose.forEach(t => rows.push({ t })); }
+    const endD = [R.endDate, P.deadline || R.endDate, ...Object.values(P.baseline ? P.baseline.tasks : {}).map(b => b.end)].sort().pop();
+    // view start: the plan start, or with "Fit" and a range, that many days back from today (or from the end, for a finished plan)
+    const back = fit ? +$('g-range').value : 0;
+    const anchor = today < endD ? today : endD;
+    const vs = back && SCH.addDays(anchor, -back) > P.start ? SCH.addDays(anchor, -back) : P.start;
+    const boxW = $('gantt').clientWidth || 1100, narrow = boxW < 700;
+    const LW = narrow ? 150 : 260, RH = 26, TOP = 40, maxCh = narrow ? 19 : 34;
+    const span = Math.round((SCH.toUTC(endD) - SCH.toUTC(vs)) / 864e5) + 1;
+    // "Fit" squeezes the span into the visible width (years of work on one screen), keeping room for the "today" label; otherwise px per day from the slider
+    const z = fit ? Math.max(0.2, (boxW - LW - 56) / span) : +$('g-zoom').value;
+    const days = span + (fit ? Math.ceil(40 / z) : 10);
+    const W = Math.ceil(LW + days * z), H = TOP + rows.length * RH + 10;
+    const xOf = d => LW + (SCH.toUTC(d) - SCH.toUTC(vs)) / 864e5 * z;
+    const clip = x => Math.max(LW, x);
+    // inline style, not a fill attribute: the stylesheet colours svg text and would win over the attribute
+    const label = (x, y, text, color) => x > W - 60 ? `<text x="${x - 4}" y="${y}" style="fill:${color}" text-anchor="end">${text}</text>` : `<text x="${x + 4}" y="${y}" style="fill:${color}">${text}</text>`;
+    let svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Gantt chart of ${esc(P.name)}: ${P.tasks.length} items from ${fmtY(vs)} to ${fmtY(endD)}">`;
+    // phase bands first, so grid lines and bars draw on top
+    rows.forEach((r, i) => { if (r.ph) svg += `<rect x="0" y="${TOP + i * RH}" width="${W}" height="${RH}" fill="${r.ph.id ? phaseColor(r.ph.id) : '#888'}" opacity="0.09"/>`; });
     if (z >= 4) {
       // weeks grid, weekends shaded
       for (let i = 0; i < days; i++) {
-        const d = SCH.addDays(start, i), dow = new Date(SCH.toUTC(d)).getUTCDay();
+        const d = SCH.addDays(vs, i), dow = new Date(SCH.toUTC(d)).getUTCDay();
         if (dow === 0 || dow === 6 || (P.holidays || []).includes(d)) svg += `<rect x="${xOf(d)}" y="${TOP - 4}" width="${z}" height="${H - TOP}" fill="#ffffff06"/>`;
         if (dow === 1) svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="#ffffff12"/><text x="${xOf(d) + 3}" y="${TOP - 10}">${fmt(d)}</text>`;
       }
     } else {
       // months grid; label every month, quarter or year, whichever fits
-      const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       const every = z * 30 > 46 ? 1 : z * 91 > 46 ? 3 : 12;
-      let d = start.slice(0, 8) + '01'; if (d < start) { const [y, m] = d.split('-').map(Number); d = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; }
-      while (d <= endD) {
+      const last = SCH.addDays(vs, days);
+      let d = vs.slice(0, 8) + '01'; if (d < vs) d = nextMonth(d);
+      while (d <= last) {
         const [y, m] = d.split('-').map(Number);
-        const strong = m === 1;
-        svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="${strong ? '#ffffff26' : '#ffffff0d'}"/>`;
-        if ((m - 1) % every === 0) svg += `<text x="${xOf(d) + 3}" y="${TOP - 10}">${every === 12 ? y : MON[m - 1] + (m === 1 || every > 1 ? ' ' + String(y).slice(2) : '')}</text>`;
-        d = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+        svg += `<line x1="${xOf(d)}" x2="${xOf(d)}" y1="${TOP - 18}" y2="${H}" stroke="${m === 1 ? '#ffffff26' : '#ffffff0d'}"/>`;
+        if ((m - 1) % every === 0 && xOf(d) < W - 24) svg += `<text x="${xOf(d) + 3}" y="${TOP - 10}">${every === 12 ? y : MON[m - 1] + (m === 1 || every > 1 ? ' ' + String(y).slice(2) : '')}</text>`;
+        d = nextMonth(d);
       }
     }
-    if (today >= start && today <= endD) svg += `<line x1="${xOf(today)}" x2="${xOf(today)}" y1="${TOP - 20}" y2="${H}" stroke="var(--accent)" stroke-width="2"/><text x="${xOf(today) + 4}" y="${TOP - 24}" fill="var(--accent)">today</text>`;
-    if (P.deadline) svg += `<line x1="${xOf(P.deadline) + z}" x2="${xOf(P.deadline) + z}" y1="${TOP - 20}" y2="${H}" stroke="var(--bad)" stroke-dasharray="5 4" stroke-width="2"/><text x="${xOf(P.deadline) + z + 4}" y="${TOP - 24}" fill="var(--bad)">deadline</text>`;
+    if (today >= vs && today <= SCH.addDays(vs, days)) svg += `<line x1="${xOf(today)}" x2="${xOf(today)}" y1="${TOP - 20}" y2="${H}" stroke="var(--accent)" stroke-width="2"/>` + label(xOf(today), TOP - 24, 'today', 'var(--accent)');
+    if (P.deadline && P.deadline >= vs) svg += `<line x1="${xOf(P.deadline) + z}" x2="${xOf(P.deadline) + z}" y1="${TOP - 20}" y2="${H}" stroke="var(--bad)" stroke-dasharray="5 4" stroke-width="2"/>` + label(xOf(P.deadline) + z, TOP - 24, 'deadline', 'var(--bad)');
     const pos = {};
-    rows.forEach((t, i) => {
-      const s = R.tasks[t.id], y = TOP + i * RH;
-      const x1 = xOf(s.start), x2 = Math.max(x1 + 5, xOf(s.end) + z); // at small zooms keep short bars visible
-      pos[t.id] = { x1, x2, y: y + RH / 2 };
-      svg += `<text class="lbl" x="8" y="${y + 17}">${esc(t.title.length > 34 ? t.title.slice(0, 33) + '...' : t.title)}</text>`;
+    rows.forEach((r, i) => {
+      const y = TOP + i * RH;
+      if (r.ph) {
+        const ts = P.tasks.filter(t => t.phaseId === r.ph.id), dn = ts.filter(t => t.status === 'done').length;
+        const name = r.ph.name.length > maxCh ? r.ph.name.slice(0, maxCh - 1) + '...' : r.ph.name;
+        svg += `<text class="ph" x="8" y="${y + 17}" style="fill:${r.ph.id ? phaseColor(r.ph.id) : 'var(--muted)'}">${esc(name)}<title>${esc(r.ph.name)}: ${dn} of ${ts.length} done</title></text>`;
+        return;
+      }
+      const t = r.t, s = R.tasks[t.id], title = P.mine ? bare(t) : t.title, est = P.mine && isEst(t);
+      const lbl = (est ? '~ ' : '') + (title.length > maxCh ? title.slice(0, maxCh - 1) + '...' : title);
+      svg += `<text class="lbl" x="16" y="${y + 17}" data-id="${t.id}">${esc(lbl)}<title>${esc(t.title)}</title></text>`;
+      const tip = P.mine ? `${esc(title)}${est ? ' (estimated dates)' : ''}\n${fmtY(s.start)} to ${fmtY(s.end)}, ${statusLabel(t.status).toLowerCase()}`
+        : `${esc(t.title)}\n${fmt(s.start)} to ${fmt(s.end)}, slack ${s.slack}d, ${esc((member(t.ownerId) || {}).name || 'unassigned')}`;
       if ($('g-baseline').checked && P.baseline && P.baseline.tasks[t.id]) {
-        const b = P.baseline.tasks[t.id];
-        svg += `<rect x="${xOf(b.start)}" y="${y + 18}" width="${Math.max(4, xOf(b.end) + z - xOf(b.start))}" height="4" fill="#ffffff40" rx="2"/>`;
+        const b = P.baseline.tasks[t.id], bx = clip(xOf(b.start)), bx2 = xOf(b.end) + z;
+        if (bx2 > LW) svg += `<rect x="${bx}" y="${y + 18}" width="${Math.max(4, bx2 - bx)}" height="4" fill="#ffffff40" rx="2"/>`;
       }
       if (t.duration === 0) {
         const cx = xOf(s.end) + z / 2;
-        svg += `<path d="M${cx} ${y + 5} l8 8 l-8 8 l-8 -8z" fill="${phaseColor(t.phaseId)}" stroke="${s.critical ? 'var(--crit)' : 'none'}" stroke-width="2"><title>${esc(t.title)}: ${fmt(s.end)}</title></path>`;
+        if (cx < LW) return;
+        svg += `<path d="M${cx} ${y + 5} l8 8 l-8 8 l-8 -8z" data-id="${t.id}" fill="${phaseColor(t.phaseId)}" stroke="${s.critical ? 'var(--crit)' : 'none'}" stroke-width="2"><title>${esc(t.title)}: ${fmt(s.end)}</title></path>`;
         pos[t.id] = { x1: cx, x2: cx, y: y + RH / 2 };
-      } else {
-        const done = t.status === 'done' ? 1 : t.status === 'review' ? 0.8 : t.status === 'doing' ? 0.4 : 0;
-        svg += `<rect x="${x1}" y="${y + 5}" width="${x2 - x1}" height="${RH - 12}" rx="5" fill="${phaseColor(t.phaseId)}" opacity="0.35" stroke="${s.critical ? 'var(--crit)' : 'none'}" stroke-width="2"><title>${esc(t.title)}\n${fmt(s.start)} to ${fmt(s.end)}, slack ${s.slack}d, ${(member(t.ownerId) || {}).name || 'unassigned'}</title></rect>`;
-        if (done) svg += `<rect x="${x1}" y="${y + 5}" width="${(x2 - x1) * done}" height="${RH - 12}" rx="5" fill="${phaseColor(t.phaseId)}"/>`;
-        const own = member(t.ownerId);
-        if (own && x2 - x1 > 40) svg += `<text x="${x1 + 6}" y="${y + 17}" fill="#fff">${esc(own.name.split(' ')[0])}</text>`;
+        return;
       }
+      const raw2 = xOf(s.end) + z;
+      if (raw2 < LW) { svg += `<text x="${LW + 4}" y="${y + 17}" opacity="0.7">&#9664; ${fmtM(s.end)}</text>`; return; } // ended before the visible range
+      const x1 = clip(xOf(s.start)), x2 = Math.max(x1 + 5, raw2); // at small zooms keep short bars visible
+      pos[t.id] = { x1, x2, y: y + RH / 2 };
+      const done = t.status === 'done' ? 1 : t.status === 'review' ? 0.8 : t.status === 'doing' ? 0.4 : 0;
+      const crit = !P.mine && s.critical;
+      svg += `<rect class="bar" data-id="${t.id}" x="${x1}" y="${y + 5}" width="${x2 - x1}" height="${RH - 12}" rx="5" fill="${phaseColor(t.phaseId)}" opacity="0.35" stroke="${crit ? 'var(--crit)' : est ? phaseColor(t.phaseId) : 'none'}" stroke-width="${crit ? 2 : 1.2}"${est ? ' stroke-dasharray="4 3"' : ''}><title>${tip}</title></rect>`;
+      if (done) svg += `<rect class="bar" data-id="${t.id}" x="${x1}" y="${y + 5}" width="${(x2 - x1) * done}" height="${RH - 12}" rx="5" fill="${phaseColor(t.phaseId)}"${est ? ' opacity="0.8"' : ''}><title>${tip}</title></rect>`;
+      const own = !P.mine && member(t.ownerId);
+      if (own && x2 - x1 > 40) svg += `<text class="own" x="${x1 + 6}" y="${y + 17}">${esc(own.name.split(' ')[0])}</text>`;
     });
-    if ($('g-arrows').checked) rows.forEach(t => (t.deps || []).forEach(d => {
+    if ($('g-arrows').checked) P.tasks.forEach(t => (t.deps || []).forEach(d => {
       const a = pos[d], b = pos[t.id]; if (!a || !b) return;
       const crit = R.tasks[d].critical && R.tasks[t.id].critical;
       svg += `<path d="M${a.x2} ${a.y} C ${a.x2 + 14} ${a.y}, ${b.x1 - 14} ${b.y}, ${b.x1} ${b.y}" fill="none" stroke="${crit ? '#ff6b6b99' : '#ffffff30'}" stroke-width="1.3" marker-end="url(#arr)"/>`;
     }));
-    svg = svg.replace('<svg ', '<svg ') + '<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#ffffff60"/></marker></defs></svg>';
+    svg += '<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#ffffff60"/></marker></defs></svg>';
     $('gantt').innerHTML = svg;
+    $('g-hint').textContent = P.mine ? 'Click a bar or a name to edit its dates in the Plan tab. Dashed bars have estimated dates.' : 'Click a bar or a name to edit it in the Plan tab.';
   }
-  ['g-zoom', 'g-baseline', 'g-arrows'].forEach(id => { $(id).oninput = renderGantt; });
+  ['g-baseline', 'g-arrows'].forEach(id => { $(id).onchange = renderGantt; });
   $('g-fit').onchange = renderGantt;
+  $('g-range').onchange = renderGantt;
   $('g-zoom').addEventListener('input', () => { $('g-fit').checked = false; renderGantt(); });
+  // re-fit when the window size changes (rotating a phone, resizing the window)
+  let ganttResize = 0;
+  window.addEventListener('resize', () => { clearTimeout(ganttResize); ganttResize = setTimeout(() => { if (P && tab === 'gantt') renderGantt(); }, 150); });
+  // click a bar or a name: open its row in the Plan tab
+  $('gantt').addEventListener('click', e => {
+    const el = e.target.closest('[data-id]'); if (!el) return;
+    showTab('plan'); render();
+    const row = document.querySelector(`#plan-table tr[data-id="${el.dataset.id}"]`); if (!row) return;
+    row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1600);
+    const inp = row.querySelector(P.mine ? 'input[type=date]' : 'input.title'); if (inp) inp.focus();
+  });
 
   let dragId = null;
   function renderBoard() {
@@ -310,7 +470,8 @@
     const ft = $('f-team').value, fp = $('f-person').value, fph = $('f-phase').value;
     fill('f-team', 'All teams', teams().map(t => [t, t]), ft);
     fill('f-person', 'Everyone', P.members.map(m => [m.id, m.name]), fp);
-    fill('f-phase', 'All phases', P.phases.map(p => [p.id, p.name]), fph);
+    fill('f-phase', P.mine ? 'All areas' : 'All phases', P.phases.map(p => [p.id, p.name]), fph);
+    $('f-team').classList.toggle('hidden', !!P.mine); $('f-person').classList.toggle('hidden', !!P.mine);
     const list = orderedTasks().filter(t => t.duration > 0)
       .filter(t => !ft || (member(t.ownerId) || {}).team === ft)
       .filter(t => !fp || t.ownerId === fp)
@@ -319,8 +480,8 @@
       const items = list.filter(t => t.status === k);
       return `<div class="col" data-status="${k}"><h3><span>${l}</span><span>${items.length}</span></h3>` + items.map(t => {
         const s = R.tasks[t.id];
-        return `<div class="kcard ${s.critical ? 'crit' : ''}" draggable="true" data-id="${t.id}">${esc(t.title)}
-          <div class="meta"><span style="color:${phaseColor(t.phaseId)}">${esc((phase(t.phaseId) || {}).name || '')}</span><span>${esc((member(t.ownerId) || {}).name || 'unassigned')}</span>
+        return `<div class="kcard ${s.critical && !P.mine ? 'crit' : ''}" draggable="true" tabindex="0" data-id="${t.id}" aria-label="${esc(t.title)}, ${l}. Left and right arrows move it.">${esc(t.title)}
+          <div class="meta"><span style="color:${phaseColor(t.phaseId)}">${esc((phase(t.phaseId) || {}).name || '')}</span>${P.mine ? '' : `<span>${esc((member(t.ownerId) || {}).name || 'unassigned')}</span>`}
           <span class="${isOverdue(t) ? 'late' : ''}">${isOverdue(t) ? 'overdue ' : 'due '}${fmt(s.end)}</span></div></div>`;
       }).join('') + '</div>';
     }).join('');
@@ -331,6 +492,14 @@
   $('board').addEventListener('drop', e => {
     const col = e.target.closest('.col'); if (!col || !dragId) return; e.preventDefault();
     const t = P.tasks.find(x => x.id === dragId); if (t) t.status = col.dataset.status; dragId = null; commit();
+  });
+  // keyboard alternative to dragging: arrow keys move the focused card one column
+  $('board').addEventListener('keydown', e => {
+    const c = e.target.closest('.kcard'); if (!c || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    const t = P.tasks.find(x => x.id === c.dataset.id); if (!t) return;
+    const i = STATUSES.findIndex(s => s[0] === t.status), j = Math.max(0, Math.min(STATUSES.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)));
+    if (i === j) return; e.preventDefault(); t.status = STATUSES[j][0]; commit();
+    const again = document.querySelector(`#board .kcard[data-id="${t.id}"]`); if (again) again.focus();
   });
   $('board').addEventListener('dragend', () => document.querySelectorAll('.col.over').forEach(c => c.classList.remove('over')));
 
@@ -358,7 +527,7 @@
   function renderMyTasks() {
     const id = $('my-person').value;
     const mine = orderedTasks().filter(t => t.ownerId === id && t.duration > 0).sort((a, b) => R.tasks[a.id].start.localeCompare(R.tasks[b.id].start));
-    $('my-tasks').innerHTML = mine.length ? mine.map(t => `<div class="ms"><span class="d" style="${isOverdue(t) ? 'color:var(--bad)' : ''}">${fmt(R.tasks[t.id].start)} - ${fmt(R.tasks[t.id].end)}</span><span style="flex:1">${esc(t.title)}</span>${R.tasks[t.id].critical ? '<span class="pill late">critical</span>' : ''}<span class="pill">${STATUSES.find(s => s[0] === t.status)[1]}</span></div>`).join('') : '<div class="muted">No tasks assigned.</div>';
+    $('my-tasks').innerHTML = mine.length ? mine.map(t => `<div class="ms"><span class="d" style="${isOverdue(t) ? 'color:var(--bad)' : ''}">${fmt(R.tasks[t.id].start)} - ${fmt(R.tasks[t.id].end)}</span><span style="flex:1">${esc(t.title)}</span>${R.tasks[t.id].critical ? '<span class="pill late">critical</span>' : ''}<span class="pill">${statusLabel(t.status)}</span></div>`).join('') : '<div class="muted">No tasks assigned.</div>';
   }
   $('my-person').onchange = renderMyTasks;
   $('people-table').addEventListener('change', e => {
@@ -415,15 +584,16 @@
       const ts = P.tasks.filter(t => t.phaseId === ph.id && t.duration > 0);
       const d = ts.filter(t => t.status === 'done').length;
       const ms = P.tasks.find(t => t.phaseId === ph.id && t.duration === 0);
-      return `<tr><td>${esc(ph.name)}</td><td>${d}/${ts.length}</td><td>${ms ? fmt(R.tasks[ms.id].end) : '-'}</td></tr>`;
+      const lastEnd = ts.map(t => R.tasks[t.id].end).sort().pop();
+      return `<tr><td>${esc(ph.name)}</td><td>${d}/${ts.length}</td><td>${ms ? fmt(R.tasks[ms.id].end) : P.mine && lastEnd ? fmtM(lastEnd) : '-'}</td></tr>`;
     }).join('');
     const in14 = SCH.addDays(today, 14);
     const next = orderedTasks().filter(t => t.duration > 0 && t.status !== 'done' && R.tasks[t.id].start <= in14).slice(0, 15);
     $('report').innerHTML = `<h1>${esc(P.name)}: status report</h1><p class="muted">${fmtY(today)}</p>
       <p><b>Status:</b> ${esc(st.text)}. <b>${Math.round(progress() * 100)}%</b> complete. Planned finish <b>${fmtY(R.endDate)}</b>${P.deadline ? ', deadline <b>' + fmtY(P.deadline) + '</b>' : ''}.</p>
       ${P.brief ? `<p><b>Goal:</b> ${esc(P.brief)}</p>` : ''}
-      <h2>Phases</h2><table><tr><th>Phase</th><th>Tasks done</th><th>Milestone date</th></tr>${phaseRows}</table>
-      <h2>Risks</h2><ul>${rs.length ? rs.map(r => `<li>${esc(r.text)}</li>`).join('') : '<li>None detected.</li>'}</ul>
+      <h2>${P.mine ? 'Areas' : 'Phases'}</h2><table><tr><th>${P.mine ? 'Area' : 'Phase'}</th><th>${P.mine ? 'Done' : 'Tasks done'}</th><th>${P.mine ? 'Last end' : 'Milestone date'}</th></tr>${phaseRows}</table>
+      <h2>${P.mine ? 'Summary' : 'Risks'}</h2><ul>${rs.length ? rs.map(r => `<li>${esc(r.text)}</li>`).join('') : '<li>None detected.</li>'}</ul>
       <h2>Next two weeks</h2><table><tr><th>Task</th><th>Owner</th><th>Dates</th></tr>${next.map(t => `<tr><td>${esc(t.title)}</td><td>${esc((member(t.ownerId) || {}).name || '-')}</td><td>${fmt(R.tasks[t.id].start)} - ${fmt(R.tasks[t.id].end)}</td></tr>`).join('') || '<tr><td colspan="3">Nothing scheduled.</td></tr>'}</table>`;
   }
   $('btn-print').onclick = () => FP.print();
@@ -432,11 +602,16 @@
   /* ---------- tabs ---------- */
   $('tabs').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    tab = b.dataset.tab;
-    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
-    document.querySelectorAll('section[data-view]').forEach(s => s.classList.toggle('hidden', s.dataset.view !== tab));
+    showTab(b.dataset.tab);
     render();
   };
+  // arrow keys move between tabs (tablist pattern)
+  $('tabs').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const bs = [...document.querySelectorAll('#tabs button:not(.hidden)')], i = bs.findIndex(b => b.dataset.tab === tab);
+    const n = bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length]; if (!n) return;
+    e.preventDefault(); showTab(n.dataset.tab); render(); n.focus();
+  });
 
   /* ---------- new project ---------- */
   $('btn-new').onclick = () => {
@@ -550,15 +725,14 @@ Return JSON: {"phases":[{"name":string,"tasks":[{"title":string,"days":number,"t
     const all = src.phases.flatMap(ph => ph.items);
     const start = all.reduce((m, x) => (x.start < m ? x.start : m), all[0].start);
     const phases = [], tasks = [];
-    // length in working days between two dates, inclusive (the scheduler counts Mon-Fri)
-    const workdays = (a, b) => { let n = 0; for (let d = a; d <= b; d = SCH.addDays(d, 1)) { const w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w && w !== 6) n++; } return Math.max(1, n); };
     src.phases.forEach(ph => {
       const p = { id: GEN.uid('ph'), name: ph.name }; phases.push(p);
+      // length in working days between the two dates, inclusive (the scheduler counts Mon-Fri)
       ph.items.forEach(x => tasks.push({ id: GEN.uid('t'), title: (x.est ? '~ ' : '') + x.title, phaseId: p.id, team: 'Me', ownerId: members[0].id,
-        startAfter: x.start, duration: workdays(x.start, x.end), deps: [], status: x.status }));
+        startAfter: x.start, duration: SCH.workdaysInclusive(x.start, x.end), deps: [], status: x.status }));
     });
-    const last = all.reduce((m, x) => (x.end > m ? x.end : m), all[0].end);
-    return { id: GEN.uid('proj'), name: src.name, brief: src.brief, type: 'general', size: 'L', start, deadline: last, holidays: [], members, phases, tasks, created: Date.now(), mine: true };
+    // no deadline: a personal timeline just ends where its last project ends
+    return { id: GEN.uid('proj'), name: src.name, brief: src.brief, type: 'general', size: 'L', start, deadline: '', holidays: [], members, phases, tasks, created: Date.now(), mine: true };
   }
   // first run: "My projects" opens by itself (personal use); the team samples are one click away ("Load sample").
   // Separate flag, so a browser that already has the old samples still gets My projects once.

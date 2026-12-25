@@ -63,3 +63,34 @@ test('hashtag pack: niche from topic, then template; mixed sizes, unique, at mos
   assert.equal(R.hashtagPack('my morning', 'product').niche, 'lifestyle');
   assert.ok(R.hashtagPack('x', 'travel', 'pets').tags.every(x => !/\s/.test(x)));
 });
+
+test('posting rhythm from real post dates: gaps, recent counts, streak and week cells', () => {
+  // the 12 grid post dates of the real profile snapshot (views-plan.js MINE_POSTS), out of order on purpose
+  const posted = ['2026-12-24', '2026-05-11', '2026-02-02', '2025-12-06', '2025-11-27', '2025-11-09', '2025-10-26', '2025-09-18', '2025-05-15', '2025-01-07', '2025-01-04', '2024-07-10'];
+  const r = R.postingRhythm(posted, ['2026-12-27', '2026-12-31', '2026-12-20'], '2026-12-25');
+  assert.equal(r.count, 12);
+  assert.equal(r.last, '2026-12-24');
+  assert.equal(r.daysSince, 1);
+  assert.equal(r.in30, 1);
+  assert.equal(r.in90, 1);
+  assert.equal(r.medianGap, 58);   // 11 gaps: 3, 9, 14, 18, 38, 58, 98, 126, 128, 178, 227
+  assert.equal(r.longestGap, 227); // 11 May to 24 Dec 2026
+  assert.equal(r.streak, 1);       // this week has a post, last week none
+  assert.equal(r.weeks.length, 56);
+  assert.equal(r.weeks.filter(w => w.current).length, 1);
+  assert.equal(r.thisWeek.start, '2026-12-21');
+  assert.deepEqual([r.thisWeek.posted, r.thisWeek.planned], [1, 1]); // 27 Dec (Sunday) counts; 20 Dec is in the past
+  assert.equal(r.weeks.find(w => w.start === '2026-12-28').planned, 1);
+  assert.equal(r.weeks[0].start, '2025-12-29');
+  assert.equal(r.weeks.reduce((a, w) => a + w.posted, 0), 3);       // 2 Feb, 11 May, 24 Dec fall inside the last 52 weeks
+});
+
+test('posting rhythm with no posts and with bad dates', () => {
+  const r = R.postingRhythm(['', 'soon', '2027-02-01'], null, '2026-12-25'); // a future "posted" date is ignored
+  assert.equal(r.count, 0);
+  assert.equal(r.last, null);
+  assert.equal(r.medianGap, null);
+  assert.equal(r.topWeekday, null);
+  assert.equal(r.streak, 0);
+  assert.equal(r.weeks.length, 56);
+});

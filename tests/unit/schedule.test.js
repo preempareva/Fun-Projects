@@ -84,3 +84,25 @@ test('working-day counts and week keys', () => {
   assert.equal(S.workdaysBetween('2027-01-04', '2027-01-08', ['2027-01-06']), 3);
   assert.equal(S.weekKey('2027-01-10'), MON); // Sunday belongs to the week starting Monday 4th
 });
+
+test('inclusive working days turn a date range into a duration', () => {
+  assert.equal(S.workdaysInclusive('2027-01-04', '2027-01-08'), 5);              // Mon to Fri
+  assert.equal(S.workdaysInclusive('2027-01-02', '2027-01-03'), 1);              // a weekend still counts as 1
+  assert.equal(S.workdaysInclusive('2027-01-04', '2027-01-08', ['2027-01-06']), 4);
+  assert.equal(S.workdaysInclusive('2027-01-08', '2027-01-04'), 1);              // reversed range
+});
+
+test('a timeline longer than 1,200 working days still schedules to the right dates', () => {
+  // personal timelines span years: a project that starts 6 years after the plan start used to clamp to the calendar end
+  const p = plan([
+    { id: 'old', startAfter: '2020-01-06', duration: S.workdaysInclusive('2020-01-06', '2024-05-31'), deps: [] },
+    { id: 'new', startAfter: '2027-03-01', duration: S.workdaysInclusive('2027-03-01', '2027-03-12'), deps: [] },
+  ], { start: '2020-01-06' });
+  assert.ok(S.calendarLength(p) > 1200);
+  const R = S.compute(p);
+  assert.equal(R.tasks.old.start, '2020-01-06');
+  assert.equal(R.tasks.old.end, '2024-05-31');
+  assert.equal(R.tasks.new.start, '2027-03-01');
+  assert.equal(R.tasks.new.end, '2027-03-12');
+  assert.equal(R.endDate, '2027-03-12');
+});
