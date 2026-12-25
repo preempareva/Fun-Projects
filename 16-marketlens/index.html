@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MarketLens</title>
-<meta name="claude:search" content="Personal investing research and practice desk for Indian shares: daily briefing, watchlists, company research with a thesis tracker, portfolio with P&L, allocation and drawdown, an explainable screener, alerts, a trade planner with position sizing, a strategy lab with honest backtests, simulated paper trading with a kill switch, and a trade journal. Live NSE prices (Yahoo, delayed) with NSE filings and Google News, day-trade practice screens ported from the india-* skills (scanner, entry timer, exit, budget, risk check, time machine), SAMPLE data fallback clearly labelled. Never trades. Not investment advice.">
+<meta name="claude:search" content="Personal research and practice desk for Indian shares on live NSE prices (Yahoo, delayed): a daily briefing, watchlist and markets (indices, breadth, sector heat, gainers and losers, 52-week highs), any NSE stock's page with candles, SuperTrend, VWAP, pivots and CPR, results from NSE filings, news and insider deals, a guided day-trade practice flow ported from the india-* skills (scanner, entry timer, exit, budget, risk check, time machine), price alerts with browser notifications, a portfolio with XIRR, SIMULATED paper trading with a kill switch, a journal and a strategy lab. Never trades. Not investment advice.">
 <script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
@@ -12,8 +12,10 @@
 <body>
 <header class="app-header">
   <h1 class="brand"><span class="logo" aria-hidden="true">◐</span> MarketLens</h1>
-  <span class="pill sample-pill hidden" id="sample-pill" title="Prices and results on screen are generated sample data, not real market prices">SAMPLE DATA</span>
+  <button type="button" class="search-btn" id="cmdk-open" aria-keyshortcuts="Control+K" title="Find any NSE stock (Ctrl+K)"><span aria-hidden="true">⌕</span><span class="search-txt">Search any NSE stock</span><kbd>Ctrl K</kbd></button>
   <span class="spacer"></span>
+  <button type="button" class="live-pill" id="live-pill" title="Where the prices come from and how old they are">…</button>
+  <span class="pill sample-pill hidden" id="sample-pill" title="Prices and results on screen are generated sample data, not real market prices">SAMPLE DATA</span>
   <details class="menu" id="data-menu">
     <summary class="btn">Data ▾</summary>
     <div class="menu-list">
@@ -26,45 +28,38 @@
       <button data-cmd="csv-journal">Journal (.csv)</button>
       <hr>
       <a class="btn" id="mode-switch" href="?data=sample">Use SAMPLE data</a>
-      <button data-cmd="sample">Reload the sample investor</button>
+      <button data-cmd="sample">Reload the demo investor</button>
       <button data-cmd="empty" class="danger">Start fresh (empty)</button>
     </div>
   </details>
   <span class="tt-slot" data-theme-toggle></span>
 </header>
+<div id="statusbar" class="statusbar" aria-live="polite"></div>
 
 <div class="shell">
   <nav class="side" id="nav" aria-label="Sections">
-    <span class="nav-group">Invest</span>
-    <button data-v="today" data-primary>Today <b data-count="today"></b></button>
-    <button data-v="watchlist" data-primary><span class="lbl-full">Watchlist &amp; alerts</span><span class="lbl-short">Watchlist</span></button>
-    <button data-v="research" data-primary>Research</button>
-    <button data-v="portfolio" data-primary>Portfolio <b data-count="portfolio"></b></button>
-    <button data-v="screener">Screener</button>
-    <span class="nav-group">Day trade practice</span>
-    <button data-v="scan">Chart scanner</button>
-    <button data-v="entry">Entry timer</button>
-    <button data-v="trade"><span class="lbl-full">Exit, size &amp; risk</span><span class="lbl-short">Exit &amp; risk</span></button>
-    <button data-v="timemachine">Time machine</button>
-    <span class="nav-group">News &amp; filings</span>
-    <button data-v="news">News</button>
-    <button data-v="insiders">Insiders &amp; deals</button>
-    <span class="nav-group">Practise</span>
-    <button data-v="plan">Plan a trade</button>
-    <button data-v="lab">Strategy lab</button>
-    <button data-v="paper">Paper trading <b data-count="paper"></b></button>
-    <button data-v="journal">Journal</button>
-    <span class="nav-group">More</span>
-    <button data-v="ask">Ask</button>
-    <button data-v="settings">Settings &amp; data</button>
-    <button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="nav"><span id="nav-more-label">More</span> <b id="nav-more-count"></b></button>
+    <div class="nav-sec" data-sec="today"><button data-v="today" data-primary><span class="ni" aria-hidden="true">◎</span><span>Today</span> <b data-count="today"></b></button></div>
+    <div class="nav-sec" data-sec="markets"><button data-v="watchlist" data-primary data-sec-btn><span class="ni" aria-hidden="true">≋</span><span>Markets</span></button>
+      <div class="nav-sub"><button data-v="watchlist">Watchlist</button><button data-v="markets">Movers &amp; sectors</button><button data-v="screener">Screener</button></div></div>
+    <div class="nav-sec" data-sec="stock"><button data-v="research" data-primary data-sec-btn><span class="ni" aria-hidden="true">▤</span><span>Stock</span></button>
+      <div class="nav-sub"><button data-v="research">Overview &amp; chart</button><button data-v="news">News &amp; filings</button><button data-v="insiders">Insiders &amp; deals</button></div></div>
+    <div class="nav-sec" data-sec="day"><button data-v="scan" data-primary data-sec-btn><span class="ni" aria-hidden="true">⚡</span><span>Day trade</span></button>
+      <div class="nav-sub"><button data-v="scan">1 · Find a setup</button><button data-v="entry">2 · Time the entry</button><button data-v="trade">3 · Exit, size &amp; risk</button><button data-v="timemachine">4 · Test the odds</button></div></div>
+    <div class="nav-sec" data-sec="portfolio"><button data-v="portfolio" data-primary data-sec-btn><span class="ni" aria-hidden="true">◫</span><span>Portfolio</span> <b data-count="portfolio"></b></button>
+      <div class="nav-sub"><button data-v="portfolio">Holdings</button><button data-v="paper">Paper trades <b data-count="paper"></b></button><button data-v="plan">Plan a trade</button></div></div>
+    <div class="nav-sec" data-sec="alerts"><button data-v="alerts"><span class="ni" aria-hidden="true">◔</span><span>Alerts</span> <b data-count="alerts"></b></button></div>
+    <div class="nav-sec" data-sec="journal"><button data-v="journal"><span class="ni" aria-hidden="true">✎</span><span>Journal</span></button></div>
+    <div class="nav-sec" data-sec="more"><button data-v="lab" data-sec-btn><span class="ni" aria-hidden="true">⋯</span><span>More</span></button>
+      <div class="nav-sub"><button data-v="lab">Strategy lab</button><button data-v="ask">Ask</button><button data-v="settings">Settings &amp; data</button></div></div>
+    <button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="nav"><span class="ni" aria-hidden="true">☰</span><span id="nav-more-label">More</span> <b id="nav-more-count"></b></button>
   </nav>
 
   <main class="main">
     <div id="mode-banner" aria-live="polite"></div>
-    <p class="disclaimer" role="note"><b>Research and practice tool.</b> Not investment advice, no returns are promised, and practice trades are SIMULATED: MarketLens never connects to a broker or places a real order. <span id="data-line"></span></p>
+    <div id="tabs" class="tabs" role="tablist" aria-label="In this section"></div>
     <section id="v-today" class="view"></section>
     <section id="v-watchlist" class="view hidden"></section>
+    <section id="v-markets" class="view hidden"></section>
     <section id="v-research" class="view hidden"></section>
     <section id="v-portfolio" class="view hidden"></section>
     <section id="v-screener" class="view hidden"></section>
@@ -74,28 +69,40 @@
     <section id="v-timemachine" class="view hidden"></section>
     <section id="v-news" class="view hidden"></section>
     <section id="v-insiders" class="view hidden"></section>
+    <section id="v-alerts" class="view hidden"></section>
     <section id="v-plan" class="view hidden"></section>
     <section id="v-lab" class="view hidden"></section>
     <section id="v-paper" class="view hidden"></section>
     <section id="v-journal" class="view hidden"></section>
     <section id="v-ask" class="view hidden">
+      <h2 class="view-title">Ask</h2>
       <div class="card">
         <form id="ask-form" class="row" autocomplete="off"><input id="ask-q" placeholder="Ask about your portfolio, a stock, a word like drawdown..." style="flex:1"><button class="primary">Ask</button></form>
         <div class="chips" id="ask-chips"></div>
-        <p class="muted small">Answers use only the data in this app and show the numbers they used. MarketLens does not tell you to buy or sell, and cannot know why a price moved. For headlines and filings, see News.</p>
+        <p class="muted small">Answers use only the data in this app and show the numbers they used. MarketLens does not tell you to buy or sell, and cannot know why a price moved. For headlines and filings, see Stock, then News &amp; filings.</p>
       </div>
       <div id="answers"></div>
     </section>
     <section id="v-settings" class="view hidden"></section>
+    <p class="disclaimer" role="note"><b>Research and practice tool, never advice.</b> MarketLens shows evidence and rules; it never says buy or sell. Practice trades are SIMULATED: it never connects to a broker or places a real order. <span id="data-line"></span></p>
   </main>
 </div>
 
 <dialog id="dlg-form"></dialog>
+<dialog id="cmdk" class="cmdk" aria-label="Find a stock or a screen">
+  <form method="dialog" autocomplete="off" id="cmdk-form">
+    <input id="cmdk-q" type="search" placeholder="Stock name or NSE symbol (IRCTC, tata power, zomato) or a screen" aria-label="Search" spellcheck="false">
+    <div id="cmdk-list" class="cmdk-list" role="listbox"></div>
+    <p class="small muted cmdk-foot"><kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. The stock you pick is used on every screen.</p>
+  </form>
+</dialog>
 <div id="tip" class="chart-tip hidden" role="tooltip"></div>
 
 <script src="../shared/ai.js"></script>
 <script src="core.js"></script>
 <script src="trading.js"></script>
+<script src="indicators.js"></script>
+<script src="alerts.js"></script>
 <script src="seed.js"></script>
 <script src="live.js"></script>
 <script src="daytrade.js"></script>

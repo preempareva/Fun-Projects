@@ -8,7 +8,7 @@
   'use strict';
   const st = {
     clock: { mode: 'auto', time: '09:50' },
-    scan: { list: 'nifty50', result: null, running: false, error: '' },
+    scan: { list: 'nifty50', custom: '', result: null, running: false, error: '', pick: null },
     entry: { setup: 'orb', level: '', interval: '5m', orMinutes: 15, minVolX: 0 },
     trade: { stopMode: 'mid', stopValue: '', targetR: 2 },
     tm: { seed: 19, result: null, running: false, error: '' },
@@ -19,13 +19,18 @@
   function load(ctx, key, fn, ttl = 60000) {
     const c = cache[key];
     if (c && (c.loading || Date.now() - c.at < ttl)) return c;
-    const x = cache[key] = { loading: true, at: Date.now(), data: c && c.data, error: '' };
+    const x = cache[key] = { key, loading: true, at: Date.now(), data: c && c.data, error: '' };
     const view = ctx.view;
     Promise.resolve().then(fn).then(d => { x.data = d; x.error = ''; }).catch(e => { x.error = e.message || String(e); })
       .then(() => { x.loading = false; x.at = Date.now(); if (ctx.view === view) ctx.softRender(); });
     return x;
   }
-  const SYM_RX = /^[A-Z0-9][A-Z0-9&-]{0,19}$/;
+  let lastCtx = null;
+  // "Try again" on any card that failed: forget that one fetch and redraw, which fetches it again
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-dt-retry]'); if (!b || !lastCtx) return;
+    delete cache[b.dataset.dtRetry]; lastCtx.render();
+  });
   const pad = n => String(n).padStart(2, '0');
 
   /* ---------- the clock: live now, or a replay of the last session at a chosen time ---------- */
@@ -51,15 +56,23 @@
   }
 
   /* ---------- shared pieces ---------- */
+  /** A stock box that takes ANY NSE symbol (suggestions: your stocks, recents and NIFTY 50; Ctrl+K searches all of NSE). */
   function symField(ctx, id, value) {
-    const list = [...new Set(ctx.symbols().concat(ctx.LIVE ? ctx.T.NIFTY50 : []))].filter(x => x !== ctx.C.INDEX.symbol).sort();
-    return '<input id="' + id + '" list="' + id + '-l" value="' + ctx.E(value || '') + '" autocomplete="off" spellcheck="false" style="text-transform:uppercase"><datalist id="' + id + '-l">' + list.map(x => '<option value="' + ctx.E(x) + '">').join('') + '</datalist>';
+    const seen = new Set(), list = ctx.knownList().filter(x => !seen.has(x.symbol) && seen.add(x.symbol)).slice(0, 400);
+    return '<input id="' + id + '" list="' + id + '-l" value="' + ctx.E(value || '') + '" autocomplete="off" spellcheck="false" placeholder="any NSE symbol" style="text-transform:uppercase"><datalist id="' + id + '-l">' + list.map(x => '<option value="' + ctx.E(x.symbol) + '"' + (x.name && x.name !== x.symbol ? ' label="' + ctx.E(x.name) + '"' : '') + '>').join('') + '</datalist>';
   }
-  function pickSym(ctx, v) {
-    const x = String(v || '').trim().toUpperCase().replace(/\.NS$/, '');
-    if (!SYM_RX.test(x)) return null;
-    if (!ctx.LIVE && !ctx.C.meta(x)) return null;
-    return x;
+  /** Switch every step to a stock: load it (live bars, or SAMPLE ones offline), make it current, redraw. */
+  async function chooseSym(ctx, v, after) {
+    let sym;
+    try { sym = await ctx.ensureSymbol(v); } catch (e) { ctx.act(() => { throw e; }); return null; }
+    ctx.setSymbol(sym); if (after) after(sym); ctx.save(); ctx.render();
+    return sym;
+  }
+  /** Is this an F&O (closing-auction) stock? Sets the flat-by (15:00 vs 15:10) and the MIS square-off. SAMPLE: yes. */
+  function casOf(ctx, sym) {
+    if (!ctx.LIVE) return true;
+    const c = load(ctx, 'fo', () => ctx.L.api('nse', { kind: 'fo' }).then(b => new Set(b.symbols || [])), 864e5);
+    return c.data ? c.data.has(sym) : true;
   }
   const defaultSym = ctx => ctx.day.symbol && ctx.day.symbol !== ctx.C.INDEX.symbol ? ctx.day.symbol : (ctx.s.watchlist[0] || 'RELIANCE');
   function intraday(ctx, sym, range = '5d', interval = '5m') {
@@ -70,7 +83,7 @@
   function sessionOf(bars, day) { const g = groupDays(bars); const d = g.has(day) ? day : [...g.keys()].pop(); return { day: d, bars: g.get(d) || [] }; }
   function srcLine(ctx, text, sample) { return '<p class="small muted src">' + (sample ? '<span class="tag-sample">SAMPLE</span> ' : '<span class="tag-live">LIVE</span> ') + ctx.E(text) + '</p>'; }
   const busy = (c, what) => c.loading && !c.data ? '<div class="empty">Loading ' + what + '…</div>' : '';
-  const errBox = (ctx, c) => c.error ? '<div class="empty err-box">' + ctx.E(c.error) + '</div>' : '';
+  const errBox = (ctx, c) => c.error ? '<div class="empty err-box">' + ctx.E(c.error) + (c.key ? ' <button class="small-btn" data-dt-retry="' + ctx.E(c.key) + '">Try again</button>' : '') + '</div>' : '';
 
   /** A small intraday price line with the opening range shaded and the trigger marked. */
   function dayChart(ctx, bars, o = {}) {
@@ -90,25 +103,53 @@
     if (o.cut) { const i = bars.findIndex(b => b.time >= o.cut); if (i > 0) mark += '<line x1="' + sx(i) + '" x2="' + sx(i) + '" y1="' + P.t + '" y2="' + (H - P.b) + '" stroke="var(--muted)" stroke-width="1"/>'; }
     return '<div class="chart daychart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + E(o.label || 'Intraday price') + '">' + g + '<path d="' + d + '" fill="none" stroke="var(--s1)" stroke-width="1.8" stroke-linejoin="round"/>' + mark + '</svg></div>';
   }
+  /**
+   * The setup carried from step to step (scan -> entry -> exit/size/risk -> time machine): one strip that shows
+   * what each step handed on, so nothing is typed twice. `m` is the trade model when the plan is for this stock.
+   */
+  const planAlertsOn = (ctx, sym) => { const today = ctx.T.ist(new Date()).day; return (ctx.s.priceAlerts || []).some(r => r.fromPlan && r.symbol === sym && r.active !== false && !r.rang && (!r.date || r.date >= today)); };
+  function setupStrip(ctx, sym, m) {
+    const E = ctx.E, mo = ctx.money, pk = st.scan.pick && st.scan.pick.symbol === sym ? st.scan.pick : null, p = ctx.day.plan && ctx.day.plan.symbol === sym ? ctx.day.plan : null;
+    const alertsOn = planAlertsOn(ctx, sym);
+    const cell = (k, v, sub, cls) => '<div class="ss-cell"><span>' + E(k) + '</span><b class="' + (cls || '') + '">' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
+    return '<div class="card setup-strip" id="dt-setup"><div class="ss-row">' +
+      cell('Stock', E(sym), E(ctx.nameOf(sym) !== sym ? ctx.nameOf(sym) : '')) +
+      cell('1 · Scanner', pk ? E(pk.label) : '-', pk && pk.level ? 'level ' + mo(pk.level) : '') +
+      cell('2 · Entry', p && p.entry ? mo(p.entry) : '-', p && p.entry ? E((p.triggered ? 'triggered ' : 'what-if ') + (p.entryTime || '')) : 'not timed yet') +
+      cell('Stop', m && m.ex && m.ex.ok ? mo(m.ex.stop) : '-', m && m.ex && m.ex.ok ? E(m.ex.stopLabel) : '', 'down') +
+      cell('Target', m && m.ex && m.ex.ok ? mo(m.ex.target) : '-', m && m.ex && m.ex.ok ? m.ex.targetR + 'R' : '', 'up') +
+      cell('3 · Shares', m && m.size && m.size.ok ? String(m.size.qty) : '-', m && m.risk ? (m.risk.pass ? 'risk check PASS' : 'risk check BLOCKED') : '') +
+      cell('Alerts', alertsOn ? 'set' : '-', alertsOn ? 'stop, target, flat-by' : '') +
+      '</div></div>';
+  }
   const statusPill = (ctx, status) => '<span class="stp stp-' + ctx.E(status) + '">' + ctx.E(String(status).toUpperCase()) + '</span>';
 
   /* ========================================================= Chart scanner (india-scanner) */
   async function runScan(ctx) {
     const { L, T, C } = ctx, sc = st.scan;
-    const list = sc.list === 'nifty50' ? (ctx.LIVE ? T.NIFTY50.slice() : C.UNIVERSE.map(u => u.symbol)) : [...new Set(ctx.s.watchlist.concat(ctx.holdingsSyms()))].filter(x => x !== C.INDEX.symbol);
-    if (!list.length) { sc.error = 'Your watchlist is empty.'; ctx.render(); return; }
     sc.running = true; sc.error = ''; ctx.render();
     try {
+      let list, listNote = '';
+      if (sc.list === 'custom') {
+        const raw = String(sc.custom || '').split(/[\s,;]+/).filter(Boolean);
+        list = [...new Set(raw.map(x => ctx.I.normSymbol(x)).filter(Boolean))].slice(0, 100);
+        if (!list.length) throw new Error('Type the symbols to scan, like IRCTC, TATAPOWER, ETERNAL.');
+        if (!ctx.LIVE) for (const x of list) await ctx.ensureSymbol(x);
+      } else if (sc.list === 'mine') {
+        list = [...new Set(ctx.s.watchlist.concat(ctx.holdingsSyms()))].filter(x => x !== C.INDEX.symbol);
+        if (!list.length) throw new Error('Your watchlist and holdings are empty. Pick another list or type your own.');
+      } else if (!ctx.LIVE) list = C.UNIVERSE.map(u => u.symbol);
+      else { const ix = await L.indexList(sc.list); list = ix.items.map(x => x.symbol); listNote = ix.source; }
       const ck = clockOf(ctx);
       const [daily, intra] = await Promise.all([L.dailyMany(list, '6mo'), L.intradayMany(list, { interval: '5m', range: '5d' })]);
       const rows = list.map(sym => {
         const d = daily.results[sym], i = intra.results[sym];
-        const row = { symbol: sym, ok: !!(d && d.ok), error: d && !d.ok ? d.error : '', hits: [], orb: null, price: null };
+        const row = { symbol: sym, ok: !!(d && d.ok), error: d && !d.ok ? d.error : (d ? '' : 'no prices'), hits: [], orb: null, price: null };
         if (d && d.ok) { row.price = d.bars[d.bars.length - 1].c; row.close = d.bars[d.bars.length - 1].d; try { row.hits = T.scanDaily(d.bars, { now: ck.now }); row.skipped = row.hits.skipped; } catch (e) { row.error = e.message; } }
-        if (i && i.ok && i.bars.length) { const ses = sessionOf(i.bars, ck.day); try { row.orb = T.scanOrb(ses.bars, { now: ck.now, day: ses.day }); row.orbDay = ses.day; } catch (e) { row.orbErr = e.message; } }
+        if (i && i.ok && i.bars.length) { const ses = sessionOf(i.bars, ck.day); try { row.orb = T.scanOrb(ses.bars, { now: ck.now, day: ses.day, cas: casOf(ctx, sym) }); row.orbDay = ses.day; } catch (e) { row.orbErr = e.message; } }
         return row;
       });
-      sc.result = { rows, at: new Date(), clock: ck.label, source: daily.sample ? 'SAMPLE daily and 5-minute bars (generated)' : 'Yahoo daily (6 months) and 5-minute bars (5 days), unofficial, delayed ~15 min', sample: !!daily.sample, list: sc.list };
+      sc.result = { rows, at: new Date(), clock: ck.label, source: daily.sample ? 'SAMPLE daily and 5-minute bars (generated)' : 'Yahoo daily (6 months) and 5-minute bars (5 days), unofficial, delayed ~15 min', sample: !!daily.sample, list: sc.list, listNote };
     } catch (e) { sc.error = e.message; }
     sc.running = false; if (ctx.view === 'scan') ctx.render();
   }
@@ -117,9 +158,12 @@
     const hitRows = r ? r.rows.filter(x => x.hits.length || (x.orb && x.orb.hit)) : [];
     el.innerHTML = '<h2 class="view-title">Chart scanner</h2><p class="view-sub">Finds stocks whose charts match a setup worth studying: 20-day closing-high breakout, bull flag, reclaimed the 20-day average, oversold and oversold bounce on daily closes, and the opening-range breakout (09:15 to 09:30) on 5-minute bars. Rules from india-scanner. A match is a pattern, not a recommendation.</p>' +
       clockBar(ctx, ck, 'The opening-range check uses this clock: a bar counts only once it has closed.') +
-      '<div class="card"><div class="row"><label for="sc-list" style="margin:0">Scan</label><select id="sc-list" style="width:auto"><option value="nifty50"' + (sc.list === 'nifty50' ? ' selected' : '') + '>' + (ctx.LIVE ? 'NIFTY 50 (' + T.NIFTY50.length + ' stocks)' : 'the 15 SAMPLE stocks') + '</option><option value="mine"' + (sc.list === 'mine' ? ' selected' : '') + '>My watchlist and holdings</option></select>' +
+      '<div class="card"><div class="row"><label for="sc-list" style="margin:0">Scan</label><select id="sc-list" style="width:auto">' +
+        [['nifty50', ctx.LIVE ? 'NIFTY 50 (NSE’s current list)' : 'the 15 SAMPLE stocks']].concat(ctx.LIVE ? [['niftynext50', 'NIFTY Next 50']] : [], [['mine', 'My watchlist and holdings'], ['custom', 'Stocks I type']])
+          .map(o => '<option value="' + o[0] + '"' + (sc.list === o[0] ? ' selected' : '') + '>' + E(o[1]) + '</option>').join('') + '</select>' +
+        (sc.list === 'custom' ? '<input id="sc-custom" value="' + E(sc.custom) + '" placeholder="IRCTC, TATAPOWER, ETERNAL" style="flex:1;min-width:12rem;text-transform:uppercase" spellcheck="false">' : '') +
       '<button class="primary" id="sc-run"' + (sc.running ? ' disabled' : '') + '>' + (sc.running ? 'Scanning…' : 'Run scan') + '</button><span class="spacer"></span>' + (ctx.LIVE ? '' : '<span class="tag-sample">SAMPLE</span>') + '</div>' +
-      (ctx.LIVE ? '<p class="small muted">NIFTY 50 list as of ' + E(T.NIFTY50_AS_OF) + '</p>' : '') +
+      (r && r.listNote ? '<p class="small muted">List: ' + E(r.listNote) + '</p>' : '') +
       (sc.error ? '<div class="empty err-box">' + E(sc.error) + '</div>' : '') +
       (r ? srcLine(ctx, r.source + ' · scanned ' + T.ist(r.at).hhmm + ' IST · ' + r.clock, r.sample) +
         '<p class="insight" id="sc-summary">' + hitRows.length + ' of ' + r.rows.length + ' stocks matched at least one setup.' + (r.rows.some(x => !x.ok) ? ' No prices for ' + r.rows.filter(x => !x.ok).map(x => x.symbol).join(', ') + '.' : '') + '</p>' +
@@ -128,11 +172,20 @@
           '<tr><td><b>' + E(x.symbol) + '</b></td><td class="num">' + (x.price != null ? ctx.money(x.price) : '-') + '</td><td>' +
           (x.hits.length ? x.hits.map(h => '<span class="chip" title="' + E(h.detail) + '">' + E(h.label) + '</span>').join(' ') : '<small class="muted">' + E(x.error || (x.skipped ? 'skipped: ' + x.skipped : 'none')) + '</small>') + '</td><td>' +
           (x.orb ? (x.orb.hit ? '<span class="up">broke out ' + E(x.orb.hit.time) + ' at ' + ctx.money(x.orb.hit.price) + '</span>' : '<small class="muted">' + E(x.orb.check ? x.orb.check.status : x.orb.reason) + '</small>') : '<small class="muted">' + E(x.orbErr || 'no 5-minute bars') + '</small>') + '</td>' +
-          '<td class="nowrap"><button data-goto="entry" data-sym="' + E(x.symbol) + '">Entry timer</button></td></tr>').join('') + '</tbody></table></div>'
+          '<td class="nowrap"><button data-scan-use="' + E(x.symbol) + '"' + (x.ok ? '' : ' disabled') + '>Time the entry →</button></td></tr>').join('') + '</tbody></table></div>'
         : '<div class="empty">Press Run scan. ' + (ctx.LIVE ? 'It reads about 100 charts from Yahoo through this site, so it takes a few seconds.' : 'SAMPLE mode scans the 15 generated stocks.') + '</div>') + '</div>';
     wireClock(ctx, el);
     el.querySelector('#sc-list').onchange = e => { sc.list = e.target.value; sc.result = null; ctx.render(); };
-    el.querySelector('#sc-run').onclick = () => runScan(ctx);
+    const cu = el.querySelector('#sc-custom'); if (cu) { cu.onchange = () => { sc.custom = cu.value.toUpperCase(); }; cu.onkeydown = e => { if (e.key === 'Enter') { sc.custom = cu.value.toUpperCase(); runScan(ctx); } }; }
+    el.querySelector('#sc-run').onclick = () => { if (cu) sc.custom = cu.value.toUpperCase(); runScan(ctx); };
+    // hand the hit to step 2: the stock, and the setup to time (a 20-day breakout passes its level)
+    el.querySelectorAll('[data-scan-use]').forEach(b => b.onclick = () => {
+      const row = r.rows.find(x => x.symbol === b.dataset.scanUse); if (!row) return;
+      const brk = row.hits.find(h => h.level != null && h.setup === 'breakout_20d') || row.hits.find(h => h.level != null);
+      const orbHit = row.orb && row.orb.hit;
+      sc.pick = { symbol: row.symbol, label: orbHit ? 'opening-range breakout ' + orbHit.time : brk ? brk.label : (row.hits[0] ? row.hits[0].label : 'no setup'), level: !orbHit && brk ? brk.level : null };
+      chooseSym(ctx, row.symbol, sym => { const en = st.entry; en.symbol = sym; if (sc.pick.level) { en.setup = 'level'; en.level = String(sc.pick.level); } else en.setup = 'orb'; ctx.go('entry'); });
+    });
   }
 
   /* ========================================================= Entry timer (india-entry) */
@@ -151,6 +204,7 @@
     const cut = x.ck.replay && x.ses && x.ses.day === x.ck.day ? x.ck.time : null;
     const shown = x.ses ? (cut ? x.ses.bars.filter(b => b.time < cut) : x.ses.bars) : [];
     el.innerHTML = '<h2 class="view-title">Entry timer</h2><p class="view-sub">Watches a setup bar by bar and names the moment it confirms: the first completed bar that CLOSES above the opening-range high (or your level). A wick above is not an entry. Rules from india-entry. It never places an order.</p>' +
+      setupStrip(ctx, x.sym, ctx.day.plan && ctx.day.plan.symbol === x.sym ? tradeModel(ctx) : null) +
       clockBar(ctx, x.ck, x.ck.replay ? 'Replaying: bars after the clock time are hidden and do not count.' : 'Live: bars from Yahoo arrive about 15 minutes late, so a trigger here is late too.') +
       '<div class="card"><div class="form-grid">' +
       '<div><label for="en-sym">Stock (NSE)</label>' + symField(ctx, 'en-sym', x.sym) + '</div>' +
@@ -171,7 +225,7 @@
         '<p class="small muted">' + (ec.trigger ? 'Next: set the stop and target BEFORE buying.' : 'Not triggered: a plan from here uses the level as a "what if it breaks out" entry, one tick above.') + ' Nothing was placed.</p>' : '') + '</div>';
     wireClock(ctx, el);
     const re = () => ctx.render();
-    el.querySelector('#en-sym').onchange = e => { const s = pickSym(ctx, e.target.value); if (!s) { ctx.act(() => { throw new Error(ctx.LIVE ? 'Type an NSE symbol like RELIANCE or M&M' : 'SAMPLE mode has only the 15 sample stocks'); }); return; } en.symbol = s; ctx.day.symbol = s; re(); };
+    el.querySelector('#en-sym').onchange = e => chooseSym(ctx, e.target.value, s => { en.symbol = s; });
     el.querySelector('#en-setup').onchange = e => { en.setup = e.target.value; re(); };
     el.querySelector('#en-level').onchange = e => { en.level = e.target.value; re(); };
     el.querySelector('#en-or').onchange = e => { en.orMinutes = +e.target.value; re(); };
@@ -194,12 +248,22 @@
   function tradeModel(ctx) {
     const { T } = ctx, s = ctx.s, cfg = s.dayRisk, tr = st.trade, ck = clockOf(ctx);
     const p = ctx.day.plan || { symbol: defaultSym(ctx) };
+    // opened straight on this step: take the opening range (and a what-if entry one tick over it) from the session's 5-minute bars
+    if (!p.or && !p.entry && !tr.orHigh) {
+      const c = intraday(ctx, p.symbol, '5d', '5m');
+      if (c.data && c.data.bars.length) {
+        try {
+          const ses = sessionOf(c.data.bars, ck.day), ec = T.entryCheck(ses.bars, { setup: 'orb', orMinutes: 15, intervalMin: 5, now: new Date(T.istToMs(ses.day, '15:30')), day: ses.day });
+          if (ec.or) { const tick = T.tickSize(ec.or.high); Object.assign(p, { or: { high: ec.or.high, low: ec.or.low }, entry: ec.trigger ? ec.trigger.price : T.roundUpTick(ec.or.high + tick, tick), entryTime: ec.trigger ? ec.trigger.time : '09:30', day: ses.day, triggered: !!ec.trigger, source: 'Opening range of ' + ctx.niceDate(ses.day) + ' from ' + c.data.source + ' (filled in for you)', sample: c.data.sample }); ctx.day.plan = p; }
+        } catch (e) { /* leave the plan empty: the form says what is missing */ }
+      }
+    }
     const sym = p.symbol, last = ctx.lastBar(sym), fresh = last ? last.c : p.entry;
     const entry = +(tr.entry != null && tr.entrySym === sym ? tr.entry : p.entry || fresh || 0);
     const or = p.or || (tr.orHigh ? { high: +tr.orHigh, low: +tr.orLow } : null);
-    const daily = ctx.barsOf(sym);
+    const daily = ctx.barsOf(sym), cas = casOf(ctx, sym);
     const atr = daily && daily.length > 15 ? T.atrOf(daily.map(b => ({ h: b.h, l: b.l, c: b.c })), 14) : null;
-    const ex = T.exitPlan({ entry, or, stopMode: tr.stopMode, stopValue: tr.stopValue === '' ? undefined : +tr.stopValue, atr: atr && atr.atr, targetR: +tr.targetR, day: p.day || ck.day, entryTime: p.entryTime });
+    const ex = T.exitPlan({ entry, or, stopMode: tr.stopMode, stopValue: tr.stopValue === '' ? undefined : +tr.stopValue, atr: atr && atr.atr, targetR: +tr.targetR, day: p.day || ck.day, entryTime: p.entryTime, cas });
     const bc = bandOf(ctx, sym), band = bc && bc.data;
     let size = null, risk = null;
     // a replay checks the rules at the plan's own entry time on that session (else at the replay clock)
@@ -207,18 +271,22 @@
     if (ex.ok) {
       size = T.sizePosition({ entry, stop: ex.stop, target: ex.target, budget: cfg.budget, cash: cfg.budget, maxLossPerTrade: cfg.max_loss_per_trade_inr, maxPositionPct: cfg.max_position_pct, maxOrder: cfg.max_order_inr, cashBufferPct: cfg.cash_buffer_pct, minRewardRisk: cfg.min_reward_risk, product: 'MIS', symbol: sym, series: band ? band.series : undefined });
       const today = T.ist(at).day, logs = (s.dayLog || []).filter(d => d.day === today);
-      risk = T.riskCheck({ symbol: sym, side: 'BUY', qty: size.qty, entry, stop: ex.stop, target: ex.target, product: 'MIS', freshPrice: ck.replay ? entry : fresh, series: band ? band.series : 'EQ', band: band && /^\d/.test(band.band) ? +band.band : undefined, prevClose: band && /^\d/.test(band.band) && daily && daily.length > 1 ? daily[daily.length - 2].c : undefined, now: at, cas: true },
+      risk = T.riskCheck({ symbol: sym, side: 'BUY', qty: size.qty, entry, stop: ex.stop, target: ex.target, product: 'MIS', freshPrice: ck.replay ? entry : fresh, series: band ? band.series : 'EQ', band: band && /^\d/.test(band.band) ? +band.band : undefined, prevClose: band && /^\d/.test(band.band) && daily && daily.length > 1 ? daily[daily.length - 2].c : undefined, now: at, cas },
         Object.assign({}, cfg), { trades: logs.length, riskUsed: logs.reduce((a, d) => a + (d.maxLoss || 0), 0), placedSymbols: logs.map(d => d.symbol), cash: cfg.budget });
     }
-    return { p, sym, entry, or, ex, size, risk, ck, atr, band, fresh, at };
+    return { p, sym, entry, or, ex, size, risk, ck, atr, band, fresh, at, cas };
   }
   function renderTrade(ctx, el) {
     const { E, T } = ctx, s = ctx.s, cfg = s.dayRisk, tr = st.trade, m = tradeModel(ctx), mo = ctx.money;
     const realClock = !m.ck.replay, mkt = ['open', 'closing-auction'].includes(m.ck.ms.state);
     const canPaper = !!(m.risk && m.risk.pass && realClock && mkt && ctx.LIVE);
     const why = !m.risk ? 'Fix the plan first.' : !m.risk.pass ? 'Blocked by the risk check: ' + m.risk.blocked.join('; ') : !ctx.LIVE ? 'SAMPLE mode: practise the plan here; paper fills need live prices.' : !realClock || !mkt ? 'Paper fills happen only at a live price while NSE is open. This is a replay.' : '';
+    const ticket = m.ex.ok && m.size && m.size.ok ? ctx.AL.paperTicket({ symbol: m.sym, qty: m.size.qty, entry: m.entry, stop: m.ex.stop, target: m.ex.target, flatBy: m.ex.flatBy, product: 'MIS' }) : null;
+    const planDay = m.p.day || m.ck.day;
+    const alertsOn = planAlertsOn(ctx, m.sym);
     const cfgField = (k, label, step) => '<div><label for="cf-' + k + '">' + E(label) + '</label><input id="cf-' + k + '" data-cf="' + k + '" type="number" step="' + (step || 'any') + '" value="' + E(cfg[k]) + '"></div>';
     el.innerHTML = '<h2 class="view-title">Exit, size &amp; risk ' + ctx.SIM + '</h2><p class="view-sub">Three steps before any practice buy, as the india-exit, india-budget and india-risk skills do them: set the stop and target, size the position inside your four limits with Zerodha charges, then check every rule. A failed rule blocks the trade and says why.</p>' +
+      setupStrip(ctx, m.sym, m) +
       clockBar(ctx, m.ck, 'The risk check tests the entry-time window and the flat-by time against this clock.') +
       '<div class="card"><h3>The plan</h3>' + (m.p.source ? srcLine(ctx, 'From the entry timer: ' + m.p.source + (m.p.triggered ? '' : ' · not triggered: a what-if entry'), m.p.sample) : '') +
       '<div class="form-grid"><div><label for="tr-sym">Stock</label>' + symField(ctx, 'tr-sym', m.sym) + '</div>' +
@@ -237,7 +305,10 @@
       '<div class="card" id="tr-risk"><div class="row"><h3 style="margin:0">3. Risk check</h3><span class="spacer"></span>' + (m.risk ? (m.risk.pass ? '<span class="stp stp-ok">PASS</span>' : '<span class="stp stp-blocked">BLOCKED</span>') : '') + '</div>' +
       '<p class="small muted">Checked as of ' + E(ctx.niceDate(T.ist(m.at).day) + ' ' + T.ist(m.at).hhmm) + ' IST' + (m.ck.replay ? ' (replay' + (m.at !== m.ck.now ? ': the plan’s entry time' : '') + ')' : '') + (m.band ? ' · NSE series ' + E(m.band.series) + ', price band ' + E(m.band.band) : '') + '.</p>' +
       (m.risk ? '<ul class="checks">' + m.risk.checks.map(c => '<li class="' + (c.ok ? 'ok' : 'bad') + '"><b>' + E(c.rule) + '</b> ' + E(c.text) + '</li>').join('') + '</ul>' + (m.risk.warnings.length ? '<ul class="checks">' + m.risk.warnings.map(w => '<li class="warn">' + E(w) + '</li>').join('') + '</ul>' : '') : '<div class="empty">Needs a valid exit plan.</div>') +
-      '<div class="row" style="margin-top:.6rem"><button class="primary" id="tr-paper"' + (canPaper ? '' : ' disabled') + '>Paper trade it (SIMULATED)</button><button data-goto="timemachine">Run the time machine on this plan</button></div>' +
+      (ticket ? '<div class="ticket" id="tr-ticket"><div class="row"><b>The ticket</b><span class="spacer"></span>' + ctx.SIM + '</div>' + (ticket.ok ? '<ul class="lines">' + ticket.lines.map(l => '<li>' + E(l) + '</li>').join('') + '</ul>' : '<p class="small">' + E(ticket.text) + '</p>') + '</div>' : '') +
+      '<div class="row" style="margin-top:.6rem"><button class="primary" id="tr-paper"' + (canPaper ? '' : ' disabled') + '>Paper trade it (SIMULATED)</button>' +
+      '<button id="tr-alerts"' + (m.ex.ok ? '' : ' disabled') + ' title="india-alerts: the stop, the target and flat-by, each rings once">' + (alertsOn ? 'Alerts set ✓ (update)' : 'Add stop, target and flat-by alerts') + '</button>' +
+      '<button data-goto="timemachine">Run the time machine on this plan</button></div>' +
       (why ? '<p class="small muted" id="tr-why">' + E(why) + '</p>' : '') + '<p class="small muted">MarketLens never sends an order to a broker. A paper trade fills at the live delayed price plus slippage and charges, in the Paper trading account.</p></div>' +
       '<div class="card"><details class="fold"><summary>Your limits <span class="muted">(india-budget and india-risk defaults)</span></summary><div class="form-grid">' +
       cfgField('budget', 'Day-trading budget ₹') + cfgField('max_loss_per_trade_inr', 'Max loss per trade ₹') + cfgField('max_daily_loss_inr', 'Daily loss limit ₹') + cfgField('max_position_pct', 'Position cap % of budget', 1) +
@@ -245,7 +316,7 @@
       '</div><div class="row" style="margin-top:.6rem"><button id="cf-save">Save limits</button><button class="ghost" id="cf-reset">Reset to the skill defaults</button></div></details></div>';
     wireClock(ctx, el);
     const plan = () => (ctx.day.plan = ctx.day.plan || { symbol: m.sym });
-    el.querySelector('#tr-sym').onchange = e => { const x = pickSym(ctx, e.target.value); if (!x) return ctx.act(() => { throw new Error('Type an NSE symbol like RELIANCE'); }); ctx.day.plan = { symbol: x }; tr.entry = null; ctx.render(); if (ctx.LIVE && !ctx.lastBar(x)) addLive(ctx, x); };
+    el.querySelector('#tr-sym').onchange = e => chooseSym(ctx, e.target.value, x => { ctx.day.plan = { symbol: x }; tr.entry = null; });
     el.querySelector('#tr-entry').onchange = e => { tr.entry = +e.target.value; tr.entrySym = m.sym; plan().entry = +e.target.value; ctx.render(); };
     const orSet = () => { const h = +el.querySelector('#tr-orh').value, l = +el.querySelector('#tr-orl').value; plan().or = h > 0 && l > 0 ? { high: h, low: l } : null; ctx.render(); };
     el.querySelector('#tr-orh').onchange = orSet; el.querySelector('#tr-orl').onchange = orSet;
@@ -254,16 +325,21 @@
     el.querySelector('#tr-r').onchange = e => { tr.targetR = +e.target.value; ctx.render(); };
     el.querySelector('#cf-save').onclick = () => ctx.act(() => { el.querySelectorAll('[data-cf]').forEach(i => { const v = +i.value; if (!(v >= 0)) throw new Error('Limits cannot be negative'); cfg[i.dataset.cf] = v; }); ctx.log('daytrade.limits', JSON.stringify(cfg)); }, 'Limits saved');
     el.querySelector('#cf-reset').onclick = () => ctx.act(() => { s.dayRisk = Object.assign({}, T.DEFAULT_RISK_CONFIG, { blocked: [] }); }, 'Back to the skill defaults');
+    el.querySelector('#tr-alerts').onclick = () => ctx.act(() => {
+      if (!m.ex.ok) throw new Error('Fix the plan first');
+      // a replayed plan is for a past session: its alerts would never ring, so they go on the next session instead
+      const ms = m.ck.ms, day = !m.ck.replay ? planDay : ['open', 'closing-auction', 'pre-open', 'before-open'].includes(ms.state) ? ms.day : (ms.nextOpen || '').slice(0, 10) || planDay;
+      ctx.addPlanAlerts({ symbol: m.sym, stop: m.ex.stop, target: m.ex.target, flatBy: m.ex.flatBy, day, cas: m.cas, stopLabel: m.ex.stopLabel });
+    }, 'Three alerts added for ' + m.sym + ': stop ' + mo(m.ex.stop) + ', target ' + mo(m.ex.target) + ', flat by ' + m.ex.flatBy + ' IST. See Alerts.');
     el.querySelector('#tr-paper').onclick = async () => {
       if (!canPaper) return;
       if (!ctx.lastBar(m.sym)) await addLive(ctx, m.sym);
       const r = ctx.placeOrder({ clientOrderId: 'day-' + m.sym + '-' + Date.now().toString(36), symbol: m.sym, side: 'buy', qty: m.size.qty, type: 'market', source: 'daytrade', note: 'Day-trade practice: stop ' + mo(m.ex.stop) + ', target ' + mo(m.ex.target) + ', flat by ' + m.ex.flatBy + ' IST' });
-      if (r && r.order && r.order.status === 'filled') ctx.act(() => { s.dayLog.push({ day: T.ist(new Date()).day, symbol: m.sym, qty: m.size.qty, maxLoss: m.risk.maxLoss, stop: m.ex.stop, target: m.ex.target, orderId: r.order.id }); });
+      if (r && r.order && r.order.status === 'filled') ctx.act(() => { s.dayLog.push({ day: T.ist(new Date()).day, symbol: m.sym, qty: m.size.qty, maxLoss: m.risk.maxLoss, stop: m.ex.stop, target: m.ex.target, flatBy: m.ex.flatBy, cas: m.cas, orderId: r.order.id }); ctx.addPlanAlerts({ symbol: m.sym, stop: m.ex.stop, target: m.ex.target, flatBy: m.ex.flatBy, day: T.ist(new Date()).day, cas: m.cas, stopLabel: m.ex.stopLabel }); });
     };
   }
   async function addLive(ctx, sym) {
-    try { const n = await ctx.L.load([sym]); if (n && !ctx.s.extras.some(x => x.symbol === sym)) ctx.act(() => { ctx.s.extras.push({ symbol: sym, name: ctx.L.names[sym] || sym, sector: 'Unknown' }); }); }
-    catch (e) { ctx.act(() => { throw new Error('Could not load ' + sym + ': ' + e.message); }); }
+    try { await ctx.ensureSymbol(sym); ctx.save(); } catch (e) { ctx.act(() => { throw e; }); }
   }
 
   /* ========================================================= Time machine (india-timemachine) */
@@ -274,7 +350,7 @@
     const res = tm.result && tm.result.key === key ? tm.result : null;
     const bar = (v, cls, label) => '<span class="' + cls + '" style="width:' + (v * 100).toFixed(1) + '%" title="' + E(label) + '"></span>';
     el.innerHTML = '<h2 class="view-title">Time machine</h2><p class="view-sub">Replays the rest of the session 10,000 times from the stock\'s own 5-minute bars over its last 60 sessions, and re-runs the same opening-range rule on every past session. The odds describe the past, not a promise. Method from india-timemachine.</p>' +
-      '<div class="card"><h3>Plan being tested</h3>' + (m.ex.ok ? '<p class="insight">' + E(sym) + ': entry ' + ctx.money(m.entry) + ' at ' + E(m.p.entryTime || '09:50') + ' IST, stop ' + ctx.money(m.ex.stop) + ', target ' + ctx.money(m.ex.target) + ' (' + m.ex.targetR + 'R), flat by ' + E(m.ex.flatBy) + '.</p>' : '<div class="empty">' + E(m.ex.text || 'Set a plan in Exit, size & risk first.') + '</div>') +
+      setupStrip(ctx, sym, m) + '<div class="card"><h3>Plan being tested</h3>' + (m.ex.ok ? '<p class="insight">' + E(sym) + ': entry ' + ctx.money(m.entry) + ' at ' + E(m.p.entryTime || '09:50') + ' IST, stop ' + ctx.money(m.ex.stop) + ', target ' + ctx.money(m.ex.target) + ' (' + m.ex.targetR + 'R), flat by ' + E(m.ex.flatBy) + '.</p>' : '<div class="empty">' + E(m.ex.text || 'Set a plan in Exit, size & risk first.') + '</div>') +
       '<div class="row"><button data-goto="trade">Change the plan</button><label class="inline" for="tm-seed">Seed</label><input id="tm-seed" type="number" step="1" value="' + E(tm.seed) + '" style="width:6rem"><button class="primary" id="tm-run"' + (m.ex.ok && c.data && !tm.running ? '' : ' disabled') + '>' + (tm.running ? 'Running 10,000 replays…' : 'Run 10,000 replays') + '</button></div>' +
       busy(c, '60 sessions of 5-minute bars') + errBox(ctx, c) + (c.data ? srcLine(ctx, c.data.source + ' · ' + groupDays(c.data.bars).size + ' sessions', c.data.sample) : '') + (tm.error ? '<div class="empty err-box">' + E(tm.error) + '</div>' : '') + '</div>' +
       (res ? '<div class="card" id="tm-out"><div class="row"><h3 style="margin:0">10,000 replays</h3><span class="spacer"></span><small class="muted">seed ' + res.mc.seed + ' · ' + res.ms + ' ms</small></div>' +
@@ -290,8 +366,8 @@
       setTimeout(() => {
         try {
           const sessions = [...groupDays(c.data.bars).values()], t0 = performance.now();
-          const mc = T.monteCarlo({ sessions, entry: m.entry, stop: m.ex.stop, target: m.ex.target, entryTime: m.p.entryTime || '09:50', n: 10000, seed: tm.seed, day: m.p.day, cas: true });
-          const rp = T.replay({ sessions, setup: 'orb', orMinutes: 15, stopMode: st.trade.stopMode === 'low' ? 'low' : 'mid', targetR: m.ex.targetR, cas: true });
+          const mc = T.monteCarlo({ sessions, entry: m.entry, stop: m.ex.stop, target: m.ex.target, entryTime: m.p.entryTime || '09:50', n: 10000, seed: tm.seed, day: m.p.day, cas: m.cas });
+          const rp = T.replay({ sessions, setup: 'orb', orMinutes: 15, stopMode: st.trade.stopMode === 'low' ? 'low' : 'mid', targetR: m.ex.targetR, cas: m.cas });
           tm.result = { key, mc, rp, ms: Math.round(performance.now() - t0) };
         } catch (e) { tm.error = e.message; }
         tm.running = false; ctx.render();
@@ -319,7 +395,7 @@
       (!ctx.LIVE ? '<div class="empty">Headlines need live data. SAMPLE mode does not make up news.</div>' : busy(hl, 'headlines') + errBox(ctx, hl) + (hl.data ? srcLine(ctx, hl.data.source + ' · query "' + (hl.data.q || name) + '" · last 7 days · ' + L.istHHMM(hl.data.fetchedAt), false) +
         (hl.data.items.length ? '<ul class="newslist">' + hl.data.items.slice(0, 20).map(h => { const t = tagged(h.title, 'headline'); return '<li class="' + (t.important ? 'imp' : '') + '"><small class="muted">' + E(L.istHHMM(h.published)) + ' · ' + E(h.publisher || '') + '</small><br><a href="' + E(h.link) + '" target="_blank" rel="noopener noreferrer">' + E(h.title) + '</a> ' + tagChips(t) + '</li>'; }).join('') + '</ul>' : '<div class="empty">No headlines this week.</div>') : '')) + '</div></div>' +
       '<p class="small muted">MarketLens shows news to read, not signals to trade. A headline can be late, wrong or already in the price.</p>';
-    el.querySelector('#nw-sym').onchange = e => { const x = pickSym(ctx, e.target.value); if (!x) return ctx.act(() => { throw new Error('Type an NSE symbol like RELIANCE'); }); n.symbol = x; ctx.day.symbol = x; ctx.render(); };
+    el.querySelector('#nw-sym').onchange = e => chooseSym(ctx, e.target.value, x => { n.symbol = x; });
   }
 
   /* ========================================================= Insiders and big deals (india-insiders) */
@@ -342,9 +418,10 @@
           pit.data.items.slice(0, 80).map(p => '<tr' + (/promoter/i.test(p.category) ? ' class="binds"' : '') + '><td>' + E(p.person) + (p.symbol !== sym ? ' <small class="muted">(' + E(p.symbol) + ')</small>' : '') + '</td><td>' + E(p.category) + '</td><td class="' + (/buy/i.test(p.type) ? 'up' : /sell/i.test(p.type) ? 'down' : '') + '">' + E(p.type) + '</td><td class="num">' + ctx.num(p.qty, 0) + '</td><td class="num">' + (p.value ? '₹' + ctx.num(p.value / 1e5, 1) + ' lakh' : '-') + '</td><td class="nowrap">' + E(p.from ? ctx.niceDate(p.from) : '') + '</td><td><small>' + E(p.mode || '') + '</small></td></tr>').join('') + '</tbody></table></div>'
           : '<div class="empty">No insider trades disclosed for ' + E(sym) + ' in this window.</div>') : '') + '</div>';
     el.querySelector('#in-scope').onchange = e => { ins.scope = e.target.value; ctx.render(); };
-    el.querySelector('#in-sym').onchange = e => { const x = pickSym(ctx, e.target.value); if (!x) return ctx.act(() => { throw new Error('Type an NSE symbol like RELIANCE'); }); ins.symbol = x; ctx.day.symbol = x; ctx.render(); };
+    el.querySelector('#in-sym').onchange = e => chooseSym(ctx, e.target.value, x => { ins.symbol = x; });
   }
 
-  window.MLViews = { scan: renderScan, entry: renderEntry, trade: renderTrade, timemachine: renderTM, news: renderNews, insiders: renderInsiders };
+  const views = { scan: renderScan, entry: renderEntry, trade: renderTrade, timemachine: renderTM, news: renderNews, insiders: renderInsiders };
+  window.MLViews = Object.fromEntries(Object.entries(views).map(([k, f]) => [k, (ctx, el) => { lastCtx = ctx; return f(ctx, el); }]));
   window.MLDay = { state: st, runScan, clockOf };
 })();

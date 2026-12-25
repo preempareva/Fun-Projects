@@ -69,6 +69,12 @@
     'paper trading': 'Paper trading: practice orders with pretend money. Nothing is sent to a broker.',
     'kill switch': 'Kill switch: one button that blocks every new order until you turn it off.',
     'benchmark': 'Benchmark: what you would have got by simply holding the index (or the stock) over the same days.',
+    'xirr': 'XIRR: the yearly return that fits your actual dated buys and sales (money paid in, money taken out, and what you hold today). Unlike "since first buy" it counts when each rupee went in.',
+    'atr': 'ATR (average true range): the average size of a day’s range over the last 14 days, gaps included. Traders size stops from it.',
+    'vwap': 'VWAP: the average price of the day weighted by volume, restarting each session. Price above VWAP means most of today’s volume traded lower.',
+    'supertrend': 'SuperTrend (10, 3): a line three ATRs from the middle of each bar that flips sides when a close crosses it. Below the price: up-trend; above: down-trend.',
+    'pivot': 'Pivot points: levels from the previous session (pivot = (high + low + close) / 3, with R1-R3 above and S1-S3 below). CPR is the band between (high + low) / 2 and its mirror around the pivot.',
+    'breadth': 'Market breadth: how many stocks rose against how many fell. A rising index with most stocks falling is a narrow rally.',
   };
 
   /* ---------- sample universe (made-up prices, real well-known names) ---------- */
@@ -91,7 +97,18 @@
   ];
   const INDEX = { symbol: 'NIFTY50', name: 'Nifty 50 (sample index)', sector: 'Index', base: 21500, drift: 0.09, vol: 0.14 };
   const SAMPLE_START = '2024-01-01';
-  const meta = sym => UNIVERSE.find(u => u.symbol === sym) || (sym === INDEX.symbol ? INDEX : null);
+  const EXTRA = new Map();
+  const meta = sym => UNIVERSE.find(u => u.symbol === sym) || (sym === INDEX.symbol ? INDEX : null) || EXTRA.get(sym) || null;
+  /**
+   * SAMPLE mode only: lets any NSE symbol the user picks get generated SAMPLE prices (labelled SAMPLE like the rest),
+   * so every screen works on it offline. Base price and volatility come from a hash of the symbol. Never used on live data.
+   */
+  function registerSample(symbol, name, sector) {
+    if (meta(symbol)) return meta(symbol);
+    const h = hashStr('extra:' + symbol);
+    const m = { symbol, name: name || symbol, sector: sector || 'Unknown', base: 60 + h % 2900, drift: 0.03 + (h % 9) / 100, vol: 0.2 + (h % 13) / 100, extra: true };
+    EXTRA.set(symbol, m); return m;
+  }
 
   /* ---------- deterministic random numbers ---------- */
   function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -1089,7 +1106,7 @@
     setClock, now, today, localDay, addDays, daysBetween, isWeekday, lastCompleteDay, niceDate, num, money, pct, round, signOf,
     median, trendWord, recentCross, rsiBand, plainRead, watchSummary, movers, vsIndex, backtestVerdict, screenSummary,
     PERF_PERIODS, relativePerformance, rangePosition, avgWeeklyMove, riskProfile, marketLink, PEER_FIELDS, peerCompare, checklist,
-    GLOSSARY, UNIVERSE, INDEX, SAMPLE_START, meta, hashStr, mulberry32, sampleBars, quarterLabels, sampleFundamentals, fundamentalFacts,
+    GLOSSARY, UNIVERSE, INDEX, SAMPLE_START, meta, registerSample, hashStr, mulberry32, sampleBars, quarterLabels, sampleFundamentals, fundamentalFacts,
     sma, ema, rsi, highestPrev, lowestPrev, changePct, atr,
     parseCsv, parseDay, parseBarsCsv, parseTransactionsCsv, toCsv,
     DEFAULT_COSTS, tradeCosts, slipped, positionSize,

@@ -4,6 +4,8 @@
       const w = await frame('../17-tenderbridge/'); await sleep(900);
       const d = w.document, q = sel => d.querySelector(sel), btn = re => [...d.querySelectorAll('#main button')].find(b => re.test(b.textContent));
       const st = () => w.__tb.state;
+      // first visit: a welcome offers "Set up my company", the sample sits underneath
+      const welcome = !!d.querySelector('#dlg-welcome [data-w=own]'); const wd = d.getElementById('dlg-welcome'); if (wd && wd.open) wd.close();
       const needs = d.querySelectorAll('.need').length;
       const pump = st().tenders.find(t => /Submersible/.test(t.title));
       const amc = st().tenders.find(t => /AMC/.test(t.title));
@@ -40,10 +42,19 @@
       const consultantCards = d.querySelectorAll('#main .tcard').length;
       const moneyHidden = q('#nav [data-v=money]').classList.contains('hidden');
       sel.value = 'U-1'; sel.dispatchEvent(new w.Event('change')); await sleep(200);
+      // find tenders: the pasted sample list, best matches first; pricing has the BOQ rates; results show L1 history; settings hold the data tools
+      w.__tb.go('find'); await sleep(200);
+      const leads = d.querySelectorAll('#main .lead').length, strong = d.querySelectorAll('#main .lead .match.strong').length;
+      w.__tb.go('tender', { id: pump.id, tab: 'pricing' }); await sleep(200);
+      const boq = /Price schedule \(BOQ\)/.test(q('#main').textContent) && !!q('[data-act=csv-boq]');
+      w.__tb.go('insights'); await sleep(200);
+      const l1 = /Our quote against/.test(q('#main').textContent) && /Sample Valve Traders/.test(q('#main').textContent);
+      w.__tb.go('team'); await sleep(200);
+      const dataTools = !!q('[data-cmd=backup]') && !!q('[data-cmd=start-own]');
       // money: one aging strip, the biggest blocker, the MSME 45-day note
       w.__tb.go('money'); await sleep(200);
       const segs = d.querySelectorAll('#main .aging-seg').length, blocker = /Biggest blocker/.test(q('#main').textContent), msme = /MSMED Act 2006/.test(q('#main').textContent);
       const deposits = /Deposits with buyers/.test(q('#main').textContent) && /Refund due/.test(q('#main').textContent), interest = /Interest owed/.test(q('#main').textContent);
-      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
-      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}`); errs(w, 'tenderbridge');
+      const ok = welcome && leads >= 5 && strong >= 2 && boq && l1 && dataTools && needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
+      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}; welcome ${welcome}; leads ${leads} (strong ${strong}); BOQ ${boq}; L1 history ${l1}; data tools ${dataTools}`); errs(w, 'tenderbridge');
     },

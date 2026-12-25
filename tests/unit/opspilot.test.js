@@ -307,3 +307,244 @@ test('quick find: every word must match, exact ids first', () => {
   assert.deepEqual(C.search(s, 'hex bolt').filter(r => r.type === 'product').map(r => r.id), [bolt.id]);
   assert.deepEqual(C.search(s, 'hex nut bolt').filter(r => r.type === 'product'), []);
 });
+
+/* ---------- forecasting and reorder points ---------- */
+const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' is not ' + b);
+
+test('moving average, standard deviation and exponential smoothing give textbook values', () => {
+  assert.equal(C.movingAverage([1, 2, 3, 4, 5], 3), 4);
+  assert.equal(C.movingAverage([1, 2], 4), 1.5, 'fewer values than the window: average what there is');
+  assert.equal(C.movingAverage([], 4), 0);
+  close(C.stdev([2, 4, 4, 4, 5, 5, 7, 9]), 2.138089935);
+  assert.equal(C.stdev([5]), 0);
+  const f = C.ses([10, 20, 30], 0.5);       // 10 -> 15 -> 22.5
+  close(f.forecast, 22.5); assert.deepEqual(f.errors, [10, 15]); close(f.rmse, Math.sqrt(162.5));
+  const flat = C.ses([7, 7, 7, 7], 0.3); close(flat.forecast, 7); assert.equal(flat.rmse, 0);
+  close(C.ses([3, 9, 4], 1).forecast, 4); // alpha 1 follows the last value
+  close(C.ses([3, 9, 4], 0).forecast, 3); // alpha 0 never moves
+  assert.deepEqual(C.ses([], 0.3), { forecast: 0, rmse: 0, errors: [] });
+  assert.equal(C.zFor(95), 1.65); assert.equal(C.zFor(99), 2.33); assert.equal(C.zFor(96), 1.65, 'nearest table value');
+});
+
+function salesWorld(weeklyQtys, opts = {}) {
+  const w = world();
+  const s = w.s; const asOf = C.today();
+  // one sale per week, oldest first, the newest dated today
+  weeklyQtys.forEach((q, i) => { if (q) s.sales.push({ day: C.addDays(asOf, -7 * (weeklyQtys.length - 1 - i)), sku: w.bolt.id, qty: q }); });
+  if (opts.leadDays) w.bolt.leadDays = opts.leadDays;
+  return w;
+}
+
+test('weekly sales: buckets end today, start at the first sale, and count dispatches from the ledger', () => {
+  const { s, cu, bolt } = salesWorld([0, 0, 40, 60]);
+  assert.deepEqual(C.weeklySales(s, bolt.id, 12), [40, 60], 'weeks before the first sale are left out');
+  s.sales.push({ day: C.addDays(C.today(), -6), sku: bolt.id, qty: 5 });   // same week as today
+  s.sales.push({ day: C.addDays(C.today(), -7), sku: bolt.id, qty: 1 });   // the week before
+  assert.deepEqual(C.weeklySales(s, bolt.id, 12), [41, 65]);
+  const o = order(s, cu, [{ sku: bolt.id, qty: 30 }]);
+  ['Confirmed', 'Allocated', 'Picking', 'Packed', 'Dispatched'].forEach(t => C.transition(s, o.id, t));
+  assert.deepEqual(C.weeklySales(s, bolt.id, 12), [41, 95], 'a dispatch is a sale');
+  assert.deepEqual(C.weeklySales(s, s.skus[1].id, 12), [], 'never sold');
+});
+
+test('forecast: needs 4 weeks; reorder point = weekly x lead weeks + z x sigma x sqrt(lead weeks)', () => {
+  let { s, bolt } = salesWorld([100, 100, 100]);
+  let f = C.forecast(s, bolt.id);
+  assert.equal(f.enough, false); assert.equal(C.reorderLevel(s, bolt).basis, 'manual'); assert.equal(C.reorderLevel(s, bolt).level, 50);
+  ({ s, bolt } = salesWorld([100, 100, 100, 100, 100, 100], { leadDays: 14 }));
+  f = C.forecast(s, bolt.id);
+  assert.equal(f.enough, true); assert.equal(f.weekly, 100); assert.equal(f.safety, 0, 'steady sales need no safety stock');
+  assert.equal(f.rop, 200); assert.equal(f.orderUpTo, 600, 'reorder point + 4 weeks of sales');
+  assert.deepEqual(C.reorderLevel(s, bolt), { level: 200, basis: 'forecast', fc: f });
+  s.policy.reorderMode = 'manual';
+  assert.equal(C.reorderLevel(s, bolt).level, 50, 'the owner can switch the forecast off');
+  // uneven sales: check against the formula worked out by hand from ses()
+  ({ s, bolt } = salesWorld([80, 120, 90, 150, 60, 100, 130, 70], { leadDays: 7 }));
+  f = C.forecast(s, bolt.id);
+  const e = C.ses([80, 120, 90, 150, 60, 100, 130, 70], 0.3);
+  assert.equal(f.safety, Math.ceil(1.65 * e.rmse * 1));
+  assert.equal(f.rop, Math.ceil(e.forecast * 1 + f.safety));
+  s.policy.serviceLevel = 99;
+  assert.ok(C.forecast(s, bolt.id).safety > f.safety, 'a higher service level keeps more safety stock');
+});
+
+test('buy list uses the forecast when there is history: suggest = order-up-to minus projected', () => {
+  const { s, bolt } = salesWorld([40, 40, 40, 40, 40], { leadDays: 21 });   // 40 a week, 3 weeks to arrive
+  C.move(s, { sku: bolt.id, qty: -10, type: 'adjustment', note: 'count' }); // available 90
+  const r = C.reorderPlan(s).find(x => x.sku === bolt.id);
+  assert.equal(r.basis, 'forecast'); assert.equal(r.reorder, 120); assert.equal(r.status, 'buy');
+  assert.equal(r.suggest, 120 + 160 - 90); assert.equal(r.weeksLeft, 2.3);
+  C.scan(s);
+  assert.match(C.openExceptions(s).find(x => x.code === 'LOW_STOCK').detail, /reorder at 120 \(from sales: about 40 a week, 21 days/);
+  assert.match(C.answer(s, 'how fast does BLT-10 sell').text, /sells about 40 pcs a week.*reorder when available falls to 120/);
+});
+
+test('ABC by value sold, XYZ by how steady the weeks are', () => {
+  const { s, bolt, nut } = world();
+  const third = C.addSku(s, { code: 'WSH', name: 'Washer', price: 1, cost: 1 });
+  const fourth = C.addSku(s, { code: 'NEW', name: 'Not sold yet', price: 5 });
+  const day = i => C.addDays(C.today(), -7 * i);
+  for (let i = 0; i < 6; i++) {
+    s.sales.push({ day: day(i), sku: bolt.id, qty: 100 });                  // 600 x cost 7 = 4200, steady
+    s.sales.push({ day: day(i), sku: nut.id, qty: i % 2 ? 120 : 30 });      // 450 x price 2 = 900, uneven
+    if (i === 2) s.sales.push({ day: day(i), sku: third.id, qty: 300 });    // 300 x 1, one lump
+  }
+  s.sales.push({ day: day(5), sku: third.id, qty: 1 });
+  const c = C.abcXyz(s);
+  assert.deepEqual([c[bolt.id].abc, c[nut.id].abc, c[third.id].abc, c[fourth.id].abc], ['A', 'B', 'C', 'C']);
+  assert.equal(c[bolt.id].xyz, 'X'); assert.equal(c[nut.id].xyz, 'Y'); assert.equal(c[third.id].xyz, 'Z'); assert.equal(c[fourth.id].xyz, '');
+  assert.equal(c[bolt.id].share, 77.8);   // 4200 of 5401: A; nut to 94.4%: B; washer: C
+});
+
+test('past sales import: dates, codes and bad rows', () => {
+  const { s, bolt } = world();
+  const r = C.importSales(s, C.parseCsv('Date,Item Code,Qty\n05/01/2027,BLT-10,"1,200"\n2027-01-06,blt-10,30\n07-01-2027,NOPE,4\nyesterday,BLT-10,3\n08/01/2027,BLT-10,0'));
+  assert.deepEqual([r.added, r.unknown, r.bad], [2, ['NOPE'], 2]);
+  assert.deepEqual(s.sales.map(x => [x.day, x.qty]), [['2027-01-05', 1200], ['2027-01-06', 30]]);
+  assert.equal(C.onHand(s, bolt.id), 100, 'past sales never touch stock');
+  s.userId = 'P'; assert.throws(() => C.importSales(s, []), e => e.code === 'FORBIDDEN');
+});
+
+/* ---------- GST, invoices, money owed ---------- */
+function gstWorld() {
+  const w = world();
+  w.s.company.gstin = '27AAKCS4410F1Z5';
+  w.bolt.gst = 18; w.bolt.hsn = '7318'; w.nut.gst = 12; w.nut.hsn = '7318';
+  w.far = C.addCustomer(w.s, { name: 'Far Away Ltd', gstin: '23AAHFN7712Q1Z2', creditDays: 15 });
+  return w;
+}
+
+test('GST: CGST + SGST inside the state, IGST across states, paise add up, total rounded', () => {
+  const { s, cu, far, bolt, nut } = gstWorld();
+  const lines = [{ sku: bolt.id, qty: 3, price: 10.15 }, { sku: nut.id, qty: 7, price: 2.05 }];
+  const a = C.taxOf(s, order(s, cu, lines, { poNumber: 'A' }));
+  assert.equal(a.inter, false);
+  // 30.45 @18% = 5.481 -> 5.48 (2.74 + 2.74); 14.35 @12% = 1.722 -> 1.72 (0.86 + 0.86)
+  assert.deepEqual([a.taxable, a.cgst, a.sgst, a.igst, a.tax], [44.8, 3.6, 3.6, 0, 7.2]);
+  assert.equal(a.total, 52); assert.equal(a.roundOff, 0);
+  assert.deepEqual(a.hsn, [{ hsn: '7318', rate: 18, taxable: 30.45, tax: 5.48 }, { hsn: '7318', rate: 12, taxable: 14.35, tax: 1.72 }]);
+  const b = C.taxOf(s, order(s, far, [{ sku: bolt.id, qty: 1, price: 10.15 }]));
+  assert.equal(b.inter, true); assert.deepEqual([b.cgst, b.sgst, b.igst], [0, 0, 1.83]);
+  assert.equal(b.total, 12); assert.equal(b.roundOff, 0.02);
+  const odd = C.taxOf(s, order(s, cu, [{ sku: bolt.id, qty: 1, price: 0.05 }], { poNumber: 'ODD' }));
+  assert.equal(odd.cgst + odd.sgst, odd.tax, 'an odd paisa goes to SGST, never lost');
+  assert.equal(C.stateOf('', 'Gujarat'), '24'); assert.equal(C.stateOf('29ABCDE1234F1Z5'), '29'); assert.equal(C.stateOf('', '7'), '07');
+});
+
+test('amount in words, the Indian way', () => {
+  assert.equal(C.inWords(22892), 'Rupees Twenty-Two Thousand Eight Hundred Ninety-Two Only');
+  assert.equal(C.inWords(100000), 'Rupees One Lakh Only');
+  assert.equal(C.inWords(12345678.5), 'Rupees One Crore Twenty-Three Lakh Forty-Five Thousand Six Hundred Seventy-Eight and Fifty Paise Only');
+  assert.equal(C.inWords(0), 'Rupees Zero Only');
+  assert.equal(C.inWords(0.07), 'Rupees  and Seven Paise Only'.replace('  and', ' Zero and'));
+  assert.equal(C.inWords(1100000000), 'Rupees One Hundred Ten Crore Only');
+});
+
+test('invoice on dispatch: numbered per financial year, due after the credit days', () => {
+  const { s, far, bolt } = gstWorld();
+  const ship = o => ['Confirmed', 'Allocated', 'Picking', 'Packed', 'Dispatched'].forEach(t => C.transition(s, o.id, t));
+  assert.deepEqual([C.finYear('2027-03-31'), C.finYear('2027-04-01'), C.finYear('2026-12-25')], ['26-27', '27-28', '26-27']);
+  const a = order(s, far, [{ sku: bolt.id, qty: 10, price: 10 }], { poNumber: 'A' });
+  ship(a);
+  assert.deepEqual(C.order(s, a.id).invoice, { no: 'INV/26-27/0001', date: '2027-01-11', due: '2027-01-26', taxable: 100, tax: 18, total: 118 });
+  C.setClock(() => new Date('2027-04-02T10:00:00+05:30'));
+  const b = order(s, far, [{ sku: bolt.id, qty: 1, price: 10 }], { poNumber: 'B' }); ship(b);
+  assert.equal(C.order(s, b.id).invoice.no, 'INV/27-28/0001', 'a new financial year starts again at 1');
+  assert.ok(s.audit.some(x => x.action === 'invoice.create'));
+});
+
+test('money owed: payments clear the oldest bill first; ageing by days past due; claimed is not paid', () => {
+  const { s, bolt } = gstWorld();
+  const c = C.addCustomer(s, { name: 'Old Friend', creditDays: 30, opening: 1000, openingDate: '2026-10-01' });   // 102 days late
+  C.setClock(() => new Date('2026-12-20T10:00:00+05:30'));
+  const o = order(s, c, [{ sku: bolt.id, qty: 50, price: 10 }]);
+  ['Confirmed', 'Allocated', 'Picking', 'Packed', 'Dispatched'].forEach(t => C.transition(s, o.id, t));   // 590, due 2027-01-19
+  const pay = C.capture(s, { kind: 'payment_claim', customerId: c.id, amount: 600, mode: 'NEFT' }).capture.link;
+  C.capture(s, { kind: 'payment_claim', customerId: c.id, amount: 400, mode: 'UPI' });   // only claimed
+  C.setClock(() => T);
+  let r = C.receivables(s).find(x => x.customerId === c.id);
+  assert.equal(r.outstanding, 1590); assert.equal(r.claimed, 1000); assert.equal(r.buckets.over90, 1000); assert.equal(r.buckets.notDue, 590);
+  C.paymentStep(s, pay, 'Bank matched');
+  r = C.receivables(s).find(x => x.customerId === c.id);
+  assert.deepEqual([r.outstanding, r.paid, r.claimed, r.buckets.over90, r.buckets.notDue, r.overdue, r.oldestLate], [990, 600, 400, 400, 590, 400, 102]);
+  assert.match(C.answer(s, 'who owes us money?').text, /Old Friend: ₹990, ₹400 overdue \(oldest 102 days late\); ₹400 claimed/);
+  assert.ok(C.brief(s).some(b => b.go === 'money' && /₹400 is overdue from 1 customer/.test(b.text)));
+  const late = C.receivables(s, '2027-02-25').find(x => x.customerId === c.id);
+  assert.equal(late.buckets.d60, 590, '37 days past the 19 Jan due date');
+});
+
+test('credit limit: an order that takes the customer over it is held until a manager allows it', () => {
+  const { s, bolt } = gstWorld();
+  const c = C.addCustomer(s, { name: 'Tight Credit', creditLimit: 1000, opening: 800, openingDate: '2026-12-01', creditDays: 30 });
+  const small = order(s, c, [{ sku: bolt.id, qty: 10, price: 10 }], { poNumber: 'S' });   // 118 with GST: 918 fits
+  assert.equal(C.transition(s, small.id, 'Confirmed').result, 'confirmed');
+  const big = order(s, c, [{ sku: bolt.id, qty: 20, price: 10 }], { poNumber: 'B' });     // 800 + 118 pending + 236 = 1154
+  s.userId = 'P';
+  assert.throws(() => C.transition(s, big.id, 'Confirmed'), e => e.code === 'CREDIT');
+  const ex = C.openExceptions(s).find(e => e.code === 'CREDIT_LIMIT');
+  assert.equal(ex.ref, big.id); assert.equal(ex.data.after, 1154); assert.match(ex.detail, /owes ₹800 plus ₹118/);
+  assert.throws(() => C.allowCredit(s, big.id), e => e.code === 'FORBIDDEN');
+  s.userId = 'M';
+  assert.equal(C.allowCredit(s, big.id, 'Paid by cheque tomorrow').result, 'confirmed');
+  assert.ok(!codes(s).includes('CREDIT_LIMIT')); assert.equal(C.order(s, big.id).creditOkBy, 'Manager');
+  const free = C.addCustomer(s, { name: 'No Limit Set' });
+  assert.equal(C.creditCheck(s, order(s, free, [{ sku: bolt.id, qty: 90 }])).ok, true, 'no limit, no check');
+});
+
+test('transport details: e-way bill needed above the limit; the number must have 12 digits', () => {
+  const { s, cu, bolt } = gstWorld();
+  const o = order(s, cu, [{ sku: bolt.id, qty: 90, price: 500 }]);   // 45,000 + 18% = 53,100
+  assert.equal(C.ewbNeeded(s, o), true);
+  assert.throws(() => C.setTransport(s, o.id, { ewb: '1234' }), /12 digits/);
+  C.setTransport(s, o.id, { transporter: 'Gati', vehicle: 'mh 12 ab 1234', lr: '44817', ewb: '1812 3456 7890' });
+  assert.deepEqual(C.order(s, o.id).transport, { transporter: 'Gati', vehicle: 'MH12AB1234', lr: '44817', distance: 0, ewb: '181234567890' });
+  s.policy.ewbLimit = 100000; assert.equal(C.ewbNeeded(s, o), false);
+});
+
+test('dispatch plan groups orders still to go out by promised date', () => {
+  const { s, cu, bolt } = gstWorld();
+  let n = 0; const mk = (po, due) => { const o = order(s, cu, [{ sku: bolt.id, qty: ++n }], { poNumber: po, due }); C.transition(s, o.id, 'Confirmed'); return o; };
+  mk('L', '2027-01-09'); mk('T', '2027-01-11'); mk('M', '2027-01-12'); mk('W', '2027-01-15'); mk('X', '2027-02-20'); mk('N', '');
+  order(s, cu, [{ sku: bolt.id, qty: 1 }], { poNumber: 'DRAFT', due: '2027-01-11' });   // a draft is not planned yet
+  const plan = C.dispatchPlan(s);
+  assert.deepEqual(plan.map(g => [g.key, g.orders.length]), [['late', 1], ['today', 1], ['tomorrow', 1], ['week', 1], ['later', 1], ['nodate', 1]]);
+  assert.equal(plan[0].orders[0].ready, false);
+});
+
+/* ---------- a company of your own: nothing depends on the sample ---------- */
+test('a new company from spreadsheets: import, sell, bill, collect, with no sample data', () => {
+  C.setClock(() => T);
+  const s = C.blank(); s.company = Object.assign(s.company, { name: 'My Works', gstin: '24AAACM1234A1Z5' }); s.users = [{ id: 'U-1', name: 'Asha', role: 'owner' }]; s.userId = 'U-1';
+  const p = C.importMasters(s, 'skus', C.parseCsv('Item Name,Item Code,Sale Price,Purchase Price,GST %,HSN/SAC,Reorder Level,Opening Stock,Lead Days\nCotton Yarn 40s,YRN-40,250,190,5,5205,100,"1,000",5\nDye Blue,DYE-B,80,,18,3204,20,0,\nBad Rate,BAD-1,10,,7,,,,'));
+  assert.equal(p.added, 2); assert.equal(p.opening, 1); assert.match(p.skipped[0], /Bad Rate.*not a GST slab/);
+  const c = C.importMasters(s, 'customers', C.parseCsv('Party Name,GSTIN/UIN,City,Credit Days,Credit Limit,Opening Balance,Opening Date\nSurat Weavers,24AAACS1111B1Z2,Surat,30,"5,00,000","12,000",01-11-2026\nMumbai Traders,27AAACM2222C1Z3,Mumbai,15,,,\nBroken,12345,X,,,,'));
+  assert.equal(c.added, 2); assert.match(c.skipped[0], /Broken.*does not look right/);
+  const yarn = C.skuByCode(s, 'YRN-40'), surat = s.customers[0], mumbai = s.customers[1];
+  assert.deepEqual([yarn.gst, yarn.hsn, yarn.leadDays, C.onHand(s, yarn.id)], [5, '5205', 5, 1000]);
+  assert.deepEqual([surat.state, surat.creditLimit, surat.opening, surat.openingDate, mumbai.state], ['24', 500000, 12000, '2026-11-01', '27']);
+  assert.deepEqual(C.setupSteps(s).map(x => x.done), [true, true, true, false]);
+  const o = C.createOrder(s, { customerId: mumbai.id, poNumber: 'MT-1', lines: [{ sku: yarn.id, qty: 40 }] }).order;
+  ['Confirmed', 'Allocated', 'Picking', 'Packed', 'Dispatched'].forEach(t => C.transition(s, o.id, t));
+  const inv = C.order(s, o.id).invoice;
+  assert.deepEqual([inv.no, inv.taxable, inv.tax, inv.total], ['INV/26-27/0001', 10000, 500, 10500]);
+  assert.equal(C.taxOf(s, o).inter, true, 'Gujarat to Maharashtra is IGST');
+  assert.equal(C.receivables(s).find(r => r.customerId === mumbai.id).outstanding, 10500);
+  assert.equal(C.onHand(s, yarn.id), 960);
+  C.updateSku(s, yarn.id, { price: 260, reorder: 150 });
+  assert.match(s.audit.at(-1).detail, /price 250 to 260; reorder 100 to 150/);
+  assert.throws(() => C.updateSku(s, yarn.id, { code: 'dye-b' }), /already exists/);
+  C.updateCustomer(s, mumbai.id, { creditLimit: 20000, city: 'Bhiwandi' });
+  assert.equal(mumbai.creditLimit, 20000); assert.equal(s.audit.at(-1).action, 'customer.edit');
+  assert.ok(C.search(s, 'yarn').length >= 1);
+  assert.equal(C.answer(s, 'stock of YRN-40').intent, 'stock');
+});
+
+test('an old saved workspace is brought up to date without losing anything', () => {
+  const old = { v: 1, seq: 5, company: { name: 'Old', city: 'Pune' }, users: [{ id: 'U-1', name: 'A', role: 'owner' }], userId: 'U-1', policy: { approvalLimit: 1000 },
+    customers: [{ id: 'C-0001', name: 'X', gstin: '', aliases: [], creditDays: 10 }], skus: [{ id: 'K-0002', code: 'A', name: 'A', unit: 'pcs', price: 1, cost: null, reorder: 0, blocked: 0 }],
+    ledger: [], reservations: [], orders: [], docs: [], exceptions: [], captures: [], payments: [], purchases: [], audit: [] };
+  const s = C.upgrade(old);
+  assert.equal(s.v, 2); assert.equal(s.policy.approvalLimit, 1000, 'kept'); assert.equal(s.policy.defaultGst, 18, 'added');
+  assert.deepEqual([s.skus[0].gst, s.skus[0].hsn, s.customers[0].creditLimit, s.customers[0].opening], [18, '', 0, 0]);
+  assert.deepEqual(s.sales, []); assert.deepEqual(C.upgrade(s), s, 'running it again changes nothing');
+});

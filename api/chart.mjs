@@ -4,7 +4,7 @@
 // prevClose: meta.previousClose when Yahoo sends it (it does for range=1d); otherwise the last
 // close on the trading day before the latest session found in the bars; otherwise
 // meta.chartPreviousClose (the close before the first bar of the range). "prevCloseFrom" says which.
-import { methodGuard, params, ok, fail, failFrom, parseSymbolList, yahoo, pool, istParts, r2, ApiError } from './_lib.mjs';
+import { methodGuard, params, ok, fail, failFrom, parseSymbolList, yahoo, pool, istParts, r2, ApiError, priceCache } from './_lib.mjs';
 
 const SOURCE = 'Yahoo Finance (unofficial, delayed)';
 const INTERVALS = ['1m', '5m', '15m', '60m', '1d', '1wk'];
@@ -104,8 +104,8 @@ export default async function handler(req, res) {
       return fail(res, allTimeout ? 'TIMEOUT' : 'UPSTREAM',
         syms.length === 1 ? first : `No symbol could be loaded (${first})`, SOURCE, { interval, range, results });
     }
-    const intra = INTRADAY.has(interval);
-    return ok(res, SOURCE, { interval, range, results }, intra ? 60 : 300, intra ? 60 : 600);
+    const [age, swr] = priceCache(INTRADAY.has(interval));
+    return ok(res, SOURCE, { interval, range, results }, age, swr);
   } catch (err) {
     return failFrom(res, err, SOURCE);
   }

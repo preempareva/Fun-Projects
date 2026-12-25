@@ -36,6 +36,7 @@ test.afterEach(() => { globalThis.fetch = realFetch; });
 test.before(async () => {
   const lib = await load('_lib');
   lib.timing.nsePauseMs = 0; // no polite pauses in tests
+  lib.timing.now = () => Date.parse('2026-12-25T15:00:00Z'); // NSE closed: the long cache times
 });
 
 const ist = (day, hhmm) => Date.parse(`${day}T${hhmm}:00+05:30`) / 1000;
@@ -364,4 +365,58 @@ test('nse: announcements JSON mapping and RSS fallback matched on the company na
   assert.equal(got[0].category, 'board meeting');
   assert.equal(got[0].time, '2026-12-25T13:29:12.000Z');
   assert.equal(parseAnnouncementsRss(rss, null, null).length, 2);
+});
+
+// ---------------------------------------------------------------- live-data upgrades
+
+test('price cache: short while NSE trades (IST weekday 09:00-15:45), long when closed', async () => {
+  const lib = await load('_lib');
+  const at = iso => Date.parse(iso);
+  assert.equal(lib.nseSessionNow(at('2026-12-24T04:00:00Z')), true, 'Thu 09:30 IST');
+  assert.equal(lib.nseSessionNow(at('2026-12-24T03:20:00Z')), false, 'Thu 08:50 IST');
+  assert.equal(lib.nseSessionNow(at('2026-12-24T10:16:00Z')), false, 'Thu 15:46 IST');
+  assert.equal(lib.nseSessionNow(at('2026-12-26T05:00:00Z')), false, 'Saturday');
+  assert.deepEqual(lib.priceCache(false, at('2026-12-24T05:00:00Z')), [20, 20]);
+  assert.deepEqual(lib.priceCache(true, at('2026-12-24T05:00:00Z')), [20, 20]);
+  assert.deepEqual(lib.priceCache(false, at('2026-12-26T05:00:00Z')), [300, 600]);
+  assert.deepEqual(lib.priceCache(true, at('2026-12-26T05:00:00Z')), [60, 60]);
+});
+
+test('search: a renamed company (zomato) searches its new symbol; sector is kept', async () => {
+  const { default: search, renamedTo } = await load('search');
+  assert.equal(renamedTo('zomato'), 'ETERNAL');
+  assert.equal(renamedTo('Tata Motors'), 'TMPV');
+  assert.equal(renamedTo('tcs'), null);
+  mockFetch(() => json({ quotes: [{ symbol: 'ETERNAL.NS', quoteType: 'EQUITY', longname: 'Eternal Limited', exchange: 'NSI', sector: 'Consumer Cyclical', industry: 'Internet Retail' }] }));
+  const res = await call(search, '/api/search/?q=zomato');
+  assert.match(calls[0], /search\?q=ETERNAL&/);
+  assert.deepEqual(res.json.renamed, { from: 'ZOMATO', to: 'ETERNAL' });
+  assert.deepEqual(res.json.results[0], { symbol: 'ETERNAL', yahoo: 'ETERNAL.NS', name: 'Eternal Limited', exchange: 'NSE', type: 'EQUITY', sector: 'Consumer Cyclical', industry: 'Internet Retail' });
+});
+
+test('nse: index constituents and the equities list from the archives', async () => {
+  const { default: nse, parseIndexCsv, parseEquitiesCsv } = await load('nse');
+  const IDX = ['Company Name,Industry,Symbol,Series,ISIN Code', 'Adani Enterprises Ltd.,Metals & Mining,ADANIENT,EQ,INE423A01024', 'BSE Ltd.,Financial Services,BSE,EQ,INE118H01025', ''].join('\r\n');
+  assert.deepEqual(parseIndexCsv(IDX), [{ symbol: 'ADANIENT', name: 'Adani Enterprises', industry: 'Metals & Mining' }, { symbol: 'BSE', name: 'BSE', industry: 'Financial Services' }]);
+  const EQ = ['SYMBOL,NAME OF COMPANY, SERIES, DATE OF LISTING', '20MICRONS,20 Microns Limited,EQ,06-OCT-2008', 'M&M,Mahindra & Mahindra Limited,EQ,17-NOV-1995', ''].join('\n');
+  assert.deepEqual(parseEquitiesCsv(EQ), [['20MICRONS', '20 Microns', 'EQ'], ['M&M', 'Mahindra & Mahindra', 'EQ']]);
+  mockFetch(url => /ind_nifty50list/.test(url) ? text(IDX) : /EQUITY_L/.test(url) ? text(EQ) : text('', 404));
+  let res = await call(nse, '/api/nse/?kind=index&name=nifty50');
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json.items.length, 2);
+  assert.match(calls[0], /nsearchives\.nseindia\.com\/content\/indices\/ind_nifty50list\.csv/);
+  res = await call(nse, '/api/nse/?kind=index&name=../../etc');
+  assert.equal(res.statusCode, 400);
+  res = await call(nse, '/api/nse/?kind=equities');
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json.fields, ['symbol', 'name', 'series']);
+  assert.equal(res.json.items[1][0], 'M&M');
+});
+
+test('nse: results use the period profit when "attributable to owners" is filed as 0', async () => {
+  const { quarterRow } = await load('nse');
+  const q = { end: '2026-09-30', format: 'ind-as', values: { revenue: 13330700000, profit_owners: 0, profit: 2635621000 } };
+  assert.equal(quarterRow(q, 'Consolidated').netProfit, 263.56);
+  const q2 = { end: '2026-09-30', format: 'ind-as', values: { revenue: 1e10, profit_owners: 5e8, profit: 6e8 } };
+  assert.equal(quarterRow(q2, 'Consolidated').netProfit, 50);
 });

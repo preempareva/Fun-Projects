@@ -63,22 +63,72 @@
    * Start-up: pick LIVE or SAMPLE. symbols: the NSE symbols to load (NIFTY50 is the index).
    * Resolves to L (L.mode is 'live' or 'sample', L.reason says why when SAMPLE).
    */
+  L.status = { lastOk: null, lastTry: null, lastErr: '', fails: 0, partial: false };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   L.boot = async function (symbols) {
     if (qs.get('data') === 'sample') { L.forced = true; L.reason = 'You opened MarketLens with ?data=sample.'; return L; }
     if (!root.location || root.location.protocol === 'file:') { L.reason = 'The page was opened from a file, so there is no data server. Run it with run.cmd or use the website for live prices.'; return L; }
-    try {
-      const body = await api('chart', { symbols: symbols.join(','), interval: '1d', range: '2y' }, 25000);
-      const n = take(body.results);
-      if (!n || !L.bars.NIFTY50) throw new Error('No live prices came back.');
-      L.mode = 'live'; L.fetchedAt = body.fetchedAt;
-      api('nse', { kind: 'holidays' }).then(b => { L.holidays = b.items || []; }).catch(() => { /* the built-in 2026 list is used */ });
-    } catch (e) { L.mode = 'sample'; L.reason = 'Live prices could not be loaded: ' + e.message + ' Showing SAMPLE data instead.'; }
+    // Two tries before SAMPLE: the full list (2 years), then a short one (Nifty 50 plus the first stocks, 1 year).
+    const tries = [{ syms: symbols, range: '2y' }, { syms: symbols.filter(x => x !== 'NIFTY50').slice(0, 20).concat(['NIFTY50']), range: '1y' }];
+    let lastErr = null;
+    for (let i = 0; i < tries.length && L.mode !== 'live'; i++) {
+      L.status.lastTry = Date.now();
+      try {
+        const body = await api('chart', { symbols: tries[i].syms.join(','), interval: '1d', range: tries[i].range }, 25000);
+        const n = take(body.results);
+        if (!n || !L.bars.NIFTY50) throw new Error('No live prices came back.');
+        L.mode = 'live'; L.fetchedAt = body.fetchedAt; L.status.lastOk = Date.now(); L.status.partial = i > 0;
+      } catch (e) { lastErr = e; L.status.lastErr = e.message; if (i < tries.length - 1) await sleep(1500); }
+    }
+    if (L.mode === 'live') api('nse', { kind: 'holidays' }).then(b => { L.holidays = b.items || []; }).catch(() => { /* the built-in 2026 list is used */ });
+    else L.reason = 'Live prices could not be loaded (tried twice): ' + (lastErr ? lastErr.message : 'no answer') + ' Showing SAMPLE data instead.';
     return L;
   };
-  /** Add symbols to the live set (daily bars). Resolves to the number that loaded. */
-  L.load = async function (symbols) { const body = await api('chart', { symbols: symbols.join(','), interval: '1d', range: '2y' }, 25000); return take(body.results); };
-  /** Refresh the last few daily bars (the current session's bar carries the latest delayed price). */
-  L.refresh = async function (symbols) { const body = await api('chart', { symbols: symbols.join(','), interval: '1d', range: '5d' }); take(body.results); L.fetchedAt = body.fetchedAt; return body; };
+  /** SAMPLE fallback only: is the data server answering again? Resolves true or false, never throws. */
+  L.probe = async function () {
+    try { const b = await api1('chart', { symbols: 'NIFTY50', interval: '1d', range: '5d' }, 8000); return !!(b.results && b.results.NIFTY50 && b.results.NIFTY50.ok); } catch (e) { return false; }
+  };
+  /** Add symbols to the live set (daily bars, 2 years). Resolves to the number that loaded. */
+  L.load = async function (symbols) {
+    let n = 0;
+    for (let i = 0; i < symbols.length; i += 55) n += take((await api('chart', { symbols: symbols.slice(i, i + 55).join(','), interval: '1d', range: '2y' }, 25000)).results);
+    return n;
+  };
+  /** Refresh the last few daily bars (the current session's bar carries the latest delayed price). Records success or failure in L.status. */
+  L.refresh = async function (symbols) {
+    L.status.lastTry = Date.now();
+    try {
+      let body = null;
+      for (let i = 0; i < symbols.length; i += 55) { body = await api('chart', { symbols: symbols.slice(i, i + 55).join(','), interval: '1d', range: '5d' }, 20000); take(body.results); }
+      L.fetchedAt = body ? body.fetchedAt : L.fetchedAt; L.status.lastOk = Date.now(); L.status.lastErr = ''; L.status.fails = 0;
+      return body;
+    } catch (e) { L.status.lastErr = e.message; L.status.fails++; throw e; }
+  };
+  /** The newest exchange time among the quotes we hold (what "prices as of" means), as an ISO string. */
+  L.priceTime = function () {
+    const q = L.quotes.NIFTY50; let best = q && q.marketTime;
+    Object.values(L.quotes).forEach(x => { if (x.marketTime && (!best || x.marketTime > best)) best = x.marketTime; });
+    return best || null;
+  };
+  /** Yahoo symbol search (NSE equities and Indian indices) through /api/search. */
+  L.search = q => api('search', { q }, 10000);
+  const lsGet = (k, maxAgeMs) => { try { const x = JSON.parse(localStorage.getItem(k) || 'null'); return x && Date.now() - x.at < maxAgeMs ? x.data : null; } catch (e) { return null; } };
+  const lsSet = (k, data) => { try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), data })); } catch (e) { /* full: fine, it is only a cache */ } };
+  /** NSE's own constituent list for an index (nifty50, niftynext50, ...), with each stock's industry. Built-in NIFTY 50 when NSE does not answer. */
+  L.indexList = async function (name = 'nifty50') {
+    const key = 'marketlens.index.' + name, hit = lsGet(key, 864e5);
+    if (hit) return { items: hit, source: 'NSE ' + name + ' list (cached today)' };
+    if (L.mode === 'live') {
+      try { const b = await api('nse', { kind: 'index', name }, 20000); lsSet(key, b.items); return { items: b.items, source: 'NSE ' + name + ' list (nsearchives)' }; } catch (e) { if (name !== 'nifty50') throw e; }
+    }
+    return { items: T.NIFTY50.map(s => ({ symbol: s, name: s, industry: null })), source: 'Built-in NIFTY 50 list (' + T.NIFTY50_AS_OF.split(' (')[0] + ')', builtIn: true };
+  };
+  /** Every NSE equity (symbol, name, series) for the local search: NSE's EQUITY_L.csv, cached in this browser for a week. */
+  L.equities = async function () {
+    const hit = lsGet('marketlens.equities', 7 * 864e5); if (hit) return hit;
+    if (L.mode !== 'live') return [];
+    const b = await api('nse', { kind: 'equities' }, 25000); lsSet('marketlens.equities', b.items); return b.items;
+  };
   /** Intraday bars for one symbol (5m or 1m), with the label to show next to them. */
   L.intraday = async function (symbol, { interval = '5m', range = '5d' } = {}) {
     if (L.mode !== 'live') return { bars: sampleIntraday(symbol, range === '60d' ? 60 : 5), source: 'SAMPLE 5-minute bars (generated, not real)', sample: true };

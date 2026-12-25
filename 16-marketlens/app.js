@@ -1,13 +1,13 @@
 /* MarketLens page: renders the desk and sends every change through MarketCore. */
 (async () => {
   'use strict';
-  const C = window.MarketCore, SEED = window.MarketSeed, L = window.MarketLive, T = window.MarketTrade, E = FP.esc, $ = id => document.getElementById(id);
+  const C = window.MarketCore, SEED = window.MarketSeed, L = window.MarketLive, T = window.MarketTrade, I = window.MarketInd, AL = window.MarketAlerts, E = FP.esc, $ = id => document.getElementById(id);
   /* ---------- LIVE or SAMPLE, decided once (see live.js); the two never mix ---------- */
   const LIVE_KEY = 'marketlens.live.v1';
   const storedLive = (() => { try { return JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); } catch (e) { return null; } })();
   const extraSyms = x => (x && x.extras ? x.extras.map(e => e.symbol) : []).concat(x && x.watchlist ? x.watchlist : [], x && x.transactions ? x.transactions.map(t => t.symbol) : []);
   const bootSyms = [...new Set(C.UNIVERSE.map(u => u.symbol).concat(extraSyms(storedLive)))].filter(x => x !== C.INDEX.symbol).slice(0, 58).concat([C.INDEX.symbol]);
-  if (!/[?&]data=sample/.test(location.search) && location.protocol !== 'file:') $('mode-banner').innerHTML = '<div class="mode live-loading">Loading live NSE prices from Yahoo…</div>';
+  if (!/[?&]data=sample/.test(location.search) && location.protocol !== 'file:') $('mode-banner').innerHTML = '<div class="mode live-loading"><span class="pulse"></span> Loading live NSE prices…</div>';
   await L.boot(bootSyms);
   const LIVE = L.mode === 'live';
   document.documentElement.dataset.data = LIVE ? 'live' : 'sample';
@@ -15,18 +15,22 @@
   const KEY = LIVE ? LIVE_KEY : 'marketlens.v1';
   const { money, pct, num, niceDate } = C;
   let s = load();
-  let view = 'today', researchSym = null, range = '1Y', ticketId = newTicketId();
+  let view = 'today', researchSym = null, range = '6M', ticketId = newTicketId();
   let labSel = null, labDraft = null, labRun = null;
   let scr = { filters: JSON.parse(JSON.stringify(C.PRESET_SCREENS[0].filters)), sortBy: C.PRESET_SCREENS[0].sortBy, preset: C.PRESET_SCREENS[0].id };
   const answers = [];
 
   /* ---------- storage ---------- */
   function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && x.v === 1) return x; } catch (e) { /* fall through */ } return null; }
-  let warnedFull = false;
+  let warnedFull = false, liveBack = false;
   function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { if (!warnedFull) { warnedFull = true; FP.toast('This browser will not keep more data. Save a backup from the Data menu.', 6000); } } }
   function fresh() { s = SEED.build(); upgrade(); save(); }
   /** Fields added with the live-data version. */
-  function upgrade() { if (!s.extras) s.extras = []; if (!s.dayRisk) s.dayRisk = Object.assign({}, T.DEFAULT_RISK_CONFIG, { blocked: [] }); if (!s.dayLog) s.dayLog = []; }
+  function upgrade() {
+    if (!s.extras) s.extras = []; if (!s.dayRisk) s.dayRisk = Object.assign({}, T.DEFAULT_RISK_CONFIG, { blocked: [] }); if (!s.dayLog) s.dayLog = [];
+    if (!s.priceAlerts) s.priceAlerts = []; if (!s.rang) s.rang = []; if (!s.recent) s.recent = []; if (!s.ui) s.ui = { overlays: { sma: true, st: false, vol: true } };
+    if (!LIVE) s.extras.forEach(x => C.registerSample(x.symbol, x.name, x.sector));
+  }
   if (!s) { fresh(); setTimeout(() => FP.toast(LIVE ? 'Sample investor loaded: made-up trades at real NSE closes. Everything stays in this browser.' : 'Sample investor loaded. Prices are generated SAMPLE data. Everything stays in this browser.', 5000), 400); }
   upgrade();
   function newTicketId() { return 'manual-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); }
@@ -49,10 +53,10 @@
   const barsOf = sym => (seriesOf(sym) || {}).bars || null;
   const lastBar = sym => { const b = barsOf(sym); return b && b.length ? b[b.length - 1] : null; };
   const priceOf = sym => { const b = lastBar(sym); return b ? b.c : null; };
-  const sectorOf = sym => (C.meta(sym) || {}).sector || (s.csvBars[sym] && s.csvBars[sym].sector) || ((s.extras || []).find(x => x.symbol === sym) || {}).sector || 'Unknown';
+  const sectorOf = sym => { const x = (C.meta(sym) || {}).sector || (s.csvBars[sym] && s.csvBars[sym].sector) || ((s.extras || []).find(e => e.symbol === sym) || {}).sector; return x && x !== 'Unknown' ? x : (L.sectors || {})[sym] || 'Unknown'; };
   const extraOf = sym => (s.extras || []).find(x => x.symbol === sym);
   const nameOf = sym => LIVE && sym === C.INDEX.symbol ? 'Nifty 50' : (C.meta(sym) || {}).name || (extraOf(sym) || {}).name || L.names[sym] || (s.csvBars[sym] && s.csvBars[sym].name) || sym;
-  const symbols = () => [...new Set(C.UNIVERSE.map(u => u.symbol).concat(LIVE ? (s.extras || []).map(x => x.symbol).filter(x => L.bars[x]) : [], Object.keys(s.csvBars).filter(k => k !== C.INDEX.symbol)))];
+  const symbols = () => [...new Set(C.UNIVERSE.map(u => u.symbol).concat((s.extras || []).map(x => x.symbol).filter(x => LIVE ? L.bars[x] : C.meta(x)), Object.keys(s.csvBars).filter(k => k !== C.INDEX.symbol)))];
   const isSample = sym => !LIVE && !s.csvBars[sym] && !!C.meta(sym);
   /** The source tag for a card: SAMPLE in sample mode, LIVE (with its delay) otherwise. */
   const srcTag = syms => LIVE ? '<span class="tag-live" title="Real prices from Yahoo Finance, delayed about 15 minutes">LIVE · delayed</span>' : cardSample(syms || [C.INDEX.symbol]);
@@ -149,9 +153,10 @@
     if (!el) { t.classList.add('hidden'); return; }
     const c = charts[el.dataset.chart]; if (!c) return;
     const r = el.getBoundingClientRect(), xv = (e.clientX - r.left) / r.width * c.W;
-    const i = Math.max(0, Math.min(c.dates.length - 1, Math.round((xv - c.P.l) / ((c.W - c.P.l - c.P.r) / (c.dates.length - 1)))));
+    const i = c.idx ? c.idx(xv) : Math.max(0, Math.min(c.dates.length - 1, Math.round((xv - c.P.l) / ((c.W - c.P.l - c.P.r) / (c.dates.length - 1)))));
     const line = el.querySelector('.xhair'); line.setAttribute('x1', c.sx(i)); line.setAttribute('x2', c.sx(i)); line.setAttribute('visibility', 'visible');
-    t.innerHTML = '<b>' + E(niceDate(c.dates[i])) + '</b>' + c.series.map((se, k) => { const v = c.maps[k].get(c.dates[i]); return '<div><i style="display:inline-block;width:.7em;height:2px;background:' + se.color + ';vertical-align:middle;margin-right:.3em"></i>' + E(se.name) + ': ' + (isFinite(v) ? E(c.fmt(v)) : '-') + '</div>'; }).join('');
+    const ob = c.ohlc && c.ohlc[i];
+    t.innerHTML = '<b>' + E(c.ohlc ? c.dates[i] : niceDate(c.dates[i])) + '</b>' + (ob ? '<div>O ' + E(c.fmt(ob.o)) + ' · H ' + E(c.fmt(ob.h)) + '</div><div>L ' + E(c.fmt(ob.l)) + ' · C ' + E(c.fmt(ob.c)) + '</div>' + (ob.v ? '<div>Volume ' + E(num(ob.v, 0)) + '</div>' : '') : '') + c.series.map((se, k) => { const v = c.maps[k].get(c.dates[i]); return '<div><i style="display:inline-block;width:.7em;height:2px;background:' + se.color + ';vertical-align:middle;margin-right:.3em"></i>' + E(se.name) + ': ' + (isFinite(v) ? E(c.fmt(v)) : '-') + '</div>'; }).join('');
     t.classList.remove('hidden');
     const x = Math.min(window.innerWidth - t.offsetWidth - 8, e.clientX + 14); t.style.left = x + 'px'; t.style.top = (e.clientY - t.offsetHeight - 12) + 'px';
   }
@@ -176,58 +181,313 @@
     });
   }
 
-  /* ---------- header, nav ---------- */
-  function renderHeader() {
-    const anySample = symbols().some(isSample) && (s.watchlist.some(isSample) || holdingsSyms().some(isSample) || !Object.keys(s.csvBars).length);
+  /* ---------- sections, header, live status, nav ---------- */
+  const SECTIONS = [
+    { id: 'today', views: [['today', 'Today']] },
+    { id: 'markets', views: [['watchlist', 'Watchlist'], ['markets', 'Movers & sectors'], ['screener', 'Screener']] },
+    { id: 'stock', views: [['research', 'Overview & chart'], ['news', 'News & filings'], ['insiders', 'Insiders & deals']], sym: true },
+    { id: 'day', views: [['scan', '1 · Find a setup'], ['entry', '2 · Time the entry'], ['trade', '3 · Exit, size & risk'], ['timemachine', '4 · Test the odds']], steps: true },
+    { id: 'portfolio', views: [['portfolio', 'Holdings'], ['paper', 'Paper trades'], ['plan', 'Plan a trade']] },
+    { id: 'alerts', views: [['alerts', 'Alerts']] },
+    { id: 'journal', views: [['journal', 'Journal']] },
+    { id: 'more', views: [['lab', 'Strategy lab'], ['ask', 'Ask'], ['settings', 'Settings & data']] },
+  ];
+  const VIEWS = SECTIONS.flatMap(x => x.views.map(v => v[0]));
+  const sectionOf = v => SECTIONS.find(x => x.views.some(w => w[0] === v)) || SECTIONS[0];
+  const lastViewOf = {};
+  /** The live / closed / stale / sample state shown in the header pill and the status bar. */
+  function liveState() {
     const ms = T.marketStatus(new Date(), { extraHolidays: L.holidays });
-    $('sample-pill').classList.toggle('hidden', !anySample && !LIVE);
-    $('sample-pill').textContent = LIVE ? 'LIVE · delayed' : 'SAMPLE DATA';
-    $('sample-pill').classList.toggle('live-pill', LIVE);
-    $('sample-pill').title = LIVE ? 'Real NSE prices from Yahoo Finance (unofficial), delayed about 15 minutes' : 'Prices and results on screen are generated sample data, not real market prices';
-    const q = L.quotes[C.INDEX.symbol];
-    $('data-line').innerHTML = (LIVE ? '<span class="tag-live">LIVE</span> Prices: Yahoo Finance (unofficial), delayed ~' + ((q && q.delayMin) || 15) + ' min · Nifty 50 as of ' + E(L.istHHMM(q && q.marketTime)) + ' · fetched ' + E(L.istHHMM(L.fetchedAt)) + '.'
-      : anySample ? '<span class="tag-sample">SAMPLE</span> Prices and results marked SAMPLE are generated for practice, not real market data. Last close ' + E(niceDate(lastDay())) + '.' : 'Prices: your CSV imports. Last close ' + E(niceDate(lastDay())) + '.') +
-      ' <span class="mkt mkt-' + E(ms.state) + '" id="mkt-status" title="NSE hours: 09:15 to 15:30 IST (15:15 for closing-auction stocks)">' + E(ms.label) + '</span>';
-    $('mode-banner').innerHTML = LIVE ? '' : '<div class="mode sample"><b>SAMPLE DATA</b> Every price on this page is made up by a generator. ' + E(L.reason) + (L.forced ? ' <a href="' + E(location.pathname) + '">Use live data</a>' : location.protocol === 'file:' ? '' : ' <a href="' + E(location.pathname + location.hash) + '">Try live data again</a>') + '</div>';
-    const needs = needsYou();
-    const counts = { today: needs.filter(n => n.sev !== 'low').length, portfolio: (portfolio().warnings || []).length, paper: s.paper.orders.filter(o => o.status === 'open').length + (s.settings.risk.killSwitch ? 1 : 0) };
-    document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n && b.dataset.count === 'today' && needs.some(x => x.sev === 'high') ? 'hot' : ''; });
-    document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === view));
-    // phones: four main sections plus More; More names the section you are in and adds up hidden counts
-    const cur = document.querySelector('#nav button[data-v="' + view + '"]'), secondary = cur && !cur.hasAttribute('data-primary');
-    $('nav-more').classList.toggle('active', !!secondary);
-    const name = el => { const c = el.cloneNode(true); c.querySelectorAll('b, .lbl-full').forEach(x => x.remove()); return c.textContent.trim(); };
-    $('nav-more-label').textContent = secondary ? name(cur) : 'More';
-    const hidden = [...document.querySelectorAll('#nav button[data-v]:not([data-primary]) b[data-count]')].reduce((a, b) => a + (+b.textContent || 0), 0);
-    $('nav-more-count').textContent = hidden && !$('nav').classList.contains('open') ? hidden : '';
+    if (!LIVE) return { key: 'sample', ms, pill: 'SAMPLE', text: 'SAMPLE data: generated prices, not real.' };
+    const open = /^(open|closing-auction|pre-open)$/.test(ms.state);
+    const pt = L.priceTime(), age = pt ? (Date.now() - Date.parse(pt)) / 60000 : null;
+    const stale = !!(L.status.fails && L.status.lastErr) || (open && age != null && age > 45);
+    return { key: stale ? 'stale' : open ? 'live' : 'closed', ms, open, pt, age };
   }
+  let nextRefreshAt = 0, refreshing = false;
+  function renderStatus() {
+    const st = liveState(), ms = st.ms, pill = $('live-pill'), bar = $('statusbar');
+    const pt = st.pt ? L.istHHMM(st.pt) : '';
+    const ago = t => { if (!t) return 'never'; const sec = Math.max(0, Math.round((Date.now() - t) / 1000)); return sec < 60 ? sec + ' s ago' : Math.round(sec / 60) + ' min ago'; };
+    if (st.key === 'sample') { pill.className = 'live-pill st-sample'; pill.innerHTML = '<i></i>SAMPLE'; bar.className = 'statusbar st-sample'; bar.innerHTML = '<span><b>SAMPLE data.</b> ' + E(L.reason || '') + '</span>' + (L.forced || location.protocol === 'file:' ? '' : '<button class="link" data-retry-live>Try live data again</button>'); return; }
+    const next = nextRefreshAt ? Math.max(0, Math.round((nextRefreshAt - Date.now()) / 1000)) : null;
+    if (st.key === 'live') {
+      pill.className = 'live-pill st-live'; pill.innerHTML = '<i></i>LIVE · ' + E(pt.split(' IST')[0] || '');
+      bar.className = 'statusbar st-live';
+      bar.innerHTML = '<span><b>NSE open.</b> Prices as of <b>' + E(pt) + '</b> (Yahoo, delayed about ' + (((L.quotes.NIFTY50 || {}).delayMin) || 15) + ' min) · checked ' + E(ago(L.status.lastOk)) + (refreshing ? ' · updating…' : next != null ? ' · next update in ' + next + ' s' : '') + '</span><button class="link" data-refresh>Refresh now</button>';
+    } else if (st.key === 'stale') {
+      pill.className = 'live-pill st-stale'; pill.innerHTML = '<i></i>DELAYED';
+      bar.className = 'statusbar st-stale';
+      bar.innerHTML = '<span><b>Prices may be old.</b> Last good update ' + E(ago(L.status.lastOk)) + ' (prices as of ' + E(pt || '-') + '). ' + E(L.status.lastErr || 'The newest price is more than 45 minutes old.') + ' Trying again automatically.</span><button class="link" data-refresh>Retry now</button>';
+    } else {
+      const why = ms.state === 'holiday' ? 'NSE holiday (' + (ms.holiday || 'market closed') + ')' : ms.state === 'weekend' ? 'Weekend' : ms.state === 'before-open' ? 'Before the open' : 'After the close';
+      const no = ms.nextOpen ? ms.nextOpen.split(' ') : null;
+      pill.className = 'live-pill st-closed'; pill.innerHTML = '<i></i>CLOSED';
+      bar.className = 'statusbar st-closed';
+      bar.innerHTML = '<span><b>' + E(why) + ': the market is closed.</b> Showing the last close' + (ms.lastSession ? ' of <b>' + E(niceDate(ms.lastSession)) + '</b>' : '') + (pt ? ' (last price ' + E(pt) + ')' : '') + '. ' + (no ? 'Next session ' + E(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(no[0] + 'T12:00:00Z').getUTCDay()]) + ' ' + E(niceDate(no[0])) + ', 09:15 IST.' : '') + ' Day-trade screens replay the last session.</span><button class="link" data-refresh>Check again</button>';
+    }
+    pill.title = st.key === 'live' ? 'Live: real NSE prices from Yahoo Finance, delayed about 15 minutes, refreshed every 30 seconds while NSE is open' : st.key === 'closed' ? 'NSE is closed: the last close is shown' : 'The last update failed; showing the last good prices';
+  }
+  function renderHeader() {
+    renderStatus();
+    $('sample-pill').classList.toggle('hidden', LIVE);
+    const q = L.quotes[C.INDEX.symbol];
+    $('data-line').innerHTML = LIVE ? '<span class="tag-live">LIVE</span> Prices: Yahoo Finance (unofficial), delayed ~' + ((q && q.delayMin) || 15) + ' min; filings from NSE; headlines from Google News. Nifty 50 as of ' + E(L.istHHMM(q && q.marketTime)) + '.'
+      : '<span class="tag-sample">SAMPLE</span> Prices and results marked SAMPLE are generated for practice, not real market data. Last close ' + E(niceDate(lastDay())) + '.';
+    $('mode-banner').innerHTML = LIVE ? '' : '<div class="mode sample"><b>SAMPLE DATA</b> Every price on this page is made up by a generator. ' + E(L.reason) + (L.forced ? ' <a href="' + E(location.pathname) + '">Use live data</a>' : location.protocol === 'file:' ? '' : ' <a href="' + E(location.pathname + location.hash) + '">Try live data again</a>') + (liveBack ? ' <b class="up">Live data answers again.</b> <a href="' + E(location.pathname + location.hash) + '">Switch to live</a>' : '') + '</div>';
+    const needs = needsYou();
+    const counts = { today: needs.filter(n => n.sev !== 'low').length, portfolio: (portfolio().warnings || []).length, paper: s.paper.orders.filter(o => o.status === 'open').length + (s.settings.risk.killSwitch ? 1 : 0), alerts: s.rang.filter(r => !r.seen).length };
+    document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n && b.dataset.count === 'today' && needs.some(x => x.sev === 'high') ? 'hot' : ''; });
+    const sec = sectionOf(view);
+    document.querySelectorAll('#nav .nav-sec').forEach(x => x.classList.toggle('open', x.dataset.sec === sec.id));
+    document.querySelectorAll('#nav .nav-sec > button').forEach(b => b.classList.toggle('active', b.parentNode.dataset.sec === sec.id));
+    document.querySelectorAll('#nav .nav-sub button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
+    // phones: five main sections in a bottom bar plus More (the current section's pages are tabs at the top)
+    const primary = ['today', 'markets', 'stock', 'day', 'portfolio'];
+    const secondary = !primary.includes(sec.id);
+    $('nav-more').classList.toggle('active', secondary);
+    $('nav-more-label').textContent = secondary && !$('nav').classList.contains('open') ? ({ alerts: 'Alerts', journal: 'Journal', more: 'More' })[sec.id] : 'More';
+    $('nav-more-count').textContent = counts.alerts && !$('nav').classList.contains('open') ? counts.alerts : '';
+    renderTabs(sec);
+  }
+  /** The pages of the current section as tabs (the day-trade flow as numbered steps that carry the setup along). */
+  function renderTabs(sec) {
+    const t = $('tabs');
+    if (sec.views.length < 2) { t.innerHTML = ''; t.className = 'tabs'; return; }
+    const symTag = sec.sym && researchSym ? '<span class="tab-sym">' + E(researchSym) + '</span>' : '';
+    t.className = 'tabs' + (sec.steps ? ' steps-bar' : '');
+    t.innerHTML = symTag + sec.views.map(([v, label]) => '<button role="tab" data-v="' + v + '" aria-selected="' + (v === view) + '" class="' + (v === view ? 'on' : '') + '">' + E(label) + '</button>').join(sec.steps ? '<span class="arrow" aria-hidden="true">›</span>' : '');
+  }
+  $('tabs').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
   $('nav-more').onclick = () => { const n = $('nav'), open = !n.classList.contains('open'); n.classList.toggle('open', open); $('nav-more').setAttribute('aria-expanded', open); renderHeader(); };
   function go(v, opts = {}) {
-    view = v; if (opts.sym) { researchSym = opts.sym; dayCtx.symbol = opts.sym; }
+    if (!VIEWS.includes(v)) v = 'today';
+    view = v; lastViewOf[sectionOf(v).id] = v;
+    if (opts.sym) setSymbol(opts.sym);
     if (location.hash !== '#' + v) history.replaceState(null, '', location.pathname + location.search + '#' + v);
     document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.id !== 'v-' + v));
     $('nav').classList.remove('open'); $('nav-more').setAttribute('aria-expanded', 'false');
     render(); if (!opts.keepScroll) window.scrollTo(0, 0);
   }
-  $('nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
+  $('nav').onclick = e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    // a section button returns to the page you last used in that section
+    const sec = b.hasAttribute('data-sec-btn') ? SECTIONS.find(x => x.id === b.parentNode.dataset.sec) : null;
+    go(sec && lastViewOf[sec.id] && sectionOf(view).id !== sec.id ? lastViewOf[sec.id] : b.dataset.v);
+  };
   function render() {
     factCache = {}; sigCache = null; chartSeq = 0; Object.keys(charts).forEach(k => delete charts[k]);
     runChecks();
     renderHeader();
-    const own = { today: renderToday, watchlist: renderWatchlist, research: renderResearch, portfolio: renderPortfolio, screener: renderScreener, plan: renderPlan, lab: renderLab, paper: renderPaper, journal: renderJournal, ask: renderAsk, settings: renderSettings };
+    const own = { today: renderToday, watchlist: renderWatchlist, markets: renderMarkets, research: renderResearch, portfolio: renderPortfolio, screener: renderScreener, plan: renderPlan, lab: renderLab, paper: renderPaper, journal: renderJournal, alerts: renderAlerts, ask: renderAsk, settings: renderSettings };
     if (own[view]) own[view](); else window.MLViews[view](ctx, $('v-' + view));
   }
   /** Alerts and open simulated orders are checked against the latest prices on every draw. */
   function runChecks() {
     const fired = C.checkAlerts(s.alerts, barsOf);
-    if (fired.length) { s.notifications.push(...fired); log('alert.fire', fired.map(f => f.text).join('; ')); save(); }
+    if (fired.length) { s.notifications.push(...fired); log('alert.fire', fired.map(f => f.text).join('; ')); save(); fired.forEach(f => ring({ text: f.text, symbol: f.symbol, important: false }, true)); }
+    checkPriceAlerts();
     const fills = C.processOpenOrders(s.paper, s.settings.risk, priceOf, lastDay());
     if (fills.length) { fills.forEach(journalStub); log('paper.fill', fills.map(f => f.symbol + ' ' + f.side + ' ' + f.qty).join('; ')); save(); }
+  }
+
+  /* ---------- the current stock: one symbol shared by every screen, any NSE stock ---------- */
+  const dow = day => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(day + 'T00:00:00Z').getUTCDay()];
+  function setSymbol(sym) {
+    if (!sym || sym === C.INDEX.symbol) return;
+    researchSym = sym; dayCtx.symbol = sym;
+    if (window.MLDay) { const d = window.MLDay.state; d.entry.symbol = sym; d.news.symbol = sym; d.insiders.symbol = sym; if (!dayCtx.plan || dayCtx.plan.symbol !== sym) dayCtx.plan = null; }
+    s.recent = [sym].concat(s.recent.filter(x => x !== sym)).slice(0, 12);
+  }
+  const loadingSym = {};
+  /**
+   * Make any NSE stock usable everywhere: load its live daily bars (or register SAMPLE ones offline), keep its
+   * name and sector, and make it the current stock. Resolves to the symbol, or throws a readable Error.
+   */
+  async function ensureSymbol(raw, info = {}) {
+    const sym = I.normSymbol(raw); if (!sym) throw new Error('"' + String(raw).slice(0, 20) + '" is not an NSE symbol (try RELIANCE or M&M)');
+    if (sym === C.INDEX.symbol) return sym;
+    if (LIVE && !L.bars[sym] && !s.csvBars[sym]) {
+      if (!loadingSym[sym]) loadingSym[sym] = L.load([sym]).finally(() => { delete loadingSym[sym]; });
+      const n = await loadingSym[sym];
+      if (!n || !L.bars[sym]) throw new Error('No prices for ' + sym + ': ' + (L.errors[sym] || 'Yahoo did not know this symbol') + '.');
+    }
+    if (!C.meta(sym) || C.meta(sym).extra) {
+      let sector = info.sector || (L.sectors || {})[sym] || null;
+      // Yahoo's chart has no sector: NSE's NIFTY 500 list names the industry of most stocks people look up (cached a day)
+      if (!sector && LIVE) { try { const ix = await L.indexList('nifty500'); const hit = ix.items.find(x => x.symbol === sym); if (hit && hit.industry) sector = hit.industry; } catch (e) { /* stays Unknown */ } }
+      sector = sector || 'Unknown';
+      const name = info.name || L.names[sym] || (C.meta(sym) || {}).name || sym;
+      if (!LIVE) C.registerSample(sym, name, sector);
+      const ex = s.extras.find(x => x.symbol === sym);
+      if (!ex) s.extras.push({ symbol: sym, name, sector }); else { if (name !== sym) ex.name = name; if (sector !== 'Unknown') ex.sector = sector; }
+    }
+    return sym;
+  }
+  /** Pick a stock from anywhere (search, a table row, a scanner hit): load it, make it current, then show it. */
+  async function openSymbol(raw, info = {}, toView) {
+    let sym;
+    try { FP.toast('Loading ' + String(raw).toUpperCase() + '…', 1500); sym = await ensureSymbol(raw, info); }
+    catch (e) { FP.toast(e.message, 6000); return null; }
+    setSymbol(sym); save();
+    const symViews = ['research', 'news', 'insiders', 'entry', 'trade', 'timemachine'];
+    go(toView || (symViews.includes(view) ? view : 'research'), { keepScroll: false });
+    return sym;
+  }
+
+  /* ---------- Ctrl+K: find any NSE stock or jump to a screen ---------- */
+  let eqList = null, cmdSel = 0, cmdItems = [], cmdTimer = null, cmdYahoo = {};
+  const SCREENS = SECTIONS.flatMap(x => x.views.map(([v, label]) => ({ screen: v, label: label.replace(/^\d · /, '') })));
+  function knownList() {
+    const out = [], add = (symbol, name) => { if (symbol && symbol !== C.INDEX.symbol) out.push({ symbol, name: name || nameOf(symbol) }); };
+    s.recent.forEach(x => add(x)); s.watchlist.forEach(x => add(x)); holdingsSyms().forEach(x => add(x)); symbols().forEach(x => add(x));
+    (mkt.items || []).forEach(x => add(x.symbol, x.name));
+    if (LIVE) T.NIFTY50.forEach(x => add(x, L.names[x] || x));
+    (eqList || []).forEach(r => { if (r[2] === 'EQ' || r[2] === 'BE' || r[2] === 'BZ') add(r[0], r[1]); });
+    return out;
+  }
+  function openCmdk() {
+    const d = $('cmdk'); if (d.open) return;
+    $('cmdk-q').value = ''; cmdSel = 0; drawCmdk(); d.showModal(); $('cmdk-q').focus();
+    if (LIVE && !eqList) L.equities().then(x => { eqList = x; if (d.open) drawCmdk(); }).catch(() => { eqList = []; });
+  }
+  function drawCmdk() {
+    const q = $('cmdk-q').value.trim(), list = $('cmdk-list');
+    let items;
+    if (!q) items = s.recent.slice(0, 6).map(x => ({ symbol: x, name: nameOf(x), hint: 'recent' })).concat(SCREENS.slice(0, 8));
+    else {
+      const loc = I.searchSymbols(knownList(), q, 8).map(x => Object.assign({}, x));
+      const y = (cmdYahoo[q.toUpperCase()] || []).filter(x => !loc.some(l => l.symbol === x.symbol)).map(x => Object.assign({ hint: 'Yahoo search' }, x));
+      const scr = SCREENS.filter(x => x.label.toLowerCase().includes(q.toLowerCase())).slice(0, 3);
+      const direct = I.normSymbol(q) && !loc.concat(y).some(x => x.symbol === I.normSymbol(q)) && q.length >= 2 ? [{ symbol: I.normSymbol(q), name: 'Open ' + I.normSymbol(q) + ' as typed', hint: 'NSE symbol' }] : [];
+      items = loc.concat(y, scr, direct);
+      if (LIVE && q.length >= 3 && !cmdYahoo[q.toUpperCase()]) { clearTimeout(cmdTimer); cmdTimer = setTimeout(() => { L.search(q).then(r => { cmdYahoo[q.toUpperCase()] = (r.results || []).filter(x => x.exchange === 'NSE' && x.type === 'EQUITY'); if ($('cmdk').open && $('cmdk-q').value.trim() === q) drawCmdk(); }).catch(() => { cmdYahoo[q.toUpperCase()] = []; }); }, 300); }
+    }
+    cmdItems = items; cmdSel = Math.min(cmdSel, Math.max(0, items.length - 1));
+    list.innerHTML = items.length ? items.map((x, i) => '<button type="button" role="option" class="cmdk-item' + (i === cmdSel ? ' on' : '') + '" data-i="' + i + '" aria-selected="' + (i === cmdSel) + '">' +
+      (x.screen ? '<span class="ck-k">Go to</span><b>' + E(x.label) + '</b>' : '<b>' + E(x.symbol) + '</b><span class="ck-n">' + E(x.name || '') + '</span>' + (x.hint ? '<span class="ck-k">' + E(x.hint) + '</span>' : '') + (s.watchlist.includes(x.symbol) ? '<span class="ck-k">watching</span>' : '')) + '</button>').join('')
+      : '<div class="empty">No match yet. ' + (LIVE ? 'Searching Yahoo…' : 'SAMPLE mode: type any NSE symbol and press Enter to try it on generated prices.') + '</div>';
+  }
+  function pickCmd(i) {
+    const x = cmdItems[i]; if (!x) return;
+    $('cmdk').close();
+    if (x.screen) go(x.screen); else openSymbol(x.symbol, { name: x.name && !/^Open /.test(x.name) ? x.name : undefined, sector: x.sector });
+  }
+  $('cmdk-q').oninput = () => { cmdSel = 0; drawCmdk(); };
+  $('cmdk-q').onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cmdSel = Math.max(0, Math.min(cmdItems.length - 1, cmdSel + (e.key === 'ArrowDown' ? 1 : -1))); drawCmdk(); }
+    if (e.key === 'Enter') { e.preventDefault(); pickCmd(cmdSel); }
+  };
+  $('cmdk-list').onclick = e => { const b = e.target.closest('[data-i]'); if (b) pickCmd(+b.dataset.i); };
+  $('cmdk').onclick = e => { if (e.target === $('cmdk')) $('cmdk').close(); };
+  $('cmdk-open').onclick = openCmdk;
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdk(); }
+    else if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '') && !document.querySelector('dialog[open]')) { e.preventDefault(); openCmdk(); }
+  });
+
+  /* ---------- market data for Today and Markets: index members, indices, sector indices ---------- */
+  const INDICES = [['NIFTY50', 'Nifty 50'], ['BANKNIFTY', 'Bank Nifty'], ['SENSEX', 'Sensex'], ['^CNXIT', 'Nifty IT'], ['^NSEMDCP50', 'Midcap 50'], ['^INDIAVIX', 'India VIX']];
+  const SECTOR_IDX = [['^NSEBANK', 'Banks'], ['^CNXFIN', 'Financial services'], ['^CNXIT', 'IT'], ['^CNXAUTO', 'Auto'], ['^CNXPHARMA', 'Pharma'], ['^CNXFMCG', 'FMCG'], ['^CNXMETAL', 'Metal'], ['^CNXENERGY', 'Energy'],
+    ['^CNXREALTY', 'Realty'], ['^CNXPSUBANK', 'PSU banks'], ['^CNXINFRA', 'Infra'], ['^CNXMEDIA', 'Media'], ['^CNXPSE', 'PSE'], ['^CNXCONSUM', 'Consumption']];
+  L.sectors = L.sectors || {};
+  const mkt = { list: 'nifty50', rows: null, items: null, idx: null, loading: false, error: '', at: 0, source: '', bars: {} };
+  function loadMarket(force) {
+    const open = /^(open|closing-auction|pre-open)$/.test(T.marketStatus(new Date(), { extraHolidays: L.holidays }).state);
+    if (mkt.loading || (!force && mkt.rows && mkt.rowsList === mkt.list && Date.now() - mkt.at < (open ? 60e3 : 30 * 60e3))) return;
+    mkt.loading = true; mkt.error = '';
+    (async () => {
+      let items;
+      if (mkt.list === 'mine') items = [...new Set(s.watchlist.concat(holdingsSyms()))].filter(x => x !== C.INDEX.symbol).map(x => ({ symbol: x, name: nameOf(x), industry: sectorOf(x) }));
+      else if (!LIVE) items = symbols().filter(x => x !== C.INDEX.symbol).map(x => ({ symbol: x, name: nameOf(x), industry: sectorOf(x) }));
+      else { const li = await L.indexList(mkt.list); items = li.items; mkt.source = li.source; }
+      items.forEach(x => { if (x.industry && LIVE) L.sectors[x.symbol] = L.sectors[x.symbol] || x.industry; if (x.name && x.name !== x.symbol && !L.names[x.symbol]) L.names[x.symbol] = x.name; });
+      const syms = items.map(x => x.symbol);
+      const [d, ix] = await Promise.all([
+        LIVE ? L.dailyMany(syms, '1y') : { results: Object.fromEntries(syms.map(x => [x, { ok: !!barsOf(x), bars: barsOf(x) || [] }])), sample: true },
+        LIVE ? L.dailyMany(INDICES.concat(SECTOR_IDX).map(x => x[0]).filter((x, i, a) => a.indexOf(x) === i), '6mo').catch(() => null) : null,
+      ]);
+      mkt.bars = {}; Object.entries(d.results).forEach(([k, x]) => { if (x && x.ok) mkt.bars[k] = x.bars; });
+      mkt.rows = items.map(it => I.statRow(it.symbol, mkt.bars[it.symbol], { name: it.name, sector: it.industry || sectorOf(it.symbol) }));
+      mkt.items = items; mkt.rowsList = mkt.list;
+      mkt.idx = ix ? Object.fromEntries(Object.entries(ix.results).filter(([, x]) => x && x.ok).map(([k, x]) => [k, x.bars])) : { NIFTY50: barsOf(C.INDEX.symbol) };
+      mkt.at = Date.now(); if (!LIVE) mkt.source = 'SAMPLE: the ' + items.length + ' generated stocks';
+    })().catch(e => { mkt.error = e.message; }).finally(() => { mkt.loading = false; if (view === 'markets' || view === 'today') softRender(); });
+  }
+  const chgCell = v => v == null ? '<span class="muted">-</span>' : sigPct(v, 2);
+  function heatColor(v) { const x = Math.max(-1, Math.min(1, (v || 0) / 0.03)); return x >= 0 ? 'color-mix(in srgb, var(--up) ' + Math.round(12 + x * 55) + '%, var(--panel-2))' : 'color-mix(in srgb, var(--down) ' + Math.round(12 - x * 55) + '%, var(--panel-2))'; }
+  function indexStrip() {
+    const list = LIVE ? INDICES : [['NIFTY50', IDX_NAME]];
+    return '<div class="idx-strip" id="idx-strip">' + list.map(([k, label]) => {
+      const b = (mkt.idx && mkt.idx[k]) || (k === C.INDEX.symbol ? barsOf(k) : null);
+      if (!b || b.length < 2) return '<div class="idx"><span>' + E(label) + '</span><b class="muted">' + (mkt.loading ? '…' : '-') + '</b></div>';
+      const last = b[b.length - 1], ch = last.c / b[b.length - 2].c - 1;
+      return '<div class="idx"><span>' + E(label) + '</span><b>' + num(last.c, k === '^INDIAVIX' ? 2 : 0) + '</b><small>' + sigPct(ch, 2) + '</small></div>';
+    }).join('') + '</div>';
+  }
+  function sectorTiles() {
+    if (LIVE && mkt.idx) {
+      const tiles = SECTOR_IDX.map(([k, label]) => { const b = mkt.idx[k]; if (!b || b.length < 2) return null; return { label, ch: b[b.length - 1].c / b[b.length - 2].c - 1 }; }).filter(Boolean).sort((a, b) => b.ch - a.ch);
+      if (tiles.length) return '<div class="heat" id="sector-heat">' + tiles.map(t => '<div class="tile" style="background:' + heatColor(t.ch) + '"><span>' + E(t.label) + '</span><b>' + pct(t.ch, 2) + '</b></div>').join('') + '</div><p class="small muted">NSE sector indices, change on the last session (Yahoo, delayed).</p>';
+    }
+    if (!mkt.rows) return '<div class="empty">' + (mkt.loading ? 'Loading sectors…' : 'No sector data.') + '</div>';
+    const h = I.sectorHeat(mkt.rows.filter(r => r.sector && r.sector !== 'Unknown'));
+    return '<div class="heat" id="sector-heat">' + h.map(t => '<div class="tile" style="background:' + heatColor(t.avg) + '"><span>' + E(t.name) + '</span><b>' + pct(t.avg, 2) + '</b><small>' + t.up + '↑ ' + t.down + '↓</small></div>').join('') + '</div>';
+  }
+  function moverTable(rows, title, val) {
+    return '<div><h4 class="mt0">' + title + '</h4>' + (rows.length ? '<table class="tbl"><tbody>' + rows.map(r => '<tr class="click" data-sym="' + E(r.symbol) + '"><td class="sym"><b>' + E(r.symbol) + '</b><small>' + E((n => n === r.symbol ? '' : n)(r.name && r.name !== r.symbol ? r.name : nameOf(r.symbol))) + '</small></td><td class="num">' + money(r.price) + '</td><td class="num">' + val(r) + '</td></tr>').join('') + '</tbody></table>' : '<p class="small muted">None.</p>') + '</div>';
+  }
+  function renderMarkets() {
+    loadMarket();
+    const v = $('v-markets'), rows = mkt.rows || [], br = I.breadth(rows), mv = I.marketMovers(rows, 6);
+    const listOpts = (LIVE ? [['nifty50', 'NIFTY 50'], ['niftynext50', 'NIFTY Next 50'], ['niftybank', 'NIFTY Bank'], ['mine', 'My watchlist and holdings']] : [['nifty50', 'The SAMPLE stocks'], ['mine', 'My watchlist and holdings']]);
+    v.innerHTML = '<h2 class="view-title">Movers &amp; sectors</h2><p class="view-sub">How the market moved on the last session: indices, sectors, breadth and the biggest movers. Tap a stock to open it.</p>' +
+      indexStrip() +
+      '<div class="card"><div class="row"><h3 class="mt0">Breadth</h3><span class="spacer"></span><label class="inline small" for="mk-list">Stocks</label><select id="mk-list" style="width:auto">' + listOpts.map(o => '<option value="' + o[0] + '"' + (mkt.list === o[0] ? ' selected' : '') + '>' + E(o[1]) + '</option>').join('') + '</select><button id="mk-reload" class="ghost" title="Load again">↻</button></div>' +
+      (mkt.error ? '<div class="empty err-box">Could not load the list: ' + E(mkt.error) + ' <button data-mk-retry>Retry</button></div>' : '') +
+      (mkt.loading && !rows.length ? '<div class="empty"><span class="pulse"></span> Loading ' + (LIVE ? 'about 50 charts from Yahoo' : 'stocks') + '…</div>' : '') +
+      (rows.length ? '<div class="adbar" role="img" aria-label="' + br.adv + ' up, ' + br.dec + ' down"><span class="a" style="flex:' + br.adv + '"></span><span class="u" style="flex:' + br.unch + '"></span><span class="d" style="flex:' + br.dec + '"></span></div><p class="insight" id="mk-breadth">' + E(br.text) + '</p>' +
+        '<div class="facts"><div class="fact"><span>Advance / decline</span><b>' + br.adv + ' / ' + br.dec + '</b><small>' + (br.ratio != null ? 'ratio ' + num(br.ratio, 2) : '') + '</small></div><div class="fact"><span>Above 50-day avg</span><b>' + (br.pctAbove50 == null ? '-' : pct(br.pctAbove50, 0, false)) + '</b></div><div class="fact"><span>Above 200-day avg</span><b>' + (br.pctAbove200 == null ? '-' : pct(br.pctAbove200, 0, false)) + '</b></div><div class="fact"><span>52-week highs / lows</span><b>' + br.highs + ' / ' + br.lows + '</b></div></div>' +
+        '<p class="small muted src">' + (LIVE ? '<span class="tag-live">LIVE</span> ' : '<span class="tag-sample">SAMPLE</span> ') + E((mkt.source || '') + ' · daily bars, 1 year · ' + rows.filter(r => r.ok).length + ' of ' + rows.length + ' loaded') + (rows.some(r => !r.ok) ? ' · no prices for ' + E(rows.filter(r => !r.ok).map(r => r.symbol).slice(0, 8).join(', ')) : '') + '</p>' : '') + '</div>' +
+      '<div class="card"><h3 class="mt0">Sectors</h3>' + sectorTiles() + '</div>' +
+      (rows.length ? '<div class="card"><h3 class="mt0">Movers</h3><div class="grid movers">' +
+        moverTable(mv.gainers, 'Top gainers', r => sigPct(r.chg1d, 2)) + moverTable(mv.losers, 'Top losers', r => sigPct(r.chg1d, 2)) +
+        moverTable(mv.active, 'Most traded (₹ turnover)', r => '₹' + num(r.turnover / 1e7, 0) + ' cr') + moverTable(mv.volume, 'Unusual volume', r => num(r.relVol, 1) + '× usual') +
+        moverTable(mv.nearHigh, 'Near a 52-week high', r => pct(r.fromHigh, 1)) + moverTable(mv.nearLow, 'Near a 52-week low', r => '+' + pct(r.fromLow, 1, false)) + '</div>' +
+        '<p class="small muted">Turnover is the last session\'s volume times its close. Unusual volume is at least 1.5 times the 20-day average. These describe what happened; they are not picks.</p></div>' : '');
+    $('mk-list').onchange = e => { mkt.list = e.target.value; mkt.rows = null; loadMarket(true); render(); };
+    $('mk-reload').onclick = () => { loadMarket(true); render(); };
+    const rt = v.querySelector('[data-mk-retry]'); if (rt) rt.onclick = () => { loadMarket(true); render(); };
+  }
+
+  /* ---------- price alerts (india-alerts): checked on every draw, every refresh and every 30 s for the clock ones ---------- */
+  const bandCache = {};
+  function quoteOf(sym) {
+    const b = barsOf(sym) || [], q = LIVE ? L.quotes[sym] : null;
+    const price = q && q.price != null ? q.price : b.length ? b[b.length - 1].c : null;
+    const prevClose = q && q.prevClose != null ? q.prevClose : b.length > 1 ? b[b.length - 2].c : null;
+    return { price, prevClose, source: LIVE ? 'Yahoo, delayed ~' + ((q && q.delayMin) || 15) + ' min' : 'SAMPLE close' };
+  }
+  function checkPriceAlerts() {
+    const act = s.priceAlerts.filter(r => r.active); if (!act.length) return;
+    const prices = {}; act.forEach(r => { if (r.symbol && !prices[r.symbol]) prices[r.symbol] = quoteOf(r.symbol); });
+    act.filter(r => r.type === 'circuit' && LIVE && !bandCache[r.symbol]).forEach(r => { bandCache[r.symbol] = { loading: true }; L.api('nse', { kind: 'bands', symbols: r.symbol }).then(b => { bandCache[r.symbol] = (b.bands || {})[r.symbol] || { band: 'No Band' }; }).catch(() => { delete bandCache[r.symbol]; }); });
+    const rang = AL.checkRules(s.priceAlerts, { now: new Date(), prices, bands: bandCache, extraHolidays: L.holidays });
+    if (!rang.length) return;
+    rang.forEach(x => ring(x)); log('alert.ring', rang.map(x => x.text).join('; ')); save();
+  }
+  /** One alert rang: keep it, show it, and send a browser notification when allowed. */
+  function ring(x, quiet) {
+    s.rang.push({ id: (x.id || 'close') + ':' + Date.now(), text: x.text, symbol: x.symbol, at: C.now(), important: !!x.important, seen: false });
+    if (s.rang.length > 200) s.rang.splice(0, s.rang.length - 200);
+    if (!quiet) FP.toast('Alert: ' + x.text, 9000);
+    try { if (window.Notification && Notification.permission === 'granted') new Notification('MarketLens alert' + (x.symbol ? ': ' + x.symbol : ''), { body: x.text, tag: x.id || undefined }); } catch (e) { /* notifications are optional */ }
   }
 
   /* ---------- Today ---------- */
   function needsYou() {
     const out = []; const add = (sev, title, text, label, fn, why) => out.push({ sev, title, text, label, fn, why });
+    s.rang.filter(r => !r.seen && C.daysBetween(r.at.slice(0, 10), C.today()) <= 1).slice(-5).reverse().forEach(r => add(r.important ? 'high' : 'medium', 'Alert rang' + (r.symbol ? ': ' + r.symbol : ''), r.text + ' · ' + new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'Alerts', () => go('alerts'), 'You asked to be told. An alert is a fact about a price or the clock; nothing was bought or sold.'));
     if (s.settings.risk.killSwitch) add('high', 'Kill switch is on', 'No new practice orders can be placed. Open orders are frozen for your review.', 'Review', () => go('paper'), 'You cannot practise new trades until you turn it off.');
     const day = lastDay();
     s.notifications.filter(n => n.dataTime === day).forEach(n => add('medium', 'Alert: ' + n.symbol, n.text + ' · close of ' + niceDate(n.dataTime), 'Research', () => go('research', { sym: n.symbol }), 'You asked to hear about this move. Check whether it changes your reason for watching or owning it.'));
@@ -263,7 +523,8 @@
   function kpi(v, label, sub, to, hot) { return '<button class="kpi' + (hot ? ' hot' : '') + '"' + (to ? ' data-go="' + to + '"' : '') + '><b>' + v + '</b><span>' + E(label) + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; }
   function renderToday() {
     const pf = portfolio(), idx = facts(C.INDEX.symbol), day = lastDay(), needs = needsYou();
-    const uni = C.UNIVERSE.map(u => facts(u.symbol)).filter(f => f.chg1d != null);
+    loadMarket();
+    const uni = mkt.rows && mkt.rows.length ? mkt.rows.filter(r => r.ok) : C.UNIVERSE.map(u => facts(u.symbol)).filter(f => f.chg1d != null);
     const up = uni.filter(f => f.chg1d > 0).length;
     const pfDay = (pf.holdings || []).reduce((a, h) => { const b = barsOf(h.symbol); return a + (b && b.length > 1 ? h.qty * (b[b.length - 1].c - b[b.length - 2].c) : 0); }, 0);
     const wl = s.watchlist.map(facts), wsum = C.watchSummary(wl);
@@ -273,20 +534,24 @@
     const events = SEED.sampleEvents().filter(e => C.daysBetween(C.today(), e.date) <= 21);
     const idxBars = barsOf(C.INDEX.symbol).slice(-126);
     const v = $('v-today');
-    v.innerHTML = '<h2 class="view-title">Today</h2><p class="view-sub">' + (LIVE ? 'Your briefing on real NSE prices: latest session ' + E(niceDate(day)) + ', Yahoo prices delayed about 15 minutes.' : 'Your briefing for the close of ' + E(niceDate(day)) + '. Daily prices only: nothing here is live.') + '</p>' +
+    const demo = s.profile && s.profile.sample;
+    v.innerHTML = '<h2 class="view-title">Today</h2><p class="view-sub">' + (LIVE ? 'Your briefing on real NSE prices, latest session ' + E(niceDate(day)) + '.' : 'Your briefing for the close of ' + E(niceDate(day)) + '. Daily prices only: nothing here is live.') + '</p>' +
+      (demo ? '<div class="note demo-note" id="t-demo"><b>Demo portfolio.</b> The holdings, theses and trades here are made up' + (LIVE ? ', priced at real NSE closes' : '') + ' so every screen has something in it. <button class="link" data-cmd-empty>Start my own (empty)</button> · <button class="link" data-open-cmdk>Find a stock</button></div>' : '') +
+      (LIVE ? indexStrip() : "") +
       '<div class="kpi-row">' +
       kpi(pf.error ? '-' : money(pf.total, 0), 'Account value', pf.error ? 'fix your transactions' : sigMoney(pfDay) + ' on the last day', 'portfolio') +
       kpi(pf.error ? '-' : sigMoney(pf.unrealized, 0), 'Unrealised gain or loss', 'on shares you still hold', 'portfolio') +
       kpi(num(idx.price, 0), IDX_NAME, sigPct(idx.chg1d, 2) + (LIVE ? ' · ' + E(L.istHHMM((L.quotes[C.INDEX.symbol] || {}).marketTime)) : ' on the day'), '') +
-      kpi(up + ' up / ' + (uni.length - up) + ' down', 'Market breadth', 'of ' + uni.length + (LIVE ? ' large caps tracked here' : ' sample large caps'), 'screener') +
+      kpi(up + ' up / ' + (uni.length - up) + ' down', 'Market breadth', 'of ' + uni.length + (LIVE ? (mkt.rows && mkt.rowsList === 'nifty50' ? ' NIFTY 50 stocks' : ' stocks tracked here') : ' sample large caps'), 'markets') +
       kpi(needs.length, 'Things to look at', needs.filter(n => n.sev === 'high').length + ' important', '', needs.some(n => n.sev === 'high')) +
       '</div>' +
       '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Needs you now</h3><span class="spacer"></span><small class="muted">most important first</small></div><div id="t-needs"></div></div>' +
       '<div class="card"><div class="row"><h3 style="margin:0">Market overview</h3><span class="spacer"></span>' + srcTag() + '</div>' +
       lineChart([{ name: IDX_NAME, color: 'var(--s1)', points: idxBars.map(b => ({ d: b.d, v: b.c })) }], { h: 190, w: 460, area: true, label: IDX_NAME + ', last 6 months', fmt: v => num(v, 0) }) +
       '<p class="small muted" style="margin:.4rem 0 .6rem">Index level, last 6 months of daily closes.</p>' +
-      '<div class="table-wrap"><table class="tbl"><thead><tr><th>Sector (' + (LIVE ? 'stocks here' : 'sample stocks') + ')</th><th class="num">Avg change, 1 day</th><th class="num">Stocks</th></tr></thead><tbody>' +
-      secRows.map(r => '<tr><td>' + E(r[0]) + '</td><td class="num">' + sigPct(r[1], 2) + '</td><td class="num">' + r[2] + '</td></tr>').join('') + '</tbody></table></div></div></div>' +
+      (mkt.rows || (LIVE && mkt.idx) ? '<h4 class="mt0">Sectors today</h4>' + sectorTiles() + '<button class="link" data-go="markets">All movers and sectors</button>'
+        : '<div class="table-wrap"><table class="tbl"><thead><tr><th>Sector (' + (LIVE ? 'stocks here' : 'sample stocks') + ')</th><th class="num">Avg change, 1 day</th><th class="num">Stocks</th></tr></thead><tbody>' +
+      secRows.map(r => '<tr><td>' + E(r[0]) + '</td><td class="num">' + sigPct(r[1], 2) + '</td><td class="num">' + r[2] + '</td></tr>').join('') + '</tbody></table></div>') + '</div></div>' +
       '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Watchlist movers</h3><span class="spacer"></span>' + cardSample(movers.map(f => f.symbol)) + '<button class="link" data-go="watchlist">All ' + wl.length + '</button></div>' +
       (movers.length ? '<p class="insight">' + E(wsum.text) + '</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Biggest moves</th><th class="num">1 day</th><th class="hide-m">Last month</th></tr></thead><tbody>' +
         movers.map(f => '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num">' + sigPct(f.chg1d, 2) + '<br><small class="muted">' + money(f.price) + '</small></td><td class="hide-m">' + spark(f.symbol) + '</td></tr>').join('') + '</tbody></table></div>'
@@ -310,52 +575,95 @@
   }
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-go]'); if (g && !g.closest('dialog') && g.dataset.go) { go(g.dataset.go); return; }
-    const r = e.target.closest('tr[data-sym]'); if (r && !e.target.closest('button')) { go('research', { sym: r.dataset.sym }); return; }
+    const r = e.target.closest('[data-sym]:not(button):not([data-goto])'); if (r && !e.target.closest('button, a, input, select') && r.closest('.main')) { openSymbol(r.dataset.sym, {}, 'research'); return; }
     const t = e.target.closest('[data-tip]'); if (t) FP.toast(C.GLOSSARY[t.dataset.tip], 7000);
   });
 
-  /* ---------- Watchlist & alerts ---------- */
+  /* ---------- Watchlist ---------- */
   function renderWatchlist() {
     const v = $('v-watchlist'), sig = signalsAll();
-    const rows = s.watchlist.map(facts), wsum = C.watchSummary(rows);
-    v.innerHTML = '<h2 class="view-title">Watchlist &amp; alerts</h2><p class="view-sub">The stocks you follow, and the price moves you want to hear about.</p>' +
-      '<div class="card"><div class="row"><h3 style="margin:0">Watchlist</h3>' + cardSample(s.watchlist) + '<span class="spacer"></span><select id="w-add" style="width:auto;max-width:240px"><option value="">Pick a stock…</option>' + symOptions('', symbols().filter(x => !s.watchlist.includes(x))) + '</select><button class="primary" id="w-add-btn">Add to watchlist</button></div>' +
-      (LIVE ? '<form class="row" id="w-find" autocomplete="off" style="margin-top:.5rem"><input id="w-q" placeholder="Find any NSE stock: name or symbol" maxlength="40" style="flex:1;max-width:340px"><button>Find</button><span class="small muted" id="w-found"></span></form>' : '') +
-      (rows.length ? '<p class="insight" id="w-summary">' + E(wsum.text) + '</p><div class="table-wrap"><table class="tbl stack" id="w-table"><thead><tr><th>Stock</th><th class="num">Close ₹</th><th class="num">1 day</th><th class="hide-m">Last month</th><th>Trend' + tip('trend') + '</th><th class="num hide-m">RSI 14' + tip('rsi') + '</th><th class="num hide-m">vs 200-day avg' + tip('moving average') + '</th><th></th></tr></thead><tbody>' +
-        rows.map(f => { const sg = sig.filter(x => x.symbol === f.symbol); return '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num" data-label="Last close">' + money(f.price) + '</td><td class="num" data-label="1 day">' + sigPct(f.chg1d, 2) + '</td><td class="hide-m nowrap">' + spark(f.symbol) + ' <small class="muted">' + pct(f.chg1m) + '</small></td><td class="wide" data-label="Trend"><span>' + trendTag(f) + (sg.length ? '<br>' + sg.map(x => '<span class="pill' + (x.kind === 'warning' ? ' warn' : '') + '">' + E(x.name) + '</span>').join(' ') : '') + '</span></td><td class="num hide-m">' + num(f.rsi14, 0) + '</td><td class="num hide-m">' + sigPct(f.aboveSma200) + '</td><td class="nowrap"><button data-alert="' + E(f.symbol) + '">Alert</button> <button class="ghost" data-unwatch="' + E(f.symbol) + '" title="Remove from watchlist" aria-label="Remove ' + E(f.symbol) + '">✕</button></td></tr>'; }).join('') + '</tbody></table></div>'
-        : '<div class="empty" style="margin-top:.6rem">No stocks yet. Pick one above and press Add to watchlist.</div>') + '</div>' +
-      '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Your alerts</h3><span class="spacer"></span><button id="al-new">New alert</button></div><p class="small muted">Checked on each daily close. Each alert tells you once per close, never twice.</p>' +
-      (s.alerts.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>When</th><th></th></tr></thead><tbody>' + s.alerts.map(a => '<tr><td><b>' + E(a.symbol) + '</b></td><td>' + E(C.ALERT_KINDS[a.kind].label) + ' ' + E(a.kind === 'above' || a.kind === 'below' ? money(a.value) : a.value + C.ALERT_KINDS[a.kind].unit) + (a.lastBar ? '<br><small class="muted">last told you: close of ' + E(niceDate(a.lastBar)) + '</small>' : '') + '</td><td class="nowrap"><label class="small" style="display:inline-flex"><input type="checkbox" data-al-on="' + a.id + '"' + (a.active ? ' checked' : '') + '> on</label> <button class="ghost" data-al-del="' + a.id + '" aria-label="Delete alert">✕</button></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No alerts. Press New alert, or Alert next to a stock.</div>') + '</div>' +
-      '<div class="card"><h3>Alerts that fired</h3>' + (s.notifications.length ? '<ul class="feed" style="list-style:none;padding:0;margin:0">' + s.notifications.slice(-15).reverse().map(n => '<li style="padding:.35rem 0;border-bottom:1px solid var(--line)"><span class="muted small">' + E(niceDate(n.dataTime)) + '</span> ' + E(n.text) + '</li>').join('') + '</ul>' : '<div class="empty">Nothing yet.</div>') + '</div></div>';
-    if (LIVE) $('w-find').onsubmit = async e => {
+    s.watchlist.forEach(x => { if (LIVE && !L.bars[x] && !s.csvBars[x]) ensureSymbol(x).then(() => softRender()).catch(() => {}); });
+    const rows = s.watchlist.map(facts), wsum = C.watchSummary(rows.filter(f => f.price != null));
+    v.innerHTML = '<h2 class="view-title">Watchlist</h2><p class="view-sub">The stocks you follow, with ' + (LIVE ? 'the latest delayed price' : 'the last SAMPLE close') + '. Tap a row to open the stock.</p>' +
+      '<div class="card"><form class="row" id="w-find" autocomplete="off"><input id="w-q" placeholder="Add any NSE stock: name or symbol (IRCTC, tata power, zomato)" maxlength="40" style="flex:1;min-width:200px"><button class="primary">Add</button>' + cardSample(s.watchlist) + '</form><div class="small muted" id="w-found" style="margin-top:.4rem"></div>' +
+      (rows.length ? '<p class="insight" id="w-summary">' + E(wsum.text) + '</p><div class="table-wrap"><table class="tbl stack" id="w-table"><thead><tr><th>Stock</th><th class="num">Price ₹</th><th class="num">1 day</th><th class="hide-m">Last month</th><th>Trend' + tip('trend') + '</th><th class="num hide-m">RSI 14' + tip('rsi') + '</th><th class="num hide-m">From 52w high</th><th></th></tr></thead><tbody>' +
+        rows.map(f => {
+          const sg = sig.filter(x => x.symbol === f.symbol), b = barsOf(f.symbol) || [], y = I.near52w(b), na = f.price == null;
+          return '<tr class="click" data-sym="' + E(f.symbol) + '">' + symCell(f.symbol) + '<td class="num" data-label="Price">' + (na ? '<span class="muted">' + (LIVE ? 'loading…' : '-') + '</span>' : money(f.price)) + '</td><td class="num" data-label="1 day">' + (na ? '-' : sigPct(f.chg1d, 2)) + '</td><td class="hide-m nowrap">' + spark(f.symbol) + ' <small class="muted">' + pct(f.chg1m) + '</small></td><td class="wide" data-label="Trend"><span>' + (na ? '' : trendTag(f)) + (sg.length ? '<br>' + sg.map(x => '<span class="pill' + (x.kind === 'warning' ? ' warn' : '') + '">' + E(x.name) + '</span>').join(' ') : '') + '</span></td><td class="num hide-m">' + num(f.rsi14, 0) + '</td><td class="num hide-m">' + (y ? pct(y.fromHigh, 1) : '-') + '</td><td class="nowrap"><button data-alert="' + E(f.symbol) + '">Alert</button> <button class="ghost" data-unwatch="' + E(f.symbol) + '" title="Remove from watchlist" aria-label="Remove ' + E(f.symbol) + '">✕</button></td></tr>';
+        }).join('') + '</tbody></table></div>'
+        : '<div class="empty" style="margin-top:.6rem">No stocks yet. Type a name or symbol above.</div>') + '</div>' +
+      '<p class="small muted">Price alerts (above, below, stop, target, % move, circuit, time of day) live in <button class="link" data-go="alerts">Alerts</button>.</p>';
+    $('w-find').onsubmit = async e => {
       e.preventDefault(); const q = $('w-q').value.trim(), out = $('w-found'); if (!q) return;
+      const sym0 = I.normSymbol(q);
+      const add = async (sym, info) => {
+        out.textContent = 'Loading ' + sym + '…';
+        try { const x = await ensureSymbol(sym, info); act(() => { if (!s.watchlist.includes(x)) s.watchlist.push(x); log('watch.add', x); }, x + ' added' + (LIVE ? ' with live prices' : ' (SAMPLE prices)')); }
+        catch (err) { out.textContent = err.message; }
+      };
+      const local = I.searchSymbols(knownList(), q, 6);
+      if (local.length && (local[0].symbol === sym0 || !LIVE)) return add(local[0].symbol, { name: local[0].name });
+      if (!LIVE) return sym0 ? add(sym0) : (out.textContent = 'Type an NSE symbol like IRCTC.');
       out.textContent = 'Searching…';
       try {
-        const r = await L.api('search', { q }), hits = r.results.filter(x => x.exchange === 'NSE' && x.type === 'EQUITY').slice(0, 6);
-        out.innerHTML = hits.length ? hits.map(x => '<button type="button" data-addsym="' + E(x.symbol) + '" data-addname="' + E(x.name || x.symbol) + '">' + E(x.symbol) + ' · ' + E(x.name || '') + '</button>').join(' ') : 'No NSE stock found for "' + E(q) + '".';
-        out.querySelectorAll('[data-addsym]').forEach(b => b.onclick = async () => {
-          const sym = b.dataset.addsym; out.textContent = 'Loading ' + sym + ' from Yahoo…';
-          try {
-            const n = symbols().includes(sym) ? 1 : await L.load([sym]); if (!n) throw new Error('no prices came back');
-            act(() => { if (!s.extras.some(x => x.symbol === sym) && !C.meta(sym)) s.extras.push({ symbol: sym, name: b.dataset.addname, sector: 'Unknown' }); if (!s.watchlist.includes(sym)) s.watchlist.push(sym); log('watch.add', sym); }, sym + ' added with live prices');
-          } catch (err) { out.textContent = 'Could not load ' + sym + ': ' + err.message; }
-        });
+        const r = await L.search(q), hits = (r.results || []).filter(x => x.exchange === 'NSE' && x.type === 'EQUITY').slice(0, 6);
+        const all = local.concat(hits.filter(h => !local.some(l => l.symbol === h.symbol)));
+        if (!all.length) { out.textContent = 'No NSE stock found for "' + q + '".'; return; }
+        if (all.length === 1) return add(all[0].symbol, all[0]);
+        out.innerHTML = 'Which one? ' + all.slice(0, 6).map((x, i) => '<button type="button" data-pick="' + i + '">' + E(x.symbol) + ' · ' + E(x.name || '') + '</button>').join(' ');
+        out.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => add(all[+b.dataset.pick].symbol, all[+b.dataset.pick]));
       } catch (err) { out.textContent = 'Search failed: ' + err.message; }
     };
-    $('w-add-btn').onclick = () => { const x = $('w-add').value; if (!x) return FP.toast('Pick a stock first'); act(() => { s.watchlist.push(x); log('watch.add', x); }, x + ' added'); };
     v.querySelectorAll('[data-unwatch]').forEach(b => b.onclick = () => { const x = b.dataset.unwatch; const i = s.watchlist.indexOf(x); act(() => { s.watchlist.splice(i, 1); }); FP.toast(x + ' removed', { action: 'Undo', onAction: () => act(() => s.watchlist.splice(i, 0, x)) }); });
     v.querySelectorAll('[data-alert]').forEach(b => b.onclick = () => alertDialog(b.dataset.alert));
-    $('al-new').onclick = () => alertDialog(s.watchlist[0]);
+  }
+
+  /* ---------- Alerts (india-alerts): price, stop, target, % move, circuit, clock; plus the daily-close alerts ---------- */
+  function renderAlerts() {
+    const v = $('v-alerts'), perm = window.Notification ? Notification.permission : 'unsupported';
+    const today = T.ist(new Date()).day;
+    const live = s.priceAlerts.slice().sort((a, b) => (a.symbol || '').localeCompare(b.symbol || ''));
+    const qtxt = sym => { if (!sym) return ''; const q = quoteOf(sym); return q.price != null ? money(q.price) : '-'; };
+    v.innerHTML = '<h2 class="view-title">Alerts</h2><p class="view-sub">Tell me when a price, a stop or the clock hits. Each alert rings once (a toast, the list below and, if you allow it, a browser notification). ' + (LIVE ? 'Checked every 30 seconds while NSE is open, on Yahoo prices that are about 15 minutes late.' : 'SAMPLE mode checks the generated closes.') + ' An alert never buys or sells anything.</p>' +
+      '<div class="card"><div class="row"><b>Browser notifications:</b> <span class="' + (perm === 'granted' ? 'up' : 'muted') + '">' + E({ granted: 'on', denied: 'blocked in this browser\'s settings', default: 'off', unsupported: 'not supported here' }[perm] || perm) + '</span><span class="spacer"></span>' + (perm === 'default' ? '<button id="al-perm">Turn on notifications</button>' : '') + '<button class="primary" id="al-new">New alert</button><button id="al-bell">Opening bell + pre-open</button></div>' +
+      '<p class="small muted" style="margin:.4rem 0 0">Notifications only arrive while this page is open in a tab. From a day-trade plan, "Add stop, target and flat-by alerts" makes the three alerts in one go.</p></div>' +
+      '<div class="card"><h3 class="mt0">Price and clock alerts</h3>' + (live.length ? '<div class="table-wrap"><table class="tbl" id="al-table"><thead><tr><th>Stock</th><th>Rings when</th><th class="num">Now</th><th>Status</th><th></th></tr></thead><tbody>' +
+        live.map(r => '<tr><td><b>' + E(r.symbol || 'NSE') + '</b>' + (r.date ? '<br><small class="muted">' + (r.date === today ? 'today only' : E(niceDate(r.date)) + ' only') + '</small>' : '') + '</td><td>' + E(AL.describe(r)) + '</td><td class="num">' + qtxt(r.symbol) + '</td><td>' + (r.rang || r.rangDay ? '<span class="pill warn">rang ' + E(r.rangDay || new Date(r.rang).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</span>' + (r.rang ? ' <button class="link" data-al-reset="' + E(r.id) + '">re-arm</button>' : '') : r.date && r.date < today ? '<span class="muted">expired</span>' : '<span class="up">watching</span>') + '</td><td class="nowrap"><label class="small" style="display:inline-flex"><input type="checkbox" data-pal-on="' + E(r.id) + '"' + (r.active ? ' checked' : '') + '> on</label> <button class="ghost" data-pal-del="' + E(r.id) + '" aria-label="Delete alert">✕</button></td></tr>').join('') + '</tbody></table></div>'
+        : '<div class="empty">No price alerts yet. Press New alert, or Alert next to a stock.</div>') + '</div>' +
+      '<div class="grid two-col"><div class="card"><h3 class="mt0">Daily-close alerts</h3><p class="small muted">Checked on each daily close (close above or below, 1-day move, RSI). Each tells you once per close.</p>' +
+      (s.alerts.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>When</th><th></th></tr></thead><tbody>' + s.alerts.map(a => '<tr><td><b>' + E(a.symbol) + '</b></td><td>' + E(C.ALERT_KINDS[a.kind].label) + ' ' + E(a.kind === 'above' || a.kind === 'below' ? money(a.value) : a.value + C.ALERT_KINDS[a.kind].unit) + (a.lastBar ? '<br><small class="muted">last told you: close of ' + E(niceDate(a.lastBar)) + '</small>' : '') + '</td><td class="nowrap"><label class="small" style="display:inline-flex"><input type="checkbox" data-al-on="' + a.id + '"' + (a.active ? ' checked' : '') + '> on</label> <button class="ghost" data-al-del="' + a.id + '" aria-label="Delete alert">✕</button></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">None.</div>') + '</div>' +
+      '<div class="card"><div class="row"><h3 class="mt0">What rang</h3><span class="spacer"></span>' + (s.rang.some(r => !r.seen) ? '<button class="ghost" id="al-seen">Mark all read</button>' : '') + '</div>' + (s.rang.length || s.notifications.length ? '<ul class="feed">' +
+        s.rang.slice(-20).reverse().map(r => '<li class="' + (r.seen ? '' : 'unseen') + '"><span class="muted small">' + E(new Date(r.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</span> ' + E(r.text) + '</li>').join('') +
+        s.notifications.slice(-8).reverse().map(n => '<li><span class="muted small">close of ' + E(niceDate(n.dataTime)) + '</span> ' + E(n.text) + '</li>').join('') + '</ul>' : '<div class="empty">Nothing yet.</div>') + '</div></div>';
+    $('al-new').onclick = () => alertDialog(researchSym || s.watchlist[0]);
+    $('al-bell').onclick = () => act(() => { ['pre_open', 'opening_bell'].forEach(t => { if (!s.priceAlerts.some(r => r.type === t)) s.priceAlerts.push(AL.makeRule({ type: t, id: 'nse-' + t })); }); }, 'Pre-open (09:00) and opening bell (09:15) alerts on, once each trading day');
+    if ($('al-perm')) $('al-perm').onclick = () => Notification.requestPermission().then(() => render());
+    if ($('al-seen')) $('al-seen').onclick = () => act(() => s.rang.forEach(r => { r.seen = true; }));
+    v.querySelectorAll('[data-pal-on]').forEach(c => c.onchange = () => act(() => { s.priceAlerts.find(a => a.id === c.dataset.palOn).active = c.checked; }));
+    v.querySelectorAll('[data-pal-del]').forEach(b => b.onclick = () => act(() => { s.priceAlerts = s.priceAlerts.filter(a => a.id !== b.dataset.palDel); }, 'Alert deleted'));
+    v.querySelectorAll('[data-al-reset]').forEach(b => b.onclick = () => act(() => { AL.resetRule(s.priceAlerts.find(a => a.id === b.dataset.alReset)); }, 'Re-armed: it can ring again'));
     v.querySelectorAll('[data-al-on]').forEach(c => c.onchange = () => act(() => { s.alerts.find(a => a.id === c.dataset.alOn).active = c.checked; }));
     v.querySelectorAll('[data-al-del]').forEach(b => b.onclick = () => act(() => { s.alerts = s.alerts.filter(a => a.id !== b.dataset.alDel); }, 'Alert deleted'));
+    if (view === 'alerts' && s.rang.some(r => !r.seen)) setTimeout(() => { s.rang.forEach(r => { r.seen = true; }); save(); renderHeader(); }, 4000);
   }
   async function alertDialog(sym) {
+    sym = sym || researchSym || s.watchlist[0];
+    const opts = [...new Set([sym].concat(s.watchlist, holdingsSyms(), s.recent, symbols()))].filter(x => x && x !== C.INDEX.symbol);
+    const kinds = Object.entries(AL.TYPES).filter(([k]) => !['pre_open', 'opening_bell'].includes(k)).map(([k, d]) => ['p:' + k, d.label + (d.unit && d.unit !== 'HH:MM' ? ' (' + d.unit + ')' : '')])
+      .concat(Object.entries(C.ALERT_KINDS).map(([k, d]) => ['c:' + k, 'Daily close: ' + d.label.replace(/^Price /, '').toLowerCase() + (d.unit ? ' (' + d.unit + ')' : '')]));
+    const px = priceOf(sym);
     const r = await ask('New alert', [
-      { id: 'symbol', label: 'Stock', type: 'select', value: sym, options: symbols().map(x => [x, x + ' · ' + nameOf(x)]) },
-      { id: 'kind', label: 'Tell me when', type: 'select', value: 'below', options: Object.entries(C.ALERT_KINDS).map(([k, d]) => [k, d.label + (d.unit ? ' (' + d.unit + ')' : '')]) },
-      { id: 'value', label: 'Value', type: 'number', step: 'any', value: priceOf(sym) ? C.round(priceOf(sym) * 0.95, 0) : '', hint: 'For price alerts, in ₹. For moves, in %. For RSI, 0 to 100.' }], { ok: 'Create alert' });
+      { id: 'symbol', label: 'Stock', type: 'select', value: sym, options: opts.map(x => [x, x + ' · ' + nameOf(x)]) },
+      { id: 'kind', label: 'Tell me when', type: 'select', value: 'p:below', options: kinds },
+      { id: 'value', label: 'Value', type: 'text', value: px ? C.round(px * 0.97, 1) : '', hint: '₹ for price levels, % for moves and circuits, HH:MM (IST) for a time, 0-100 for RSI. MIS reminder needs no value.' }], { ok: 'Create alert', intro: px ? E(sym) + ' is ' + E(money(px)) + ' now (' + E(dataLabel(sym)) + ').' : '' });
     if (!r) return;
-    act(() => { const v = +r.value; if (!(v > 0)) throw new Error('Enter a value above 0'); s.alerts.push({ id: nextId('AL'), symbol: r.symbol, kind: r.kind, value: v, active: true, created: C.now() }); log('alert.create', r.symbol + ' ' + r.kind + ' ' + v); }, 'Alert created. It is checked on each close.');
+    act(() => {
+      const [src, kind] = r.kind.split(':');
+      if (src === 'c') { const v = +r.value; if (!(v > 0)) throw new Error('Enter a value above 0'); s.alerts.push({ id: nextId('AL'), symbol: r.symbol, kind, value: v, active: true, created: C.now() }); log('alert.create', r.symbol + ' ' + kind + ' ' + v); return; }
+      const x = { type: kind, symbol: r.symbol };
+      if (AL.TYPES[kind].price) x.price = +r.value; if (kind === 'pct_move') x.pct = +r.value; if (kind === 'circuit') x.within = +r.value || 1; if (kind === 'time') x.at = String(r.value).trim();
+      const rule = AL.makeRule(x); s.priceAlerts.push(rule); log('alert.create', r.symbol + ' ' + AL.describe(rule));
+    }, 'Alert created: ' + r.symbol);
   }
 
   /* ---------- Research ---------- */
@@ -373,7 +681,7 @@
   function liveResultsEmpty(sym) {
     const st = wantFund(sym) || {};
     return st.loading ? '<div class="empty">Reading ' + E(sym) + '\'s quarterly results from NSE (XBRL filings)…</div>'
-      : st.error ? '<div class="empty">Could not read results from NSE: ' + E(st.error) + '</div>'
+      : st.error ? '<div class="empty err-box">Could not read results from NSE: ' + E(st.error) + ' <button data-res-retry>Retry</button></div>'
         : '<div class="empty">NSE lists no quarterly results that this reader can parse for ' + E(sym) + '.</div>';
   }
   /** india-analyst style read: what changed in the latest quarter against the same quarter a year earlier. */
@@ -384,26 +692,106 @@
     return '<p class="insight">' + E(last.period) + ' against ' + E(ya.period) + ': revenue ' + ch(last.revenue, ya.revenue) + ' to ₹' + num(last.revenue, 0) + ' cr, net profit ' + ch(last.netProfit, ya.netProfit) + ' to ₹' + num(last.netProfit, 0) + ' cr, diluted EPS ' + ch(last.eps, ya.eps) + ' to ₹' + num(last.eps, 2) +
       (last.opMarginPct != null && ya.opMarginPct != null ? ', operating margin ' + num(ya.opMarginPct, 1) + '% to ' + num(last.opMarginPct, 1) + '%' : '') + '. Reported numbers only; not a judgement of the company.</p>';
   }
+  /* ---------- candle chart: OHLC, overlays, level lines, volume; one y-axis, crosshair tooltip ---------- */
+  function candleChart(bars, o = {}) {
+    if (!bars || bars.length < 2) return '<div class="empty">Not enough bars to draw a chart.</div>';
+    const id = 'ch' + (chartSeq++), W = 760, H = o.h || 300, volH = o.volume ? 46 : 0, P = { l: 62, r: 14, t: 10, b: 24 + volH };
+    const n = bars.length, step = (W - P.l - P.r) / n, overlays = (o.overlays || []).filter(x => x.points);
+    const vals = bars.flatMap(b => [b.h, b.l]).concat(...overlays.map(x => x.points.filter(v => v != null && isFinite(v))), (o.levels || []).filter(x => isFinite(x.v) && x.v > 0).map(x => x.v));
+    let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.05 || 1; lo -= pad; hi += pad;
+    const sx = i => P.l + (i + 0.5) * step, sy = v => P.t + (hi - v) * (H - P.t - P.b) / (hi - lo), cw = Math.max(1, Math.min(9, step * 0.7));
+    const fmt = v => num(v, v < 100 ? 2 : 0);
+    let g = '<g class="grid">', ax = '<g class="axis">';
+    for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, y = sy(v); g += '<line x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + y + '" y2="' + y + '"/>'; ax += '<text x="' + (P.l - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + E(fmt(v)) + '</text>'; }
+    const lab = i => bars[i].time ? (o.multiDay ? niceDate(bars[i].d).replace(/ \d{4}$/, '') + ' ' : '') + bars[i].time : niceDate(bars[i].d);
+    [0, Math.floor((n - 1) / 2), n - 1].forEach((i, k) => { ax += '<text x="' + sx(i) + '" y="' + (H - 6) + '" text-anchor="' + (k === 0 ? 'start' : k === 2 ? 'end' : 'middle') + '">' + E(lab(i)) + '</text>'; });
+    g += '</g>'; ax += '</g>';
+    let body = '';
+    if (o.volume) { const vmax = Math.max(...bars.map(b => b.v || 0)) || 1, base = H - 22; bars.forEach((b, i) => { const h = (b.v || 0) / vmax * (volH - 6); if (h > 0) body += '<rect x="' + (sx(i) - cw / 2).toFixed(1) + '" y="' + (base - h).toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (b.c >= b.o ? 'var(--up)' : 'var(--down)') + '" opacity=".35"/>'; }); }
+    (o.levels || []).forEach(x => { if (!isFinite(x.v) || x.v < lo || x.v > hi) return; const y = sy(x.v).toFixed(1); body += '<line x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + y + '" y2="' + y + '" stroke="' + x.color + '" stroke-dasharray="4 4" stroke-width="1"/><text class="lvl" x="' + (W - P.r - 3) + '" y="' + (y - 3) + '" text-anchor="end" fill="' + x.color + '">' + E(x.label) + ' ' + E(fmt(x.v)) + '</text>'; });
+    if (o.line) { body += '<path d="' + bars.map((b, i) => (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(b.c).toFixed(1)).join('') + '" fill="none" stroke="var(--s1)" stroke-width="1.8"/>'; }
+    else bars.forEach((b, i) => { const up = b.c >= b.o, c = up ? 'var(--up)' : 'var(--down)', x = sx(i).toFixed(1), y1 = sy(Math.max(b.o, b.c)), y2 = sy(Math.min(b.o, b.c));
+      body += '<line x1="' + x + '" x2="' + x + '" y1="' + sy(b.h).toFixed(1) + '" y2="' + sy(b.l).toFixed(1) + '" stroke="' + c + '" stroke-width="1"/><rect x="' + (sx(i) - cw / 2).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + Math.max(1, y2 - y1).toFixed(1) + '" fill="' + c + '"/>'; });
+    overlays.forEach(se => { let d = '', pen = false; se.points.forEach((v, i) => { if (v == null || !isFinite(v) || (se.breakOn && i && se.breakOn[i] !== se.breakOn[i - 1])) { pen = false; if (v == null || !isFinite(v)) return; } d += (pen ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1); pen = true; }); body += '<path d="' + d + '" fill="none" stroke="' + se.color + '" stroke-width="' + (se.width || 1.6) + '"' + (se.dash ? ' stroke-dasharray="' + se.dash + '"' : '') + ' stroke-linejoin="round"/>'; });
+    const dates = bars.map((b, i) => lab(i));
+    charts[id] = { dates, series: overlays.map(x => ({ name: x.name, color: x.color })), maps: overlays.map(x => new Map(x.points.map((v, i) => [dates[i], v]))), sx, W, P, fmt: v => money(v), ohlc: bars, idx: xv => Math.max(0, Math.min(n - 1, Math.floor((xv - P.l) / step))) };
+    const legend = overlays.length ? '<div class="legend">' + overlays.map(se => '<span><i style="background:' + se.color + '"></i>' + E(se.name) + '</span>').join('') + '</div>' : '';
+    return legend + '<div class="chart" data-chart="' + id + '"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + E(o.label || 'Price chart') + '">' + g + ax + body + '<line class="xhair" y1="' + P.t + '" y2="' + (H - P.b) + '" visibility="hidden"/></svg></div>';
+  }
+  const intraCache = {};
+  function intradayOf(sym, rangeKey) {
+    const k = sym + ':' + rangeKey, c = intraCache[k], open = liveState().open;
+    if (c && (c.loading || Date.now() - c.at < (LIVE && open ? 60000 : 30 * 60000))) return c;
+    const x = intraCache[k] = { loading: true, at: Date.now(), data: c && c.data, error: '' };
+    L.intraday(sym, { interval: rangeKey === '1D' ? '5m' : '15m', range: '5d' }).then(d => { x.data = d; }).catch(e => { x.error = e.message; }).finally(() => { x.loading = false; x.at = Date.now(); if (view === 'research') softRender(); });
+    return x;
+  }
+  const RANGES = ['1D', '5D', '1M', '3M', '6M', '1Y', '2Y'];
+  function chartBlock(sym, b) {
+    const ov = s.ui.overlays, intra = range === '1D' || range === '5D';
+    const toggles = '<span class="toggles">' + [['sma', '50/200-day avg'], ['st', 'SuperTrend (10, 3)'], ['vol', 'Volume']].concat(intra ? [['vwap', 'VWAP'], ['piv', 'Pivots & CPR']] : []).map(([k, l]) => '<label class="inline small"><input type="checkbox" data-ov="' + k + '"' + (ov[k] || (k === 'vwap' && ov.vwap !== false) || (k === 'piv' && ov.piv !== false) ? ' checked' : '') + '> ' + E(l) + '</label>').join('') + '</span>';
+    const head = '<div class="row chart-head"><span class="ranges">' + RANGES.map(r => '<button data-range="' + r + '" class="' + (r === range ? 'on' : '') + '">' + r + '</button>').join('') + '</span><span class="spacer"></span>' + toggles + '</div>';
+    if (intra) {
+      const c = intradayOf(sym, range);
+      if (!c.data) return head + (c.error ? '<div class="empty err-box">' + E(c.error) + ' <button data-intra-retry>Retry</button></div>' : '<div class="empty"><span class="pulse"></span> Loading ' + (range === '1D' ? '5-minute' : '15-minute') + ' bars…</div>');
+      let ib = c.data.bars; const days = [...new Set(ib.map(x => x.d))];
+      if (range === '1D') ib = ib.filter(x => x.d === days[days.length - 1]);
+      const vw = I.vwap(ib), prevDay = b.filter(x => x.d < ib[0].d).pop(), pv = I.pivots(prevDay);
+      const st = ov.st ? I.superTrend(ib, 10, 3) : null;
+      const overlays = [].concat(ov.vwap !== false && vw.some(x => x != null) ? [{ name: 'VWAP', color: 'var(--s3)', points: vw, breakOn: ib.map(x => x.d) }] : [],
+        st ? [{ name: 'SuperTrend', color: 'var(--s2)', points: st.map(x => x && x.v), breakOn: st.map(x => x && x.dir) }] : []);
+      const levels = ov.piv !== false && pv && range === '1D' ? [['R1', pv.r1, 'var(--down)'], ['TC', pv.tc, 'var(--muted)'], ['Pivot', pv.p, 'var(--accent)'], ['BC', pv.bc, 'var(--muted)'], ['S1', pv.s1, 'var(--up)']].map(([label, v, color]) => ({ label, v, color })) : [];
+      return head + candleChart(ib, { h: 300, volume: ov.vol, overlays, levels, multiDay: range === '5D', label: sym + ' intraday' }) +
+        '<p class="small muted src">' + (c.data.sample ? '<span class="tag-sample">SAMPLE</span> ' : '<span class="tag-live">LIVE</span> ') + E(c.data.source) + (range === '1D' ? ' · session of ' + E(niceDate(days[days.length - 1])) : '') + '</p>';
+    }
+    const nBars = { '1M': 22, '3M': 63, '6M': 126, '1Y': 252, '2Y': 504 }[range] || 126, from = Math.max(0, b.length - nBars), vb = b.slice(from);
+    const closes = b.map(x => x.c), cut = arr => arr.slice(from);
+    const st = ov.st ? I.superTrend(b, 10, 3) : null;
+    const overlays = [].concat(ov.sma ? [{ name: '50-day avg', color: 'var(--s2)', points: cut(C.sma(closes, 50)) }, { name: '200-day avg', color: 'var(--s3)', points: cut(C.sma(closes, 200)) }] : [],
+      st ? [{ name: 'SuperTrend (10, 3)', color: 'var(--s4)', points: cut(st.map(x => x && x.v)), breakOn: cut(st.map(x => x && x.dir)), width: 2 }] : []);
+    return head + candleChart(vb, { h: 300, volume: ov.vol, overlays, line: vb.length > 300, label: sym + ' daily' });
+  }
+  /** Key levels a day trader reads before the open: pivots and CPR from the last session, ATR, 52-week range, SuperTrend. */
+  function levelsCard(sym, b) {
+    if (!b || b.length < 20) return '';
+    const last = b[b.length - 1], pv = I.pivots(last), atr = I.atrSeries(b, 14).pop(), st = I.superTrend(b, 10, 3).pop(), y = I.near52w(b), rv = I.relVolume(b);
+    const q = quoteOf(sym), near = I.nearestLevels(q.price, pv);
+    const lv = pv ? [['R3', pv.r3], ['R2', pv.r2], ['R1', pv.r1], ['TC', pv.tc], ['Pivot', pv.p], ['BC', pv.bc], ['S1', pv.s1], ['S2', pv.s2], ['S3', pv.s3]] : [];
+    return '<div class="card" id="r-levels"><div class="row"><h3 class="mt0">Key levels for the next session</h3><span class="spacer"></span>' + cardSample([sym]) + '</div>' +
+      '<p class="small muted mt0">Classic floor pivots and the central pivot range (CPR) from the session of ' + E(niceDate(last.d)) + ' (high ' + money(last.h) + ', low ' + money(last.l) + ', close ' + money(last.c) + '). Levels many traders watch; they are not predictions.</p>' +
+      '<div class="levels">' + lv.map(([k, v]) => '<div class="lv' + (k === 'Pivot' ? ' piv' : /^R/.test(k) ? ' r' : /^S/.test(k) ? ' s' : ' c') + '"><span>' + k + '</span><b>' + money(v) + '</b></div>').join('') + '</div>' +
+      (pv ? '<p class="insight">CPR ' + money(pv.bc) + ' to ' + money(pv.tc) + ' is ' + num(pv.widthPct, 2) + '% wide (' + E(pv.cpr) + ': under 0.25% counts as narrow, over 0.75% as wide).' + (near && q.price != null ? ' The price ' + money(q.price) + ' sits ' + (near.below ? 'above ' + near.below[0] + ' ' + money(near.below[1]) : 'below every level') + (near.above ? ' and below ' + near.above[0] + ' ' + money(near.above[1]) : '') + '.' : '') + '</p>' : '') +
+      '<div class="facts"><div class="fact"><span>ATR (14 days)' + tip('atr') + '</span><b>' + money(atr) + '</b><small>' + pct(atr / last.c, 2, false) + ' of the price: a typical day\'s range</small></div>' +
+      '<div class="fact"><span>SuperTrend (10, 3)</span><b class="' + (st && st.dir > 0 ? 'up' : 'down') + '">' + (st ? (st.dir > 0 ? 'Up' : 'Down') + ' · ' + money(st.v) : '-') + '</b><small>' + (st ? (st.dir > 0 ? 'line below the price' : 'line above the price') + ' on daily bars' : 'needs more bars') + '</small></div>' +
+      '<div class="fact"><span>52-week high / low</span><b>' + money(y.high) + ' / ' + money(y.low) + '</b><small>' + pct(y.fromHigh, 1) + ' from the high</small></div>' +
+      '<div class="fact"><span>Volume vs 20-day avg</span><b>' + (rv == null ? '-' : num(rv, 2) + '×') + '</b><small>last session</small></div></div></div>';
+  }
   function renderResearch() {
-    const syms = symbols(); if (!researchSym || !syms.includes(researchSym)) researchSym = s.watchlist[0] || syms[0];
-    const sym = researchSym; wantFund(sym);
+    const syms = symbols();
+    if (!researchSym) researchSym = s.watchlist[0] || syms[0];
+    const sym = researchSym;
+    if (!barsOf(sym)) {
+      $('v-research').innerHTML = '<div class="card"><div class="empty"><span class="pulse"></span> Loading ' + E(sym) + '…</div></div>';
+      ensureSymbol(sym).then(() => softRender()).catch(e => { $('v-research').innerHTML = '<div class="card"><div class="empty err-box">' + E(e.message) + ' <button data-open-cmdk>Find another stock</button></div></div>'; researchSym = s.watchlist[0] || syms[0]; });
+      return;
+    }
+    wantFund(sym);
     if (LIVE) symbols().filter(x => x !== sym && sectorOf(x) === sectorOf(sym)).slice(0, 5).forEach(wantFund);
     const f = facts(sym), b = barsOf(sym) || [], ff = f.ff;
-    const n = range === '3M' ? 63 : range === '1Y' ? 252 : b.length;
-    const closes = b.map(x => x.c), s50 = C.sma(closes, 50), s200 = C.sma(closes, 200), from = Math.max(0, b.length - n);
-    const pts = (arr) => b.slice(from).map((x, i) => ({ d: x.d, v: arr[from + i] }));
+    const closes = b.map(x => x.c);
     const sig = C.signalsFor(sym, b, dataLabel(sym));
     const th = s.theses.find(t => t.symbol === sym);
     const fact = (label, value, sub, key) => '<div class="fact"><span>' + E(label) + (key ? tip(key) : '') + '</span><b>' + value + '</b><small>' + sub + '</small></div>';
     const fsub = ff ? E(ff.period) + ' · ' + E(ff.source) : '';
+    const q = LIVE ? L.quotes[sym] : null, px = q && q.price != null ? q.price : f.price, chg = q && q.prevClose ? q.price / q.prevClose - 1 : f.chg1d;
+    const pickList = [...new Set([sym].concat(s.recent, s.watchlist, holdingsSyms(), syms))].filter(x => x !== C.INDEX.symbol && (barsOf(x) || x === sym));
     const v = $('v-research');
-    v.innerHTML = '<div class="row toolbar"><select id="r-sym" style="width:auto;max-width:320px" aria-label="Stock">' + symOptions(sym) + '</select><span class="spacer"></span>' +
-      (s.watchlist.includes(sym) ? '<button id="r-watch">Remove from watchlist</button>' : '<button id="r-watch">Add to watchlist</button>') + '<button id="r-alert">New alert</button><button data-goto="news" data-sym="' + E(sym) + '">News</button><button data-goto="entry" data-sym="' + E(sym) + '">Entry timer</button><button class="primary" data-plan="' + E(sym) + '">Plan a practice trade</button></div>' +
-      '<div class="card"><div class="row"><div><h2 class="view-title" style="margin:0">' + E(nameOf(sym)) + ' <span class="muted" style="font-weight:400">' + E(sym) + '</span></h2><span class="muted small">' + E(f.sector) + ' · NSE' + (LIVE && L.quotes[sym] ? ' · ' + E(L.quotes[sym].yahoo) : '') + '</span></div><span class="spacer"></span>' +
-      '<div style="text-align:right"><b style="font-size:1.4rem">' + money(f.price) + '</b> ' + sigPct(f.chg1d, 2) + '<br><small class="muted">' + E(dataLabel(sym)) + '</small></div></div>' +
-      '<div class="row" style="margin:.6rem 0 .2rem"><span class="ranges">' + ['3M', '1Y', 'All'].map(r => '<button data-range="' + r + '" class="' + (r === range ? 'on' : '') + '">' + r + '</button>').join('') + '</span><span class="spacer"></span><small class="muted">Daily closes, ₹</small></div>' +
-      lineChart([{ name: 'Close', color: 'var(--s1)', points: pts(closes) }, { name: '50-day average', color: 'var(--s2)', points: pts(s50) }, { name: '200-day average', color: 'var(--s3)', points: pts(s200) }], { h: 240, fmt: v => num(v, 0), tipFmt: v => money(v) }) +
-      rangeBar(C.rangePosition(b)) + '</div>' +
+    v.innerHTML = '<div class="row toolbar"><select id="r-sym" style="width:auto;max-width:280px" aria-label="Stock">' + symOptions(sym, pickList) + '</select><button data-open-cmdk>Find any stock <kbd>Ctrl K</kbd></button><span class="spacer"></span>' +
+      (s.watchlist.includes(sym) ? '<button id="r-watch">Watching ✓</button>' : '<button id="r-watch">Add to watchlist</button>') + '<button id="r-alert">Alert</button><button data-goto="entry" data-sym="' + E(sym) + '">Day trade it</button><button class="primary" data-plan="' + E(sym) + '">Plan a trade</button></div>' +
+      '<div class="card"><div class="row"><div><h2 class="view-title" style="margin:0">' + E(nameOf(sym)) + ' <span class="muted" style="font-weight:400">' + E(sym) + '</span></h2><span class="muted small">' + E(sectorOf(sym)) + ' · NSE' + (q ? ' · ' + E(q.yahoo) : '') + '</span></div><span class="spacer"></span>' +
+      '<div style="text-align:right"><b style="font-size:1.4rem">' + money(px) + '</b> ' + sigPct(chg, 2) + '<br><small class="muted">' + E(LIVE ? L.label(sym) : dataLabel(sym)) + '</small></div></div>' +
+      chartBlock(sym, b) + rangeBar(C.rangePosition(b)) + '</div>' +
+      levelsCard(sym, b) +
       snapshotCard(sym, f, b) +
       riskCard(sym, b) +
       plainReadCard(sym, f, closes) +
@@ -418,11 +806,15 @@
         : LIVE ? '' : '<div class="empty">No company results for this stock. Prices come from your CSV; results import is not built yet.</div>') + '</div>' +
       peerCard(sym) +
       '<div class="grid two-col"><div class="card"><h3>Signals on the last close</h3>' + (sig.length ? sig.map(signalCard).join('') : '<div class="empty">No rule matched on the close of ' + E(niceDate(f.date)) + '. ' + (b.length < 210 ? 'Rules need at least 210 days of prices.' : 'That is normal: most days nothing happens.') + '</div>') + '</div>' +
-      '<div class="card" id="r-thesis"></div></div>';
+      '<div class="card" id="r-thesis"></div></div>' +
+      '<p class="small muted">More on ' + E(sym) + ': <button class="link" data-goto="news" data-sym="' + E(sym) + '">News &amp; filings</button> · <button class="link" data-goto="insiders" data-sym="' + E(sym) + '">Insiders &amp; deals</button></p>';
     renderThesis(sym, th);
-    $('r-sym').onchange = e => { researchSym = e.target.value; render(); };
+    $('r-sym').onchange = e => { setSymbol(e.target.value); render(); };
     v.querySelectorAll('[data-range]').forEach(x => x.onclick = () => { range = x.dataset.range; render(); });
-    $('r-watch').onclick = () => act(() => { const i = s.watchlist.indexOf(sym); if (i >= 0) s.watchlist.splice(i, 1); else s.watchlist.push(sym); }, s.watchlist.includes(sym) ? 'Removed' : 'Added to watchlist');
+    v.querySelectorAll('[data-ov]').forEach(x => x.onchange = () => { s.ui.overlays[x.dataset.ov] = x.checked; save(); render(); });
+    const ir = v.querySelector('[data-intra-retry]'); if (ir) ir.onclick = () => { delete intraCache[sym + ':' + range]; render(); };
+    const rr = v.querySelector('[data-res-retry]'); if (rr) rr.onclick = () => { delete fundState[sym]; delete L.results[sym]; render(); };
+    $('r-watch').onclick = () => act(() => { const i = s.watchlist.indexOf(sym); if (i >= 0) s.watchlist.splice(i, 1); else s.watchlist.push(sym); }, s.watchlist.includes(sym) ? 'Removed from your watchlist' : 'Added to watchlist');
     $('r-alert').onclick = () => alertDialog(sym);
   }
   /** 52-week low to high with a marker at the last close. */
@@ -561,12 +953,17 @@
       chartHtml = lineChart([{ name: 'Your account', color: 'var(--s1)', points: acct }, { name: LIVE ? 'Same money in Nifty 50' : 'Same money in Nifty 50 (sample)', color: 'var(--s2)', points: bench }], { h: 240, w: 460, fmt: v => '₹' + num(v / 1e5, 1) + 'L', tipFmt: v => money(v, 0), label: 'Account value against the index' }) +
         '<h4 style="margin:.8rem 0 .2rem">Drawdown' + tip('drawdown') + '</h4>' + lineChart([{ name: 'Drawdown', color: 'var(--s4)', points: acct.map((a, i) => ({ d: a.d, v: ddS[i] * 100 })) }], { h: 140, w: 460, zero: true, area: true, fmt: v => num(v, 0) + '%', label: 'Drawdown in percent' });
     }
-    const vsLine = vs ? C.vsIndex(vs.mine, vs.bench, span[0], 'the Nifty 50 (sample)') : null;
+    const vsLine = vs ? C.vsIndex(vs.mine, vs.bench, span[0], LIVE ? 'the Nifty 50' : 'the Nifty 50 (sample)') : null;
+    // XIRR on the shares: every buy is money in, every sale money out, today's value of what you hold is the last flow
+    const flows = s.transactions.map(t => ({ date: t.date, amount: t.side === 'buy' ? -(t.qty * t.price + (t.fees || 0)) : t.qty * t.price - (t.fees || 0) })).concat(pf.invested > 0 ? [{ date: lastDay(), amount: pf.invested }] : []);
+    const xr = I.xirr(flows);
+    const dayPl = pf.holdings.reduce((a, h) => { const q = quoteOf(h.symbol); return a + (q.price != null && q.prevClose != null ? h.qty * (q.price - q.prevClose) : 0); }, 0);
     const otherWarn = pf.warnings.filter(w => !/CONCENTRATION/.test(w.code));
     v.innerHTML = '<h2 class="view-title">Portfolio</h2><p class="view-sub">Valued at the ' + (LIVE ? 'latest delayed price (Yahoo, about 15 minutes behind)' : 'last close') + '. All money is assumed to come from your starting cash of ' + money(s.startCash, 0) + ' (change it in Settings).</p>' +
       '<div class="kpi-row k4">' + kpi(money(pf.total, 0), 'Account value', 'shares + cash') + kpi(money(pf.invested, 0), 'In shares', pct(pf.total ? pf.invested / pf.total : 0, 0, false) + ' of the account') + kpi(money(pf.cash, 0), 'Cash', pct(pf.total ? pf.cash / pf.total : 0, 0, false) + ' of the account') +
-      kpi(sigMoney(pf.unrealized, 0), 'Unrealised', 'shares you still hold') + '</div><div class="kpi-row k3">' + kpi(sigMoney(pf.realized, 0), 'Realised', 'from sales, after fees') +
-      kpi(vs ? sigPct(vs.mine) : '-', 'Since first buy', vs ? 'index: ' + pct(vs.bench) + ' · ' + tip('benchmark') : '') + kpi(dd ? '<span class="down">' + pct(dd.maxDd, 1) + '</span>' : '-', 'Worst drop', 'max drawdown ' + tip('max drawdown')) + '</div>' +
+      kpi(sigMoney(pf.unrealized, 0), 'Unrealised', 'shares you still hold') + '</div><div class="kpi-row k4">' + kpi(sigMoney(dayPl, 0), 'Today', 'change since the previous close') + kpi(sigMoney(pf.realized, 0), 'Realised', 'from sales, after fees') +
+      kpi(xr == null ? '-' : sigPct(xr, 1), 'XIRR (yearly)', 'your dated buys and sales ' + tip('xirr')) + kpi(dd ? '<span class="down">' + pct(dd.maxDd, 1) + '</span>' : '-', 'Worst drop', (vs ? 'since first buy ' + pct(vs.mine) + ' vs index ' + pct(vs.bench) + ' · ' : '') + 'max drawdown ' + tip('max drawdown')) + '</div>' +
+      (s.profile && s.profile.sample ? '<div class="note demo-note"><b>Demo portfolio:</b> made-up trades' + (LIVE ? ' at real NSE closes' : '') + '. <button class="link" data-cmd-empty>Start my own (empty)</button> or import your broker’s CSV from Data ▾.</div>' : '') +
       (otherWarn.length ? '<div class="card"><h3>Worth a look</h3>' + otherWarn.map(w => '<p class="warn" style="margin:.2rem 0">' + E(w.text) + '</p>').join('') + '</div>' : '') +
       '<div class="card"><div class="row"><h3 style="margin:0">Holdings</h3><span class="spacer"></span><button class="primary" id="tx-add">Add a transaction</button></div><div class="table-wrap"><table class="tbl stack" id="p-holdings" style="margin-top:.5rem"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num hide-t">Avg cost ₹</th><th class="num">Close ₹</th><th class="num">Value ₹</th><th class="num">Gain/loss</th><th class="num hide-t">Weight</th></tr></thead><tbody>' +
       (pf.holdings.map(h => '<tr class="click" data-sym="' + E(h.symbol) + '">' + symCell(h.symbol) + '<td class="num" data-label="Shares">' + h.qty + '</td><td class="num hide-t" data-label="Average cost">' + money(h.avgCost) + '</td><td class="num" data-label="Last close">' + money(h.price) + '</td><td class="num" data-label="Value">' + money(h.value, 0) + '</td><td class="num wide" data-label="Gain or loss"><span>' + sigMoney(h.unrealized, 0) + ' <small>' + sigPct(h.unrealizedPct) + '</small></span></td><td class="num hide-t" data-label="Share of account">' + pct(h.weight, 1, false) + '</td></tr>').join('') || '<tr><td colspan="7"><div class="empty">No holdings. Add a transaction or import a CSV from the Data menu.</div></td></tr>') +
@@ -652,7 +1049,7 @@
   let planPrefill = null;
   function renderPlan() {
     const v = $('v-plan'), pre = planPrefill || {}; planPrefill = null;
-    const sym = pre.symbol || (s.watchlist[0] || symbols()[0]), px = priceOf(sym) || 0;
+    const sym = pre.symbol || (researchSym && symbols().includes(researchSym) ? researchSym : s.watchlist[0] || symbols()[0]), px = priceOf(sym) || 0;
     const stop = pre.stop || C.round(px * 0.95, 1), target = C.round(px + (px - stop) * 2, 1);
     v.innerHTML = '<h2 class="view-title">Plan a trade</h2><p class="view-sub">Decide where you are wrong before you buy. The planner works out how many shares keep your loss small if the stop is hit.</p>' +
       '<div class="grid two-col"><div class="card"><form id="pl-form" autocomplete="off"><div class="form-grid">' +
@@ -894,15 +1291,33 @@
     const o = s.paper.orders.find(x => x.id === f.orderId) || {};
     s.journal.push({ id: nextId('JN'), date: f.date, symbol: f.symbol, side: f.side, orderId: f.orderId, reason: o.note || '', followedPlan: o.planId ? true : null, feeling: '', lesson: '', simulated: true });
   }
+  /** Day trades placed from the day-trade flow that are still open: stop, target, flat-by and a SIMULATED flatten (india-broker). */
+  function dayTradesCard(pos) {
+    const open = (s.dayLog || []).filter(d => !d.closed && pos.some(x => x.symbol === d.symbol));
+    if (!open.length) return '';
+    return '<div class="card" id="pp-day"><h3 class="mt0">Open day trades ' + SIM + '</h3><div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num">Now</th><th class="num">Stop</th><th class="num">Target</th><th>Flat by</th><th></th></tr></thead><tbody>' +
+      open.map(d => { const q = quoteOf(d.symbol), held = (pos.find(x => x.symbol === d.symbol) || {}).qty || 0; return '<tr><td><b>' + E(d.symbol) + '</b><br><small class="muted">' + E(niceDate(d.day)) + '</small></td><td class="num">' + Math.min(held, d.qty) + '</td><td class="num">' + money(q.price) + '</td><td class="num down">' + money(d.stop) + '</td><td class="num up">' + money(d.target) + '</td><td>' + E(d.flatBy || '-') + '</td><td><button data-flatten="' + E(d.orderId) + '">Flatten (SIMULATED sell)</button></td></tr>'; }).join('') +
+      '</tbody></table></div><p class="small muted">The stop, target and flat-by alerts ring in Alerts. Flatten sells at the latest delayed price in this practice account; nothing goes to a broker.</p></div>';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-flatten]'); if (!b) return;
+    const d = s.dayLog.find(x => x.orderId === b.dataset.flatten); if (!d) return;
+    const held = (C.paperPositions(s.paper).find(x => x.symbol === d.symbol) || {}).qty || 0, qty = Math.min(held, d.qty);
+    const t = AL.flattenTicket({ symbol: d.symbol, qty, price: quoteOf(d.symbol).price, flatBy: d.flatBy, cas: d.cas !== false });
+    if (!t.ok) return FP.toast(t.text);
+    const r = placeOrder({ clientOrderId: 'flat-' + d.orderId, symbol: d.symbol, side: 'sell', qty, type: 'market', source: 'daytrade flatten', note: t.text });
+    if (r && r.order && r.order.status === 'filled') act(() => { d.closed = C.now(); s.priceAlerts.forEach(a => { if (a.fromPlan && a.symbol === d.symbol && a.date === d.day) a.active = false; }); });
+  });
   function renderPaper() {
     const v = $('v-paper'), p = s.paper, risk = s.settings.risk, pos = C.paperPositions(p), eq = C.paperEquity(p, priceOf), day = lastDay();
     const ds = p.dayStart && p.dayStart.date === day ? p.dayStart.equity : eq;
-    const sym = (v.dataset.sym && symbols().includes(v.dataset.sym)) ? v.dataset.sym : (s.watchlist[0] || symbols()[0]);
+    const sym = (v.dataset.sym && symbols().includes(v.dataset.sym)) ? v.dataset.sym : researchSym && symbols().includes(researchSym) ? researchSym : (s.watchlist[0] || symbols()[0]);
     v.innerHTML = '<h2 class="view-title">Paper trading ' + SIM + '</h2><p class="view-sub">Practise with pretend money. Orders fill at ' + (LIVE ? 'the latest delayed Yahoo price' : 'the last daily close') + ' plus slippage, with charges. Nothing goes to a broker, ever.</p>' +
       '<div class="sim-banner"><b>SIMULATED.</b> These are practice orders and fills, not real trades. Results here say nothing about what a real broker would fill.</div>' +
       '<div class="card kill' + (risk.killSwitch ? ' on' : '') + '"><div style="flex:1;min-width:220px"><b>Kill switch' + tip('kill switch') + ': ' + (risk.killSwitch ? '<span class="down">ON</span>' : 'off') + '</b><br><small class="muted">' + (risk.killSwitch ? 'Every new order is blocked' + (risk.killReason ? ' (' + E(risk.killReason) + ')' : '') + '. Open orders are frozen below for your review.' : 'One press blocks every new practice order.') + '</small></div>' +
       '<button id="kill" class="' + (risk.killSwitch ? '' : 'danger') + '">' + (risk.killSwitch ? 'Turn off' : 'Stop all new orders') + '</button></div>' +
       '<div class="kpi-row" style="margin-top:1rem">' + kpi(money(eq, 0), 'Practice account', 'started with ' + money(p.startCash, 0)) + kpi(money(p.cash, 0), 'Cash', '') + kpi(sigPct(eq / p.startCash - 1), 'Since start', '') + kpi(sigPct((eq - ds) / ds, 2), 'Today', 'limit -' + risk.dailyLossPct + '%') + '</div>' +
+      dayTradesCard(pos) +
       '<div class="grid two-col"><div class="card"><h3>New practice order</h3><form id="tk" autocomplete="off"><div class="form-grid">' +
       '<div><label for="tk-sym">Stock</label><select id="tk-sym">' + symOptions(sym) + '</select></div>' +
       '<div><label for="tk-side">Buy or sell</label><select id="tk-side"><option value="buy">Buy</option><option value="sell">Sell</option></select></div>' +
@@ -1064,8 +1479,15 @@
     get s() { return s; }, C, T, L, E, LIVE, act, save, log, nextId, go, render, softRender, ask,
     priceOf, barsOf, lastBar, symbols, nameOf, sectorOf, srcTag, holdingsSyms, symOptions, kpi, lineChart, sigPct, sigMoney, money, pct, num, niceDate, SIM, tip, day: dayCtx,
     placeOrder: req => placeOrder(req), get view() { return view; },
+    I, AL, ensureSymbol, openSymbol, setSymbol, quoteOf, ring, liveState, knownList,
+    addPlanAlerts(plan) { const rules = AL.planAlerts(plan); s.priceAlerts = s.priceAlerts.filter(r => !rules.some(x => x.id === r.id)).concat(rules.map(r => AL.makeRule(r))); log('alert.plan', plan.symbol + ' stop ' + plan.stop + ' target ' + plan.target); save(); return rules; },
   };
-  document.addEventListener('click', e => { const b = e.target.closest('[data-goto]'); if (b) { e.preventDefault(); go(b.dataset.goto, { sym: b.dataset.sym || undefined }); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-goto]'); if (!b) return; e.preventDefault();
+    const sym = b.dataset.sym;
+    // a stock with no prices loaded yet (a scanner hit, a mover, a search result) loads first, then opens there
+    if (sym && sym !== C.INDEX.symbol && !barsOf(sym)) openSymbol(sym, {}, b.dataset.goto); else go(b.dataset.goto, { sym: sym || undefined });
+  });
 
   /* ---------- data menu ---------- */
   function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(file); }); }
@@ -1102,7 +1524,7 @@
     if (cmd === 'sample' && await FP.confirm('Replace everything in this browser with the sample investor?', { ok: 'Reload sample', danger: true })) { fresh(); labSel = null; labDraft = null; labRun = null; answers.length = 0; go('today'); FP.toast('Sample investor reloaded'); }
     if (cmd === 'empty' && await FP.confirm('Start with an empty portfolio, watchlist and journal? Sample prices stay available until you import your own.', { ok: 'Start fresh', danger: true })) {
       const b0 = SEED.build(); s = Object.assign(b0, { profile: { name: 'You', sample: false }, watchlist: [], alerts: [], notifications: [], transactions: [], theses: [], plans: [], journal: [], strategies: [], paper: C.newPaper(1000000), audit: [] });
-      log('workspace.fresh', ''); save(); labSel = null; labDraft = null; labRun = null; go('portfolio'); FP.toast('Empty. Add transactions or import your broker CSV (Data menu).', 6000);
+      upgrade(); log('workspace.fresh', ''); save(); labSel = null; labDraft = null; labRun = null; go('portfolio'); FP.toast('Empty. Add transactions or import your broker CSV (Data menu).', 6000);
     }
   });
   $('in-backup').onchange = async e => {
@@ -1111,7 +1533,7 @@
       const x = JSON.parse(await readFile(f));
       if (!x || x.v !== 1 || !Array.isArray(x.transactions) || !x.paper) throw new Error('not a MarketLens backup');
       if (!await FP.confirm('Replace everything here with ' + f.name + '?', { ok: 'Restore', danger: true })) return;
-      s = x; save(); go('today'); FP.toast('Backup restored');
+      s = x; upgrade(); save(); go('today'); FP.toast('Backup restored');
     } catch (err) { FP.toast('Could not restore: ' + err.message, 5000); }
   };
 
@@ -1123,13 +1545,39 @@
     note: 'Prices marked SAMPLE are generated, not real. This is a research and practice tool, not investment advice.' });
   $('mode-switch').textContent = LIVE ? 'Use SAMPLE data instead' : L.forced ? 'Use live data' : 'Try live data again';
   $('mode-switch').href = LIVE ? '?data=sample' + location.hash : location.pathname + location.hash;
-  window.__ml = { get state() { return s; }, answer, go, get mode() { return L.mode; }, live: L };
+  window.__ml = { get state() { return s; }, answer, go, openSymbol, get mode() { return L.mode; }, live: L };
   const h = location.hash.slice(1);
-  go(['today', 'watchlist', 'research', 'portfolio', 'screener', 'plan', 'lab', 'paper', 'journal', 'ask', 'settings'].concat(Object.keys(window.MLViews)).includes(h) ? h : 'today');
-  // LIVE: refresh prices every minute while NSE is open (a delayed feed: the page says so)
-  if (LIVE) setInterval(async () => {
-    const ms = T.marketStatus(new Date(), { extraHolidays: L.holidays });
-    if (!/open|auction|pre-open/.test(ms.state) || document.hidden) return;
-    try { await L.refresh([...new Set(symbols().concat(s.watchlist, holdingsSyms()))].filter(x => !s.csvBars[x]).slice(0, 59).concat([C.INDEX.symbol])); softRender(); } catch (e) { /* keep the last prices; the time label shows their age */ }
-  }, 60000);
+  go(VIEWS.includes(h) ? h : 'today');
+  /* ---------- live refresh: every 30 s while NSE trades (pre-open to the closing auction), on return to the tab, and on demand ---------- */
+  const REFRESH_MS = 30000;
+  async function refreshNow(manual) {
+    if (!LIVE || refreshing) return;
+    refreshing = true; renderStatus();
+    const syms = [...new Set(s.watchlist.concat(holdingsSyms(), s.recent.slice(0, 6), symbols(), s.priceAlerts.map(r => r.symbol).filter(Boolean)))].filter(x => x && x !== C.INDEX.symbol && !s.csvBars[x] && L.bars[x]);
+    try { await L.refresh(syms.slice(0, 110).concat([C.INDEX.symbol])); if (manual) FP.toast('Prices updated: as of ' + L.istHHMM(L.priceTime())); }
+    catch (e) { if (manual) FP.toast('Could not update prices: ' + e.message + ' Showing the last good prices.', 6000); }
+    refreshing = false; nextRefreshAt = Date.now() + REFRESH_MS;
+    Object.keys(intraCache).forEach(k => { if (!intraCache[k].loading) intraCache[k].at = 0; });
+    if (view === 'markets' || view === 'today') loadMarket(true);
+    softRender();
+  }
+  if (LIVE) {
+    const tick = () => { const st = liveState(); if ((st.open || st.key === 'stale') && !document.hidden && Date.now() >= nextRefreshAt) refreshNow(false); else { checkPriceAlerts(); renderStatus(); } };
+    nextRefreshAt = Date.now() + REFRESH_MS;
+    setInterval(tick, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && liveState().open && Date.now() - (L.status.lastOk || 0) > REFRESH_MS) refreshNow(false); });
+    // a holiday or weekend page opened long after the close still checks once that it has the final close
+    const ms0 = T.marketStatus(new Date(), { extraHolidays: L.holidays });
+    if (!liveState().open && L.priceTime() && ms0.lastSession && L.priceTime().slice(0, 10) < ms0.lastSession) refreshNow(false);
+  } else {
+    setInterval(() => { checkPriceAlerts(); }, 30000);
+    if (!L.forced && location.protocol !== 'file:') { const probe = () => L.probe().then(ok => { if (ok && !liveBack) { liveBack = true; renderHeader(); } }); setTimeout(probe, 20000); setInterval(probe, 120000); }
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-refresh]')) { refreshNow(true); return; }
+    if (e.target.closest('[data-retry-live]')) { location.href = location.pathname + location.hash; return; }
+    if (e.target.closest('[data-open-cmdk]')) { openCmdk(); return; }
+    if (e.target.closest('[data-cmd-empty]')) { const b = document.querySelector('#data-menu [data-cmd=empty]'); if (b) b.click(); }
+  });
+  $('live-pill').onclick = () => { if (LIVE) refreshNow(true); else go('settings'); };
 })();

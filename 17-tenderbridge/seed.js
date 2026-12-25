@@ -106,7 +106,33 @@ Street light poles, Ref SNP/SL/2027/01
 5. Supply of 200 Nos street light poles 9 m.
 6. Delivery within 90 days. Payment within 45 days.
 7. Bid form in Annexure A.`;
-    return { PUMPS_V1, PUMPS_V2, AMC, VALVES, PANELS, SOLAR, LIGHTS };
+    // a list copied from a GeM search and a state portal's "latest tenders" table (made up), for "Find tenders"
+    const LEADS = `BID NO: GEM/2026/B/7000101 (sample)
+Items: Submersible Pump Set 5 HP with control panel
+Quantity: 18
+Department Name And Address: Sample Nagar Parishad, Dewas, Madhya Pradesh
+Start Date: ${D(-2)} 10:00 AM
+End Date: ${D(5)} 3:00 PM
+
+BID NO: GEM/2026/B/7000188 (sample)
+Items: Sluice valves 100 mm and 150 mm
+Quantity: 60
+Department Name And Address: Sample Jal Board, Nashik, Maharashtra
+Start Date: ${D(-1)} 10:00 AM
+End Date: ${D(19)} 1:00 PM
+
+BID NO: GEM/2026/B/7000250 (sample)
+Items: Solar submersible pumps 3 HP
+Department Name And Address: Sample Krishi Vibhag, Jaipur, Rajasthan
+End Date: ${D(12)} 1:00 PM
+
+BID NO: GEM/2026/B/7000307 (sample)
+Items: Office furniture: tables and revolving chairs
+Department Name And Address: Sample University, Gujarat
+End Date: ${D(9)} 1:00 PM
+
+1.\t${D(-3)} 06:00 PM\t${D(14)} 03:00 PM\t${D(15)} 03:30 PM\t[Operation and maintenance of pumping station with control panel replacement][SIMC/WS/2027/08][2026_SIMC_000001_1 (sample)]\tSample Indore Municipal Corporation||Water Works, Madhya Pradesh`;
+    return { PUMPS_V1, PUMPS_V2, AMC, VALVES, PANELS, SOLAR, LIGHTS, LEADS };
   }
 
   /** Extra sample files to try from the Tenders screen. */
@@ -176,7 +202,7 @@ Street light poles, Ref SNP/SL/2027/01
     C.approvePricing(s, pan.id, { channel: 'in_app' });
     when(112); C.signOff(s, pan.id, 'I confirm the declarations are true');
     C.recordSubmission(s, pan.id, { status: 'success', portalRef: 'SSCL-BID-77812', files: ['technical.zip', 'price.pdf'] });
-    when(100); C.recordOutcome(s, pan.id, { result: 'won', reason: 'L1 by 3.1%' });
+    when(100); C.recordOutcome(s, pan.id, { result: 'won', reason: 'L1 by 3.1%', ourRank: 'L1', bidders: 'Sample Electricals Indore - ' + Math.round(C.priceSheet(pan.pricing).quote * 1.031) + ' L2\nSample Switchgear Works - ' + Math.round(C.priceSheet(pan.pricing).quote * 1.074) + ' L3' });
     s.userId = 'U-4';
     when(98);
     const ct = C.createContract(s, { tenderId: pan.id, number: 'SSCL/PO/2026/118', value: C.priceSheet(pan.pricing).quote, start: day(98), end: day(-20), poQty: 60 });
@@ -207,7 +233,7 @@ Street light poles, Ref SNP/SL/2027/01
     s.userId = 'U-3'; C.addPriceLine(s, val.id, { item: 'Sluice valve 150 mm', qty: 120, unitCost: 9100, basis: 'written', supplier: 'Sample Valves Rajkot', quoteDate: day(79) }); C.setPricing(s, val.id, { emdAmount: 40000, emdMode: 'online', emdMonths: 3, marginPct: 9, freight: 25000 }); // a traded item: the MSE exemption covers manufacturers, so the EMD was paid
     s.userId = 'U-1'; C.approvePricing(s, val.id, { channel: 'in_app' }); C.signOff(s, val.id, 'I confirm the declarations are true');
     when(77); C.recordSubmission(s, val.id, { status: 'success', portalRef: 'SHB-ACK-4471' });
-    when(50); C.recordOutcome(s, val.id, { result: 'lost', reason: '' });
+    when(50); C.recordOutcome(s, val.id, { result: 'lost', reason: '', ourRank: 'L3', l1Name: 'Sample Valve Traders', l1Price: Math.round(C.priceSheet(val.pricing).quote * 0.93), bidders: 'Sample Electricals Indore - ' + Math.round(C.priceSheet(val.pricing).quote * 0.97) + ' L2' });
 
     s.userId = 'U-2';
     when(60);
@@ -246,7 +272,14 @@ Street light poles, Ref SNP/SL/2027/01
     when(2, 16);
     C.createTender(s, { title: 'Pumping station AMC - Sample Jal Nigam', buyer: 'Sample Jal Nigam, Bhopal', ref: 'SJN/AMC/2026-27/03', channel: 'whatsapp', receivedAt: at(2, 15).toISOString(), fileName: 'WhatsApp PDF from a sample dealer.pdf', text: X.AMC });
 
+    // ---- today: words to watch for, a pasted list of new tenders, the answer library ----
     s.userId = 'U-1';
+    when(0, 9);
+    C.setWatch(s, { keywords: 'submersible pump, control panel, sluice valve, pumping station', exclude: 'solar, furniture', states: 'Madhya Pradesh, Maharashtra, Gujarat' });
+    C.STARTER_ANSWERS.forEach(a => C.addAnswer(s, a));
+    C.addLeads(s, X.LEADS, 'GeM and state portal lists, copied this morning');
+    const lead = s.leads.find(l => /Sluice/.test(l.title)); if (lead) C.setLeadStatus(s, lead.id, 'shortlisted');
+
     C.setClock(null);
     return s;
   }

@@ -1,5 +1,5 @@
 // GET /api/nse/?kind=<kind>[&symbol=SYM]
-//   kind = announcements | deals | pit | results | holidays | bands (symbols=A,B) | fo
+//   kind = announcements | deals | pit | results | holidays | bands (symbols=A,B) | fo | index (name=nifty50) | equities
 // Everything from NSE: www.nseindia.com/api/* through a cookie session (see _lib.mjs), the
 // nsearchives.nseindia.com files without one. Ported from the india-news, india-insiders,
 // india-analyst, india-scanner and india-entry skills. NSE often blocks cloud IPs: every failure
@@ -19,6 +19,8 @@ const SRC = {
   holidays: 'NSE trading holidays (CM)',
   bands: 'NSE price bands (sec_list.csv)',
   fo: 'NSE F&O list (fo_mktlots.csv)',
+  index: 'NSE index constituents (nsearchives ind_*list.csv)',
+  equities: 'NSE equities list (EQUITY_L.csv)',
 };
 const KINDS = Object.keys(SRC).filter(k => k !== 'announcementsRss');
 
@@ -327,7 +329,8 @@ export function quarterRow(q, basis) {
       if (v.depreciation != null) ebitda = opProfit + v.depreciation;
     }
   }
-  const np = v.profit_owners != null ? v.profit_owners : v.profit;
+  // Some companies file 0 for "attributable to owners" (IRCTC, 2026): then the period's profit is the number.
+  const np = v.profit_owners != null && !(v.profit_owners === 0 && v.profit) ? v.profit_owners : v.profit;
   return {
     periodEnd: q.end, label: fiscalLabel(q.end), basis, format: q.format,
     revenue: cr(v.revenue), ebitda: cr(ebitda), opProfit: cr(opProfit), netProfit: cr(np),
@@ -414,9 +417,33 @@ export function parseFoList(text) {
   return [...out].sort();
 }
 
+// ---------------------------------------------------------------- index constituents, equities list
+
+export const INDEX_FILES = {
+  nifty50: 'ind_nifty50list.csv', niftynext50: 'ind_niftynext50list.csv', nifty100: 'ind_nifty100list.csv',
+  nifty200: 'ind_nifty200list.csv', nifty500: 'ind_nifty500list.csv', niftybank: 'ind_niftybanklist.csv',
+  niftyit: 'ind_niftyitlist.csv', niftymidcap100: 'ind_niftymidcap100list.csv', niftysmallcap100: 'ind_niftysmallcap100list.csv',
+};
+
+// ind_nifty50list.csv -> [{ symbol, name, industry }] (Company Name, Industry, Symbol, Series, ISIN Code)
+export function parseIndexCsv(text) {
+  const { hdr, rows } = csvObjects(text);
+  if (!hdr.includes('Symbol')) throw new ApiError('UPSTREAM', "NSE's index list does not have the expected columns.");
+  return rows.filter(r => r.Symbol).map(r => ({
+    symbol: r.Symbol.toUpperCase(), name: shortName(r['Company Name']) || r.Symbol, industry: r.Industry || null,
+  }));
+}
+
+// EQUITY_L.csv -> [[symbol, name, series]] (compact: about 2,000 rows)
+export function parseEquitiesCsv(text) {
+  const { hdr, rows } = csvObjects(text);
+  if (!hdr.includes('SYMBOL')) throw new ApiError('UPSTREAM', "NSE's EQUITY_L.csv does not have the expected columns.");
+  return rows.filter(r => r.SYMBOL).map(r => [r.SYMBOL.toUpperCase(), shortName(r['NAME OF COMPANY']) || r.SYMBOL, (r.SERIES || '').toUpperCase()]);
+}
+
 // ---------------------------------------------------------------- handler
 
-const CACHE = { announcements: 300, deals: 900, pit: 900, results: 3600, holidays: 86400, bands: 86400, fo: 86400 };
+const CACHE = { announcements: 300, deals: 900, pit: 900, results: 3600, holidays: 86400, bands: 86400, fo: 86400, index: 86400, equities: 86400 };
 
 export default async function handler(req, res) {
   if (methodGuard(req, res)) return;
@@ -453,6 +480,17 @@ export default async function handler(req, res) {
       const symbols = parseFoList(await nseArchive(`${NSE_ARCHIVES}fo/fo_mktlots.csv`));
       if (!symbols.length) throw new ApiError('UPSTREAM', "NSE's fo_mktlots.csv had no stocks in it.");
       out = { source, data: { symbols, note: 'F&O stocks; on NSE these are the closing-auction (CAS) stocks.' } };
+    }
+    else if (kind === 'index') {
+      const name = (p.get('name') || 'nifty50').trim().toLowerCase();
+      if (!INDEX_FILES[name]) return fail(res, 'BAD_INPUT', `name must be one of ${Object.keys(INDEX_FILES).join(', ')}.`, source);
+      const items = parseIndexCsv(await nseArchive(`${NSE_ARCHIVES}indices/${INDEX_FILES[name]}`));
+      if (!items.length) throw new ApiError('UPSTREAM', "NSE's index list came back empty.");
+      out = { source, data: { name, items } };
+    } else if (kind === 'equities') {
+      const items = parseEquitiesCsv(await nseArchive(`${NSE_ARCHIVES}equities/EQUITY_L.csv`));
+      if (!items.length) throw new ApiError('UPSTREAM', "NSE's EQUITY_L.csv had no rows.");
+      out = { source, data: { fields: ['symbol', 'name', 'series'], items } };
     }
     return ok(res, out.source, { kind, ...out.data }, CACHE[kind], CACHE[kind] * 2);
   } catch (err) {

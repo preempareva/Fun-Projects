@@ -9,14 +9,51 @@
   const answers = [];
 
   /* ---------- storage ---------- */
-  function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && x.v === 1) return x; } catch (e) { /* fall through */ } return null; }
+  // older saves (v1) are upgraded in place; nothing is dropped
+  function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && (x.v === 1 || x.v === 2) && Array.isArray(x.orders)) return C.upgrade(x); } catch (e) { /* fall through */ } return null; }
   let warnedFull = false;
   function save() {
+    if (!s) { try { localStorage.removeItem(KEY); } catch (e) { /* private mode */ } return; }
     try { localStorage.setItem(KEY, JSON.stringify(s)); }
     catch (e) { if (!warnedFull) { warnedFull = true; FP.toast('This browser will not keep more data. Save a backup from the Data menu.', 6000); } }
   }
   function fresh() { s = SEED.build(); save(); }
-  if (!s) { fresh(); setTimeout(() => FP.toast('Sample company loaded. Everything stays in this browser.', 4500), 400); }
+  function resetUi() { currentDoc = null; review = null; answers.length = 0; openOrderId = null; }
+
+  /* ---------- first run: set up a company, look at the sample, or restore ---------- */
+  function showWelcome(on) {
+    $('v-welcome').classList.toggle('hidden', !on); $('shell').classList.toggle('hidden', on);
+    ['btn-find', 'as-user', 'company'].forEach(id => $(id).classList.toggle('hidden', on));
+    document.querySelector('.who').classList.toggle('hidden', on);
+    if (on) renderWelcome();
+  }
+  function renderWelcome() {
+    $('v-welcome').innerHTML = '<div class="welcome-in"><h2>Orders, stock and money for a small manufacturer or distributor</h2>' +
+      '<p class="lede">OpsPilot reads purchase orders from email, PDF and WhatsApp, keeps a stock ledger, tells you what to buy and when, raises GST invoices and delivery challans, and shows who owes you money. A person checks every order before it exists. Everything stays in this browser: no account, no server.</p>' +
+      '<div class="grid three">' +
+      '<form class="card start" id="w-form" autocomplete="off"><h3>Set up my company</h3><p class="muted small">Start empty. Next you add products and customers, by hand or from a spreadsheet.</p>' +
+      '<label for="w-name">Company name</label><input id="w-name" required placeholder="Shakti Fasteners">' +
+      '<label for="w-city">City</label><input id="w-city" placeholder="Pune">' +
+      '<label for="w-gstin">GSTIN (optional, for tax invoices)</label><input id="w-gstin" placeholder="27AAKCS4410F1Z5" maxlength="15">' +
+      '<label for="w-owner">Your name</label><input id="w-owner" placeholder="Meera K">' +
+      '<div class="row end"><button class="primary">Start</button></div></form>' +
+      '<div class="card start"><h3>Look around first</h3><p class="muted small">A made-up fastener maker in Pune with a week of orders, a backorder, a late supplier, overdue money and a WhatsApp order with a trick line in it. Switch users to see what an operator may not do.</p><div class="row end"><button class="primary" data-start="sample">Open the sample company</button></div></div>' +
+      '<div class="card start"><h3>Continue from a backup</h3><p class="muted small">A .json file saved from the Data menu, on this or another computer.</p><div class="row end"><label class="btn">Choose backup file<input type="file" id="w-backup" accept=".json,application/json" class="hidden"></label></div></div>' +
+      '</div></div>';
+  }
+  function startCompany({ name, city, gstin, owner }) {
+    gstin = String(gstin || '').trim().toUpperCase();
+    if (!name) { FP.toast('Type the company name.'); return false; }
+    if (gstin && !(gstin.length === 15 && C.stateOf(gstin))) { FP.toast('That GSTIN does not look right: 15 characters, starting with the state code, like 27AAKCS4410F1Z5.', 6000); return false; }
+    s = C.blank(); Object.assign(s.company, { name, city: city || '', gstin, state: C.stateOf(gstin) });
+    s.users = [{ id: 'U-1', name: owner || 'Owner', role: 'owner' }]; s.userId = 'U-1';
+    C.audit(s, 'workspace.create', 'company', '', name); save(); resetUi(); showWelcome(false); go('today');
+    FP.toast('Company created. Follow the steps on Today to add products and customers.', 5000);
+    return true;
+  }
+  $('v-welcome').addEventListener('submit', e => { e.preventDefault(); startCompany({ name: $('w-name').value.trim(), city: $('w-city').value.trim(), gstin: $('w-gstin').value, owner: $('w-owner').value.trim() }); });
+  $('v-welcome').addEventListener('click', e => { if (e.target.closest('[data-start=sample]')) { fresh(); resetUi(); showWelcome(false); go('today'); FP.toast('Sample company loaded. Data > Start my own company when you are ready.', 5000); } });
+  $('v-welcome').addEventListener('change', e => { if (e.target.id === 'w-backup') restoreFrom(e.target); });
 
   /** Run a change, then re-check, save and redraw. Errors become a message, never a crash. */
   function act(fn, ok) {
@@ -66,26 +103,39 @@
   function renderHeader() {
     $('company').textContent = s.company.name + (s.company.city ? ', ' + s.company.city : '');
     $('as-user').innerHTML = s.users.map(u => '<option value="' + u.id + '"' + (u.id === s.userId ? ' selected' : '') + '>' + E(u.name + ' · ' + C.ROLES[u.role]) + '</option>').join('');
+    const open = C.openExceptions(s);
     const counts = {
       inbox: s.docs.filter(d => d.status === 'Needs review').length,
       orders: s.orders.filter(o => ['Draft', 'Needs Review'].includes(o.status)).length,
-      exceptions: C.openExceptions(s).length,
-      stock: s.skus.filter(k => k.reorder && C.atp(s, k.id) < k.reorder).length,
-      capture: s.payments.filter(p => ['Payment claimed', 'Receipt recorded'].includes(p.status)).length,
+      exceptions: open.length,
+      stock: C.reorderPlan(s).filter(r => r.status === 'buy').length,
+      money: C.receivables(s).filter(r => r.overdue > 0).length,
     };
-    document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n ? (b.dataset.count === 'exceptions' && C.openExceptions(s).some(e => e.sev === 'high') ? 'hot' : '') : ''; });
-    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
+    counts.more = counts.exceptions + counts.money;
+    const hot = { exceptions: open.some(e => e.sev === 'high'), more: open.some(e => e.sev === 'high') };
+    document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n && hot[b.dataset.count] ? 'hot' : ''; });
+    document.querySelectorAll('#nav button[data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === view));
+    $('nav-more').classList.toggle('active', $('nav').classList.contains('open') || $('nav').querySelector('.m-more.active') != null);
   }
-  const VIEWS = ['today', 'inbox', 'orders', 'exceptions', 'stock', 'capture', 'masters', 'audit', 'ask'];
+  const VIEWS = ['today', 'inbox', 'orders', 'exceptions', 'stock', 'money', 'capture', 'masters', 'audit', 'ask'];
   // each screen is a history entry, so the browser's Back button returns to the previous screen
-  function go(v, push = true) { view = v; if (location.hash !== '#' + v) history[push ? 'pushState' : 'replaceState'](null, '', '#' + v); document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.id !== 'v-' + v)); render(); window.scrollTo(0, 0); }
-  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) go(h, false); });
-  $('nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
+  function go(v, push = true) {
+    if (!s) { showWelcome(true); return; }
+    view = v; $('nav').classList.remove('open'); $('nav-more').setAttribute('aria-expanded', 'false');
+    if (location.hash !== '#' + v) history[push ? 'pushState' : 'replaceState'](null, '', '#' + v);
+    document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.id !== 'v-' + v)); render(); window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (s && VIEWS.includes(h) && h !== view) go(h, false); });
+  $('nav').onclick = e => {
+    if (e.target.closest('#nav-more')) { const on = $('nav').classList.toggle('open'); $('nav-more').setAttribute('aria-expanded', String(on)); renderHeader(); return; }
+    const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v);
+  };
   $('as-user').onchange = e => { s.userId = e.target.value; save(); render(); FP.toast('Now acting as ' + me().name + ' (' + C.ROLES[me().role] + ')'); };
 
   function render() {
+    if (!s) return;
     renderHeader();
-    ({ today: renderToday, inbox: renderInbox, orders: renderOrders, exceptions: renderExceptions, stock: renderStock, capture: renderCapture, masters: renderMasters, audit: renderAudit, ask: renderAsk })[view]();
+    ({ today: renderToday, inbox: renderInbox, orders: renderOrders, exceptions: renderExceptions, stock: renderStock, money: renderMoney, capture: renderCapture, masters: renderMasters, audit: renderAudit, ask: renderAsk })[view]();
     if ($('dlg-order').open && openOrderId) renderOrderDialog();
   }
 
@@ -109,6 +159,12 @@
       case 'APPROVAL_NEEDED':
         if (can('order.approve_large')) add('Approve and confirm', () => act(() => C.approve(s, e.ref), 'Approved and confirmed'), 'primary');
         else add('Waiting for a manager', () => FP.toast('Switch to a manager or the owner (top right) to approve.'));
+        add('Open order', () => openOrder(e.ref));
+        break;
+      case 'CREDIT_LIMIT':
+        if (can('order.approve_large')) add('Allow this order', async () => { const r = await ask('Allow ' + e.ref + ' past the credit limit', [{ id: 'note', label: 'Why is it all right?', type: 'textarea', value: 'Spoke to the customer: payment promised' }], { ok: 'Allow and confirm' }); if (r) act(() => C.allowCredit(s, e.ref, r.note), 'Allowed and confirmed'); }, 'primary');
+        else add('Needs a manager', () => FP.toast('A manager or the owner can allow an order past the credit limit.'));
+        add('See money owed', () => go('money'));
         add('Open order', () => openOrder(e.ref));
         break;
       case 'PRICE_MISMATCH':
@@ -149,9 +205,10 @@
     const r = await ask('Resolve: ' + e.title, [{ id: 'note', label: 'What did you check or do?', type: 'textarea', value: note }], { ok: 'Resolve' });
     if (r) act(() => C.resolve(s, e.id, r.note || note), 'Resolved');
   }
+  const SEV_WORD = { high: 'Urgent', medium: 'Soon', low: 'When you can' };
   function excRow(e, compact) {
     const div = document.createElement('div'); div.className = 'exc sev-' + e.sev + (e.status !== 'open' ? ' done' : '');
-    div.innerHTML = '<div class="exc-head"><span class="sev">' + E(e.sev) + '</span><b>' + E(e.title) + '</b>' + (e.ref ? '<span class="muted">' + E(e.ref) + '</span>' : '') + '<span class="spacer"></span><small class="muted">' + E(ago(e.created)) + '</small></div>' +
+    div.innerHTML = '<div class="exc-head"><span class="sev">' + E(SEV_WORD[e.sev] || e.sev) + '</span><b>' + E(e.title) + '</b>' + (e.ref ? '<span class="muted">' + E(e.ref) + '</span>' : '') + '<span class="spacer"></span><small class="muted">' + E(ago(e.created)) + '</small></div>' +
       '<p>' + E(e.detail) + '</p>' + (e.status !== 'open' ? '<small class="muted">Resolved by ' + E(e.resolvedBy) + ' ' + E(stamp(e.resolvedAt)) + (e.note ? ': ' + E(e.note) : '') + '</small>' : '') + '<div class="row acts"></div>';
     const acts = div.querySelector('.acts');
     excActions(e).slice(0, compact ? 3 : 9).forEach(a => { const b = document.createElement('button'); b.textContent = a.label; if (a.cls) b.className = a.cls; b.onclick = a.fn; acts.appendChild(b); });
@@ -161,7 +218,7 @@
     const sev = $('x-sev').value, showDone = $('x-resolved').checked;
     const list = (showDone ? s.exceptions.slice().reverse() : C.openExceptions(s)).filter(e => !sev || e.sev === sev);
     const box = $('exc-list'); box.innerHTML = '';
-    if (!list.length) { box.innerHTML = '<div class="empty"><span class="big">✓</span>Nothing waiting. New problems appear here as soon as they happen.</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="empty"><span class="big">✓</span>No problems waiting. Duplicates, shortages, late orders, prices off the list, customers over their credit limit and odd documents appear here as soon as they happen.</div>'; return; }
     list.forEach(e => box.appendChild(excRow(e)));
   }
   $('x-sev').onchange = render; $('x-resolved').onchange = render;
@@ -180,7 +237,9 @@
     'purchase.request': 'asked to buy', 'purchase.receive': 'received part of', 'purchase.redate': 'changed the date of', 'capture.call': 'logged a call from',
     'capture.complaint': 'logged a complaint from', 'capture.payment': 'logged a payment from', 'capture.note': 'logged a note about', 'payment.claim': 'recorded a payment claim',
     'doc.upload': 'uploaded', 'doc.extract': 'read', 'doc.review': 'checked', 'doc.reject': 'rejected', 'settings.change': 'changed the rule', 'workspace.create': 'started the company',
-    'customer.create': 'added customer', 'sku.create': 'added product',
+    'customer.create': 'added customer', 'sku.create': 'added product', 'customer.edit': 'changed customer', 'sku.edit': 'changed product',
+    'invoice.create': 'raised an invoice for order', 'order.transport': 'added transport details to', 'order.credit_ok': 'allowed past the credit limit:',
+    'sales.import': 'imported past sales', 'masters.import': 'imported', 'user.add': 'added a person', 'user.edit': 'changed a person',
   };
   function activityText(a) {
     const who = a.user === 'OpsPilot check' ? 'OpsPilot' : a.user;
@@ -193,29 +252,43 @@
     const rec = a.action.startsWith('exception.') || a.action === 'stock.import' || a.action === 'workspace.create' ? '' : ' <span class="muted">' + E(a.id) + '</span>';
     return '<b>' + E(who) + '</b> ' + E(verb) + rec + ' ' + E(detail);
   }
+  // the first-run checklist: each step carries the buttons that do it, so nobody has to hunt for the screen
+  const STEP_ACTIONS = {
+    products: [['Add a product', 'add-sku'], ['Import a spreadsheet', 'import-skus'], ['Get the template', 'template-skus']],
+    customers: [['Add a customer', 'add-cust'], ['Import a spreadsheet', 'import-customers'], ['Get the template', 'template-customers']],
+    stock: [['Import a stock count', 'import-stock'], ['Receive goods', 'receive'], ['Get the template', 'template-stock']],
+    order: [['New order', 'new-order'], ['Paste a purchase order', 'paste']],
+  };
+  function setupCard() {
+    const steps = C.setupSteps(s), done = steps.filter(x => x.done).length;
+    const next = steps.find(x => !x.done);
+    return '<div class="card setup"><div class="row"><h3 class="h-flat">Get started: ' + done + ' of ' + steps.length + ' done</h3><span class="spacer"></span><small class="muted">Optional: import past sales (Stock › Import) so the buy list can forecast.</small></div><ol class="checklist">' +
+      steps.map(x => '<li class="' + (x.done ? 'done' : x === next ? 'next' : '') + '"><span aria-hidden="true">' + (x.done ? '✓' : '○') + '</span> <span class="lbl">' + E(x.label) + '</span>' +
+        (!x.done ? '<span class="row step-acts">' + STEP_ACTIONS[x.key].map(([l, cmd], i) => '<button data-cmd2="' + cmd + '" class="' + (x === next && !i ? 'primary' : '') + '">' + E(l) + '</button>').join('') + '</span>' : '') + '</li>').join('') + '</ol>' +
+      (s.skus.length ? '' : '<p class="muted small">Products need a code and a name. Price, cost, GST rate, HSN, reorder level, lead time and opening stock can come in the same spreadsheet. Column names from Tally or Vyapar exports (Item Name, Sale Price, HSN/SAC, Opening Stock) are understood.</p>') + '</div>';
+  }
   function renderToday() {
     const open = s.orders.filter(o => !['Closed', 'Cancelled', 'Delivered'].includes(o.status));
-    const ex = C.openExceptions(s), unpaid = s.payments.filter(p => ['Payment claimed', 'Receipt recorded'].includes(p.status));
-    const low = s.skus.filter(k => k.reorder && C.atp(s, k.id) < k.reorder);
+    const ex = C.openExceptions(s);
     const flags = open.map(o => C.orderFlags(s, o)), late = flags.filter(f => f.late).length, due = flags.filter(f => f.dueSoon).length;
-    const buy = C.reorderPlan(s).filter(r => r.status === 'buy').length;
+    const plan = C.reorderPlan(s), buy = plan.filter(r => r.status === 'buy').length;
+    const rec = C.receivables(s), overdue = rec.reduce((a, r) => a + r.overdue, 0), owed = rec.reduce((a, r) => a + Math.max(r.outstanding, 0), 0);
     const steps = C.setupSteps(s), setupLeft = !s.company.sample && steps.some(x => !x.done);
     const v = $('v-today');
-    v.innerHTML = (s.company.sample ? '<div class="note">This is a made-up company with a week of history, so every screen has something in it. Switch user (top right) to see what an operator may not do. <b>Data menu</b> starts your own company.</div>' : '') +
-      (setupLeft ? '<div class="card setup"><h3 style="margin:0 0 .4rem">Get started: ' + steps.filter(x => x.done).length + ' of ' + steps.length + ' done</h3><ol class="checklist">' +
-        steps.map(x => '<li class="' + (x.done ? 'done' : '') + '"><span aria-hidden="true">' + (x.done ? '✓' : '○') + '</span> ' + (x.done ? E(x.label) : '<button class="link" data-go="' + x.go + '">' + E(x.label) + '</button>') + '</li>').join('') + '</ol></div>' : '') +
-      '<div class="card brief"><h3 style="margin:0 0 .4rem">In plain words</h3><ul class="brief-list">' +
+    v.innerHTML = (s.company.sample ? '<div class="note row"><span>This is a <b>made-up company</b> with a week of history, so every screen has something in it. Switch user (top right) to see what an operator may not do.</span><span class="spacer"></span><button class="primary" data-cmd2="own">Set up my own company</button></div>' : '') +
+      (setupLeft ? setupCard() : '') +
+      '<div class="card brief"><h3 class="h-flat">What needs you</h3><ul class="brief-list">' +
       C.brief(s).map(b => '<li class="b-' + b.sev + '"><button class="link" data-go="' + E(b.go) + '" data-filter="' + E(b.filter) + '">' + E(b.text) + '</button></li>').join('') + '</ul></div>' +
       '<div class="kpi-row">' +
-      kpi(open.length, 'Open orders', money(open.reduce((a, o) => a + C.orderTotal(o), 0)), 'orders') +
+      kpi(open.length, 'Open orders', money(open.reduce((a, o) => a + C.orderTotal(o), 0)) + ' before tax', 'orders') +
       kpi(late, 'Late', 'promised date passed', 'orders', late > 0, 'late') +
       kpi(due, 'Due in 2 days', 'not dispatched yet', 'orders', false, 'due') +
-      kpi(s.docs.filter(d => d.status === 'Needs review').length, 'Documents to review', '', 'inbox') +
-      kpi(ex.length, 'Open exceptions', ex.filter(e => e.sev === 'high').length + ' high', 'exceptions', ex.some(e => e.sev === 'high')) +
-      kpi(buy, 'To buy', low.length + ' below reorder level', 'stock', false, 'buy') +
-      kpi(money(unpaid.reduce((a, p) => a + p.amount, 0)), 'Claimed, not bank matched', unpaid.length + ' payments', 'capture') +
+      kpi(s.docs.filter(d => d.status === 'Needs review').length, 'Documents to check', 'in Inbox', 'inbox') +
+      kpi(ex.length, 'Problems', ex.filter(e => e.sev === 'high').length + ' urgent', 'exceptions', ex.some(e => e.sev === 'high')) +
+      kpi(buy, 'To buy', plan.filter(r => r.status === 'covered').length + ' low but on order', 'stock', false, 'buy') +
+      kpi(money(overdue), 'Overdue money', money(owed) + ' owed in all', 'money', rec.some(r => r.oldestLate > 60)) +
       '</div>' +
-      '<div class="grid two-col"><div class="card"><div class="row"><h3 style="margin:0">Needs you now</h3><span class="spacer"></span><button class="link" data-go="exceptions">All exceptions</button></div><div id="t-exc"></div></div>' +
+      '<div class="grid two-col"><div class="card"><div class="row"><h3 class="h-flat">Problems to fix</h3><span class="spacer"></span><button class="link" data-go="exceptions">All problems</button></div><div id="t-exc"></div></div>' +
       // only the stages that hold orders: a row of zeros says nothing
       '<div class="card"><h3>Open orders by stage</h3><div class="pipe">' + (C.BOARD.map(st => { const n = open.filter(o => o.status === st).length; return n ? '<button class="pipe-step ' + statusClass(st) + '" data-go="orders"><b>' + n + '</b><span>' + E(st) + '</span></button>' : ''; }).join('') || '<span class="muted">No open orders.</span>') + '</div>' +
       '<h3 style="margin-top:1rem">Recent activity</h3><ul class="feed">' + s.audit.slice(-10).reverse().map(a => '<li><span class="muted">' + E(shortStamp(a.ts)) + '</span> ' + activityText(a) + '</li>').join('') + '</ul>' +
@@ -254,16 +327,27 @@
   }
 
   /* ---------- orders ---------- */
+  let orderMode = 'board';
   function renderOrders() {
+    document.querySelectorAll('#v-orders .seg button').forEach(b => b.classList.toggle('active', b.dataset.mode === orderMode));
     const q = $('o-search').value.trim().toLowerCase(), closed = $('o-closed').checked, f = $('o-filter').value;
     const match = o => (!q || [o.id, o.poNumber, cust(o.customerId).name, o.status].concat(o.lines.map(l => skuLabel(l.sku) + ' ' + l.text)).join(' ').toLowerCase().includes(q)) &&
       (!f || (fl => f === 'late' ? fl.late : f === 'due' ? fl.dueSoon : fl.exceptions > 0)(C.orderFlags(s, o)));
+    $('board').classList.toggle('plan', orderMode === 'plan');
+    if (!s.orders.length) { $('board').innerHTML = '<div class="empty"><span class="big">📦</span>No orders yet. <button class="link" data-x-new>Create one</button>, paste a purchase order into <button class="link" data-go="inbox">Inbox</button>, or log a phone order in <button class="link" data-go="capture">Calls &amp; notes</button>.</div>'; return; }
+    if (orderMode === 'plan') {
+      const groups = C.dispatchPlan(s).map(g => Object.assign({}, g, { orders: g.orders.filter(r => match(C.order(s, r.id))) })).filter(g => g.orders.length);
+      $('board').innerHTML = groups.length ? '<p class="muted small">Orders still to go out, by the date promised. <b>Ready</b> means the stock is reserved. Print the challan for the packer; bills above ' + money(s.policy.ewbLimit) + ' need an e-way bill.</p>' + groups.map(g => '<div class="card plan-group"><h3 class="h-flat ' + (g.key === 'late' ? 'late' : '') + '">' + E(g.label) + ' <span class="muted">' + g.orders.length + '</span></h3><div class="table-wrap"><table class="tbl"><tbody>' +
+        g.orders.map(r => '<tr><td><button class="link" data-order="' + r.id + '">' + E(r.id) + '</button> <b>' + E(r.customer) + '</b><br><small class="muted">' + E(r.city) + (r.due ? ' · due ' + E(r.due) : '') + '</small></td><td><span class="pill ' + statusClass(r.status) + '">' + E(r.status) + '</span>' + (r.ready ? ' <span class="pill ok-pill">Ready</span>' : '') + '</td><td class="num">' + money(r.total) + '<br><small class="' + (r.ewb && !r.hasEwb ? 'warn' : 'muted') + '">' + (r.ewb ? (r.hasEwb ? 'e-way bill added' : 'needs e-way bill') : '') + '</small></td><td class="nowrap">' + (r.ready ? '<button data-challan="' + r.id + '">Challan</button>' : '') + '<button class="primary" data-order="' + r.id + '">Open</button></td></tr>').join('') + '</tbody></table></div></div>').join('')
+        : '<div class="empty"><span class="big">✓</span>Nothing waiting to go out' + (f || q ? ' that matches.' : '. Confirmed orders appear here by the date promised.') + '</div>';
+      return;
+    }
     // with a filter on, show only the stages that hold matching orders
     const cols = C.BOARD.concat(closed ? ['Closed', 'Cancelled'] : []).filter(st => !f || s.orders.some(o => o.status === st && match(o)));
     if (!cols.length) { $('board').innerHTML = '<div class="empty"><span class="big">✓</span>No orders match. ' + (f === 'late' ? 'Nothing is past its promised date.' : f === 'due' ? 'Nothing is due in the next 2 days.' : '') + ' <button class="link" data-clear-filter>Show all orders</button></div>'; return; }
     $('board').innerHTML = cols.map(st => {
       const os = s.orders.filter(o => o.status === st && match(o));
-      return '<div class="col"><div class="col-head ' + statusClass(st) + '">' + E(st) + ' <b>' + os.length + '</b></div>' + os.map(o => {
+      return '<div class="col' + (os.length ? '' : ' empty-col') + '"><div class="col-head ' + statusClass(st) + '">' + E(st) + ' <b>' + os.length + '</b></div>' + os.map(o => {
         const ex = s.exceptions.filter(e => e.ref === o.id && e.status === 'open');
         const late = C.orderFlags(s, o).late;
         return '<button class="ocard" data-order="' + o.id + '"><div class="row"><b>' + E(cust(o.customerId).name) + '</b></div><div class="muted small">' + E(o.id) + (o.poNumber ? ' · PO ' + E(o.poNumber) : '') + '</div>' +
@@ -272,7 +356,13 @@
       }).join('') + '</div>';
     }).join('');
   }
-  $('board').onclick = e => { if (e.target.closest('[data-clear-filter]')) { $('o-filter').value = ''; $('o-search').value = ''; render(); return; } const b = e.target.closest('[data-order]'); if (b) openOrder(b.dataset.order); };
+  $('board').onclick = e => {
+    if (e.target.closest('[data-clear-filter]')) { $('o-filter').value = ''; $('o-search').value = ''; render(); return; }
+    if (e.target.closest('[data-x-new]')) { newOrderDialog(); return; }
+    const ch = e.target.closest('[data-challan]'); if (ch) { printDoc('challan', C.order(s, ch.dataset.challan)); return; }
+    const b = e.target.closest('[data-order]'); if (b) openOrder(b.dataset.order);
+  };
+  document.querySelector('#v-orders .seg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { orderMode = b.dataset.mode; render(); } };
   $('o-search').oninput = render; $('o-closed').onchange = render; $('o-filter').onchange = render;
 
   let editLines = false;
@@ -286,6 +376,7 @@
     const reserved = s.reservations.filter(r => r.orderId === o.id && r.status === 'active');
     const gone = ['Dispatched', 'Delivered', 'Closed', 'Cancelled'].includes(o.status);
     const steps = C.nextSteps(s, o).map(t => o.status === 'Backordered' && t === 'Allocated' ? [t, 'Try reserving again'] : [t, STEP_LABEL[t] || t]);
+    const tx = C.taxOf(s, o), ewbWarn = C.ewbNeeded(s, o) && !(o.transport && o.transport.ewb) && C.DISPATCH_PENDING.includes(o.status);
     d.innerHTML = '<div class="row"><h2 style="margin:0">' + E(cust(o.customerId).name) + '</h2><span class="pill ' + statusClass(o.status) + '">' + E(o.status) + '</span><span class="spacer"></span><button class="ghost icon" data-close title="Close">✕</button></div>' +
       '<p class="muted">' + E(o.id) + (o.poNumber ? ' · PO ' + E(o.poNumber) : ' · no PO number') + (o.poDate ? ' dated ' + E(o.poDate) : '') + (o.due ? ' · due <b>' + E(o.due) + '</b>' : '') + ' · came by ' + E(o.channel) + ' · created ' + E(stamp(o.created)) + ' by ' + E(o.createdBy) + '</p>' +
       '<p><span class="pill cert-pill">' + E(o.certainty) + '</span>' + (o.approvedBy ? ' <span class="pill">Approved by ' + E(o.approvedBy) + '</span>' : '') + (doc ? ' <button class="link" data-doc="' + doc.id + '">Source: ' + E(doc.name) + '</button>' : '') + '</p>' +
@@ -293,7 +384,12 @@
       '<div id="od-lines">' + (editLines && editable ? linesHtml(o.lines) + '<div class="row end"><button data-cancel-edit class="ghost">Cancel</button><button class="primary" data-save-lines>Save lines</button></div>'
         : '<table class="tbl"><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th>' + (gone ? '' : '<th class="num">' + (reserved.length ? 'Reserved' : 'Available now') + '</th>') + '</tr></thead><tbody>' +
         o.lines.map(l => { const k = C.sku(s, l.sku); const r = reserved.find(x => x.sku === l.sku); return '<tr><td>' + (k ? E(k.code) + ' <span class="muted">' + E(k.name) + '</span>' : '<span class="late">Not matched</span> ' + E(l.text)) + '</td><td class="num">' + fmt(l.qty) + ' ' + E(k ? k.unit : '') + '</td><td class="num">' + E(l.price) + '</td><td class="num">' + money(l.qty * l.price) + '</td>' + (gone ? '' : '<td class="num">' + (r ? fmt(r.qty) : k ? '<span class="' + (C.atp(s, k.id) < l.qty ? 'late' : '') + '">' + fmt(C.atp(s, k.id)) + '</span>' : '-') + '</td>') + '</tr>'; }).join('') +
-        '<tr class="total"><td colspan="3">Total (before tax)</td><td class="num">' + money(C.orderTotal(o)) + '</td>' + (gone ? '' : '<td></td>') + '</tr></tbody></table>' + (editable ? '<button data-edit-lines>Edit lines</button>' : '')) + '</div>' +
+        '<tr class="total"><td colspan="3">Total before tax</td><td class="num">' + money(C.orderTotal(o)) + '</td>' + (gone ? '' : '<td></td>') + '</tr>' +
+        '<tr class="tax"><td colspan="3">' + (tx.inter ? 'IGST' : 'CGST + SGST') + ' <small class="muted">' + E(taxNote(tx)) + '</small></td><td class="num">' + money(tx.tax) + '</td>' + (gone ? '' : '<td></td>') + '</tr>' +
+        '<tr class="total"><td colspan="3">Total with GST' + (tx.roundOff ? ' <small class="muted">(rounded)</small>' : '') + '</td><td class="num">' + money(tx.total) + '</td>' + (gone ? '' : '<td></td>') + '</tr></tbody></table>' + (editable ? '<button data-edit-lines>Edit lines</button>' : '')) + '</div>' +
+      (o.invoice ? '<p class="note">Tax invoice <b>' + E(o.invoice.no) + '</b> dated ' + E(o.invoice.date) + ', ' + money(o.invoice.total) + ', due ' + E(o.invoice.due) + '.</p>' : '') +
+      (o.transport && (o.transport.vehicle || o.transport.ewb || o.transport.transporter) ? '<p class="muted small">Transport: ' + E([o.transport.transporter, o.transport.vehicle, o.transport.lr && 'LR ' + o.transport.lr, o.transport.ewb && 'e-way bill ' + o.transport.ewb].filter(Boolean).join(' · ')) + '</p>' : '') +
+      '<div class="row doc-acts">' + (['Allocated', 'Picking', 'Packed', 'Dispatched', 'Delivered', 'Closed'].includes(o.status) ? '<button data-print="challan">Print delivery challan</button>' : '') + (o.invoice ? '<button data-print="invoice">Print tax invoice</button>' : '') + (!['Cancelled', 'Closed', 'Delivered'].includes(o.status) && !editable ? '<button class="ghost" data-transport>Transport and e-way bill</button>' : '') + (ewbWarn ? '<span class="warn small">Worth ' + money(tx.total) + ': needs an e-way bill before it moves.</span>' : '') + '</div>' +
       '<div id="od-exc"></div>' +
       (steps.length ? '<div class="card steps"><label for="od-note">Note for this step (optional: LR number, who you spoke to)</label><input id="od-note"><div class="row">' + steps.map(([t, label]) => '<button data-step="' + E(t) + '" class="' + (t === 'Cancelled' ? 'danger' : t === 'On Hold' ? '' : 'primary') + '">' + E(label) + '</button>').join('') + '</div></div>' : '') +
       '<details><summary>History (' + o.history.length + ')</summary><ul class="feed">' + o.history.map(h => '<li><span class="muted">' + E(stamp(h.ts)) + '</span> <b>' + E(h.by) + '</b> ' + E(h.from ? h.from + ' to ' + h.to : h.to) + (h.note ? ' · ' + E(h.note) : '') + '</li>').join('') + '</ul></details>';
@@ -307,12 +403,64 @@
     else if (t.dataset.cancelEdit !== undefined) { editLines = false; renderOrderDialog(); }
     else if (t.dataset.saveLines !== undefined) { const lines = readLines($('od-lines')); if (act(() => C.updateLines(s, o.id, lines), 'Lines saved')) { editLines = false; renderOrderDialog(); } }
     else if (t.dataset.doc) { $('dlg-order').close(); currentDoc = t.dataset.doc; review = null; go('inbox'); }
+    else if (t.dataset.print) printDoc(t.dataset.print, o);
+    else if (t.dataset.transport !== undefined) transportDialog(o);
     else if (t.dataset.step) {
       const to = t.dataset.step, note = ($('od-note') || {}).value || '';
       if (to === 'Cancelled') { cancelOrder(o.id, note); return; }
+      if (to === 'Dispatched') { dispatchOrder(o, note); return; }
       act(() => C.transition(s, o.id, to, note), r => r && r.result === 'backordered' ? 'Not enough stock: backordered. See exceptions.' : o.id + ': ' + C.order(s, o.id).status);
     }
   });
+  const taxNote = tx => tx.rows.length ? [...new Set(tx.rows.map(r => r.rate + '%'))].join(', ') + (tx.inter ? ', other state' : ', same state') : '';
+  // transport details go on the challan and invoice; OpsPilot records the e-way bill number, it does not file one
+  async function transportDialog(o, intro) {
+    const t = o.transport || {}, need = C.ewbNeeded(s, o);
+    const r = await ask('Transport for ' + o.id, [
+      { id: 'transporter', label: 'Transporter', value: t.transporter, placeholder: 'Gati, own vehicle, customer pickup' },
+      { id: 'vehicle', label: 'Vehicle number', value: t.vehicle, placeholder: 'MH12AB1234' },
+      { id: 'lr', label: 'LR / docket number', value: t.lr },
+      { id: 'distance', label: 'Distance (km)', type: 'number', value: t.distance || '' },
+      { id: 'ewb', label: 'E-way bill number (12 digits)' + (need ? ': needed for this order' : ': not needed below ' + money(s.policy.ewbLimit)), value: t.ewb, placeholder: need ? 'From ewaybillgst.gov.in' : 'Leave empty' },
+    ], { ok: 'Save', intro: intro || (need ? 'This consignment is worth ' + money(C.taxOf(s, o).total) + ' with GST, above ' + money(s.policy.ewbLimit) + '. Generate the e-way bill on the government portal and type its number here.' : '') });
+    if (!r) return false;
+    return !!act(() => C.setTransport(s, o.id, r), 'Transport saved');
+  }
+  async function dispatchOrder(o, note) {
+    if (C.ewbNeeded(s, o) && !(o.transport && o.transport.ewb)) {
+      const saved = await transportDialog(o, 'Before it leaves: this consignment is worth ' + money(C.taxOf(s, o).total) + ' with GST, so an e-way bill is needed (above ' + money(s.policy.ewbLimit) + '). Type the number from ewaybillgst.gov.in, or Cancel to stop.');
+      if (!saved) return;
+      if (!(C.order(s, o.id).transport || {}).ewb && !await FP.confirm('Dispatch without an e-way bill number?', { ok: 'Dispatch anyway', cancel: 'Go back', danger: true })) return;
+    }
+    act(() => C.transition(s, o.id, 'Dispatched', note), r => o.id + ' dispatched. Invoice ' + (r.order.invoice || {}).no + ' raised.');
+  }
+
+  /* ---------- printable delivery challan and tax invoice ---------- */
+  const rs = n => (+n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function printDoc(kind, o) {
+    if (!o) return;
+    const c = cust(o.customerId), co = s.company, tx = C.taxOf(s, o), inv = o.invoice, tr = o.transport || {};
+    const st = code => code ? code + ' ' + (C.STATES[code] || '') : '';
+    const isInv = kind === 'invoice';
+    const head = '<div class="p-head"><div><h1>' + E(co.name || 'Your company') + '</h1><p>' + E([co.address, co.city].filter(Boolean).join(', ')) + '</p><p>' + (co.gstin ? 'GSTIN ' + E(co.gstin) + ' · State ' + E(st(C.companyState(s))) : '<i>GSTIN not set (Setup › Company)</i>') + (co.phone ? ' · ' + E(co.phone) : '') + '</p></div>' +
+      '<div class="p-title"><h2>' + (isInv ? 'TAX INVOICE' : 'DELIVERY CHALLAN') + '</h2><p>' + (isInv ? 'No. <b>' + E(inv.no) + '</b><br>Date ' + E(inv.date) + '<br>Due ' + E(inv.due) : 'Challan for ' + E(o.id) + '<br>Date ' + E(C.today())) + '<br>PO ' + E(o.poNumber || '-') + (o.poDate ? ' of ' + E(o.poDate) : '') + '</p></div></div>';
+    const party = '<div class="p-party"><div><small>Bill to / ship to</small><p><b>' + E(c.name) + '</b><br>' + E([c.address, c.city].filter(Boolean).join(', ')) + '<br>' + (c.gstin ? 'GSTIN ' + E(c.gstin) : 'Unregistered') + (tx.pos ? ' · Place of supply ' + E(st(tx.pos)) : '') + '</p></div>' +
+      '<div><small>Transport</small><p>' + E(tr.transporter || '-') + (tr.vehicle ? '<br>Vehicle ' + E(tr.vehicle) : '') + (tr.lr ? '<br>LR ' + E(tr.lr) : '') + (tr.ewb ? '<br>E-way bill ' + E(tr.ewb) : C.ewbNeeded(s, o) ? '<br><b>E-way bill needed</b>' : '') + '</p></div></div>';
+    const rows = tx.rows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + E(r.name) + (r.code ? ' <small>(' + E(r.code) + ')</small>' : '') + '</td><td>' + E(r.hsn || '') + '</td><td class="num">' + fmt(r.qty) + ' ' + E(r.unit) + '</td>' +
+      (isInv ? '<td class="num">' + rs(r.price) + '</td><td class="num">' + rs(r.taxable) + '</td><td class="num">' + r.rate + '%</td><td class="num">' + rs(r.tax) + '</td>' : '<td></td>') + '</tr>').join('');
+    const table = '<table class="p-tbl"><thead><tr><th>#</th><th>Item</th><th>HSN</th><th class="num">Qty</th>' + (isInv ? '<th class="num">Rate ₹</th><th class="num">Taxable ₹</th><th class="num">GST</th><th class="num">Tax ₹</th>' : '<th>Checked</th>') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+    const totals = isInv ? '<table class="p-sum"><tr><td>Taxable value</td><td class="num">' + rs(tx.taxable) + '</td></tr>' +
+      (tx.inter ? '<tr><td>IGST</td><td class="num">' + rs(tx.igst) + '</td></tr>' : '<tr><td>CGST</td><td class="num">' + rs(tx.cgst) + '</td></tr><tr><td>SGST</td><td class="num">' + rs(tx.sgst) + '</td></tr>') +
+      (tx.roundOff ? '<tr><td>Round off</td><td class="num">' + rs(tx.roundOff) + '</td></tr>' : '') + '<tr class="grand"><td>Total</td><td class="num">₹' + C.fmt(tx.total) + '</td></tr></table><p class="p-words">' + E(C.inWords(tx.total)) + '</p>'
+      : '<p class="p-words">Goods sent for delivery against the order above. Value with GST ' + money(tx.total) + (inv ? ', invoice ' + E(inv.no) : '') + '.</p>';
+    const hsn = isInv && tx.hsn.length ? '<table class="p-tbl p-hsn"><thead><tr><th>HSN</th><th class="num">GST rate</th><th class="num">Taxable ₹</th><th class="num">Tax ₹</th></tr></thead><tbody>' + tx.hsn.map(h => '<tr><td>' + E(h.hsn) + '</td><td class="num">' + h.rate + '%</td><td class="num">' + rs(h.taxable) + '</td><td class="num">' + rs(h.tax) + '</td></tr>').join('') + '</tbody></table>' : '';
+    const foot = '<div class="p-foot"><div>Received in good condition<br><br>Customer signature and stamp</div><div>For ' + E(co.name || '') + '<br><br>Authorised signatory</div></div><p class="p-note">Made with OpsPilot. ' + (isInv ? 'Check every figure with your accountant before you file GST returns.' : '') + '</p>';
+    $('print-area').innerHTML = '<div class="p-doc">' + head + party + table + totals + hsn + foot + '</div>';
+    C.audit(s, 'print.' + kind, 'order', o.id, isInv ? inv.no : 'challan'); save();
+    if (window.__noPrint) return;   // tests and screenshots look at the page instead
+    window.print();
+  }
+
   async function cancelOrder(id, note) {
     if (!can('order.cancel')) { FP.toast('Only a manager or the owner can cancel an order.'); return; }
     if (!await FP.confirm('Cancel ' + id + '? Reserved stock goes back to available.', { ok: 'Cancel order', cancel: 'Keep', danger: true })) return;
@@ -320,6 +468,7 @@
   }
   $('btn-new-order').onclick = () => newOrderDialog();
   function newOrderDialog(pre = {}) {
+    if (!s.customers.length || !s.skus.length) { FP.toast('Add at least one product and one customer first (Setup, or the steps on Today).', 5000); return; }
     const d = $('dlg-order'); openOrderId = null;
     d.innerHTML = '<form autocomplete="off"><div class="row"><h2 style="margin:0">New order</h2><span class="spacer"></span><button type="button" class="ghost icon" data-x>✕</button></div>' +
       '<div class="row"><div style="flex:2"><label>Customer</label><select id="no-cust">' + custOptions(pre.customerId) + '</select></div><div style="flex:1"><label>PO number</label><input id="no-po"></div><div style="flex:1"><label>Due date</label><input id="no-due" type="date"></div><div style="flex:1"><label>Came by</label><select id="no-ch"><option>email</option><option>phone</option><option>walk-in</option><option>whatsapp</option><option>meeting</option></select></div></div>' +
@@ -399,9 +548,10 @@
     } catch (e) { aiBusy = null; render(); FP.toast('AI could not read it (' + e.message + '). The rule-based reading is shown.', 6000); }
   }
   function renderInbox() {
+    document.querySelector('#v-inbox .add-doc details').classList.toggle('hidden', !s.company.sample);
     const docs = s.docs.slice().reverse();
     $('docs').innerHTML = docs.length ? docs.map(d => '<button class="doc' + (d.id === currentDoc ? ' active' : '') + '" data-doc="' + d.id + '"><b>' + E(d.name) + '</b><span class="row small"><span class="pill ' + (d.status === 'Needs review' ? 'st-needs-review' : d.status === 'Rejected' ? 'st-cancelled' : 'st-confirmed') + '">' + E(d.status) + '</span><span class="muted">' + E(ago(d.received)) + '</span>' + (d.extraction ? chip(d.extraction.overall) : '') + '</span></button>').join('')
-      : '<div class="empty">No documents yet. Paste a PO, upload a file or try a sample.</div>';
+      : '<div class="empty">No documents yet. Paste the text of a purchase order, an email or a WhatsApp chat, or upload a PDF.' + (s.company.sample ? ' Or try a sample.' : '') + '</div>';
     if (!currentDoc && docs.length) currentDoc = (docs.find(d => d.status === 'Needs review') || docs[0]).id;
     renderReview();
   }
@@ -413,7 +563,7 @@
   }
   function renderReview() {
     const box = $('review'); const d = s.docs.find(x => x.id === currentDoc);
-    if (!d) { box.innerHTML = '<div class="empty"><span class="big">📄</span>Pick a document on the left.<br>Try <b>Samples</b>: a clean PDF order, a resent email (a duplicate) and a messy WhatsApp chat.</div>'; return; }
+    if (!d) { box.innerHTML = '<div class="empty"><span class="big">📄</span>' + (s.docs.length ? 'Pick a document on the left.' : 'Nothing to check yet.') + (s.company.sample ? '<br>Try <b>Samples</b>: a clean PDF order, a resent email (a duplicate) and a messy WhatsApp chat.' : '<br>Copy a purchase order from an email or WhatsApp and press <b>Paste text</b>. OpsPilot finds the customer, PO number, dates and lines, and shows how sure it is about each one.') + '</div>'; return; }
     if (!d.extraction) C.setExtraction(s, d.id, C.extractRules(s, d.text));
     const ex = d.extraction;
     if (!review || review.docId !== d.id) startReview(d);
@@ -484,13 +634,15 @@
   function renderStock() {
     const incoming = id => C.incomingQty(s, id);
     const plan = C.reorderPlan(s), onList = new Set(plan.map(r => r.sku)), onlyLow = $('s-low').checked;
-    $('buy-list').innerHTML = '<div class="row"><h3 style="margin:0">Buy list</h3><span class="spacer"></span><small class="muted">Projected = available + on order − what backordered orders need. Suggested buys bring it to twice the reorder level.</small></div>' +
-      (plan.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Product</th><th class="num">Available</th><th class="num">On order</th><th class="num">Backorders need</th><th class="num">Projected</th><th class="num">Reorder at</th><th class="num">Suggested buy</th><th></th></tr></thead><tbody>' +
-        plan.map(r => '<tr><td><b>' + E(r.code) + '</b> <span class="muted">' + E(r.name) + '</span>' + (r.orders.length ? '<br><small class="muted">waiting: ' + E(r.orders.join(', ')) + '</small>' : '') + '</td><td class="num">' + fmt(r.available) + '</td><td class="num">' + (r.onOrder ? fmt(r.onOrder) : '') + '</td><td class="num">' + (r.waiting ? fmt(r.waiting) : '') + '</td><td class="num"><b class="' + (r.status === 'buy' ? 'late' : '') + '">' + fmt(r.projected) + '</b></td><td class="num">' + fmt(r.reorder) + '</td><td class="num">' +
+    const cls = C.abcXyz(s), badge = id => { const c = cls[id] || {}; return c.abc ? '<span class="cls cls-' + c.abc + '" title="' + E(CLS_HELP[c.abc] + (c.xyz ? ' ' + CLS_HELP[c.xyz] : '')) + '">' + c.abc + (c.xyz || '') + '</span>' : ''; };
+    const anyForecast = plan.some(r => r.basis === 'forecast') || s.skus.some(k => C.forecast(s, k.id).enough);
+    $('buy-list').innerHTML = '<div class="row"><h3 class="h-flat">What to buy</h3><span class="spacer"></span><small class="muted">' + (anyForecast ? 'Reorder points come from the last 12 weeks of sales, the supplier\'s lead time and a ' + s.policy.serviceLevel + '% service level. Products without 4 weeks of sales use the level you typed.' : 'Uses the reorder level you typed for each product. Import past sales (Import ▾) and OpsPilot works out reorder points from them.') + '</small></div>' +
+      (plan.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Product</th><th class="num">Available</th><th class="num" title="Smoothed weekly sales">Sells / week</th><th class="num">Weeks left</th><th class="num">On order</th><th class="num">Backorders need</th><th class="num">Reorder at</th><th class="num">Suggested buy</th><th></th></tr></thead><tbody>' +
+        plan.map(r => '<tr><td><b>' + E(r.code) + '</b> ' + badge(r.sku) + ' <span class="muted">' + E(r.name) + '</span>' + (r.orders.length ? '<br><small class="muted">waiting: ' + E(r.orders.join(', ')) + '</small>' : '') + (r.supplier ? '<br><small class="muted">from ' + E(r.supplier) + ', ' + r.leadDays + ' days</small>' : '') + '</td><td class="num"><b class="' + (r.status === 'buy' ? 'late' : '') + '">' + fmt(r.available) + '</b></td><td class="num">' + (r.weekly ? fmt(r.weekly) : '<span class="muted">-</span>') + '</td><td class="num">' + (r.weeksLeft != null ? fmt(r.weeksLeft) : '') + '</td><td class="num">' + (r.onOrder ? fmt(r.onOrder) : '') + '</td><td class="num">' + (r.waiting ? fmt(r.waiting) : '') + '</td><td class="num">' + fmt(r.reorder) + '<br><small class="muted">' + (r.basis === 'forecast' ? 'from sales, incl. ' + fmt(r.safety) + ' safety' : 'typed') + '</small></td><td class="num">' +
           (r.status === 'buy' ? '<b>' + fmt(r.suggest) + ' ' + E(r.unit) + '</b>' : '<span class="pill ok-pill">Covered by what is on order</span>') + '</td><td>' + (r.status === 'buy' ? '<button class="primary" data-buy="' + r.sku + '">Request ' + fmt(r.suggest) + '</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
-        : '<div class="empty">Nothing to buy. Every product is above its reorder level, counting what is already on order.</div>');
-    $('stock-table').innerHTML = '<thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Blocked</th><th class="num">Available</th><th class="num">Reorder at</th><th class="num">On order</th><th></th></tr></thead><tbody>' +
-      s.skus.filter(k => !onlyLow || onList.has(k.id)).map(k => { const a = C.atp(s, k.id), lm = C.lastMovement(s, k.id); return '<tr><td><b>' + E(k.code) + '</b> <span class="muted">' + E(k.name) + '</span></td><td class="num" title="' + E(lm ? 'Last movement ' + stamp(lm.ts) : 'No movements') + '">' + fmt(C.onHand(s, k.id)) + '</td><td class="num">' + fmt(C.reservedQty(s, k.id)) + '</td><td class="num">' + (k.blocked ? '<span class="warn">' + fmt(k.blocked) + '</span>' : '0') + '</td><td class="num"><b class="' + (k.reorder && a < k.reorder ? 'late' : '') + '">' + fmt(a) + '</b></td><td class="num">' + fmt(k.reorder) + '</td><td class="num">' + (incoming(k.id) ? fmt(incoming(k.id)) : '') + '</td>' +
+        : '<div class="empty">' + (s.skus.length ? 'Nothing to buy. Every product is above its reorder level, counting what is already on order.' : 'No products yet. Add them in <button class="link" data-go="masters">Setup</button>.') + '</div>');
+    $('stock-table').innerHTML = !s.skus.length ? '<tbody><tr><td class="muted">No products yet.</td></tr></tbody>' : '<thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Blocked</th><th class="num">Available</th><th class="num">Sells / week</th><th class="num">Reorder at</th><th class="num">On order</th><th></th></tr></thead><tbody>' +
+      s.skus.filter(k => !onlyLow || onList.has(k.id)).map(k => { const a = C.atp(s, k.id), lm = C.lastMovement(s, k.id), lv = C.reorderLevel(s, k); return '<tr><td><b>' + E(k.code) + '</b> ' + badge(k.id) + ' <span class="muted">' + E(k.name) + '</span></td><td class="num" title="' + E(lm ? 'Last movement ' + stamp(lm.ts) : 'No movements') + '">' + fmt(C.onHand(s, k.id)) + '</td><td class="num">' + fmt(C.reservedQty(s, k.id)) + '</td><td class="num">' + (k.blocked ? '<span class="warn">' + fmt(k.blocked) + '</span>' : '0') + '</td><td class="num"><b class="' + (lv.level && a < lv.level ? 'late' : '') + '">' + fmt(a) + '</b></td><td class="num">' + (lv.fc.enough ? fmt(lv.fc.weekly) : '<span class="muted" title="Fewer than 4 weeks of sales">-</span>') + '</td><td class="num">' + fmt(lv.level) + '</td><td class="num">' + (incoming(k.id) ? fmt(incoming(k.id)) : '') + '</td>' +
         '<td class="row nowrap"><button data-recv="' + k.id + '">Receive</button><button data-adj="' + k.id + '">Adjust</button><button data-blk="' + k.id + '">Block</button><button class="ghost" data-led="' + k.id + '">Ledger</button></td></tr>'; }).join('') + '</tbody>';
     $('po-table').innerHTML = s.purchases.length ? '<thead><tr><th>Id</th><th>Product</th><th class="num">Qty</th><th class="num">Received</th><th>Supplier</th><th>Expected</th><th>Status</th><th></th></tr></thead><tbody>' +
       s.purchases.slice().reverse().map(p => { const late = p.expected && p.expected < todayIso() && ['Ordered', 'Partly received'].includes(p.status); return '<tr><td>' + E(p.id) + '</td><td>' + E(skuLabel(p.sku)) + '</td><td class="num">' + fmt(p.qty) + '</td><td class="num">' + fmt(p.received) + '</td><td>' + E(p.supplier) + '</td><td class="' + (late ? 'late' : '') + '">' + E(p.expected || '-') + '</td><td><span class="pill">' + E(p.status) + '</span></td><td class="row nowrap">' + (C.PO_FLOW[p.status] || []).map(t => '<button data-pstep="' + p.id + '" data-to="' + t + '"' + (t === 'Rejected' ? ' class="danger"' : '') + '>' + E({ Approved: 'Approve', Rejected: 'Reject', Ordered: 'Mark ordered', Received: 'Receive' }[t]) + '</button>').join('') + (['Ordered', 'Partly received'].includes(p.status) ? '<button class="ghost" data-redate="' + p.id + '">New date</button>' : '') + '</td></tr>'; }).join('') + '</tbody>'
@@ -500,7 +652,9 @@
     const rows = s.ledger.filter(l => !cur || l.sku === cur).slice(-200).reverse();
     $('ledger').innerHTML = '<thead><tr><th>When</th><th>Product</th><th>Movement</th><th class="num">Qty</th><th>Ref</th><th>By</th><th>Note</th></tr></thead><tbody>' + rows.map(l => '<tr><td>' + E(stamp(l.ts)) + '</td><td>' + E((C.sku(s, l.sku) || {}).code) + '</td><td>' + E(C.MOVE_TYPES[l.type]) + '</td><td class="num ' + (l.qty < 0 ? 'neg' : 'pos') + '">' + (l.qty > 0 ? '+' : '') + fmt(l.qty) + '</td><td>' + E(l.ref) + '</td><td>' + E(l.by) + '</td><td>' + E(l.note) + '</td></tr>').join('') + '</tbody>';
   }
+  const CLS_HELP = { A: 'A: among the products that make 80% of sales value. Watch closely.', B: 'B: the next 15% of sales value.', C: 'C: the last 5% of sales value.', X: 'X: sells steadily week to week.', Y: 'Y: sales vary.', Z: 'Z: sells in lumps; hard to forecast, keep the reorder level by hand.' };
   $('led-sku').onchange = render; $('s-low').onchange = render;
+  $('in-sales').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; closeMenus(); if (f) importFile('sales', f); };
   // suggested quantity from the buy list, so a low-stock alert never asks the person to work it out
   const suggestFor = skuId => { const r = C.reorderPlan(s).find(x => x.sku === skuId); return r && r.suggest ? r.suggest : ''; };
   $('v-stock').addEventListener('click', async e => {
@@ -544,11 +698,28 @@
     const r = await ask('Purchase request', [{ id: 'sku', label: 'Product', type: 'select', value: pre.sku || '', options: s.skus.map(x => [x.id, x.code + ' · ' + x.name]) }, { id: 'qty', label: 'Quantity', type: 'number', value: pre.qty || '' }, { id: 'supplier', label: 'Supplier', value: k ? k.supplier : '' }, { id: 'note', label: 'Why', value: pre.note || (pre.qty ? 'Shortage / below reorder level' : '') }], { ok: 'Request', intro: 'A request needs a manager to approve before it is ordered. Nothing is sent to the supplier from here.' });
     if (r) act(() => C.requestPurchase(s, { sku: r.sku, qty: +r.qty, supplier: r.supplier, note: r.note }), p => p.id + ' requested');
   }
-  $('in-count').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    const rows = C.parseCsv(await readFile(f));
-    act(() => C.importStock(s, rows), r => r.opening + ' opening, ' + r.same + ' matched the ledger, ' + r.conflicts + ' differ (see exceptions)' + (r.unknown.length ? ', unknown codes: ' + r.unknown.join(', ') : ''));
+  $('in-count').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; closeMenus(); if (f) importFile('stock', f); };
+  const closeMenus = () => document.querySelectorAll('details.menu[open]').forEach(d => { d.open = false; });
+
+  /* ---------- spreadsheet import and templates ---------- */
+  const TEMPLATES = {
+    skus: ['products', 'code,name,unit,price,cost,gst,hsn,reorder,lead_days,supplier,opening_stock\nHB-M10-50,Hex Bolt M10 x 50,pcs,6.50,4.90,18,7318,2000,10,Ludhiana Forge,6200\nPW-M10,Plain Washer M10,pcs,0.80,0.50,18,7318,5000,6,Rajkot Nuts Co,12000'],
+    customers: ['customers', 'name,gstin,city,state,phone,credit_days,credit_limit,opening_balance,opening_date,aliases\nDeccan Pump Works Pvt Ltd,27AADCD4821K1Z3,Pune,Maharashtra,9800000000,30,300000,0,,Deccan Pumps;DPW\nWalk-in counter sales,,Pune,Maharashtra,,0,0,0,,Cash sale'],
+    stock: ['stock-count', 'code,qty\nHB-M10-50,6200\nPW-M10,12000'],
+    sales: ['past-sales', 'date,code,qty\n2026-10-06,HB-M10-50,1150\n2026-10-13,HB-M10-50,980\n2026-10-06,PW-M10,2300'],
   };
+  function template(kind) { const [name, text] = TEMPLATES[kind]; FP.download('opspilot-' + name + '-template.csv', text + '\n', 'text/csv'); }
+  function pickFile(kind) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.csv,text/csv,text/plain'; i.onchange = () => { if (i.files[0]) importFile(kind, i.files[0]); }; i.click(); }
+  async function importFile(kind, f) {
+    let rows; try { rows = C.parseCsv(await readFile(f)); } catch (e) { FP.toast('Could not read ' + f.name + ': ' + e.message, 6000); return; }
+    if (!rows.length) { FP.toast(f.name + ' has no rows under the header line.', 5000); return; }
+    const skipped = r => r.skipped.length ? '. Skipped ' + r.skipped.length + ': ' + r.skipped.slice(0, 2).join('; ') : '';
+    if (kind === 'skus') act(() => C.importMasters(s, 'skus', rows), r => r.added + ' products added' + (r.opening ? ', opening stock for ' + r.opening : '') + skipped(r));
+    else if (kind === 'customers') act(() => C.importMasters(s, 'customers', rows), r => r.added + ' customers added' + skipped(r));
+    else if (kind === 'stock') act(() => C.importStock(s, rows), r => r.opening + ' opening, ' + r.same + ' matched the ledger, ' + r.conflicts + ' differ (see Problems)' + (r.unknown.length ? ', unknown codes: ' + r.unknown.join(', ') : ''));
+    else if (kind === 'sales') act(() => C.importSales(s, rows), r => r.added + ' rows of past sales added' + (r.unknown.length ? ', unknown codes: ' + r.unknown.slice(0, 5).join(', ') : '') + (r.bad ? ', ' + r.bad + ' rows without a date or quantity' : ''));
+  }
+  document.addEventListener('click', e => { const t = e.target.closest('[data-template]'); if (t) { closeMenus(); template(t.dataset.template); } });
 
   /* ---------- quick capture, payments, timeline ---------- */
   let capKind = 'call';
@@ -567,8 +738,6 @@
       f.dataset.ready = '1'; f.dataset.kind = capKind; f.dataset.n = String(s.customers.length);
       if (capKind === 'verbal_order') wireLines($('c-lines'));
     }
-    const pays = s.payments.slice().reverse();
-    $('pay-table').innerHTML = pays.length ? '<thead><tr><th>Customer</th><th class="num">Amount</th><th>Mode</th><th>Status</th><th></th></tr></thead><tbody>' + pays.map(p => '<tr><td>' + E(cust(p.customerId).name) + '<br><small class="muted">' + E(p.ref || '') + ' · ' + E(stamp(p.claimedAt)) + '</small></td><td class="num">' + money(p.amount) + '</td><td>' + E(p.mode) + '</td><td><span class="pill pay-' + p.status.toLowerCase().replace(/ /g, '-') + '">' + E(p.status) + '</span></td><td class="row nowrap">' + (C.PAY_FLOW[p.status] || []).map(t => '<button data-pay="' + p.id + '" data-to="' + t + '"' + (['Bounced', 'Not received'].includes(t) ? ' class="danger"' : '') + '>' + E(t) + '</button>').join('') + '</td></tr>').join('') + '</tbody>' : '<tbody><tr><td class="muted">No payments recorded.</td></tr></tbody>';
     const tsel = $('tl-cust'), cur = tsel.value;
     tsel.innerHTML = '<option value="">All customers</option>' + s.customers.map(c => '<option value="' + c.id + '">' + E(c.name) + '</option>').join(''); tsel.value = cur;
     const items = [];
@@ -583,8 +752,50 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.kind) { capKind = b.dataset.kind; render(); }
     else if (b.dataset.open) openOrder(b.dataset.open);
-    else if (b.dataset.pay) act(() => C.paymentStep(s, b.dataset.pay, b.dataset.to), p => money(p.amount) + ': ' + p.status);
   });
+
+  /* ---------- money: who owes what, payments ---------- */
+  function renderMoney() {
+    const rec = C.receivables(s).filter(r => r.billed || r.paid || r.claimed || r.pending);
+    const sum = f => rec.reduce((a, r) => a + f(r), 0);
+    const owed = sum(r => Math.max(r.outstanding, 0)), late = sum(r => r.overdue), old = sum(r => r.buckets.over90), claimed = sum(r => r.claimed);
+    $('money-kpis').innerHTML = kpi(money(owed), 'Owed to you', rec.filter(r => r.outstanding > 0).length + ' customers', 'money') + kpi(money(late), 'Overdue', 'past the due date', 'money', late > 0) + kpi(money(old), 'Over 90 days late', 'chase or provide for it', 'money', old > 0) + kpi(money(claimed), 'Claimed, not checked', 'match with the bank', 'money');
+    const B = C.AGE_BUCKETS;
+    $('age-table').innerHTML = rec.length ? '<thead><tr><th>Customer</th>' + B.map(([, l]) => '<th class="num">' + E(l) + '</th>').join('') + '<th class="num">Total owed</th><th class="num">Credit limit used</th><th></th></tr></thead><tbody>' +
+      rec.sort((a, b) => b.overdue - a.overdue || b.outstanding - a.outstanding).map(r => {
+        const used = r.limit ? Math.round(r.exposure / r.limit * 100) : null;
+        return '<tr data-cust="' + r.customerId + '"><td><b>' + E(r.name) + '</b><br><small class="muted">' + r.creditDays + ' days credit' + (r.claimed ? ' · ' + money(r.claimed) + ' claimed' : '') + (r.pending ? ' · ' + money(r.pending) + ' not yet billed' : '') + '</small></td>' +
+          B.map(([k]) => '<td class="num' + (k !== 'notDue' && r.buckets[k] ? ' late' : '') + '">' + (r.buckets[k] ? money(r.buckets[k]) : '') + '</td>').join('') +
+          '<td class="num"><b>' + (r.advance ? '<span class="pos">' + money(r.advance) + ' advance</span>' : money(r.outstanding)) + '</b></td><td class="num">' + (used == null ? '<span class="muted">no limit</span>' : '<span class="meter' + (used > 100 ? ' over' : used > 80 ? ' near' : '') + '"><i style="width:' + Math.min(used, 100) + '%"></i></span> ' + used + '%<br><small class="muted">of ' + money(r.limit) + '</small>') + '</td><td><button data-bills="' + r.customerId + '">Bills</button></td></tr>';
+      }).join('') + '<tr class="total"><td>Total</td>' + B.map(([k]) => '<td class="num">' + money(sum(r => r.buckets[k])) + '</td>').join('') + '<td class="num">' + money(owed) + '</td><td colspan="2"></td></tr></tbody>'
+      : '<tbody><tr><td class="muted">Nobody owes you anything yet. A bill is raised when an order is dispatched. Money owed from before OpsPilot goes in as each customer\'s opening balance (Setup › Customers).</td></tr></tbody>';
+    const pays = s.payments.slice().reverse();
+    $('pay-table').innerHTML = pays.length ? '<thead><tr><th>Customer</th><th class="num">Amount</th><th>Mode</th><th>Status</th><th></th></tr></thead><tbody>' + pays.map(p => '<tr><td>' + E(cust(p.customerId).name) + '<br><small class="muted">' + E(p.ref || '') + ' · ' + E(stamp(p.claimedAt)) + '</small></td><td class="num">' + money(p.amount) + '</td><td>' + E(p.mode) + '</td><td><span class="pill pay-' + p.status.toLowerCase().replace(/ /g, '-') + '">' + E(p.status) + '</span></td><td class="row nowrap">' + (C.PAY_FLOW[p.status] || []).map(t => '<button data-pay="' + p.id + '" data-to="' + t + '"' + (['Bounced', 'Not received'].includes(t) ? ' class="danger"' : '') + '>' + E(t) + '</button>').join('') + '</td></tr>').join('') + '</tbody>' : '<tbody><tr><td class="muted">No payments recorded. Use Record a payment when a customer says they paid.</td></tr></tbody>';
+  }
+  $('v-money').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pay) act(() => C.paymentStep(s, b.dataset.pay, b.dataset.to), p => money(p.amount) + ': ' + p.status);
+    else if (b.dataset.bills) billsDialog(b.dataset.bills);
+  });
+  $('btn-pay').onclick = () => paymentDialog();
+  async function paymentDialog(customerId) {
+    if (!s.customers.length) { FP.toast('Add a customer first (Setup).'); return; }
+    const r = await ask('Record a payment', [{ id: 'cust', label: 'Customer', type: 'select', value: customerId || '', options: s.customers.map(c => [c.id, c.name]) }, { id: 'amount', label: 'Amount ₹', type: 'number', step: 'any' }, { id: 'mode', label: 'Mode', type: 'select', value: 'UPI', options: ['UPI', 'NEFT/RTGS', 'Cheque', 'Cash'].map(x => [x, x]) }, { id: 'ref', label: 'Reference (UTR, cheque number)' }, { id: 'note', label: 'Note' }],
+      { ok: 'Save as claimed', intro: 'Saved as "Payment claimed". A manager marks it bank matched once it shows in the bank statement; only then does it reduce what the customer owes.' });
+    if (r) act(() => C.capture(s, { kind: 'payment_claim', customerId: r.cust, amount: r.amount, mode: r.mode, ref: r.ref, note: r.note }), 'Payment recorded as claimed');
+  }
+  function billsDialog(customerId) {
+    const r = C.receivables(s).find(x => x.customerId === customerId), bills = C.billsOf(s, customerId), d = $('dlg-order'); openOrderId = null;
+    d.innerHTML = '<div class="row"><h2 class="h-flat">' + E(r.name) + '</h2><span class="spacer"></span><button class="ghost icon" data-x title="Close">✕</button></div>' +
+      '<p class="muted">Owes ' + money(r.outstanding) + (r.overdue ? ', ' + money(r.overdue) + ' overdue' : '') + '. Paid into the bank so far ' + money(r.paid) + '. ' + (r.limit ? 'Credit limit ' + money(r.limit) + '.' : 'No credit limit set.') + '</p>' +
+      '<div class="table-wrap"><table class="tbl"><thead><tr><th>Bill</th><th>Date</th><th>Due</th><th class="num">Amount</th><th class="num">Still open</th><th class="num">Days late</th></tr></thead><tbody>' +
+      bills.map(b => { const o = r.open.find(x => x.ref === b.ref); return '<tr><td>' + (b.orderId ? '<button class="link" data-open="' + b.orderId + '">' + E(b.ref) + '</button>' : E(b.ref)) + '</td><td>' + E(b.date) + '</td><td>' + E(b.due) + '</td><td class="num">' + money(b.amount) + '</td><td class="num">' + (o ? money(o.open) : '<span class="pos">paid</span>') + '</td><td class="num ' + (o && o.late > 0 ? 'late' : '') + '">' + (o && o.late > 0 ? o.late : '') + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="row end"><button data-paynow>Record a payment</button></div>';
+    d.querySelector('[data-x]').onclick = () => d.close();
+    d.querySelector('[data-paynow]').onclick = () => { d.close(); paymentDialog(customerId); };
+    d.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => openOrder(b.dataset.open); });
+    if (!d.open) d.showModal();
+  }
   $('tl-cust').onchange = render;
   $('v-capture').addEventListener('submit', e => {
     e.preventDefault();
@@ -596,20 +807,103 @@
     if (r) { $('capture-form').dataset.ready = ''; render(); }
   });
 
-  /* ---------- masters and rules ---------- */
-  function renderMasters() {
-    $('cust-table').innerHTML = '<thead><tr><th>Name</th><th>GSTIN</th><th>City</th><th class="num">Credit days</th><th class="num">Open orders</th><th>Also known as</th><th></th></tr></thead><tbody>' + s.customers.map(c => '<tr><td><b>' + E(c.name) + '</b></td><td class="mono">' + E(c.gstin || '-') + '</td><td>' + E(c.city) + '</td><td class="num">' + E(c.creditDays) + '</td><td class="num">' + s.orders.filter(o => o.customerId === c.id && !['Closed', 'Cancelled', 'Delivered'].includes(o.status)).length + '</td><td class="small muted">' + E((c.aliases || []).join(', ')) + '</td><td><button class="ghost" data-tl="' + c.id + '">Timeline</button></td></tr>').join('') + '</tbody>';
-    $('sku-table').innerHTML = '<thead><tr><th>Code</th><th>Name</th><th>Unit</th><th class="num">Price</th><th class="num">Cost</th><th class="num">Reorder at</th><th>Supplier</th></tr></thead><tbody>' + s.skus.map(k => '<tr><td class="mono"><b>' + E(k.code) + '</b></td><td>' + E(k.name) + '</td><td>' + E(k.unit) + '</td><td class="num">' + E(k.price) + '</td><td class="num">' + (k.cost == null ? '<span class="muted">not set</span>' : E(k.cost)) + '</td><td class="num">' + fmt(k.reorder) + '</td><td>' + E(k.supplier) + '</td></tr>').join('') + '</tbody>';
-    const p = s.policy, owner = can('settings');
-    $('policy').innerHTML = '<h3>Rules</h3><p class="muted small">' + (owner ? 'Only the owner can change these.' : 'Switch to the owner to change these.') + '</p><div class="row">' +
-      [['approvalLimit', 'Orders above this need a manager (₹)'], ['priceTolerancePct', 'Price may differ from the list by (%)'], ['lateEntryHours', 'Flag entries logged later than (hours)'], ['paymentVerifyDays', 'Flag payments not bank matched after (days)']].map(([k, l]) => '<div style="flex:1;min-width:180px"><label>' + E(l) + '</label><input type="number" data-pol="' + k + '" value="' + E(p[k]) + '"' + (owner ? '' : ' disabled') + '></div>').join('') + '</div>';
+  /* ---------- setup: company, imports, customers, products, team, rules ---------- */
+  const custFields = (c = {}) => [
+    { id: 'name', label: 'Name', value: c.name }, { id: 'gstin', label: 'GSTIN (optional; sets the state for GST)', value: c.gstin, placeholder: '27AADCD4821K1Z3' },
+    { id: 'city', label: 'City', value: c.city }, { id: 'state', label: 'State (if no GSTIN)', type: 'select', value: c.state || '', options: [['', 'Same as my company']].concat(Object.entries(C.STATES).map(([k, v]) => [k, v])) },
+    { id: 'address', label: 'Address (for challans and invoices)', value: c.address }, { id: 'phone', label: 'Phone', value: c.phone },
+    { id: 'creditDays', label: 'Credit days (bill due after)', type: 'number', value: c.creditDays == null ? 30 : c.creditDays },
+    { id: 'creditLimit', label: 'Credit limit ₹ (0 = no limit)', type: 'number', value: c.creditLimit || 0 },
+    { id: 'opening', label: 'Owed from before OpsPilot ₹ (opening balance)', type: 'number', step: 'any', value: c.opening || 0 },
+    { id: 'openingDate', label: 'Opening balance dated', type: 'date', value: c.openingDate || '' },
+    { id: 'aliases', label: 'Other names they use (separate with ;)', value: (c.aliases || []).join('; ') },
+  ];
+  const skuFields = (k = {}) => [
+    { id: 'code', label: 'Code', value: k.code, placeholder: 'HB-M10-50' }, { id: 'name', label: 'Name', value: k.name },
+    { id: 'unit', label: 'Unit', value: k.unit || 'pcs' }, { id: 'price', label: 'List price ₹ (before GST)', type: 'number', step: 'any', value: k.price },
+    { id: 'cost', label: 'Cost price ₹ (for margins; optional)', type: 'number', step: 'any', value: k.cost == null ? '' : k.cost },
+    { id: 'gst', label: 'GST rate', type: 'select', value: k.gst == null ? s.policy.defaultGst : k.gst, options: C.GST_RATES.map(r => [r, r + '%']) },
+    { id: 'hsn', label: 'HSN code', value: k.hsn, placeholder: '7318' },
+    { id: 'reorder', label: 'Reorder level (used until there are 4 weeks of sales)', type: 'number', value: k.reorder },
+    { id: 'leadDays', label: 'Days the supplier takes to deliver', type: 'number', value: k.leadDays || '', placeholder: String(s.policy.leadDays) },
+    { id: 'supplier', label: 'Usual supplier', value: k.supplier },
+  ];
+  const splitAliases = r => Object.assign(r, { aliases: String(r.aliases || '').split(';').map(x => x.trim()).filter(Boolean) });
+  async function customerDialog(id) {
+    const c = id && C.customer(s, id);
+    const r = await ask(c ? 'Edit ' + c.name : 'Add customer', custFields(c || {}), { ok: c ? 'Save changes' : 'Add customer', intro: can('masters.edit') ? '' : 'Only a manager or the owner can change customers.' });
+    if (r) act(() => c ? C.updateCustomer(s, c.id, splitAliases(r)) : C.addCustomer(s, splitAliases(r)), x => x.name + (c ? ' saved' : ' added'));
   }
-  $('policy').addEventListener('change', e => { const k = e.target.dataset.pol; if (!k) return; act(() => { C.must(s, 'settings'); const v = +e.target.value; if (!(v >= 0)) throw new Error('Enter a number'); const b = s.policy[k]; s.policy[k] = v; C.audit(s, 'settings.change', 'policy', k, b + ' to ' + v); }, 'Rule saved'); });
-  $('cust-table').onclick = e => { const b = e.target.closest('[data-tl]'); if (b) { go('capture'); $('tl-cust').value = b.dataset.tl; render(); } };
-  $('btn-add-cust').onclick = async () => { const r = await ask('Add customer', [{ id: 'name', label: 'Name' }, { id: 'gstin', label: 'GSTIN (optional)' }, { id: 'city', label: 'City' }, { id: 'phone', label: 'Phone' }, { id: 'creditDays', label: 'Credit days', type: 'number', value: 30 }, { id: 'aliases', label: 'Other names they use (separate with ;)' }]); if (r) act(() => C.addCustomer(s, Object.assign(r, { aliases: r.aliases.split(';').map(x => x.trim()).filter(Boolean) })), c => c.name + ' added'); };
-  $('btn-add-sku').onclick = async () => { const r = await ask('Add product', [{ id: 'code', label: 'Code' }, { id: 'name', label: 'Name' }, { id: 'unit', label: 'Unit', value: 'pcs' }, { id: 'price', label: 'List price ₹', type: 'number', step: 'any' }, { id: 'cost', label: 'Cost price ₹ (for margins; optional)', type: 'number', step: 'any' }, { id: 'reorder', label: 'Reorder level', type: 'number' }, { id: 'supplier', label: 'Usual supplier' }]); if (r) act(() => C.addSku(s, r), k => k.code + ' added'); };
-  $('in-cust').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { const rows = C.parseCsv(await readFile(f)); act(() => C.importMasters(s, 'customers', rows), r => r.added + ' added' + (r.skipped.length ? ', skipped: ' + r.skipped.slice(0, 3).join('; ') : '')); } };
-  $('in-sku').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { const rows = C.parseCsv(await readFile(f)); act(() => C.importMasters(s, 'skus', rows), r => r.added + ' added' + (r.skipped.length ? ', skipped: ' + r.skipped.slice(0, 3).join('; ') : '')); } };
+  async function productDialog(id) {
+    const k = id && C.sku(s, id);
+    const r = await ask(k ? 'Edit ' + k.code : 'Add product', skuFields(k || {}).concat(k ? [] : [{ id: 'opening', label: 'Stock you have now (optional)', type: 'number', step: 'any' }]), { ok: k ? 'Save changes' : 'Add product', intro: k ? 'Stock is not changed here: use Receive or Adjust on the Stock screen, so the ledger keeps every movement.' : '' });
+    if (!r) return;
+    act(() => {
+      if (k) return C.updateSku(s, k.id, r);
+      const n = C.addSku(s, r); if (+r.opening > 0) C.move(s, { sku: n.id, qty: +r.opening, type: 'opening', ref: 'entered by hand' }); return n;
+    }, x => x.code + (k ? ' saved' : ' added'));
+  }
+  function renderMasters() {
+    const co = s.company, owner = can('settings');
+    $('company-card').innerHTML = '<div class="row"><h3 class="h-flat">Company</h3><span class="spacer"></span>' + (owner ? '<button data-co>Edit</button>' : '') + '</div>' +
+      '<dl class="facts"><dt>Name</dt><dd>' + E(co.name) + '</dd><dt>GSTIN</dt><dd>' + (co.gstin ? E(co.gstin) + ' <span class="muted">(' + E(C.STATES[C.companyState(s)] || '') + ')</span>' : '<span class="warn">Not set: invoices cannot show your GSTIN or split CGST/SGST from IGST correctly</span>') + '</dd><dt>Address</dt><dd>' + E([co.address, co.city].filter(Boolean).join(', ') || '-') + '</dd><dt>Phone</dt><dd>' + E(co.phone || '-') + '</dd></dl>';
+    $('import-card').innerHTML = '<h3>Bring in your lists</h3><p class="muted small">From Excel, Tally, Vyapar or Zoho: save the sheet as .csv. Columns can be in any order; common names (Item Name, Sale Price, HSN/SAC, Opening Stock, Party Name, GSTIN/UIN, Opening Balance) are understood. Rows that do not fit are skipped and listed.</p>' +
+      '<div class="imp-grid">' + [['skus', 'Products', 'code, name, price, GST, HSN, reorder level, lead days, opening stock'], ['customers', 'Customers', 'name, GSTIN, city, credit days and limit, opening balance'], ['stock', 'Stock count', 'code, qty: first count becomes opening stock; later counts that differ become Problems'], ['sales', 'Past sales', 'date, code, qty: for the forecast only, stock is not touched']]
+        .map(([k, l, h]) => '<div class="imp"><b>' + l + '</b><small class="muted">' + h + '</small><span class="row"><button data-cmd2="import-' + k + '" class="primary">Import .csv</button><button class="ghost" data-template="' + k + '">Template</button></span></div>').join('') + '</div>';
+    const rec = Object.fromEntries(C.receivables(s).map(r => [r.customerId, r]));
+    $('cust-table').innerHTML = s.customers.length ? '<thead><tr><th>Name</th><th>GSTIN</th><th>City</th><th class="num">Credit days</th><th class="num">Credit limit</th><th class="num">Owes</th><th class="num">Open orders</th><th></th></tr></thead><tbody>' + s.customers.map(c => '<tr data-edit-cust="' + c.id + '" tabindex="0" title="Click to edit"><td><b>' + E(c.name) + '</b>' + ((c.aliases || []).length ? '<br><small class="muted">also ' + E(c.aliases.join(', ')) + '</small>' : '') + '</td><td class="mono">' + E(c.gstin || '-') + '</td><td>' + E(c.city) + '</td><td class="num">' + E(c.creditDays) + '</td><td class="num">' + (c.creditLimit ? money(c.creditLimit) : '<span class="muted">none</span>') + '</td><td class="num">' + (rec[c.id] && rec[c.id].outstanding > 0 ? money(rec[c.id].outstanding) : '') + '</td><td class="num">' + s.orders.filter(o => o.customerId === c.id && !['Closed', 'Cancelled', 'Delivered'].includes(o.status)).length + '</td><td class="nowrap"><button class="ghost" data-tl="' + c.id + '">Timeline</button></td></tr>').join('') + '</tbody>'
+      : '<tbody><tr><td class="muted">No customers yet. Add one, or import a spreadsheet above.</td></tr></tbody>';
+    $('sku-table').innerHTML = s.skus.length ? '<thead><tr><th>Code</th><th>Name</th><th>Unit</th><th class="num">Price</th><th class="num">Cost</th><th class="num">GST</th><th>HSN</th><th class="num">Reorder level</th><th class="num">Lead days</th><th>Supplier</th></tr></thead><tbody>' + s.skus.map(k => '<tr data-edit-sku="' + k.id + '" tabindex="0" title="Click to edit"><td class="mono"><b>' + E(k.code) + '</b></td><td>' + E(k.name) + '</td><td>' + E(k.unit) + '</td><td class="num">' + E(k.price) + '</td><td class="num">' + (k.cost == null ? '<span class="muted">not set</span>' : E(k.cost)) + '</td><td class="num">' + E(k.gst) + '%</td><td>' + E(k.hsn || '-') + '</td><td class="num">' + fmt(k.reorder) + '</td><td class="num">' + (k.leadDays || '<span class="muted">' + s.policy.leadDays + '</span>') + '</td><td>' + E(k.supplier) + '</td></tr>').join('') + '</tbody>'
+      : '<tbody><tr><td class="muted">No products yet. Add one, or import a spreadsheet above.</td></tr></tbody>';
+    $('team-card').innerHTML = '<div class="row"><h3 class="h-flat">People</h3><span class="spacer"></span>' + (owner ? '<button data-add-user>Add a person</button>' : '') + '</div><p class="muted small">Operators take orders and move them along. Managers also approve big orders, allow credit, adjust stock and check payments. The owner also changes the rules. This prototype has no passwords: "Acting as" (top right) switches person.</p><ul class="people">' +
+      s.users.map(u => '<li><b>' + E(u.name) + '</b> <span class="muted">' + E(C.ROLES[u.role]) + '</span>' + (owner ? ' <button class="ghost" data-edit-user="' + u.id + '">Edit</button>' : '') + '</li>').join('') + '</ul>';
+    const p = s.policy;
+    $('policy').innerHTML = '<h3>Rules</h3><p class="muted small">' + (owner ? 'Only the owner can change these.' : 'Switch to the owner to change these.') + '</p><div class="rules">' +
+      [['approvalLimit', 'Orders above this need a manager (₹)'], ['priceTolerancePct', 'Price may differ from the list by (%)'], ['ewbLimit', 'E-way bill needed above (₹ with GST)'], ['defaultGst', 'GST rate for new products (%)'], ['leadDays', 'Supplier lead time if not set on the product (days)'], ['serviceLevel', 'Stock-out protection for the forecast (% of cycles)'], ['coverWeeks', 'A purchase covers this many weeks of sales'], ['lateEntryHours', 'Flag entries logged later than (hours)'], ['paymentVerifyDays', 'Flag payments not bank matched after (days)']]
+        .map(([k, l]) => '<div><label for="pol-' + k + '">' + E(l) + '</label><input id="pol-' + k + '" type="number" data-pol="' + k + '" value="' + E(p[k]) + '"' + (owner ? '' : ' disabled') + '></div>').join('') +
+      '<div><label for="pol-prefix">Invoice number prefix</label><input id="pol-prefix" data-pol="invoicePrefix" value="' + E(p.invoicePrefix) + '"' + (owner ? '' : ' disabled') + '></div>' +
+      '<div><label for="pol-mode">Reorder levels</label><select id="pol-mode" data-pol="reorderMode"' + (owner ? '' : ' disabled') + '><option value="auto"' + (p.reorderMode !== 'manual' ? ' selected' : '') + '>From sales (needs 4 weeks of history)</option><option value="manual"' + (p.reorderMode === 'manual' ? ' selected' : '') + '>Always the level I typed</option></select></div></div>';
+  }
+  $('policy').addEventListener('change', e => {
+    const k = e.target.dataset.pol; if (!k) return;
+    act(() => {
+      C.must(s, 'settings'); const b = s.policy[k]; let v = e.target.value.trim();
+      if (k === 'invoicePrefix') { if (!/^[A-Za-z0-9\-]{1,8}$/.test(v)) throw new Error('Use up to 8 letters or digits'); }
+      else if (k === 'reorderMode') { /* text */ }
+      else { v = +v; if (!(v >= 0)) throw new Error('Enter a number'); if (k === 'serviceLevel' && !(v >= 50 && v < 100)) throw new Error('Pick a service level between 50 and 99'); if (k === 'defaultGst' && !C.GST_RATES.includes(v)) throw new Error('Use a GST slab: ' + C.GST_RATES.join(', ')); }
+      s.policy[k] = v; C.audit(s, 'settings.change', 'policy', k, b + ' to ' + v);
+    }, 'Rule saved');
+  });
+  $('v-masters').addEventListener('click', async e => {
+    const tl = e.target.closest('[data-tl]'); if (tl) { e.stopPropagation(); go('capture'); $('tl-cust').value = tl.dataset.tl; render(); return; }
+    const ec = e.target.closest('[data-edit-cust]'); if (ec) return customerDialog(ec.dataset.editCust);
+    const ek = e.target.closest('[data-edit-sku]'); if (ek) return productDialog(ek.dataset.editSku);
+    if (e.target.closest('[data-co]')) {
+      const co = s.company;
+      const r = await ask('Company details', [{ id: 'name', label: 'Company name', value: co.name }, { id: 'gstin', label: 'GSTIN', value: co.gstin, placeholder: '27AAKCS4410F1Z5' }, { id: 'address', label: 'Address', value: co.address }, { id: 'city', label: 'City', value: co.city }, { id: 'phone', label: 'Phone', value: co.phone }], { ok: 'Save', intro: 'Printed on every challan and invoice. The first two digits of the GSTIN decide CGST + SGST or IGST.' });
+      if (r) act(() => {
+        C.must(s, 'settings'); const g = r.gstin.toUpperCase();
+        if (!r.name) throw new Error('The company needs a name');
+        if (g && !(g.length === 15 && C.stateOf(g))) throw new Error('That GSTIN does not look right: 15 characters, starting with the state code');
+        Object.assign(s.company, { name: r.name, gstin: g, state: C.stateOf(g, s.company.state), address: r.address, city: r.city, phone: r.phone, sample: s.company.sample && r.name === co.name });
+        C.audit(s, 'settings.company', 'company', '', r.name + (g ? ', ' + g : ''));
+      }, 'Company saved');
+    }
+    const eu = e.target.closest('[data-edit-user]');
+    if (e.target.closest('[data-add-user]') || eu) {
+      const u = eu && s.users.find(x => x.id === eu.dataset.editUser);
+      const r = await ask(u ? 'Edit ' + u.name : 'Add a person', [{ id: 'name', label: 'Name', value: u ? u.name : '' }, { id: 'role', label: 'Role', type: 'select', value: u ? u.role : 'operator', options: [['operator', 'Operator: takes and moves orders'], ['manager', 'Manager: also approves, adjusts stock, checks payments'], ['owner', 'Owner: also changes the rules']] }], { ok: 'Save' });
+      if (r) act(() => {
+        C.must(s, 'settings'); if (!r.name) throw new Error('Type a name');
+        if (u && u.role === 'owner' && r.role !== 'owner' && s.users.filter(x => x.role === 'owner').length < 2) throw new Error('Keep at least one owner');
+        if (u) { const b = u.name + ' ' + u.role; u.name = r.name; u.role = r.role; C.audit(s, 'user.edit', 'user', u.id, b + ' to ' + r.name + ' ' + r.role); }
+        else { const id = 'U-' + (s.users.reduce((a, x) => Math.max(a, +String(x.id).replace(/\D/g, '') || 0), 0) + 1); s.users.push({ id, name: r.name, role: r.role }); C.audit(s, 'user.add', 'user', id, r.name + ' ' + r.role); }
+      }, 'Saved');
+    }
+  });
+  $('v-masters').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[tabindex]')) e.target.click(); });
+  $('btn-add-cust').onclick = () => customerDialog();
+  $('btn-add-sku').onclick = () => productDialog();
 
   /* ---------- audit ---------- */
   function renderAudit() {
@@ -621,9 +915,13 @@
   $('a-search').oninput = render;
 
   /* ---------- ask ---------- */
-  const SUGGEST = ['What is stuck?', 'Stock of HB-M10-50', 'Payments pending', 'What is running low?', 'Orders for Sahyadri Auto', 'Which products are profitable?', 'Summary for today'];
+  // suggestions use this company's own products and customers, never the sample's
+  function suggestions() {
+    const k = C.reorderPlan(s)[0] || s.skus[0], c = s.orders.length ? C.customer(s, s.orders[s.orders.length - 1].customerId) : s.customers[0];
+    return ['What is stuck?', 'Who owes us money?'].concat(k ? ['Stock of ' + k.code, 'How fast does ' + k.code + ' sell?'] : [], ['What is running low?'], c ? ['Orders for ' + c.name] : [], ['Which products are profitable?', 'Summary for today']);
+  }
   function renderAsk() {
-    $('ask-chips').innerHTML = SUGGEST.map(q => '<button type="button" class="chip" data-q="' + E(q) + '">' + E(q) + '</button>').join('');
+    $('ask-chips').innerHTML = suggestions().map(q => '<button type="button" class="chip" data-q="' + E(q) + '">' + E(q) + '</button>').join('');
     $('answers').innerHTML = answers.slice().reverse().map(a => '<div class="card answer"><p><b>' + E(a.q) + '</b></p><pre class="ans">' + E(a.text) + '</pre><small class="muted">' + E(a.src) + '</small></div>').join('');
   }
   $('ask-chips').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { $('ask-q').value = b.dataset.q; askQ(); } };
@@ -638,7 +936,7 @@
         a.text = await AI.chat({ system: 'You answer questions about a small business using ONLY the JSON snapshot given. If the snapshot does not contain the answer, say exactly what is missing. Never invent numbers. Be brief. You cannot change anything.', prompt: 'Snapshot:\n' + JSON.stringify(C.snapshot(s)) + '\n\nQuestion: ' + q, temperature: 0.2, maxTokens: 600 });
         a.src = AI.providerLabel + ', from a snapshot of your data taken just now. Check figures before acting.';
       } catch (e) { a.text = 'AI did not answer: ' + e.message; a.src = ''; }
-    } else answers.push({ q, text: 'I can answer: stock of a product, orders for a customer, what is stuck, payments pending, what is running low, a summary, and margins (when cost prices are set). Turn on AI (button at the bottom right) for other questions.', src: 'Rules only: AI is off.' });
+    } else answers.push({ q, text: 'I can answer: stock of a product, how fast a product sells, orders for a customer, who owes money, what is stuck, payments pending, what is running low, a summary, and margins (when cost prices are set). Turn on AI (button at the bottom right) for other questions.', src: 'Rules only: AI is off.' });
     $('ask-q').value = ''; render();
   }
 
@@ -678,43 +976,58 @@
   });
 
   /* ---------- data menu ---------- */
+  const stampName = n => 'opspilot-' + n + '-' + C.today() + '.' + (n === 'backup' ? 'json' : 'csv');
   document.querySelector('#data-menu .menu-list').addEventListener('click', async e => {
     const b = e.target.closest('button[data-cmd]'); if (!b) return; $('data-menu').open = false;
-    const stampName = n => 'opspilot-' + n + '-' + C.today() + '.' + (n === 'backup' ? 'json' : 'csv');
     const cmd = b.dataset.cmd;
+    if (cmd === 'sample') { if (!s || await FP.confirm('Replace everything in this browser with the sample company?', { ok: 'Load sample', danger: true })) { fresh(); resetUi(); showWelcome(false); go('today'); FP.toast('Sample company loaded'); } return; }
+    if (cmd === 'empty') { if (!s || s.company.sample || await FP.confirm('Start a new company? Everything in this browser is replaced. Save a backup first if you want to keep it.', { ok: 'Start new', danger: true })) { s = null; save(); resetUi(); showWelcome(true); } return; }
+    if (cmd === 'erase') { if (await FP.confirm('Erase everything OpsPilot keeps in this browser? This cannot be undone. Save a backup first if you want to keep it.', { ok: 'Erase', danger: true })) { s = null; save(); resetUi(); showWelcome(true); history.replaceState(null, '', location.pathname + location.search); FP.toast('Erased'); } return; }
+    if (!s) { FP.toast('Nothing to save yet.'); return; }
     if (cmd === 'backup') FP.download(stampName('backup'), JSON.stringify(s, null, 1), 'application/json');
-    if (cmd === 'csv-orders') FP.download(stampName('orders'), C.toCsv(s.orders.flatMap(o => o.lines.map(l => ({ order: o.id, status: o.status, customer: cust(o.customerId).name, po: o.poNumber, po_date: o.poDate, due: o.due, certainty: o.certainty, product: (C.sku(s, l.sku) || {}).code || l.text, qty: l.qty, rate: l.price, amount: l.qty * l.price, created: o.created })))), 'text/csv');
+    if (cmd === 'csv-orders') FP.download(stampName('orders'), C.toCsv(s.orders.flatMap(o => o.lines.map(l => { const k = C.sku(s, l.sku) || {}; return { order: o.id, status: o.status, customer: cust(o.customerId).name, po: o.poNumber, po_date: o.poDate, due: o.due, certainty: o.certainty, product: k.code || l.text, hsn: k.hsn || '', qty: l.qty, rate: l.price, amount: Math.round(l.qty * l.price * 100) / 100, gst_rate: k.gst == null ? '' : k.gst, invoice: o.invoice ? o.invoice.no : '', invoice_date: o.invoice ? o.invoice.date : '', created: o.created }; }))), 'text/csv');
+    if (cmd === 'csv-products') { const cls = C.abcXyz(s); FP.download(stampName('products'), C.toCsv(s.skus.map(k => { const lv = C.reorderLevel(s, k); return { code: k.code, name: k.name, unit: k.unit, price: k.price, cost: k.cost == null ? '' : k.cost, gst: k.gst, hsn: k.hsn, supplier: k.supplier, lead_days: k.leadDays || '', on_hand: C.onHand(s, k.id), reserved: C.reservedQty(s, k.id), blocked: k.blocked, available: C.atp(s, k.id), sells_per_week: lv.fc.enough ? lv.fc.weekly : '', reorder_at: lv.level, reorder_basis: lv.basis, reorder_typed: k.reorder, class: (cls[k.id] || {}).abc + ((cls[k.id] || {}).xyz || '') }; })), 'text/csv'); }
+    if (cmd === 'csv-customers') FP.download(stampName('customers'), C.toCsv(s.customers.map(c => ({ name: c.name, gstin: c.gstin, city: c.city, state: C.STATES[c.state] || '', address: c.address, phone: c.phone, credit_days: c.creditDays, credit_limit: c.creditLimit, opening_balance: c.opening, opening_date: c.openingDate, aliases: (c.aliases || []).join(';') }))), 'text/csv');
+    if (cmd === 'csv-owed') FP.download(stampName('money-owed'), C.toCsv(C.receivables(s).map(r => Object.assign({ customer: r.name, credit_days: r.creditDays, credit_limit: r.limit }, Object.fromEntries(C.AGE_BUCKETS.map(([k, l]) => [l.toLowerCase().replace(/[^a-z0-9]+/g, '_'), r.buckets[k]])), { total_owed: r.outstanding, paid_in_bank: r.paid, claimed_not_checked: r.claimed, not_yet_billed: r.pending }))), 'text/csv');
     if (cmd === 'csv-ledger') FP.download(stampName('ledger'), C.toCsv(s.ledger.map(l => ({ id: l.id, when: l.ts, product: (C.sku(s, l.sku) || {}).code, type: l.type, qty: l.qty, ref: l.ref, by: l.by, note: l.note }))), 'text/csv');
     if (cmd === 'csv-audit') FP.download(stampName('audit'), C.toCsv(s.audit), 'text/csv');
-    if (cmd === 'sample') { if (await FP.confirm('Replace everything in this browser with the sample company?', { ok: 'Reload sample', danger: true })) { fresh(); currentDoc = null; review = null; answers.length = 0; go('today'); FP.toast('Sample company reloaded'); } }
-    if (cmd === 'empty') {
-      const r = await ask('Start your own company', [{ id: 'name', label: 'Company name' }, { id: 'city', label: 'City' }, { id: 'owner', label: 'Your name' }], { ok: 'Start empty', danger: true, intro: 'This replaces the sample. Save a backup first if you changed anything you want to keep.' });
-      if (r && r.name) {
-        s = C.blank(); s.company = { name: r.name, city: r.city };
-        s.users = [{ id: 'U-1', name: r.owner || 'Owner', role: 'owner' }, { id: 'U-2', name: 'Manager', role: 'manager' }, { id: 'U-3', name: 'Operator', role: 'operator' }]; s.userId = 'U-1';
-        C.audit(s, 'workspace.create', 'company', '', r.name); save(); currentDoc = null; review = null; go('masters'); FP.toast('Add your products and customers, or import them from a spreadsheet.', 6000);
-      }
-    }
   });
-  $('in-backup').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; $('data-menu').open = false; if (!f) return;
+  async function restoreFrom(input) {
+    const f = input.files[0]; input.value = ''; $('data-menu').open = false; if (!f) return;
     try {
       const x = JSON.parse(await readFile(f));
-      if (!x || x.v !== 1 || !Array.isArray(x.orders) || !Array.isArray(x.ledger)) throw new Error('not an OpsPilot backup');
-      if (!await FP.confirm('Replace everything here with ' + f.name + '?', { ok: 'Restore', danger: true })) return;
-      s = x; save(); currentDoc = null; review = null; go('today'); FP.toast('Backup restored');
+      if (!x || ![1, 2].includes(x.v) || !Array.isArray(x.orders) || !Array.isArray(x.ledger)) throw new Error('not an OpsPilot backup');
+      if (s && !await FP.confirm('Replace everything here with ' + f.name + '?', { ok: 'Restore', danger: true })) return;
+      s = C.upgrade(x); save(); resetUi(); showWelcome(false); go('today'); FP.toast('Backup restored');
     } catch (err) { FP.toast('Could not restore: ' + err.message, 5000); }
-  };
+  }
+  $('in-backup').onchange = e => restoreFrom(e.target);
+
+  /* ---------- buttons that do a setup step from anywhere (Today checklist, Setup imports) ---------- */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-cmd2]'); if (!b || !s) return;
+    const cmd = b.dataset.cmd2;
+    if (cmd === 'own') { $('data-menu').querySelector('[data-cmd=empty]').click(); return; }
+    if (cmd === 'add-sku') productDialog();
+    else if (cmd === 'add-cust') customerDialog();
+    else if (cmd.startsWith('import-')) pickFile(cmd.slice(7));
+    else if (cmd.startsWith('template-')) template(cmd.slice(9));
+    else if (cmd === 'receive') { if (!s.skus.length) FP.toast('Add a product first.'); else receiveDialog(); }
+    else if (cmd === 'new-order') { if (!s.customers.length || !s.skus.length) FP.toast('Add at least one product and one customer first.'); else { go('orders'); newOrderDialog(); } }
+    else if (cmd === 'paste') { go('inbox'); $('btn-paste').click(); }
+  });
 
   AI.mountSettings(() => render());
   FP.help({ key: 'opspilot', title: 'How OpsPilot works', steps: [
-    'Today shows what needs you now. Each problem has the button that fixes it, such as "Try reserving again" or "Approve and confirm".',
-    'New purchase orders go into Inbox: OpsPilot reads them, you check the fields it is unsure about, and they become orders.',
-    'Orders, Stock and Capture (calls, complaints, payment claims) keep everything else. Every change is kept in Audit trail.',
-    'Press / or Ctrl+K anywhere to find an order, customer, product or document, and N for a new order. Stock has a buy list with suggested quantities.'],
-    note: 'This is a sample company. "Acting as" (top right) lets you try the app as an operator, a manager or the owner. Data > "Start my own company" gives you an empty one.' });
-  C.scan(s); save();
-  window.__ops = { get state() { return s; } };
-  const h = location.hash.slice(1);
-  go(VIEWS.includes(h) ? h : 'today', false);
+    'Today says in plain words what needs you, most urgent first. Every line opens the screen that fixes it.',
+    'Purchase orders go into Inbox: OpsPilot reads them, you check what it was unsure about, and only then does an order exist.',
+    'Orders move from confirmed to reserved, packed and dispatched. Dispatching raises the GST invoice; print the challan and invoice from the order.',
+    'Stock tells you what to buy and how much, from your sales. Money shows who owes what and how late. Press / to find anything, N for a new order.'],
+    note: 'Everything stays in this browser. Data › Save a backup keeps a copy; Data › Start my own company begins empty.' });
+  window.__ops = { get state() { return s; }, printDoc: (kind, id) => printDoc(kind, C.order(s, id)) };
+  if (s) {
+    C.scan(s); save(); showWelcome(false);
+    const h = location.hash.slice(1);
+    go(VIEWS.includes(h) ? h : 'today', false);
+  } else showWelcome(true);
 })();

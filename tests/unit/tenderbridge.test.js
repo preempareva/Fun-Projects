@@ -538,3 +538,203 @@ test('calendar export: valid VCALENDAR, all-day and timed events, escaped text, 
   const all = C.toIcs(C.timeline(s, 90), s.company.name);
   assert.equal(all.split('BEGIN:VEVENT').length - 1, C.timeline(s, 90).length);
 });
+
+/* ---------- a new company, end to end, with no sample data ---------- */
+const OWN_TENDER = `SAMPLE DISTRICT HOSPITAL (SAMPLE)
+Supply of hospital beds, Ref SDH/BED/2027/04
+1. Last date and time for submission of bids: 30-01-2027 15:00 hrs
+2. EMD Rs. 25,000. MSEs registered on Udyam are exempt from EMD.
+3. Average annual turnover in the last three financial years not less than Rs. 40 lakh.
+4. Valid GST registration certificate to be submitted.
+5. Supply of 50 Nos hospital beds.
+6. Delivery within 60 days. Payment within 30 days.`;
+
+test('a new company: start empty, set up, and take one of its own tenders from reading to payment', () => {
+  C.setClock(() => T);
+  assert.throws(() => C.startCompany({ name: ' ' }), /company name/);
+  const s = C.startCompany({ name: 'Own Beds Pvt Ltd', city: 'Pune', owner: 'Meera', gstin: '27aaaaa0000a1z5', products: 'Hospital beds, Stretchers', states: 'Maharashtra', keywords: 'hospital bed' });
+  assert.equal(s.users.length, 1); assert.equal(C.user(s).name, 'Meera'); assert.equal(s.company.gstin, '27AAAAA0000A1Z5');
+  assert.equal(s.tenders.length, 0); assert.equal(s.company.sample, undefined, 'not the sample');
+  assert.ok(s.library.length >= 5, 'starter answers');
+  let st = C.setupSteps(s); assert.equal(st.done, 2); assert.equal(st.total, 6, 'profile and keywords done; documents, turnover, past work and a tender to go');
+  const tc = C.addVaultDoc(s, { type: 'turnover_cert', title: 'CA certificate' });
+  C.addVaultDoc(s, { type: 'gst', title: 'GST' }); C.addVaultDoc(s, { type: 'pan', title: 'PAN' });
+  ['2023-24', '2024-25', '2025-26'].forEach(fy => C.addTurnover(s, { fy, amount: 6000000, docId: tc.id }));
+  const t = C.createTender(s, { title: 'Hospital beds', buyer: 'Sample District Hospital', text: OWN_TENDER });
+  assert.equal(t.deadline, '2027-01-30T15:00');
+  assert.ok(C.bidScore(s, t.id).factors.find(f => f.key === 'fit').points >= 20, 'fits the products typed at setup');
+  C.activeReqs(t).forEach(r => C.reviewRequirement(s, t.id, r.id, { action: 'confirm' }));
+  C.decide(s, t.id, { choice: 'bid', rationale: 'Core product' });
+  for (const k of t.tasks) {
+    if (k.needsEvidence) C.attachEvidence(s, t.id, k.id, C.bestDoc(s, k.docType).id);
+    if (k.status === 'Not started') C.moveTask(s, t.id, k.id, 'In progress');
+    C.moveTask(s, t.id, k.id, 'Review required');
+    C.moveTask(s, t.id, k.id, 'Approved'); // a one-person company can approve its own work
+  }
+  C.addPriceLine(s, t.id, { item: 'Hospital bed', qty: 50, unitCost: 12000, basis: 'written', supplier: 'Own works', unit: 'Nos' });
+  C.setPricing(s, t.id, { emdMode: 'exempt' });
+  C.approvePricing(s, t.id, { channel: 'in_app' });
+  C.signOff(s, t.id, 'I confirm the declarations are true');
+  assert.equal(C.readiness(s, t.id).ready, true);
+  C.recordSubmission(s, t.id, { status: 'success', portalRef: 'ACK-1' });
+  C.recordOutcome(s, t.id, { result: 'won', reason: 'L1', bidders: 'Other Beds Co - 7,20,000; Third Co 7,50,000' });
+  const c = C.createContract(s, { tenderId: t.id, number: 'PO-1', value: C.priceSheet(t.pricing).quote, poQty: 50 });
+  const d = C.addDelivery(s, c.id, { qty: 50, dispatched: '2027-01-02', transportDoc: 'LR 1' });
+  const inv = C.addInvoice(s, c.id, { number: 'INV-1', date: '2027-01-03', amount: c.value, channel: 'email', deliveryIds: [d.id] });
+  C.addPayment(s, c.id, inv.id, { amount: c.value, date: '2027-01-04', mode: 'NEFT', utr: 'UTR1' });
+  assert.equal(C.invoiceState(inv).status, 'Paid');
+  st = C.setupSteps(s); assert.equal(st.steps.find(x => x.key === 'tender').done, true);
+  assert.equal(C.competitorStats(s)[0].name, 'Other Beds Co');
+  assert.ok(s.audit.every(a => Object.isFrozen(a)));
+});
+
+test('deadline by hand: a tender whose text has no closing date can still be finished', () => {
+  const s = world();
+  const t = C.createTender(s, { title: 'No date', text: 'Supply of 10 Nos office chairs. EMD Rs. 5,000. Valid GST registration certificate to be submitted.' });
+  assert.equal(t.deadline, '');
+  assert.throws(() => C.setDeadline(s, t.id, { date: '' }), /closing date/);
+  C.setDeadline(s, t.id, { date: '2027-01-20', time: '15:00', note: 'From the portal page' });
+  assert.equal(t.deadline, '2027-01-20T15:00');
+  const r = C.reqByKey(t, 'bid_due'); assert.equal(r.status, 'added'); assert.equal(r.method, 'person');
+  C.setDeadline(s, t.id, { date: '2027-01-22' });
+  assert.equal(t.deadline, '2027-01-22'); assert.equal(C.reqByKey(t, 'bid_due').status, 'corrected');
+  C.updateTender(s, t.id, { title: 'Office chairs', buyer: 'Sample Office', ref: 'SO/1' });
+  assert.equal(t.title, 'Office chairs'); assert.throws(() => C.updateTender(s, t.id, { title: '' }), /short name/);
+  assert.equal(as(s, 'F', () => code(() => C.updateTender(s, t.id, { title: 'x' }))), 'FORBIDDEN');
+});
+
+const GEM_LIST = `BID NO: GEM/2026/B/6123456
+Items: Submersible Pump Set 7.5 HP
+Quantity: 25
+Department Name And Address: Ministry of Jal Shakti, Sample Water Board, Madhya Pradesh
+Start Date: 20-12-2026 10:00 AM
+End Date: 08-01-2027 3:00 PM
+
+BID NO: GEM/2026/B/6123999
+Items: Office chairs, revolving
+Quantity: 120
+Department Name And Address: Sample University, Gujarat
+Start Date: 21-12-2026 10:00 AM
+End Date: 02-01-2027 1:00 PM
+
+BID NO: GEM/2026/B/6124000
+Items: Submersible pumps for borewells, solar
+Department Name And Address: Sample Panchayat, Bihar
+End Date: 03-01-2027 1:00 PM`;
+const CPPP_LIST = 'S.No\te-Published Date\tClosing Date\tOpening Date\tTitle and Ref.No./Tender ID\tOrganisation Chain\n' +
+  '1.\t24-Dec-2026 06:00 PM\t07-Jan-2027 03:00 PM\t08-Jan-2027 03:30 PM\t[Supply of sluice valves 150 mm][SHB/V/2027/02][2026_SHB_123456_1]\tSample Housing Board||Engineering Wing\n' +
+  '2.\t23-Dec-2026 05:00 PM\t29-Dec-2026 03:00 PM\t30-Dec-2026 03:30 PM\t[Painting of office building][SPWD/12][2026_PWD_99_1]\tSample PWD';
+
+test('find tenders: pasted GeM and CPPP lists and a CSV become rows; keywords, exclusions, states and dates rank them', () => {
+  const s = world();
+  const g = C.parseListings(GEM_LIST);
+  assert.equal(g.length, 3);
+  assert.deepEqual([g[0].ref, g[0].title, g[0].closing, g[0].state], ['GEM/2026/B/6123456', 'Submersible Pump Set 7.5 HP', '2027-01-08T15:00', 'Madhya Pradesh']);
+  assert.match(g[0].buyer, /Sample Water Board/);
+  const c = C.parseListings(CPPP_LIST);
+  assert.equal(c.length, 2, 'the header row is not a tender');
+  assert.deepEqual([c[0].title, c[0].ref, c[0].closing], ['Supply of sluice valves 150 mm', '2026_SHB_123456_1', '2027-01-07T15:00']);
+  assert.match(c[0].buyer, /Sample Housing Board/);
+  const csv = C.parseListings('title,buyer,closing date,value,state\n"Pump sets, 5 HP",Sample Board,15-01-2027,Rs. 12 lakh,Madhya Pradesh\nChairs,Sample Office,2027-01-09,50000,Delhi');
+  assert.equal(csv.length, 2); assert.equal(csv[0].title, 'Pump sets, 5 HP'); assert.equal(csv[0].value, 1200000); assert.equal(csv[0].closing, '2027-01-15'); assert.equal(csv[1].value, 50000);
+  assert.deepEqual(C.parseListings('   '), []);
+
+  s.company.products = ['Submersible pump sets']; C.setWatch(s, { keywords: 'submersible pump, sluice valve', exclude: 'solar', states: 'Madhya Pradesh, Maharashtra' });
+  const r = C.addLeads(s, GEM_LIST + '\n\n' + 'BID NO: GEM/2026/B/6123456\nItems: Submersible Pump Set 7.5 HP\nEnd Date: 08-01-2027 3:00 PM', 'GeM search');
+  assert.equal(r.found, 4); assert.equal(r.added.length, 3); assert.equal(r.duplicates, 1, 'the same bid number is not added twice');
+  const m = id => C.matchLead(s, s.leads.find(l => l.ref === id));
+  assert.equal(m('GEM/2026/B/6123456').level, 'strong');
+  assert.equal(m('GEM/2026/B/6123999').level, 'weak');
+  assert.equal(m('GEM/2026/B/6124000').score, 0, 'excluded word'); assert.ok(m('GEM/2026/B/6124000').reasons.some(x => /exclude/.test(x)));
+  const rows = C.leadRows(s, 'open'); assert.equal(rows[0].lead.ref, 'GEM/2026/B/6123456', 'best match first');
+  assert.ok(C.needsYou(s).some(n => n.tab === 'find' && /match your words|matches your words/.test(n.title)));
+  assert.throws(() => C.addLeads(s, 'hello'), /No tenders found/);
+  // shortlist, dismiss (needs a reason), then track with the document
+  const pumps = s.leads.find(l => l.ref === 'GEM/2026/B/6123456'), chairs = s.leads.find(l => l.ref === 'GEM/2026/B/6123999');
+  C.setLeadStatus(s, pumps.id, 'shortlisted');
+  assert.ok(C.needsYou(s).some(n => /Shortlisted tender closes in 4 days/.test(n.title)));
+  assert.ok(C.timeline(s, 30).some(e => e.kind === 'lead'));
+  assert.throws(() => C.setLeadStatus(s, chairs.id, 'dismissed', ''), /Say why/);
+  C.setLeadStatus(s, chairs.id, 'dismissed', 'Not our product');
+  const t = C.trackLead(s, pumps.id, { text: 'Supply of 25 Nos submersible pump sets 7.5 HP. Valid GST registration certificate to be submitted.' });
+  assert.equal(t.ref, 'GEM/2026/B/6123456'); assert.equal(t.source.channel, 'gem');
+  assert.equal(t.deadline, '2027-01-08T15:00', 'closing date taken from the listing when the document has none');
+  assert.match(C.reqByKey(t, 'bid_due').clause, /portal listing/);
+  assert.equal(pumps.status, 'tracked'); assert.equal(pumps.tenderId, t.id);
+  assert.equal(as(s, 'F', () => code(() => C.addLeads(s, GEM_LIST))), 'FORBIDDEN');
+});
+
+test('answer library: starter texts filled from the profile, unknown fields left to fill, suggestions by topic', () => {
+  const s = C.startCompany({ name: 'Own Co', city: 'Nagpur', owner: 'A', products: 'Valves' });
+  const intro = s.library.find(a => a.title === 'Company introduction');
+  const filled = C.fillAnswer(s, intro.text);
+  assert.match(filled, /^Own Co is a company based in Nagpur\. We make and supply Valves/);
+  assert.match(filled, /\[to fill: gstin\]/); assert.match(filled, /\[to fill: turnover avg\]/);
+  const sug = C.suggestAnswers(s, 'After-sales service and warranty undertaking on letterhead');
+  assert.equal(sug[0].title, 'After-sales service undertaking');
+  assert.equal(C.suggestAnswers(s, 'MSE exemption from EMD (Udyam)')[0].title, 'MSE status and EMD exemption request');
+  const a = C.addAnswer(s, { title: 'Bank details', tags: 'bank, account, ifsc', text: 'Account [number], IFSC [code]' });
+  assert.throws(() => C.addAnswer(s, { title: 'x', text: '' }), /needs a name/);
+  C.updateAnswer(s, a.id, { text: 'Account 123' }); assert.equal(a.text, 'Account 123');
+  C.removeAnswer(s, a.id); assert.equal(s.library.some(x => x.id === a.id), false);
+});
+
+test('results: L1 history, competitors and the gap to our quote; bidders typed as free text', () => {
+  assert.deepEqual(C.parseBidders('Sample Valve Traders - Rs. 11,90,000 L1\nOther Co: 12.5 lakh; Third 13,10,000'), [
+    { name: 'Sample Valve Traders', price: 1190000, rank: 'L1' }, { name: 'Other Co', price: 1250000, rank: '' }, { name: 'Third', price: 1310000, rank: '' }]);
+  const s = SEED.build(T.getTime());
+  const hist = C.resultsHistory(s);
+  const lost = hist.find(r => r.result === 'lost');
+  assert.ok(lost.l1Price > 0 && lost.gapPct > 0, 'the sample loss records the L1 price');
+  const comp = C.competitorStats(s);
+  assert.ok(comp.length >= 2); assert.ok(comp.every(c => c.name !== s.company.name), 'we are not our own competitor');
+  const pump = s.tenders.find(t => /Submersible/.test(t.title));
+  const pb = C.priceBenchmark(s, pump.id);
+  assert.deepEqual(pb.rows.map(r => r.title), ['Pump control panels - Sample Smart City'], 'similar by item (pump), not by words in the buyer name');
+  assert.match(pb.text, /our quote was L1/);
+  C.setClock(() => T); s.userId = 'U-2';
+  const v2 = C.createTender(s, { title: 'Sluice valves 200 mm', buyer: 'Another Sample Board', text: X.VALVES.replace(/SHB/g, 'ASB') + ' ' });
+  assert.match(C.priceBenchmark(s, v2.id).text, /L1 was on average 7\.5% below our quote/);
+  C.setClock(null);
+});
+
+test('pricing: lines can be edited and removed, each line can carry its own GST rate, and the BOQ rates add up', () => {
+  const s = world();
+  const t = C.createTender(s, { title: 'Mixed GST', text: X.LIGHTS });
+  const a = C.addPriceLine(s, t.id, { item: 'Pole', qty: 10, unitCost: 10000, basis: 'written', unit: 'Nos' });
+  const b = C.addPriceLine(s, t.id, { item: 'Installation', qty: 1, unitCost: 20000, basis: 'estimate', gstPct: 12, unit: 'Job' });
+  C.setPricing(s, t.id, { freight: 6000, marginPct: 10, gstPct: 18, emdMode: 'exempt' });
+  const sh = C.priceSheet(t.pricing);
+  assert.equal(sh.priceEx, Math.round((120000 + 6000) * 1.1));
+  const gst = sh.priceEx * (100000 / 120000) * 0.18 + sh.priceEx * (20000 / 120000) * 0.12;
+  assert.equal(sh.gst, Math.round(gst)); assert.equal(sh.mixedGst, true);
+  const boq = C.boqRows(t.pricing);
+  assert.equal(boq.length, 2); assert.equal(boq[1]['GST %'], 12); assert.equal(boq[0].Unit, 'Nos');
+  const totalEx = boq.reduce((x, r) => x + r['Amount before GST'], 0);
+  assert.ok(Math.abs(totalEx - sh.priceEx) <= 2, 'unit rates add up to the price before GST, within rounding');
+  assert.throws(() => C.addPriceLine(s, t.id, { item: 'x', qty: 1, unitCost: 1, gstPct: 90 }), /between 0 and 40/);
+  C.approvePricing(s, t.id, { channel: 'in_app' });
+  C.updatePriceLine(s, t.id, a.id, { unitCost: 9500 });
+  assert.equal(t.pricing.approval, null); assert.match(t.pricing.stale, /changed after approval/);
+  C.removePriceLine(s, t.id, b.id);
+  assert.equal(t.pricing.lines.length, 1); assert.equal(C.priceSheet(t.pricing).mixedGst, false);
+  assert.equal(as(s, 'OP', () => code(() => C.removePriceLine(s, t.id, a.id))), 'FORBIDDEN');
+});
+
+test('old saved data is upgraded in place; settings are owner-only and checked', () => {
+  const s = world(); delete s.watch; delete s.leads; delete s.library;
+  C.upgrade(s); C.upgrade(s);
+  assert.deepEqual(s.leads, []); assert.deepEqual(s.watch.keywords, []); assert.deepEqual(s.library, []);
+  C.setPolicy(s, { ownerApprovalAbove: 1000000, deadlineWarnDays: 5 });
+  assert.equal(s.policy.ownerApprovalAbove, 1000000); assert.equal(s.policy.deadlineWarnDays, 5);
+  assert.throws(() => C.setPolicy(s, { expiringDays: 0 }), /between/);
+  assert.equal(as(s, 'B', () => code(() => C.setPolicy(s, { expiringDays: 10 }))), 'FORBIDDEN');
+});
+
+test('saved answers are kept by the owner, bid manager and finance; operations and consultants only read them', () => {
+  const s = world(); C.STARTER_ANSWERS.forEach(a => C.addAnswer(s, a));
+  assert.equal(as(s, 'OP', () => code(() => C.addAnswer(s, { title: 'x', text: 'y' }))), 'FORBIDDEN');
+  assert.equal(as(s, 'F', () => C.addAnswer(s, { title: 'Bank', text: 'IFSC [code]' })).title, 'Bank');
+  assert.equal(C.suggestAnswers(s, 'Arrange EMD Rs 50,000 (MSEs exempt)')[0].title, 'MSE status and EMD exemption request');
+  assert.deepEqual(C.suggestAnswers(s, 'Attach GST registration'), [], 'a weak overlap suggests nothing');
+});

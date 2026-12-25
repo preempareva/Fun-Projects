@@ -9,14 +9,17 @@
   let tenderFilter = 'live', auditQ = '';
 
   /* ---------- storage ---------- */
-  function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && x.v === 1) return x; } catch (e) { /* fall through */ } return null; }
+  function load() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x && x.v === 1) return C.upgrade(x); } catch (e) { /* fall through */ } return null; }
   let warnedFull = false;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(s)); }
-    catch (e) { if (!warnedFull) { warnedFull = true; FP.toast('This browser will not keep more data. Save a backup from the Data menu.', 6000); } }
+    catch (e) { if (!warnedFull) { warnedFull = true; FP.toast('This browser will not keep more data. Save a backup from Settings.', 6000); } }
   }
   function fresh() { s = SEED.build(); save(); }
-  if (!s) { fresh(); setTimeout(() => FP.toast('Sample company loaded. Everything stays in this browser.', 4500), 400); }
+  // first visit: the sample sits underneath, and a welcome asks whether to set up your own company (?demo=1 skips it)
+  const firstRun = !s, demo = /[?&]demo=1/.test(location.search);
+  if (!s) fresh();
+  if (firstRun && !demo) { try { localStorage.setItem('fp-help-seen-tenderbridge', '1'); } catch (e) { /* storage blocked */ } setTimeout(welcome, 250); }
 
   /** Run a change, then save and redraw. Errors become a message, never a crash. */
   function act(fn, ok) {
@@ -36,7 +39,7 @@
   const when = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }); };
   const dayText = iso => iso ? new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const deadlineText = t => {
-    if (!t.deadline) return { big: 'Not found', small: 'Add it on the requirement' };
+    if (!t.deadline) return { big: 'Not read from the document', small: 'Deadline not set' };
     const left = C.daysBetween(C.today(), t.deadline);
     return { big: dayText(t.deadline) + (t.deadline.length > 10 ? ' ' + t.deadline.slice(11) : ''), small: left < 0 ? 'Closed ' + (-left) + ' days ago' : left === 0 ? 'Closes today' : left + ' day' + (left === 1 ? '' : 's') + ' left' };
   };
@@ -46,7 +49,7 @@
 
   /* ---------- form dialog ---------- */
   function ask(title, fields, { ok = 'Save', danger = false, intro = '' } = {}) {
-    const d = $('dlg-form');
+    const d = $('dlg-form'); d.onclick = null;
     d.innerHTML = '<form method="dialog" autocomplete="off"><h2>' + E(title) + '</h2>' + (intro ? '<p class="muted">' + intro + '</p>' : '') +
       fields.map(f => '<label for="f-' + f.id + '">' + E(f.label) + '</label>' + (f.type === 'checks'
         ? '<div id="f-' + f.id + '" class="checks">' + (f.options.length ? f.options.map(o => '<label class="check-opt"><input type="checkbox" value="' + E(o[0]) + '"' + ((f.value || []).includes(o[0]) ? ' checked' : '') + '> ' + E(o[1]) + '</label>').join('') : '<span class="muted small">' + E(f.none || 'Nothing to pick') + '</span>') + '</div>'
@@ -65,34 +68,59 @@
     });
   }
 
+  /** Saved answers, best matches first, filled from the profile, each with a Copy button. Copying is all it does. */
+  function showAnswers(context, title) {
+    const list = context ? C.suggestAnswers(s, context, 3) : [];
+    const rest = s.library.filter(a => !list.includes(a));
+    const d = $('dlg-form');
+    const item = a => { const txt = C.fillAnswer(s, a.text); return '<div class="answer"><div class="row"><b>' + E(a.title) + '</b><span class="spacer"></span><button type="button" class="small primary" data-copy="' + a.id + '">Copy</button></div><textarea readonly rows="' + Math.min(9, txt.split('\n').length + 2) + '" id="ans-' + a.id + '" aria-label="' + E(a.title) + '">' + E(txt) + '</textarea></div>'; };
+    d.innerHTML = '<form method="dialog"><h2>' + E(title) + '</h2><p class="muted small">Text you keep under Company, Saved answers. Your profile fills the details; words in [brackets] are yours to fill. Read every word before you use it: you sign what you submit.</p>' +
+      (list.length ? '<h3>Looks related</h3>' + list.map(item).join('') : context ? '<p class="small">No saved answer looks related to this one.</p>' : '') +
+      (rest.length ? '<details' + (list.length ? '' : ' open') + '><summary>' + (list.length ? 'All other saved answers' : 'All saved answers') + ' (' + rest.length + ')</summary>' + rest.map(item).join('') + '</details>' : s.library.length ? '' : '<p class="small muted">No saved answers yet. Add them under Company.</p>') +
+      '<div class="row end"><button value="" class="ghost">Close</button></div></form>';
+    d.onclick = async e => {
+      const b = e.target.closest('[data-copy]'); if (!b) return; e.preventDefault();
+      const ta = $('ans-' + b.dataset.copy);
+      try { await navigator.clipboard.writeText(ta.value); C.useAnswer(s, b.dataset.copy); save(); FP.toast('Copied. Paste it into your bid document.'); }
+      catch (err) { ta.focus(); ta.select(); FP.toast('Selected: press Ctrl+C to copy'); }
+    };
+    d.onclose = null; d.showModal();
+  }
+
   /* ---------- routing ---------- */
   function go(view, extra) { route = Object.assign({ view }, extra || {}); const h = '#' + [view, route.id, route.tab].filter(Boolean).join('/'); if (location.hash !== h) history.replaceState(null, '', h); render(); window.scrollTo(0, 0); }
   function fromHash() {
     const [v, id, tab] = location.hash.slice(1).split('/');
     if (v === 'tender' && id && C.tender(s, id)) return { view: 'tender', id, tab: tab || 'overview' };
     if (v === 'contract' && id && C.contract(s, id)) return { view: 'contract', id };
-    return { view: ['today', 'tenders', 'company', 'contracts', 'money', 'insights', 'team'].includes(v) ? v : 'today' };
+    return { view: ['today', 'find', 'tenders', 'company', 'contracts', 'money', 'insights', 'team'].includes(v) ? v : 'today' };
   }
   $('nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
   $('as-user').onchange = e => { s.userId = e.target.value; save(); if (route.view === 'tender' && !C.canSeeTender(s, route.id)) route = { view: 'tenders' }; render(); FP.toast('Now acting as ' + me().name + ' (' + C.ROLES[me().role] + ')'); };
 
   function renderHeader() {
     $('company').textContent = s.company.name + (s.company.city ? ', ' + s.company.city : '');
+    // one person: no "Acting as" switch to puzzle over
+    const many = s.users.filter(u => !u.revoked).length > 1 || me().revoked;
+    $('as-user').classList.toggle('hidden', !many); document.querySelector('label.who').classList.toggle('hidden', !many);
     $('as-user').innerHTML = s.users.map(u => '<option value="' + u.id + '"' + (u.id === s.userId ? ' selected' : '') + (u.revoked ? ' disabled' : '') + '>' + E(u.name + ' · ' + C.ROLES[u.role] + (u.revoked ? ' (removed)' : '')) + '</option>').join('');
     const needs = C.needsYou(s);
     const live = s.tenders.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage) && C.canSeeTender(s, t.id));
     const vaultBad = s.vault.filter(d => ['expired', 'expiring'].includes(C.docStatus(s, d).code)).length;
     const overdue = C.aging(s).rows.filter(r => r.daysLate > 0).length;
-    const counts = { today: needs.filter(n => n.sev === 'high').length, tenders: live.length, company: me().role === 'consultant' ? 0 : vaultBad, contracts: 0, money: me().role === 'consultant' ? 0 : overdue };
+    const freshLeads = me().role === 'consultant' ? 0 : C.leadRows(s, 'new').filter(r => r.match.level === 'strong' && (r.match.daysLeft == null || r.match.daysLeft >= 0)).length;
+    const counts = { today: needs.filter(n => n.sev === 'high').length, find: freshLeads, tenders: live.length, company: me().role === 'consultant' ? 0 : vaultBad, contracts: 0, money: me().role === 'consultant' ? 0 : overdue };
     document.querySelectorAll('[data-count]').forEach(b => { const n = counts[b.dataset.count]; b.textContent = n || ''; b.className = n && ['today', 'company', 'money'].includes(b.dataset.count) ? 'hot' : ''; });
     const active = route.view === 'tender' ? 'tenders' : route.view === 'contract' ? 'contracts' : route.view;
-    document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('active', b.dataset.v === active); b.classList.toggle('hidden', me().role === 'consultant' && ['company', 'contracts', 'money', 'insights', 'team'].includes(b.dataset.v)); });
+    document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('active', b.dataset.v === active); b.classList.toggle('hidden', me().role === 'consultant' && ['find', 'company', 'contracts', 'money', 'insights', 'team'].includes(b.dataset.v)); });
+    const on = document.querySelector('#nav button.active'), nav = $('nav');
+    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - 40);
   }
   function render() {
-    if (me().role === 'consultant' && ['company', 'contracts', 'contract', 'money', 'insights', 'team'].includes(route.view)) route = { view: 'tenders' };
+    if (me().role === 'consultant' && ['find', 'company', 'contracts', 'contract', 'money', 'insights', 'team'].includes(route.view)) route = { view: 'tenders' };
     renderHeader();
     const main = $('main');
-    main.innerHTML = ({ today: viewToday, tenders: viewTenders, tender: viewTender, company: viewCompany, contracts: viewContracts, contract: viewContract, money: viewMoney, insights: viewInsights, team: viewTeam })[route.view]();
+    main.innerHTML = ({ today: viewToday, find: viewFind, tenders: viewTenders, tender: viewTender, company: viewCompany, contracts: viewContracts, contract: viewContract, money: viewMoney, insights: viewInsights, team: viewTeam })[route.view]();
     // on a phone the tab strip scrolls: keep the open tab in view
     const strip = main.querySelector('.tabs[role=tablist]'), on = strip && strip.querySelector('.active');
     if (on && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.offsetLeft - 24);
@@ -105,10 +133,11 @@
     const needs = C.needsYou(s), ag = C.aging(s);
     const vaultBad = s.vault.filter(d => C.docStatus(s, d).code === 'expired').length;
     const cons = me().role === 'consultant';
-    return (s.company.sample ? '<div class="note">This is a made-up company with four months of history. Try it as different people with <b>Acting as</b> (top right). <b>Data</b> starts your own company.</div>' : '') +
+    return (s.company.sample ? '<div class="note row"><span>This is a made-up company with four months of history. Try it as different people with <b>Acting as</b> (top right).</span><span class="spacer"></span><button class="primary small" data-act="data" data-cmd="start-own">Set up my company</button></div>' : '') +
+      (cons ? '' : setupCard() + backupNote()) +
       '<h2 class="page">Good to see you, ' + E(me().name.split(' ')[0]) + '</h2><p class="sub">' + (needs.length ? needs.length + ' thing' + (needs.length > 1 ? 's' : '') + ' need attention, most urgent first.' : 'Nothing needs you right now.') + '</p>' +
       '<div class="kpi-row">' +
-      kpi(live.length, 'Live tenders', live.length ? live.filter(t => t.stage === 'Bidding').length + ' being prepared' : 'Add one from Tenders', 'tenders') +
+      kpi(live.length, 'Live tenders', live.length ? live.filter(t => t.stage === 'Bidding').length + ' being prepared' : 'Add one from My tenders', 'tenders') +
       kpi(soon.length, 'Closing within 7 days', soon.map(t => t.title.split(' - ')[0]).join(', ').slice(0, 40), 'tenders', soon.length > 0) +
       (cons ? '' : kpi(vaultBad, 'Expired documents', vaultBad ? 'These block bids' : 'All in date', 'company', vaultBad > 0) +
         kpi(money(ag.total), 'Waiting to be paid', ag.rows.filter(r => r.daysLate > 0).length + ' invoice(s) overdue', 'money', ag.rows.some(r => r.daysLate > 60))) +
@@ -118,7 +147,24 @@
       '<div class="stack-col">' + timelineCard() + '<section class="card"><div class="section-title"><h3>Live tenders</h3><span class="spacer"></span>' + (can('tender.create') ? '<button class="primary" data-act="add-tender">Add a tender</button>' : '') + '</div>' +
       (live.length ? live.sort(byDeadline).map(tenderCard).join('') : empty('📄', 'No live tenders. Add one: paste the text, or upload the PDF the buyer sent.')) + '</section></div></div>' + DISCLAIMER;
   }
-  const TL_KIND = { bid: 'Bid deadline', meeting: 'Pre-bid', expiry: 'Expiry', milestone: 'Contract', invoice: 'Invoice due', msme: 'MSME 45 days', deposit: 'Guarantee' };
+  /** Getting started, for a real company until every step is done (or hidden). */
+  function setupCard() {
+    if (s.company.sample || s.setupHidden) return '';
+    const st = C.setupSteps(s); if (st.done === st.total) return '';
+    const next = st.steps.find(x => !x.done);
+    return '<section class="card setup"><div class="section-title"><h3>Getting started: ' + st.done + ' of ' + st.total + ' done</h3><span class="spacer"></span><button class="ghost small" data-act="setup-hide">Hide</button></div>' +
+      '<div class="progress"><i style="width:' + Math.round(st.done / st.total * 100) + '%"></i></div>' +
+      '<ol class="steps">' + st.steps.map(x => '<li class="' + (x.done ? 'done' : x === next ? 'next' : '') + '"><i aria-hidden="true">' + (x.done ? '✓' : '') + '</i><div><b>' + E(x.label) + '</b><small>' + E(x.detail) + '</small></div>' + (x.done ? '' : '<button class="' + (x === next ? 'primary' : '') + ' small" data-act="' + x.act + '">' + (x === next ? 'Do this now' : 'Do it') + '</button>') + '</li>').join('') + '</ol>' +
+      '<p class="tiny muted">The checks are only as good as what you fill in here: eligibility reads your turnover, past work and documents.</p></section>';
+  }
+  /** Data lives in this browser only: nudge for a backup once there is something worth keeping. */
+  function backupNote() {
+    if (s.company.sample || !s.tenders.length || me().role !== 'owner') return '';
+    const days = s.lastBackup ? C.daysBetween(s.lastBackup.slice(0, 10), C.today()) : null;
+    if (days !== null && days < 14) return '';
+    return '<div class="banner warn row"><span><b>' + (days === null ? 'No backup yet' : 'Last backup ' + days + ' days ago') + '</b>Your tenders live only in this browser. Clearing the browser, or a new computer, loses them.</span><span class="spacer"></span><button data-act="data" data-cmd="backup">Save a backup</button></div>';
+  }
+  const TL_KIND = { bid: 'Bid deadline', meeting: 'Pre-bid', expiry: 'Expiry', milestone: 'Contract', invoice: 'Invoice due', msme: 'MSME 45 days', deposit: 'Guarantee', lead: 'Shortlisted' };
   function timelineCard() {
     const list = C.timeline(s, 30);
     return '<section class="card"><div class="section-title"><h3>Next 30 days</h3><span class="spacer"></span><span class="muted tiny">' + list.length + ' date' + (list.length === 1 ? '' : 's') + '</span> <button class="ghost small" data-act="ics" title="Every date in the next 90 days, with a reminder the day before (two days before a bid deadline)">Add to my calendar</button></div>' +
@@ -138,14 +184,45 @@
       '<span class="t-next">Next: <b>' + E(na.text) + '</b> <span class="muted">(' + E(na.who) + ')</span> ' + riskPill(na) + (na.why ? ' <span class="muted small">' + E(na.why) + '</span>' : '') + '</span></button>';
   }
 
+  /* ---------- Find tenders ---------- */
+  let leadFilter = 'open';
+  function viewFind() {
+    const w = s.watch, edit = can('tender.create');
+    const counts = { open: C.leadRows(s, 'open').length, shortlisted: C.leadRows(s, 'shortlisted').length, dismissed: C.leadRows(s, 'dismissed').length, tracked: C.leadRows(s, 'tracked').length, all: s.leads.length };
+    const rows = C.leadRows(s, leadFilter);
+    const chips = list => list.length ? list.map(x => '<span class="chip">' + E(x) + '</span>').join(' ') : '<span class="muted">none</span>';
+    return '<h2 class="page">Find tenders</h2><p class="sub">Copy a list of tenders from GeM, the central portal (CPPP), your state portal or an alert email, and paste it here. Each tender is picked out and sorted by how well it matches the words you watch for. TenderBridge never visits the portals or logs in for you.</p>' +
+      '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Words you watch for</h3><span class="spacer"></span>' + (edit ? '<button data-act="watch-edit">Change</button>' : '') + '</div>' +
+      '<p class="small"><b>Look for:</b> ' + chips(w.keywords) + (s.company.products.length ? ' <span class="muted">and your products:</span> ' + chips(s.company.products) : '') + '</p>' +
+      '<p class="small"><b>Skip anything with:</b> ' + chips(w.exclude) + '</p><p class="small"><b>States:</b> ' + (w.states.length ? chips(w.states) : '<span class="muted">any</span>') +
+      (w.minValue || w.maxValue ? ' · <b>Value:</b> ' + (w.minValue ? 'from ' + money(w.minValue) : '') + (w.maxValue ? ' up to ' + money(w.maxValue) : '') : '') + '</p></section>' +
+      '<section class="card"><h3>Where to copy lists from</h3><ul class="feed small">' + C.PORTALS.map(p => '<li><a href="' + E(p.url) + '" target="_blank" rel="noopener noreferrer">' + E(p.name) + ' ↗</a> <span class="muted">' + E(p.how) + '</span></li>').join('') +
+      '<li class="muted">Paid alert services (by email or WhatsApp) work too: paste the alert text. A CSV with a "title" column (and buyer, closing date, value, state, link) also works.</li></ul></section></div>' +
+      '<div class="row toolbar" style="margin-top:1rem">' + (edit ? '<button class="primary" data-act="lead-paste">Paste a list of tenders</button>' : '') + '<span class="spacer"></span>' +
+      '<div class="tabs" style="margin:0;border:0">' + [['open', 'To look at'], ['shortlisted', 'Shortlisted'], ['tracked', 'Added'], ['dismissed', 'Not for us'], ['all', 'All']].map(([k, l]) => '<button class="' + (leadFilter === k ? 'active' : '') + '" data-act="lfilter" data-f="' + k + '">' + l + ' (' + counts[k] + ')</button>').join('') + '</div></div>' +
+      (rows.length ? rows.map(leadCard).join('') + (s.leads.length ? '<p class="tiny muted">Download the list from Settings (Leads .csv).</p>' : '') : empty('🔎', s.leads.length ? 'Nothing in this list.' : 'No tenders yet. Open a portal above, search for what you sell, copy the results and paste them here.', edit && !s.leads.length ? '<button class="primary" data-act="lead-paste">Paste a list of tenders</button>' : ''));
+  }
+  const MATCH = { strong: 'Good match', possible: 'Possible match', weak: 'Weak match' };
+  function leadCard({ lead: l, match: m }) {
+    const left = m.daysLeft, edit = can('tender.create');
+    const close = l.closing ? (left < 0 ? 'Closed' : left === 0 ? 'Closes today' : left + ' day' + (left === 1 ? '' : 's') + ' left') : 'Closing date not found';
+    return '<div class="lead card lv-' + m.level + (l.status === 'dismissed' ? ' dim' : '') + '"><div class="lead-main"><div class="lead-title"><b>' + E(l.title) + '</b> <span class="match ' + m.level + '" title="Match score ' + m.score + ' of 100">' + MATCH[m.level] + '</span>' + (l.status !== 'new' ? ' <span class="pill tiny">' + E(C.LEAD_STATUS[l.status]) + '</span>' : '') + '</div>' +
+      '<div class="t-meta">' + E([l.buyer, l.state && !(l.buyer || '').includes(l.state) ? l.state : '', l.ref, l.qty ? 'qty ' + l.qty : '', l.value ? C.shortMoney(l.value) : ''].filter(Boolean).join(' · ') || 'No buyer read') + '</div>' +
+      '<div class="small muted">' + E(m.reasons.join('. ')) + '.' + (l.reason ? ' Note: ' + E(l.reason) : '') + '</div></div>' +
+      '<div class="lead-side"><b class="' + (left != null && left >= 0 && left <= 3 ? 'warn' : '') + '">' + E(close) + '</b><span class="muted small">' + E(l.closing ? dayText(l.closing) + (l.closing.length > 10 ? ' ' + l.closing.slice(11) : '') : '') + '</span></div>' +
+      '<div class="row lead-acts">' + (l.status === 'tracked' ? '<button data-act="open-tender" data-id="' + E(l.tenderId) + '">Open the tender</button>'
+        : edit ? (left == null || left >= 0 ? '<button class="' + (m.level === 'strong' ? 'primary' : '') + '" data-act="lead-track" data-l="' + l.id + '">Add as a tender</button>' : '') + (l.status !== 'shortlisted' ? '<button data-act="lead-short" data-l="' + l.id + '">Shortlist</button>' : '') + (l.status !== 'dismissed' ? '<button class="ghost" data-act="lead-skip" data-l="' + l.id + '">Not for us</button>' : '') : '') +
+      (l.url ? '<a class="btn ghost" href="' + E(l.url) + '" target="_blank" rel="noopener noreferrer">Open on the portal ↗</a>' : '') + '</div></div>';
+  }
+
   /* ---------- Tenders list ---------- */
   function viewTenders() {
     const vis = s.tenders.filter(t => C.canSeeTender(s, t.id));
     const groups = { live: t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage), submitted: t => t.stage === 'Submitted', closed: t => ['Won', 'Lost', 'Disqualified', 'No bid', 'Cancelled'].includes(t.stage), all: () => true };
     const list = vis.filter(groups[tenderFilter]).sort(byDeadline);
     const samples = SEED.sampleTenders();
-    return '<h2 class="page">Tenders</h2><p class="sub">Every tender you are looking at, with its deadline, owner, next step and risk.</p>' +
-      '<div class="row toolbar">' + (can('tender.create') ? '<button class="primary" data-act="add-tender">Add a tender</button><details class="menu left"><summary class="btn">Try a sample ▾</summary><div class="menu-list">' + samples.map((x, i) => '<button data-act="add-sample" data-i="' + i + '">' + E(x.name) + '</button>').join('') + '</div></details>' : '') +
+    return '<h2 class="page">My tenders</h2><p class="sub">Every tender you are working on, with its deadline, owner, next step and risk. To find new ones, use ' + (me().role === 'consultant' ? 'the list the owner shares with you.' : '<button class="link" data-act="nav" data-to="find">Find tenders</button>.') + '</p>' +
+      '<div class="row toolbar">' + (can('tender.create') ? '<button class="primary" data-act="add-tender">Add a tender</button><details class="menu left"><summary class="btn">Try a sample tender ▾</summary><div class="menu-list">' + samples.map((x, i) => '<button data-act="add-sample" data-i="' + i + '">' + E(x.name) + '</button>').join('') + '</div></details>' : '') +
       '<span class="spacer"></span><div class="tabs" style="margin:0;border:0">' + [['live', 'Live'], ['submitted', 'Submitted'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => '<button class="' + (tenderFilter === k ? 'active' : '') + '" data-act="tfilter" data-f="' + k + '">' + l + ' (' + vis.filter(groups[k]).length + ')</button>').join('') + '</div></div>' +
       (me().role === 'consultant' ? '<div class="note">You are an external consultant: you see only the tenders shared with you, and you cannot see prices, contracts or money.</div>' : '') +
       (list.length ? list.map(t => tenderCard(t).replace('</button>', '<span class="t-next"><span class="stage pill">' + E(t.stage) + '</span>' + (t.outcome ? ' <span class="muted small">' + E(C.OUTCOMES[t.outcome.result]) + ': ' + E(t.outcome.reason) + '</span>' : '') + '</span></button>')).join('') : empty('📄', tenderFilter === 'live' ? 'No live tenders. Add one with the button above.' : 'Nothing here yet.'));
@@ -161,8 +238,8 @@
     const main = mainAction(t, na);
     const v = C.latest(t);
     return '<button class="link back" data-act="nav" data-to="tenders">← All tenders</button>' +
-      '<h2 class="page">' + E(t.title) + '</h2><p class="sub">' + E(t.buyer) + (t.ref ? ' · Ref ' + E(t.ref) : '') + ' · came by ' + E(C.CHANNELS[t.source.channel]) + ' on ' + E(dayText(t.source.receivedAt)) + ' · version ' + v.v + (v.kind === 'corrigendum' ? ' (after ' + term('Corrigendum', 'corrigendum') + ')' : '') + ' · <span class="pill stage">' + E(t.stage) + '</span></p>' +
-      '<div class="facts"><div class="fact"><span>Deadline</span><b>' + E(dl.small) + '</b><small class="muted">' + E(dl.big) + '</small></div>' +
+      '<div class="row title-row"><h2 class="page">' + E(t.title) + '</h2><span class="spacer"></span>' + (can('tender.create') && C.canSeeTender(s, t.id) ? '<button class="ghost small" data-act="tender-edit" data-id="' + t.id + '">Edit details</button>' : '') + '</div><p class="sub">' + E(t.buyer || 'Buyer not set') + (t.ref ? ' · Ref ' + E(t.ref) : '') + ' · came by ' + E(C.CHANNELS[t.source.channel]) + ' on ' + E(dayText(t.source.receivedAt)) + ' · version ' + v.v + (v.kind === 'corrigendum' ? ' (after ' + term('Corrigendum', 'corrigendum') + ')' : '') + ' · <span class="pill stage">' + E(t.stage) + '</span></p>' +
+      '<div class="facts"><div class="fact' + (t.deadline ? '' : ' risk-medium') + '"><span>Deadline</span><b>' + E(dl.small) + '</b><small class="muted">' + E(dl.big) + (can('req.edit') && C.canSeeTender(s, t.id) && ['Reviewing', 'Bidding', 'Ready'].includes(t.stage) ? ' <button class="link small" data-act="set-deadline" data-id="' + t.id + '">' + (t.deadline ? 'Change' : 'Set it') + '</button>' : '') + '</small></div>' +
       '<div class="fact"><span>Owner</span><b>' + E(uname(t.ownerId)) + '</b><small class="muted">' + E(C.ROLES[C.user(s, t.ownerId).role]) + '</small></div>' +
       '<div class="fact next risk-' + na.risk + '"><div><span>Next step · ' + riskPill(na) + '</span><b>' + E(na.text) + '</b><small class="muted">' + E(na.who) + (na.why ? ' · ' + E(na.why) : '') + '</small></div>' + (main ? '<button class="primary" data-act="tab" data-tab="' + main + '">' + E({ requirements: 'Check requirements', eligibility: 'Decide', workspace: 'Open tasks', pricing: 'Open pricing', submit: 'Open submission', changes: 'See changes', overview: 'Open' }[main]) + '</button>' : '') + '</div></div>' +
       (t.flags.length ? '<div class="flag-bad"><b>Instruction-like text found in this document:</b> "' + E(t.flags[0].text) + '". TenderBridge reads documents as plain text, so it changed nothing. If it looks deliberate, ask the buyer.</div>' : '') +
@@ -300,25 +377,28 @@
     const nexts = (C.FLOW[k.status] || []).filter(x => !(x === 'Approved' && !can('task.approve')) && x !== 'Submitted');
     const people = s.users.filter(u => !u.revoked);
     const editable = can('task.edit') && C.canSeeTender(s, t.id);
+    const r = t.requirements.find(x => x.id === k.reqId);
+    const sug = editable && !k.needsEvidence && !['Approved', 'Submitted', 'Complete'].includes(k.status) ? C.suggestAnswers(s, k.title + ' ' + (r ? r.label + ' ' + r.clause : ''), 3).length : 0;
     return '<div class="task"><div class="k-head"><span class="k-title">' + labelWithTerms(k.title) + '</span><span class="' + stClass(k.status) + '">' + E(k.status) + '</span></div>' +
       '<div class="k-meta"><span>Owner ' + (editable && !mineOnly ? '<select data-act-change="task-owner" data-id="' + t.id + '" data-k="' + k.id + '" aria-label="Owner">' + people.map(u => '<option value="' + u.id + '"' + (u.id === k.ownerId ? ' selected' : '') + '>' + E(u.name) + '</option>').join('') + '</select>' : '<b>' + E(uname(k.ownerId)) + '</b>') + '</span>' +
       (k.due ? '<span>Due ' + E(dayText(k.due)) + '</span>' : '') + (k.needsEvidence ? '<span>Needs: ' + E(C.DOC_TYPES[k.docType] || 'a document') + '</span>' : '') + '</div>' +
       (ev ? '<div class="k-meta">Evidence: ' + ev + '</div>' : '') +
       (k.history.length && k.history[k.history.length - 1].note ? '<div class="tiny muted">' + E(k.history[k.history.length - 1].by) + ': ' + E(k.history[k.history.length - 1].note) + '</div>' : '') +
       (editable ? '<div class="row k-acts">' + (k.needsEvidence && !['Approved', 'Submitted', 'Complete'].includes(k.status) ? '<button data-act="task-evidence" data-id="' + t.id + '" data-k="' + k.id + '">Attach document</button>' : '') +
-        nexts.map(x => '<button class="' + (x === 'Approved' || x === 'Review required' ? 'primary' : '') + '" data-act="task-move" data-id="' + t.id + '" data-k="' + k.id + '" data-to="' + E(x) + '">' + E(NEXT_LABEL[x] || x) + '</button>').join('') + '</div>' : '') + '</div>';
+        nexts.map(x => '<button class="' + (x === 'Approved' || x === 'Review required' ? 'primary' : '') + '" data-act="task-move" data-id="' + t.id + '" data-k="' + k.id + '" data-to="' + E(x) + '">' + E(NEXT_LABEL[x] || x) + '</button>').join('') + (sug ? '<button class="ghost" data-act="answers" data-id="' + t.id + '" data-k="' + k.id + '">Saved answers (' + sug + ')</button>' : '') + '</div>' : '') + '</div>';
   }
 
   function tabPricing(t) {
     const p = t.pricing, sh = C.priceSheet(p), edit = can('pricing.edit');
     const needs = C.approvalNeeds(s, t);
     const basisTag = l => l.basis === 'written' || l.basis === 'past' ? '<span class="tag verified">' + E(C.BASIS[l.basis]) + '</span>' : l.basis === 'verbal' ? '<span class="tag unverified">Verbal: unverified</span>' : '<span class="tag assumed">Our estimate</span>';
-    const rk = C.pricingRisks(s, t), ap = rk.approval;
+    const rk = C.pricingRisks(s, t), ap = rk.approval, bench = C.priceBenchmark(s, t.id);
     return '<p class="legend"><span><span class="tag verified">Written</span> backed by a document</span><span><span class="tag assumed">Our estimate</span> your assumption</span><span><span class="tag unverified">Verbal</span> said on a call: get it in writing</span></p>' +
       (ap.stale ? '<div class="banner bad"><b>The approval covers an older amount</b>' + E(ap.text) + ' Get ' + money(ap.quote) + ' approved again before you submit.</div>' : p.stale ? '<div class="banner warn"><b>Approve again</b>' + E(p.stale) + '</div>' : '') +
       '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Costs</h3><span class="spacer"></span>' + (edit ? '<button data-act="price-line" data-id="' + t.id + '">Add cost line</button>' : '') + '</div>' +
       (p.lines.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit cost</th><th class="num">Amount</th></tr></thead><tbody>' +
-        p.lines.map(l => '<tr><td>' + E(l.item) + '<br>' + basisTag(l) + (l.supplier ? ' <span class="tiny muted">' + E(l.supplier) + '</span>' : '') + (l.basis === 'verbal' && edit ? '<br><button class="link small" data-act="price-confirm" data-id="' + t.id + '" data-l="' + l.id + '">Supplier sent it in writing</button>' : '') + '</td><td class="num">' + E(l.qty) + '</td><td class="num">' + money(l.unitCost) + '</td><td class="num">' + money(l.qty * l.unitCost) + '</td></tr>').join('') +
+        p.lines.map(l => '<tr><td>' + E(l.item) + (l.gstPct != null ? ' <span class="tiny muted">GST ' + E(l.gstPct) + '%</span>' : '') + '<br>' + basisTag(l) + (l.supplier ? ' <span class="tiny muted">' + E(l.supplier) + '</span>' : '') + (l.basis === 'verbal' && edit ? '<br><button class="link small" data-act="price-confirm" data-id="' + t.id + '" data-l="' + l.id + '">Supplier sent it in writing</button>' : '') +
+          (edit ? '<br><button class="link small" data-act="price-edit" data-id="' + t.id + '" data-l="' + l.id + '">Change</button> · <button class="link small" data-act="price-remove" data-id="' + t.id + '" data-l="' + l.id + '">Remove</button>' : '') + '</td><td class="num">' + E(l.qty) + (l.unit ? ' <span class="tiny muted">' + E(l.unit) + '</span>' : '') + '</td><td class="num">' + money(l.unitCost) + '</td><td class="num">' + money(l.qty * l.unitCost) + '</td></tr>').join('') +
         '</tbody></table></div>' : empty('₹', 'No costs yet. Add what each item costs you, and say where the number comes from.')) +
       '<details class="fold" ' + (p.lines.length ? '' : 'open') + '><summary>Assumptions <span class="muted">freight, GST, margin, EMD cost</span></summary>' +
       '<form data-form="pricing" data-id="' + t.id + '"><div class="fields">' +
@@ -326,11 +406,18 @@
       '<div><label for="p-emdMode">EMD paid by</label><select id="p-emdMode" name="emdMode"' + (edit ? '' : ' disabled') + '>' + [['bg', 'Bank guarantee'], ['online', 'Online payment / DD'], ['exempt', 'Exempt (MSE)']].map(([v, l]) => '<option value="' + v + '"' + (p.emdMode === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div></div>' +
       (edit ? '<div class="row end"><button>Save assumptions</button></div>' : '') + '<p class="tiny muted">GST is your assumption: confirm the rate with your accountant. TenderBridge never looks up or invents market prices.</p></form></details></section>' +
       '<section class="card"><h3>Price</h3><div class="calc"><span>Materials</span><span>' + money(sh.material) + '</span><span>Freight</span><span>' + money(sh.freight) + '</span><span>Other costs</span><span>' + money(sh.otherCosts) + '</span><span>Cost of the ' + term('EMD') + ' (' + E(p.emdMode === 'bg' ? 'bank guarantee fee' : p.emdMode === 'online' ? 'money locked' : 'exempt') + ')</span><span>' + money(sh.emdCost) + '</span>' +
-      '<span class="sum">Total cost</span><span class="sum">' + money(sh.cost) + '</span><span>Margin ' + E(p.marginPct) + '%</span><span>' + money(sh.marginAmt) + '</span><span>Price before GST</span><span>' + money(sh.priceEx) + '</span><span>GST ' + E(p.gstPct) + '% (assumed)</span><span>' + money(sh.gst) + '</span></div>' +
+      '<span class="sum">Total cost</span><span class="sum">' + money(sh.cost) + '</span><span>Margin ' + E(p.marginPct) + '%</span><span>' + money(sh.marginAmt) + '</span><span>Price before GST</span><span>' + money(sh.priceEx) + '</span><span>' + (sh.mixedGst ? 'GST by item (about ' + E(sh.gstRatePct) + '% overall, assumed)' : 'GST ' + E(p.gstPct) + '% (assumed)') + '</span><span>' + money(sh.gst) + '</span></div>' +
       '<p style="margin-top:.6rem">Quote <span class="quote">' + money(sh.quote) + '</span></p>' +
-      (p.lines.length ? '<details class="fold" open><summary>What if? <span class="muted">sensitivity</span></summary>' + (rk.sensitivity ? '<p class="small">' + E(rk.sensitivity) + '</p>' : '') + '<table class="tbl"><tbody>' + sh.scenarios.map(x => '<tr><td>' + E(x.label) + '</td><td class="num">' + money(x.quote) + '</td><td class="num ' + (x.marginPct < 5 ? 'bad' : '') + '">' + x.marginPct + '% margin</td></tr>').join('') + '</tbody></table><p class="tiny muted">Margin here is the share of the price before GST that you keep.</p></details>' : '') +
-      (p.lines.length ? riskBlock(rk) : '') +
+      (p.lines.length ? '<details class="fold" open><summary>What if? <span class="muted">sensitivity</span></summary>' + (rk.sensitivity ? '<p class="small">' + E(rk.sensitivity) + '</p>' : '') + (bench.text ? '<p class="small"><b>Your past results:</b> ' + E(bench.text) + ' <button class="link small" data-act="nav" data-to="insights">See them</button></p>' : '') + '<table class="tbl"><tbody>' + sh.scenarios.map(x => '<tr><td>' + E(x.label) + '</td><td class="num">' + money(x.quote) + '</td><td class="num ' + (x.marginPct < 5 ? 'bad' : '') + '">' + x.marginPct + '% margin</td></tr>').join('') + '</tbody></table><p class="tiny muted">Margin here is the share of the price before GST that you keep.</p></details>' : '') +
+      (p.lines.length ? boqBlock(t) + riskBlock(rk) : '') +
       '<h3 style="margin-top:1rem">Approval</h3>' + approvalBlock(t, sh, needs) + '</section></div>';
+  }
+  /** The rate per unit to type into the portal's price schedule (BOQ). */
+  function boqBlock(t) {
+    const rows = C.boqRows(t.pricing);
+    return '<details class="fold"><summary>Price schedule (BOQ) <span class="muted">rate per unit for the portal</span></summary><div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate before GST</th><th class="num">GST</th><th class="num">Total with GST</th></tr></thead><tbody>' +
+      rows.map(r => '<tr><td>' + E(r.Item) + '</td><td class="num nowrap">' + E(r.Qty) + ' ' + E(r.Unit) + '</td><td class="num">₹' + E(r['Rate per unit before GST'].toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + '</td><td class="num">' + E(r['GST %']) + '%</td><td class="num">' + money(r['Total with GST']) + '</td></tr>').join('') +
+      '</tbody></table></div><p class="tiny muted">Freight, other costs, the EMD cost and your margin are spread over the items in proportion to their cost. Rates are rounded to the paisa, so the total can differ from the quote by a rupee or two. Check the portal\'s own BOQ format before you upload.</p><div class="row"><button class="ghost small" data-act="csv-boq" data-id="' + t.id + '">Price schedule .csv</button></div></details>';
   }
   function riskBlock(rk) {
     const ld = rk.ld, e = rk.emd, rows = [];
@@ -384,13 +471,21 @@
     const c = s.company, edit = can('profile.edit'), vedit = can('vault.edit');
     const tv = C.avgTurnover(s, 3);
     const docs = s.vault.slice().sort((a, b) => ({ expired: 0, expiring: 1, valid: 2, missing: 3 })[C.docStatus(s, a).code] - ({ expired: 0, expiring: 1, valid: 2, missing: 3 })[C.docStatus(s, b).code]);
-    return '<h2 class="page">Company &amp; documents</h2><p class="sub">What TenderBridge checks every tender against. Keep it current: an expired certificate blocks every bid that needs it.</p>' +
-      '<section class="card"><div class="section-title"><h3>Document vault</h3><span class="spacer"></span>' + (vedit ? '<button class="primary" data-act="vault-add">Add a document</button>' : '') + '</div>' +
+    return '<h2 class="page">Company</h2><p class="sub">What TenderBridge checks every tender against. Keep it current: an expired certificate blocks every bid that needs it.</p>' +
+      '<section class="card"><div class="section-title"><h3>Document vault</h3><span class="spacer"></span>' + (vedit ? (s.vault.length < 3 ? '<button data-act="vault-quick">Add the usual ones</button> ' : '') + '<button class="primary" data-act="vault-add">Add a document</button>' : '') + '</div>' +
       (docs.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Document</th><th>Status</th><th>Version</th><th></th></tr></thead><tbody>' + docs.map(d => { const st = C.docStatus(s, d), v = C.current(d); return '<tr><td><b>' + E(d.title) + '</b><br><span class="tiny muted">' + E(C.DOC_TYPES[d.type]) + ' · ' + E(v.file) + '</span> ' + (d.verified ? '<span class="tag verified">Checked against original</span>' : '<span class="tag assumed">Not checked yet</span>') + '</td><td><span class="' + (st.code === 'expired' ? 'bad' : st.code === 'expiring' ? 'warn' : 'good') + '">' + E(st.label) + '</span></td><td>v' + v.v + (d.versions.length > 1 ? ' <span class="tiny muted">(' + d.versions.length + ' kept)</span>' : '') + '</td><td class="nowrap">' + (vedit ? '<button data-act="vault-renew" data-d="' + d.id + '"' + (st.code === 'expired' || st.code === 'expiring' ? ' class="primary"' : '') + '>Upload new version</button>' + (d.verified ? '' : ' <button class="ghost" data-act="vault-verify" data-d="' + d.id + '">Mark checked</button>') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : empty('🗄', 'No documents yet. Start with GST, PAN, Udyam and your turnover certificate.')) + '</section>' +
       '<div class="grid two-col"><section class="card"><div class="section-title"><h3>Profile</h3><span class="spacer"></span>' + (edit ? '<button data-act="profile-edit">Edit</button>' : '') + '</div><div class="calc"><span>Name</span><span>' + E(c.name) + '</span><span>City</span><span>' + E(c.city) + '</span><span>GSTIN</span><span class="mono">' + E(c.gstin || '-') + '</span><span>' + term('MSE', 'Udyam (MSE)') + '</span><span>' + E(c.udyam || '-') + '</span></div>' +
       '<p class="small" style="margin-top:.6rem"><b>Products:</b> ' + E(c.products.join(', ') || '-') + '<br><b>Sectors:</b> ' + E(c.sectors.join(', ') || '-') + '<br><b>States served:</b> ' + E(c.states.join(', ') || '-') + '</p></section>' +
       '<section class="card"><div class="section-title"><h3>Turnover</h3><span class="spacer"></span>' + (edit ? '<button data-act="turnover-add">Add a year</button>' : '') + '</div>' + (c.turnover.length ? '<table class="tbl"><tbody>' + c.turnover.map(x => '<tr><td>' + E(x.fy) + '</td><td class="num">' + money(x.amount) + '</td><td>' + (x.docId ? '<span class="tag verified">' + term('CA certificate', 'CA certificate') + '</span>' : '<span class="tag assumed">No proof linked</span>') + '</td></tr>').join('') + '<tr class="total"><td>Average of last ' + tv.n + '</td><td class="num">' + money(tv.avg) + '</td><td></td></tr></tbody></table>' : '<p class="muted">Add your last three years: most tenders ask for them.</p>') + '</section></div>' +
+      libraryCard() +
       '<section class="card"><div class="section-title"><h3>Past work (experience)</h3><span class="spacer"></span>' + (edit ? '<button data-act="exp-add">Add past work</button>' : '') + '</div>' + (c.experience.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Work</th><th class="num">Order value</th><th>Completed</th><th>Proof</th></tr></thead><tbody>' + c.experience.map(x => '<tr><td>' + E(x.title) + '<br><span class="tiny muted">' + E(x.buyer) + '</span></td><td class="num">' + money(x.value) + '</td><td>' + E(x.completed || '-') + '</td><td>' + (x.docId ? '<span class="tag verified">' + E((C.vdoc(s, x.docId) || {}).title || 'linked') + '</span>' : '<span class="tag unverified">No proof: cannot be used</span>') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">List completed orders with their value and the work order or completion certificate.</p>') + '</section>';
+  }
+
+  function libraryCard() {
+    const edit = can('profile.edit') || can('vault.edit');
+    return '<section class="card"><div class="section-title"><h3>Saved answers</h3><span class="spacer"></span>' + (s.library.length ? '<button class="ghost" data-act="library">Read and copy</button> ' : '') + (edit ? '<button data-act="ans-add">Add an answer</button>' : '') + '</div>' +
+      '<p class="small muted">Text you write once and reuse in every bid: company introduction, service undertaking, delivery schedule. Your profile fills in the details. Tasks show the ones that look related.</p>' +
+      (s.library.length ? '<div class="table-wrap"><table class="tbl"><tbody>' + s.library.map(a => '<tr><td><b>' + E(a.title) + '</b><br><span class="tiny muted">' + E(a.tags || 'no topics') + ' · used ' + (a.uses || 0) + ' time' + (a.uses === 1 ? '' : 's') + ' · changed ' + E(dayText(a.updated)) + '</span></td><td class="nowrap">' + (edit ? '<button class="ghost small" data-act="ans-edit" data-a="' + a.id + '">Edit</button> <button class="ghost small" data-act="ans-remove" data-a="' + a.id + '">Remove</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : empty('✎', 'No saved answers yet.')) + '</section>';
   }
 
   /* ---------- Contracts ---------- */
@@ -465,7 +560,7 @@
     // every count bar shares one scale (tenders reviewed), so a single item never looks like a full bar
     const bars = (obj, of) => { const rows = C.barRows(obj, max); return rows.length ? '<div class="bars">' + rows.map(r => '<div class="bar"><span>' + E(r.label) + '</span><span class="track"><i style="width:' + r.width + '%"></i></span><b>' + r.n + ' <small>' + r.pct + '% of ' + E(of) + '</small></b></div>').join('') + '</div>' : '<p class="muted small">Nothing yet.</p>'; };
     const vbar = (label, n, cls) => '<div class="bar"><span>' + E(label) + '</span><span class="track"><i class="' + (cls || '') + '" style="width:' + (v.bid || v.live ? Math.round(n / Math.max(v.bid, v.live) * 100) : 0) + '%"></i></span><b>' + E(C.shortMoney(n)) + '</b></div>';
-    return '<h2 class="page">Insights</h2><p class="sub">Learn from past bids. One result is not a rule: look for patterns over many tenders.</p>' +
+    return '<h2 class="page">Results</h2><p class="sub">Learn from past bids: wins, losses, L1 prices and who you meet. One result is not a rule: look for patterns over many tenders.</p>' +
       (x.sample.note ? '<div class="banner warn"><b>Small sample</b>' + E(x.sample.note) + '</div>' : '') +
       '<div class="kpi-row"><div class="kpi"><b>' + (x.winRate == null ? '-' : x.winRate + '%') + '</b><span>Win rate of submitted bids' + (x.sample.enough || !x.sample.submitted ? '' : ' (' + x.funnel[3].n + ' of ' + x.sample.submitted + ')') + '</span></div><div class="kpi"><b>' + (x.avgDaysToDecision == null ? '-' : x.avgDaysToDecision + ' d') + '</b><span>Tender received to decision</span></div><div class="kpi"><b>' + (x.avgDaysToSubmit == null ? '-' : x.avgDaysToSubmit + ' d') + '</b><span>Received to submitted</span></div><div class="kpi"><b>' + x.effortHours + ' h</b><span>Effort estimated on decided tenders</span></div></div>' +
       '<div class="grid two-col"><section class="card"><h3>Pipeline</h3><div class="bars">' + x.funnel.map(f => '<div class="bar"><span>' + E(f.label) + '</span><span class="track"><i style="width:' + Math.round(f.n / max * 100) + '%"></i></span><b>' + f.n + (f.pct != null ? ' <small>' + f.pct + '% of the step above</small>' : '') + '</b></div>').join('') + '</div>' +
@@ -474,15 +569,33 @@
         '<p class="small">' + (v.bid ? 'You won ' + E(C.shortMoney(v.won)) + ' of ' + E(C.shortMoney(v.bid)) + ' quoted (' + v.wonPct + '% by value). ' : '') + (v.live ? E(C.shortMoney(v.live)) + ' is in bids being prepared.' : '') + '</p>' : '<p class="muted small">Nothing priced yet.</p>') + '</section>' +
       '<section class="card"><h3>Why we lost</h3>' + bars(x.reasons, 'losses') + '<p class="tiny muted">"Unknown" is allowed: record the reason when the buyer publishes it, not a guess.</p></section>' +
       '<section class="card"><h3>Disqualification and not-eligible causes</h3>' + bars(x.disq, 'these') + '</section>' +
-      '<section class="card"><h3>Why we did not bid</h3>' + bars(x.noBid, 'no-bids') + '</section></div>' +
+      '<section class="card"><h3>Why we did not bid</h3>' + bars(x.noBid, 'no-bids') + '</section></div>' + l1Card() +
       '<p class="tiny muted">Bar lengths share one scale: the ' + max + ' tender' + (max === 1 ? '' : 's') + ' reviewed.</p>';
+  }
+
+  /** Our quote against L1, and the competitors you have met, from the results you recorded. */
+  function l1Card() {
+    const h = C.resultsHistory(s), comp = C.competitorStats(s);
+    const pct = v => v == null ? '-' : (v > 0 ? '+' : '') + v + '%';
+    return '<div class="grid two-col" style="margin-top:1rem"><section class="card"><h3>Our quote against ' + term('L1') + '</h3>' +
+      (h.length ? '<div class="table-wrap"><table class="tbl stack"><thead><tr><th>Tender</th><th>Result</th><th class="num">Our quote</th><th class="num">L1</th><th class="num">Gap</th></tr></thead><tbody>' + h.map(r => '<tr><td><button class="link" data-act="open-tender" data-id="' + E(r.tenderId) + '">' + E(r.title.split(' - ')[0]) + '</button><br><span class="tiny muted">' + E(r.buyer) + ' · ' + E(dayText(r.date)) + '</span></td><td data-l="Result">' + E(C.OUTCOMES[r.result]) + (r.ourRank ? ' · ' + E(r.ourRank) : '') + '</td><td class="num" data-l="Our quote">' + (r.ourQuote ? money(r.ourQuote) : '-') + '</td><td class="num" data-l="L1">' + (r.l1Price ? money(r.l1Price) : '-') + (r.l1Name ? '<br><span class="tiny muted">' + E(r.l1Name) + '</span>' : '') + '</td><td class="num ' + (r.gapPct > 0 ? 'bad' : 'good') + '" data-l="Gap">' + pct(r.gapPct) + '</td></tr>').join('') + '</tbody></table></div><p class="tiny muted">Gap: how far our quote was above L1. Compare like with like: most portals rank prices with GST.</p>'
+        : '<p class="muted small">Record a result with the L1 price (Submit tab, "Record the result") and it shows here.</p>') + '</section>' +
+      '<section class="card"><h3>Who you meet in tenders</h3>' + (comp.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Bidder</th><th class="num">Met</th><th class="num">Was L1</th><th class="num">Lowest price seen</th></tr></thead><tbody>' + comp.map(c => '<tr><td>' + E(c.name) + '</td><td class="num">' + c.met + '</td><td class="num">' + c.l1 + '</td><td class="num">' + (c.prices.length ? money(Math.min.apply(null, c.prices.map(p => p.price))) : '-') + '</td></tr>').join('') + '</tbody></table></div><p class="tiny muted">Only from the results you typed in. Nothing is looked up.</p>'
+        : '<p class="muted small">When you record a result, add the other bidders and their prices.</p>') + '</section></div>';
   }
 
   /* ---------- Team & history ---------- */
   function viewTeam() {
     const boss = can('users.manage');
     const rows = s.audit.filter(a => !auditQ || [a.user, a.role, a.action, a.id, a.detail].join(' ').toLowerCase().includes(auditQ)).slice().reverse();
-    return '<h2 class="page">Team &amp; history</h2><p class="sub">Who can do what, and everything that was done.</p>' +
+    const owner = can('settings'), last = s.lastBackup ? dayText(s.lastBackup) : 'never';
+    const dataCard = '<section class="card"><div class="section-title"><h3>Your data</h3><span class="spacer"></span><span class="muted tiny">Last backup: ' + E(last) + '</span></div>' +
+      '<p class="small">Everything is kept in this browser on this device, and nothing is sent anywhere. Save a backup now and then, and to move to another computer.</p>' +
+      '<div class="row wrap-btns"><button class="primary" data-act="data" data-cmd="backup">Save a backup (.json)</button><button data-act="data" data-cmd="restore">Restore a backup</button>' +
+      '<button class="ghost" data-act="data" data-cmd="csv-tenders">Tenders .csv</button><button class="ghost" data-act="data" data-cmd="csv-leads">Leads .csv</button><button class="ghost" data-act="data" data-cmd="csv-audit">History .csv</button></div>' +
+      (owner || s.company.sample ? '<h3 style="margin-top:1rem">Start again</h3><div class="row wrap-btns"><button data-act="data" data-cmd="start-own">Set up my company (empty)</button><button class="ghost" data-act="data" data-cmd="sample">Load the sample company</button><button class="danger" data-act="data" data-cmd="erase">Erase everything</button></div><p class="tiny muted">Each of these replaces what is in this browser. Save a backup first.</p>' : '') + '</section>';
+    const rules = '<section class="card"><div class="section-title"><h3>Rules</h3><span class="spacer"></span>' + (owner ? '<button data-act="policy-edit">Change</button>' : '') + '</div><div class="calc"><span>Prices above this need the owner</span><span>' + money(s.policy.ownerApprovalAbove) + '</span><span>Warn before a document expires</span><span>' + s.policy.expiringDays + ' days</span><span>Warn before a bid deadline</span><span>' + s.policy.deadlineWarnDays + ' days</span><span>RBI bank rate (MSME interest)</span><span>' + (s.policy.bankRatePct || 5.5) + '%' + (owner ? ' <button class="link small" data-act="bank-rate">Change</button>' : '') + '</span></div><p class="tiny muted">AI reading is optional and off unless you turn it on (bottom right). Tenders are then sent to the AI service you choose.</p></section>';
+    return '<h2 class="page">Settings</h2><p class="sub">Your data, your team, the rules, and the history of everything done.</p>' + dataCard + '<div class="grid two-col" style="margin-top:1rem">' + rules + '<section class="card"><h3>Help</h3><ul class="feed small"><li>Tap any dotted word, such as ' + term('EMD') + ', for a plain explanation.</li><li>The <b>?</b> button (top right) shows how TenderBridge works.</li><li>TenderBridge helps you prepare and keep records. It is not legal or tax advice and never submits anything.</li></ul></section></div>' +
       '<section class="card"><div class="section-title"><h3>People</h3><span class="spacer"></span>' + (boss ? '<button data-act="user-add">Add a person</button>' : '') + '</div><div class="table-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Access</th><th></th></tr></thead><tbody>' +
       s.users.map(u => '<tr><td>' + E(u.name) + '</td><td>' + E(C.ROLES[u.role]) + '</td><td class="small">' + (u.revoked ? '<span class="bad">Removed ' + E(dayText(u.revokedAt)) + (u.revokedReason ? ': ' + E(u.revokedReason) : '') + '</span>' : u.role === 'consultant' ? (u.access.length ? 'Only: ' + E(u.access.map(id => (C.tender(s, id) || {}).title).join(', ')) : 'No tenders shared') : 'Everything their role allows') + '</td><td class="nowrap">' + (boss && !u.revoked ? (u.role === 'consultant' ? '<button data-act="user-share" data-u="' + u.id + '">Share a tender</button> ' : '') + (u.id !== s.userId ? '<button class="danger" data-act="user-revoke" data-u="' + u.id + '">Remove access</button>' : '') : '') + '</td></tr>').join('') + '</tbody></table></div>' +
       '<details class="fold"><summary>What each role can do</summary><ul class="feed small"><li><b>Owner:</b> everything, including large price approvals, overrides and people.</li><li><b>Bid manager:</b> tenders, decisions, tasks, approvals below the limit, submission log.</li><li><b>Finance:</b> pricing, the vault, invoices and payments.</li><li><b>Operations:</b> contracts, shipments, acceptance, change requests.</li><li><b>External consultant:</b> only shared tenders; requirements and tasks; no prices, contracts or money. Removing them works at once; their past entries stay in the history.</li></ul></details></section>' +
@@ -502,6 +615,7 @@
       if (d.tab === 'vault') return go('company');
       if (d.tab === 'contract') return go('contract', { id: d.ref });
       if (d.tab === 'money') return go('money');
+      if (d.tab === 'find') return go('find');
       go('tender', { id: d.ref, tab: d.tab });
     },
     'add-tender': () => addTenderDialog(),
@@ -529,17 +643,17 @@
     'task-evidence': async d => {
       const k = T(d.id).tasks.find(x => x.id === d.k);
       const docs = s.vault.filter(v => !k.docType || v.type === k.docType || v.type === 'other');
-      if (!docs.length) { FP.toast('No ' + (C.DOC_TYPES[k.docType] || 'document') + ' in the vault yet. Add it under Company & documents.', 6000); return; }
+      if (!docs.length) { FP.toast('No ' + (C.DOC_TYPES[k.docType] || 'document') + ' in the vault yet. Add it under Company.', 6000); return; }
       const x = await ask('Attach: ' + k.title, [{ id: 'doc', label: 'Document from the vault', type: 'select', options: docs.map(v => { const st = C.docStatus(s, v); return [v.id, v.title + ' · ' + st.label, st.code === 'expired']; }) }], { ok: 'Attach', intro: 'Expired documents are greyed out: upload the renewed version first.' });
       if (x && x.doc) act(() => C.attachEvidence(s, d.id, d.k, x.doc), 'Attached');
     },
-    'price-line': async d => { const x = await ask('Add a cost line', [{ id: 'item', label: 'Item' }, { id: 'qty', label: 'Quantity', type: 'number' }, { id: 'unitCost', label: 'Your cost per unit ₹', type: 'number', step: 'any' }, { id: 'basis', label: 'Where does this number come from?', type: 'select', value: 'written', options: Object.entries(C.BASIS) }, { id: 'supplier', label: 'Supplier' }, { id: 'quoteDate', label: 'Quote date', type: 'date' }], { intro: 'A price heard on the phone is fine to note, but it must be in writing before the price is approved.' }); if (x) act(() => C.addPriceLine(s, d.id, x), l => l.basis === 'verbal' ? 'Added as unverified. Ask ' + (l.supplier || 'the supplier') + ' for it in writing.' : 'Added'); },
+    'price-line': async d => { const x = await ask('Add a cost line', [{ id: 'item', label: 'Item' }, { id: 'qty', label: 'Quantity', type: 'number', step: 'any' }, { id: 'unit', label: 'Unit (optional)', placeholder: 'Nos, m, set' }, { id: 'unitCost', label: 'Your cost per unit ₹ (before GST)', type: 'number', step: 'any' }, { id: 'gstPct', label: 'GST % for this item (optional)', type: 'number', step: 'any', help: 'Leave blank to use the rate under Assumptions. Confirm rates with your accountant.' }, { id: 'basis', label: 'Where does this number come from?', type: 'select', value: 'written', options: Object.entries(C.BASIS) }, { id: 'supplier', label: 'Supplier' }, { id: 'quoteDate', label: 'Quote date', type: 'date' }], { intro: 'A price heard on the phone is fine to note, but it must be in writing before the price is approved.' }); if (x) act(() => C.addPriceLine(s, d.id, x), l => l.basis === 'verbal' ? 'Added as unverified. Ask ' + (l.supplier || 'the supplier') + ' for it in writing.' : 'Added'); },
     'price-confirm': async d => { const l = T(d.id).pricing.lines.find(x => x.id === d.l); const x = await ask('Written quote for ' + l.item, [{ id: 'unitCost', label: 'Unit cost in the written quote ₹', type: 'number', value: l.unitCost }, { id: 'ref', label: 'Quote number or email date', placeholder: 'Email 23 Dec, quote Q-114' }]); if (x) act(() => C.confirmQuote(s, d.id, d.l, x), 'Now a written quote'); },
     'price-approve': d => act(() => C.approvePricing(s, d.id, { channel: 'in_app' }), a => 'Approved ' + money(a.quote)),
     'price-phone': async d => { const x = await ask('Record an approval given by phone or in person', [{ id: 'approverName', label: 'Who approved', placeholder: 'Anita Rao (owner)' }, { id: 'channel', label: 'How', type: 'select', value: 'phone', options: [['phone', 'Phone call'], ['in_person', 'In person']] }, { id: 'note', label: 'What was said' }], { intro: 'This is a note, not a signature. The price counts as approved only when the approver confirms in the app.' }); if (x) act(() => C.approvePricing(s, d.id, x), 'Noted as informal. Ask the approver to confirm in the app.'); },
     'sub-ok': async d => { const x = await ask('Record the submission', [{ id: 'portalRef', label: 'Acknowledgement / bid number from the portal' }, { id: 'files', label: 'Files uploaded (optional)', placeholder: 'technical.zip, price.pdf' }], { ok: 'Record as submitted', intro: 'Only record this after the portal confirms. Keep the acknowledgement PDF.' }); if (x) act(() => C.recordSubmission(s, d.id, { status: 'success', portalRef: x.portalRef, files: x.files ? x.files.split(',').map(f => f.trim()) : [] }), 'Recorded as submitted'); },
     'sub-fail': async d => { const x = await ask('Record a failed upload', [{ id: 'error', label: 'What went wrong', type: 'textarea', placeholder: 'DSC not detected at 14:40; portal timed out' }], { ok: 'Record failure', danger: true, intro: 'It stays "not submitted" and appears at the top of Today until a successful attempt is recorded.' }); if (x) act(() => C.recordSubmission(s, d.id, { status: 'failed', error: x.error }), 'Recorded as failed. Not submitted.'); },
-    outcome: async d => { const x = await ask('Record the result', [{ id: 'result', label: 'Result', type: 'select', value: 'won', options: Object.entries(C.OUTCOMES) }, { id: 'reason', label: 'Reason (leave blank if not known)', placeholder: 'L1 lower by 4%' }, { id: 'ourRank', label: 'Our rank (optional)', placeholder: 'L2' }, { id: 'l1Price', label: 'L1 price ₹ (optional)', type: 'number' }]); if (x) act(() => C.recordOutcome(s, d.id, x), 'Result recorded'); },
+    outcome: async d => { const x = await ask('Record the result', [{ id: 'result', label: 'Result', type: 'select', value: 'won', options: Object.entries(C.OUTCOMES) }, { id: 'reason', label: 'Reason (leave blank if not known)', placeholder: 'L1 lower by 4%' }, { id: 'ourRank', label: 'Our rank (optional)', placeholder: 'L2' }, { id: 'l1Price', label: 'L1 price ₹ (optional)', type: 'number' }, { id: 'l1Name', label: 'Who was L1 (optional)' }, { id: 'bidders', label: 'Other bidders and prices (optional, one per line)', type: 'textarea', placeholder: 'Sample Traders - 12,40,000 L2\nOther Co - 13 lakh L3', help: 'From the result the portal publishes. It builds your L1 and competitor history under Results.' }], { intro: 'Write only what the buyer published. "Unknown" is a fine reason.' }); if (x) act(() => C.recordOutcome(s, d.id, x), 'Result recorded'); },
     print: () => FP.print(),
     // CSVs start with a byte-order mark so Excel on Windows reads ₹ and other characters correctly
     'csv-check': d => FP.download('checklist-' + (T(d.id).ref || d.id).replace(/[^\w-]+/g, '_') + '.csv', '\ufeff' + C.toCsv(C.checklistRows(s, d.id)), 'text/csv'),
@@ -572,6 +686,42 @@
     'user-add': async () => { const x = await ask('Add a person', [{ id: 'name', label: 'Name' }, { id: 'role', label: 'Role', type: 'select', value: 'bid_manager', options: Object.entries(C.ROLES).filter(([k]) => k !== 'auto') }]); if (x) act(() => C.addUser(s, x), u => u.name + ' added'); },
     'user-share': async d => { const x = await ask('Share a tender', [{ id: 't', label: 'Tender', type: 'select', options: s.tenders.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage)).map(t => [t.id, t.title]) }]); if (x && x.t) act(() => C.shareTender(s, d.u, x.t), 'Shared'); },
     'user-revoke': async d => { const u = s.users.find(x => x.id === d.u); const x = await ask('Remove ' + u.name + '\'s access', [{ id: 'reason', label: 'Reason (kept in the history)', placeholder: 'Engagement ended' }], { ok: 'Remove now', danger: true, intro: 'Takes effect immediately. Their tasks go back to each tender\'s owner. Everything they did stays in the history.' }); if (x) act(() => C.revokeUser(s, d.u, x.reason), 'Access removed'); },
+    data: d => DATA[d.cmd] && DATA[d.cmd](),
+    'setup-hide': () => act(() => { s.setupHidden = true; }, 'Hidden. Company and Settings still have everything.'),
+    lfilter: d => { leadFilter = d.f; render(); },
+    'watch-edit': async () => { const w = s.watch; const x = await ask('Words to watch for', [{ id: 'keywords', label: 'Look for (comma separated)', value: w.keywords.join(', '), placeholder: 'submersible pump, control panel', help: 'Your products from the company profile are always looked for too.' }, { id: 'exclude', label: 'Skip tenders that mention', value: w.exclude.join(', '), placeholder: 'solar, civil works' }, { id: 'states', label: 'Only these states (blank for any)', value: w.states.join(', ') }, { id: 'minValue', label: 'Smallest tender value worth it ₹ (optional)', type: 'number', value: w.minValue || '' }, { id: 'maxValue', label: 'Largest you can handle ₹ (optional)', type: 'number', value: w.maxValue || '' }], { intro: 'Used to sort the lists you paste. Nothing is searched online.' }); if (x) act(() => C.setWatch(s, x), 'Saved'); },
+    'lead-paste': async () => { const x = await ask('Paste a list of tenders', [{ id: 'text', label: 'The list, as copied', type: 'textarea', rows: 10, placeholder: 'BID NO: GEM/2026/B/...\nItems: ...\nEnd Date: ...\n\n(or rows copied from a portal table, or a CSV)' }, { id: 'file', label: 'Or a .csv / .txt file', type: 'file', accept: '.csv,.txt,text/csv,text/plain' }, { id: 'source', label: 'Where it came from (optional)', placeholder: 'GeM search for "pump", 25 Dec' }], { ok: 'Read the list', intro: 'One tender per block or per line. Tenders already in the list are skipped.' }); if (!x) return; const text = x.file ? await readFile(x.file) : x.text; if (!text) { FP.toast('Paste the list or choose a file.'); return; } leadFilter = 'open'; act(() => C.addLeads(s, text, x.source || (x.file ? x.file.name : '')), r => r.added.length + ' new tender' + (r.added.length === 1 ? '' : 's') + ' found' + (r.duplicates ? ', ' + r.duplicates + ' already listed' : '') + '. Best matches first.'); },
+    'lead-short': d => act(() => C.setLeadStatus(s, d.l, 'shortlisted'), 'Shortlisted. Its closing date is on Today and in the calendar.'),
+    'lead-skip': async d => { const x = await ask('Not for us', [{ id: 'reason', label: 'Why, in a few words', placeholder: 'Not our product / too far / too big' }], { ok: 'Mark not for us' }); if (x) act(() => C.setLeadStatus(s, d.l, 'dismissed', x.reason), 'Marked not for us'); },
+    'lead-track': async d => {
+      const l = s.leads.find(x => x.id === d.l);
+      const x = await ask('Add as a tender', [{ id: 'file', label: 'Tender document (PDF with text, or .txt)', type: 'file', accept: '.txt,.pdf,text/plain,application/pdf' }, { id: 'text', label: 'Or paste the tender text', type: 'textarea', rows: 6 }, { id: 'title', label: 'Short name', value: l.title }, { id: 'buyer', label: 'Buyer', value: l.buyer }, { id: 'ref', label: 'Reference', value: l.ref }],
+        { ok: 'Read it', intro: 'Download the full document from the portal (you log in there yourself), then upload it here. ' + (l.closing ? 'If the document has no closing date, ' + E(dayText(l.closing)) + ' from the list is used.' : '') });
+      if (!x) return;
+      const text = x.file ? await fileText(x.file) : x.text; if (!text) { if (!x.file) FP.toast('The tender needs its document: upload it or paste the text.'); return; }
+      const t = act(() => C.trackLead(s, d.l, { text, fileName: x.file ? x.file.name : 'Pasted text', title: x.title, buyer: x.buyer, ref: x.ref }), t => C.activeReqs(t).length + ' requirements read. Check them against the source.');
+      if (t) { go('tender', { id: t.id, tab: 'requirements' }); if (AI.enabled) readWithAi(t.id); }
+    },
+    'vault-quick': async () => {
+      const have = new Set(s.vault.map(v => v.type));
+      const kinds = ['gst', 'pan', 'udyam', 'iso_9001', 'bis', 'turnover_cert', 'epf', 'oem_auth'].filter(k => !have.has(k));
+      if (!kinds.length) return A['vault-add']();
+      const x = await ask('Add your key documents', [{ id: 'kinds', label: 'Which do you have?', type: 'checks', options: kinds.map(k => [k, C.DOC_TYPES[k]]) }].concat(kinds.filter(k => ['iso_9001', 'bis', 'oem_auth'].includes(k)).map(k => ({ id: 'exp_' + k, label: C.DOC_TYPES[k] + ': valid until (if you have it)', type: 'date' }))),
+        { ok: 'Add them', intro: 'Only the details are kept, not the files. Mark each one checked once you have compared it with the original.' });
+      if (!x || !x.kinds.length) return;
+      act(() => x.kinds.forEach(k => C.addVaultDoc(s, { type: k, title: C.DOC_TYPES[k], expires: x['exp_' + k] || '' })), () => x.kinds.length + ' added. Expiry dates can be changed with "Upload new version".');
+    },
+    'tender-edit': async d => { const t = T(d.id); const x = await ask('Tender details', [{ id: 'title', label: 'Short name', value: t.title }, { id: 'buyer', label: 'Buyer', value: t.buyer }, { id: 'ref', label: 'Tender reference', value: t.ref }, { id: 'url', label: 'Link', value: t.source.url }, { id: 'ownerId', label: 'Owner', type: 'select', value: t.ownerId, options: s.users.filter(u => !u.revoked && u.role !== 'consultant').map(u => [u.id, u.name + ' · ' + C.ROLES[u.role]]) }], { intro: 'The tender document itself never changes. For a corrigendum, add a new version.' }); if (x) act(() => C.updateTender(s, d.id, x), 'Saved'); },
+    'set-deadline': async d => { const t = T(d.id); const x = await ask('Bid deadline', [{ id: 'date', label: 'Closing date', type: 'date', value: (t.deadline || '').slice(0, 10) }, { id: 'time', label: 'Time (optional)', type: 'time', value: (t.deadline || '').slice(11, 16) }, { id: 'note', label: 'Where it says so', placeholder: 'Portal page, bid end date' }], { intro: 'Use the date on the portal or in the document. It drives the reminders and the readiness check.' }); if (x) act(() => C.setDeadline(s, d.id, x), 'Deadline saved'); },
+    'price-edit': async d => { const l = T(d.id).pricing.lines.find(x => x.id === d.l); const x = await ask('Change: ' + l.item, [{ id: 'item', label: 'Item', value: l.item }, { id: 'qty', label: 'Quantity', type: 'number', step: 'any', value: l.qty }, { id: 'unit', label: 'Unit', value: l.unit || '', placeholder: 'Nos, m, set' }, { id: 'unitCost', label: 'Your cost per unit ₹', type: 'number', step: 'any', value: l.unitCost }, { id: 'gstPct', label: 'GST % for this item (blank: the sheet rate)', type: 'number', step: 'any', value: l.gstPct == null ? '' : l.gstPct }, { id: 'supplier', label: 'Supplier', value: l.supplier }], { intro: l.basis === 'verbal' ? 'Still a verbal price: use "Supplier sent it in writing" once you have it.' : 'A change after approval needs a fresh approval.' }); if (x) act(() => C.updatePriceLine(s, d.id, d.l, x), 'Saved'); },
+    'price-remove': async d => { const l = T(d.id).pricing.lines.find(x => x.id === d.l); if (await FP.confirm('Remove "' + l.item + '" from the costs?', { ok: 'Remove', danger: true })) act(() => C.removePriceLine(s, d.id, d.l), 'Removed'); },
+    'csv-boq': d => FP.download('price-schedule-' + (T(d.id).ref || d.id).replace(/[^\w-]+/g, '_') + '.csv', '\ufeff' + C.toCsv(C.boqRows(T(d.id).pricing)), 'text/csv'),
+    answers: d => { const t = T(d.id), k = t.tasks.find(x => x.id === d.k), r = t.requirements.find(x => x.id === k.reqId); showAnswers(k.title + ' ' + (r ? r.label + ' ' + r.clause : ''), k.title); },
+    library: () => showAnswers('', 'Saved answers'),
+    'ans-add': async () => { const x = await ask('Add a saved answer', [{ id: 'title', label: 'Name', placeholder: 'Bank details for refunds' }, { id: 'tags', label: 'Topics (comma separated)', placeholder: 'bank, refund, emd' }, { id: 'text', label: 'Text', type: 'textarea', rows: 7, help: 'Use {company}, {city}, {gstin}, {udyam}, {products}, {turnover_avg} or {experience} to fill from your profile; put what changes per tender in [brackets].' }]); if (x) act(() => C.addAnswer(s, x), 'Saved'); },
+    'ans-edit': async d => { const a = s.library.find(x => x.id === d.a); const x = await ask('Edit: ' + a.title, [{ id: 'title', label: 'Name', value: a.title }, { id: 'tags', label: 'Topics', value: a.tags }, { id: 'text', label: 'Text', type: 'textarea', rows: 8, value: a.text }]); if (x) act(() => C.updateAnswer(s, d.a, x), 'Saved'); },
+    'ans-remove': async d => { const a = s.library.find(x => x.id === d.a); if (await FP.confirm('Remove the saved answer "' + a.title + '"?', { ok: 'Remove', danger: true })) act(() => C.removeAnswer(s, d.a), 'Removed'); },
+    'policy-edit': async () => { const p = s.policy; const x = await ask('Rules', [{ id: 'ownerApprovalAbove', label: 'Prices above this need the owner ₹', type: 'number', value: p.ownerApprovalAbove }, { id: 'expiringDays', label: 'Warn this many days before a document expires', type: 'number', value: p.expiringDays }, { id: 'deadlineWarnDays', label: 'Warn this many days before a bid deadline', type: 'number', value: p.deadlineWarnDays }]); if (x) act(() => C.setPolicy(s, x), 'Saved'); },
   };
   const split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
   /** Which shipments the invoice is for: received ones not yet invoiced are ticked. The MSME clock and "biggest blocker" use this link. */
@@ -640,40 +790,70 @@
     aiBusy = false;
   }
 
-  /* ---------- data menu ---------- */
-  document.querySelector('#data-menu .menu-list').addEventListener('click', async e => {
-    const b = e.target.closest('button[data-cmd]'); if (!b) return; $('data-menu').open = false;
-    const name = n => 'tenderbridge-' + n + '-' + C.today() + '.' + (n === 'backup' ? 'json' : 'csv');
-    const cmd = b.dataset.cmd;
-    if (cmd === 'backup') FP.download(name('backup'), JSON.stringify(s, null, 1), 'application/json');
-    if (cmd === 'csv-tenders') FP.download(name('tenders'), '\ufeff' + C.toCsv(s.tenders.map(t => { const na = C.nextAction(s, t); return { id: t.id, title: t.title, buyer: t.buyer, ref: t.ref, source: t.source.channel, stage: t.stage, deadline: t.deadline, owner: uname(t.ownerId), next_action: na.text, risk: na.risk, decision: t.decision ? t.decision.choice : '', outcome: t.outcome ? t.outcome.result : '', outcome_reason: t.outcome ? t.outcome.reason : '' }; })), 'text/csv');
-    if (cmd === 'csv-audit') FP.download(name('audit'), '\ufeff' + C.toCsv(s.audit.map(a => Object.assign({}, a))), 'text/csv');
-    if (cmd === 'sample') { if (await FP.confirm('Replace everything in this browser with the sample company?', { ok: 'Reload sample', danger: true })) { fresh(); go('today'); FP.toast('Sample company reloaded'); } }
-    if (cmd === 'empty') {
-      const r = await ask('Start your own company', [{ id: 'name', label: 'Company name' }, { id: 'city', label: 'City' }, { id: 'owner', label: 'Your name' }], { ok: 'Start empty', danger: true, intro: 'This replaces the sample. Save a backup first if you changed anything you want to keep.' });
-      if (r && r.name) {
-        s = C.blank(); s.company.name = r.name; s.company.city = r.city;
-        s.users = [{ id: 'U-1', name: r.owner || 'Owner', role: 'owner' }]; s.userId = 'U-1';
-        C.audit(s, 'company.create', 'company', '', r.name); save(); go('company'); FP.toast('Start with your documents and turnover, then add a tender.', 6000);
-      }
-    }
-  });
+  /* ---------- your data: backup, restore, start your own, erase ---------- */
+  const fileName = n => 'tenderbridge-' + n + '-' + C.today() + '.' + (n === 'backup' ? 'json' : 'csv');
+  const DATA = {
+    backup: () => { s.lastBackup = C.now(); save(); FP.download(fileName('backup'), JSON.stringify(s, null, 1), 'application/json'); render(); },
+    restore: () => $('in-backup').click(),
+    'csv-tenders': () => FP.download(fileName('tenders'), '﻿' + C.toCsv(s.tenders.map(t => { const na = C.nextAction(s, t); return { id: t.id, title: t.title, buyer: t.buyer, ref: t.ref, source: t.source.channel, stage: t.stage, deadline: t.deadline, owner: uname(t.ownerId), next_action: na.text, risk: na.risk, decision: t.decision ? t.decision.choice : '', outcome: t.outcome ? t.outcome.result : '', outcome_reason: t.outcome ? t.outcome.reason : '', l1_price: t.outcome ? t.outcome.l1Price || '' : '', l1_bidder: t.outcome ? t.outcome.l1Name || '' : '' }; })), 'text/csv'),
+    'csv-audit': () => FP.download(fileName('audit'), '﻿' + C.toCsv(s.audit.map(a => Object.assign({}, a))), 'text/csv'),
+    'csv-leads': () => FP.download(fileName('leads'), '﻿' + C.toCsv(C.leadRows(s, 'all').map(({ lead: l, match: m }) => ({ title: l.title, buyer: l.buyer, ref: l.ref, closing: l.closing, value: l.value || '', state: l.state, status: C.LEAD_STATUS[l.status], match: m.score, why: m.reasons.join('; '), link: l.url, source: l.source }))), 'text/csv'),
+    sample: async () => { if (await FP.confirm('Replace everything in this browser with the made-up sample company?', { ok: 'Load the sample', danger: true })) { fresh(); go('today'); FP.toast('Sample company loaded'); } },
+    'start-own': () => startOwn(),
+    erase: async () => { if (await FP.confirm('Erase everything TenderBridge keeps in this browser? Save a backup first if you need it. This cannot be undone.', { ok: 'Erase everything', danger: true })) { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } fresh(); go('today'); welcome(); } },
+  };
+  /** Set up a real company: one short form, then the getting-started list on Today. */
+  async function startOwn() {
+    const mine = !s.company.sample && (s.tenders.length || s.vault.length);
+    const r = await ask('Set up your company', [
+      { id: 'name', label: 'Company name' },
+      { id: 'owner', label: 'Your name' },
+      { id: 'city', label: 'City' },
+      { id: 'products', label: 'What you sell (comma separated)', placeholder: 'Submersible pumps, control panels' },
+      { id: 'states', label: 'States you supply to (optional)', placeholder: 'Madhya Pradesh, Maharashtra' },
+      { id: 'keywords', label: 'Words to look for in tender lists (optional)', placeholder: 'pump, motor, panel', help: 'Your products are always looked for too.' },
+      { id: 'gstin', label: 'GSTIN (optional)' },
+      { id: 'udyam', label: 'Udyam number, if you are a micro or small enterprise (optional)' },
+    ], { ok: 'Start', danger: !!mine, intro: mine ? 'This replaces the company now in this browser. Save a backup first (Settings) if you want to keep it.' : 'Takes a minute; change any of it later under Company. Everything stays in this browser.' });
+    if (!r) return;
+    const x = act(() => { const n = C.startCompany(r); s = n; return n; });
+    if (x) { go('today'); FP.toast('Welcome, ' + C.user(s).name.split(' ')[0] + '. Work down the getting-started list.', 6000); }
+  }
+  function welcome() {
+    let d = $('dlg-welcome');
+    if (!d) { d = document.createElement('dialog'); d.id = 'dlg-welcome'; document.body.appendChild(d); }
+    d.innerHTML = '<div class="welcome"><h2><span class="logo" aria-hidden="true">⬡</span> Welcome to TenderBridge</h2>' +
+      '<p>One place for your government tenders: find the ones that fit, check you qualify, prepare the bid with your team, then track the order and the payment.</p>' +
+      '<p class="small muted">Everything stays in this browser. TenderBridge never submits, signs or sends anything: you do that on the portal.</p>' +
+      '<div class="welcome-acts"><button class="primary big" data-w="own"><b>Set up my company</b><small>Start empty with your own details</small></button>' +
+      '<button class="big" data-w="sample"><b>Look around first</b><small>A made-up pump maker with four months of history</small></button>' +
+      '<button class="big ghost" data-w="restore"><b>Restore a backup</b><small>A .json file saved from TenderBridge</small></button></div></div>';
+    d.onclick = e => {
+      const b = e.target.closest('[data-w]'); if (!b) return; d.close();
+      if (b.dataset.w === 'own') startOwn();
+      if (b.dataset.w === 'sample') FP.toast('This is the sample company. Settings, then "Set up my company", starts your own.', 6000);
+      if (b.dataset.w === 'restore') $('in-backup').click();
+    };
+    if (!d.open) d.showModal();
+  }
   $('in-backup').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; $('data-menu').open = false; if (!f) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try {
       const x = JSON.parse(await readFile(f));
-      if (!x || x.v !== 1 || !Array.isArray(x.tenders) || !Array.isArray(x.vault)) throw new Error('not a TenderBridge backup');
+      if (!x || x.v !== 1 || !Array.isArray(x.tenders) || !Array.isArray(x.vault) || !x.company || !Array.isArray(x.users)) throw new Error('not a TenderBridge backup');
       if (!await FP.confirm('Replace everything here with ' + f.name + '?', { ok: 'Restore', danger: true })) return;
-      s = x; save(); go('today'); FP.toast('Backup restored');
+      s = C.upgrade(x); save(); go('today'); FP.toast('Backup restored');
     } catch (err) { FP.toast('Could not restore: ' + err.message, 5000); }
   };
 
   AI.mountSettings(() => render());
   FP.help({ key: 'tenderbridge', title: 'How TenderBridge works', steps: [
-    'Add a tender (paste it or upload the PDF). It is read into requirements, each shown next to the clause and page it came from. Tick the ones that look right.',
-    'Eligibility checks them against your company and documents. Expired certificates block. Then decide: bid or no bid.',
-    'Bidding creates tasks with owners. Fill in pricing, get it approved, run the readiness review, submit on the portal, and record the reference here.'],
-    note: 'Sample company. "Acting as" (top right) lets you try it as the owner, finance, operations or an outside consultant. Tap any dotted word, such as EMD, for a plain explanation.' });
+    'Find tenders: paste a list copied from GeM, CPPP or your state portal. The ones that match what you sell come first.',
+    'Add a tender (upload the PDF or paste it). It is read into a checklist, each line next to the clause and page it came from. Tick the ones that look right.',
+    'Eligibility checks them against your company and documents; expired certificates block. The bid score helps you decide: bid or no bid.',
+    'Bidding creates tasks with owners. Price it (with the rate per unit for the portal), get it approved, run the readiness review, submit on the portal yourself, and record the reference here.',
+    'After a win: the order, shipments, invoices, payments and deposits to get back. Today always shows what needs you first.'],
+    note: 'Everything stays in this browser: save a backup from Settings. Tap any dotted word, such as EMD, for a plain explanation.' });
   window.__tb = { get state() { return s; }, go };
   route = fromHash();
   render();

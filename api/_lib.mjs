@@ -21,7 +21,7 @@ export const FETCH_TIMEOUT_MS = 8000;
 export const WARM_TIMEOUT_MS = 6000;
 export const NSE_PAUSE_MS = 600;
 // Mutable so tests can shorten the polite pauses.
-export const timing = { nsePauseMs: NSE_PAUSE_MS };
+export const timing = { nsePauseMs: NSE_PAUSE_MS, now: () => Date.now() };
 const COOKIE_TTL_MS = 5 * 60 * 1000;
 const IST_OFFSET_S = 19800;
 
@@ -129,6 +129,20 @@ export function parseSymbolList(text, max = 60) {
 }
 
 // ---------------------------------------------------------------- time and numbers
+
+// True from 09:00 to 15:45 IST on a weekday (pre-open to the end of the closing auction). Holidays are not
+// known here; on a holiday this only means a shorter CDN cache, never wrong data.
+export function nseSessionNow(now = timing.now()) {
+  const t = new Date(now + IST_OFFSET_S * 1000);
+  const wd = t.getUTCDay(), m = t.getUTCHours() * 60 + t.getUTCMinutes();
+  return wd >= 1 && wd <= 5 && m >= 540 && m <= 945;
+}
+
+// CDN cache seconds for prices: short while NSE trades (so a refresh shows a new price), longer when closed.
+export function priceCache(intraday, now = timing.now()) {
+  if (nseSessionNow(now)) return [20, 20];
+  return intraday ? [60, 60] : [300, 600];
+}
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 

@@ -665,19 +665,27 @@ async function run() {
       localStorage.removeItem('pitwall');
     },
     async opspilot() {
-      const w = await frame('../15-opspilot/'); await sleep(900);
+      // first visit shows the welcome screen; open the sample company from it
+      const w = await frame('../15-opspilot/'); await sleep(600);
       const d = w.document, q = sel => d.querySelector(sel), text = sel => (q(sel) || {}).textContent || '';
+      const welcome = !q('#v-welcome').classList.contains('hidden');
+      click(q('#v-welcome [data-start=sample]')); await until(() => d.querySelectorAll('#v-today .kpi').length);
       const kpis = d.querySelectorAll('#v-today .kpi').length, excToday = d.querySelectorAll('#t-exc .exc').length;
-      const brief = d.querySelectorAll('#v-today .brief-list li').length;
+      const brief = d.querySelectorAll('#v-today .brief-list li').length, overdue = /overdue from 3 customers/.test(text('#v-today .brief-list'));
       click(q('#v-today .kpi[data-filter=late]')); await sleep(200);
       const lateCards = d.querySelectorAll('#board .ocard').length, lateFilter = q('#o-filter').value;
       q('#o-filter').value = ''; q('#o-filter').dispatchEvent(new Event('change'));
+      click(q('#v-orders [data-mode=plan]')); await sleep(150);
+      const planGroups = d.querySelectorAll('#board .plan-group').length;
+      click(q('#v-orders [data-mode=board]'));
       d.dispatchEvent(new w.KeyboardEvent('keydown', { key: '/', bubbles: true })); await sleep(100);
       const fq = q('#find-q'); fq.value = 'sahyadri'; fq.dispatchEvent(new Event('input')); await sleep(100);
       const found = d.querySelectorAll('#find-results li[data-i]').length;
       d.getElementById('dlg-find').close();
       click(q('#nav [data-v=stock]')); await sleep(200);
-      const buyRows = d.querySelectorAll('#buy-list tbody tr').length;
+      const buyRows = d.querySelectorAll('#buy-list tbody tr').length, fromSales = /from sales/.test(text('#buy-list'));
+      click(q('#nav [data-v=money]')); await sleep(200);
+      const ageRows = d.querySelectorAll('#age-table tbody tr[data-cust]').length, over90 = /Vidarbha/.test(text('#age-table'));
       click(q('#nav [data-v=inbox]')); await sleep(200);
       click(q('#sample-docs [data-sample="1"]')); await sleep(400);
       const dupWarn = text('#rv-warn');
@@ -694,12 +702,28 @@ async function run() {
       const pwHand = st.ledger.filter(l => l.sku === pw.id).reduce((a, l) => a + l.qty, 0);
       const sac = st.orders.find(o => o.poNumber === 'SAC-7781' && o.status === 'Allocated');
       ['Picking', 'Packed', 'Dispatched'].forEach(t => w.OpsCore.transition(st, sac.id, t));
+      const invoice = (sac.invoice || {}).no || '';
+      // Narmada is near its credit limit: confirming the phone order is held until a manager allows it
+      const nar = st.orders.find(o => o.status === 'Draft' && w.OpsCore.customer(st, o.customerId).name === 'Narmada Electricals');
+      try { w.OpsCore.transition(st, nar.id, 'Confirmed'); } catch (e) { /* CREDIT is the point */ }
+      const held = nar.status === 'Draft' && st.exceptions.some(e => e.code === 'CREDIT_LIMIT' && e.ref === nar.id && e.status === 'open');
       click(q('#nav [data-v=ask]')); await sleep(150); click(q('[data-q="What is stuck?"]')); await sleep(200);
       const ans = text('#answers .answer');
       w.history.back(); await sleep(400);  // Back returns to the previous screen
       const backTo = [...d.querySelectorAll('.view')].find(v => !v.classList.contains('hidden'))?.id;
-      const ok = kpis === 7 && excToday === 5 && brief > 0 && lateFilter === 'late' && lateCards >= 1 && found >= 2 && buyRows >= 1 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /open exceptions/.test(ans) && backTo === 'v-exceptions';
-      log('opspilot', ok, `kpis ${kpis}, needs-you ${excToday}, brief ${brief}, late filter ${lateFilter}/${lateCards}, find ${found}, buy list ${buyRows}; dup "${dupWarn.slice(0, 60)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status}; ask "${ans.slice(0, 50)}"; back -> ${backTo}`); errs(w, 'opspilot');
+      // a company of your own: start empty from Data, add a product and a customer, take an order
+      click(q('#data-menu [data-cmd=empty]')); await until(() => !q('#v-welcome').classList.contains('hidden'));
+      q('#w-name').value = 'Smoke Works'; q('#w-gstin').value = '24AAACM1234A1Z5'; q('#w-form').requestSubmit(); await sleep(300);
+      const own = w.__ops.state, steps0 = d.querySelectorAll('.checklist li:not(.done)').length;
+      click(q('[data-cmd2=add-sku]')); await sleep(150);
+      q('#f-code').value = 'YRN-40'; q('#f-name').value = 'Cotton Yarn 40s'; q('#f-price').value = '250'; q('#f-opening').value = '500'; q('#dlg-form form').requestSubmit(); await sleep(200);
+      click(q('[data-cmd2=add-cust]')); await sleep(150);
+      q('#f-name').value = 'Mumbai Traders'; q('#f-gstin').value = '27AAACM2222C1Z3'; q('#dlg-form form').requestSubmit(); await sleep(200);
+      const o = w.OpsCore.createOrder(own, { customerId: own.customers[0].id, lines: [{ sku: own.skus[0].id, qty: 10 }] }).order;
+      ['Confirmed', 'Allocated', 'Picking', 'Packed', 'Dispatched'].forEach(t => w.OpsCore.transition(own, o.id, t));
+      const ownOk = own.company.name === 'Smoke Works' && steps0 === 4 && own.skus.length === 1 && w.OpsCore.onHand(own, own.skus[0].id) === 490 && o.invoice && o.invoice.total === 2950 && w.OpsCore.taxOf(own, o).inter;
+      const ok = welcome && kpis === 7 && excToday === 5 && brief > 0 && overdue && lateFilter === 'late' && lateCards >= 1 && planGroups >= 1 && found >= 2 && buyRows >= 1 && fromSales && ageRows >= 4 && over90 && /Same PO number SAC-7781/.test(dupWarn) && dup.status === 'Needs Review' && flagged && konkan === 'Confirmed' && pwHand === 7300 && sac.status === 'Dispatched' && /^INV\/\d\d-\d\d\/\d{4}$/.test(invoice) && held && /open exceptions/.test(ans) && backTo === 'v-exceptions' && ownOk;
+      log('opspilot', ok, `welcome ${welcome}, kpis ${kpis}, needs-you ${excToday}, brief ${brief} overdue ${overdue}, late filter ${lateFilter}/${lateCards}, plan ${planGroups}, find ${found}, buy list ${buyRows} from sales ${fromSales}, ageing ${ageRows}/${over90}; dup "${dupWarn.slice(0, 50)}" -> ${dup.status}; injection flagged ${flagged}; Konkan ${konkan}; PW-M10 on hand ${pwHand}; ${sac.id} ${sac.status} ${invoice}; credit held ${held}; ask "${ans.slice(0, 40)}"; back -> ${backTo}; own company ${ownOk} (${o.status} ${(o.invoice || {}).total})`); errs(w, 'opspilot');
     },
     async marketlens() {
       // ?data=sample: deterministic SAMPLE prices, no network (the live /api path is checked by hand and by the api unit tests)
@@ -748,6 +772,23 @@ async function run() {
       const insOk = !!q('#in-deals') && !!q('#in-pit') && /SAMPLE/.test(text('#in-pit'));
       const dayOk = scanRows === 15 && /^(TRIGGERED|WAITING|EXPIRED|FORMING|CLOSED|NOT-OPEN|NO-DATA)$/.test(entrySt) && orOk && riskChecks >= 5 && exitOk && sizeOk && paperOff && tmOk && newsOk && insOk;
       log('marketlens-daytrade', sampleMode && dayOk, `sample mode ${sampleMode}; scan rows ${scanRows}; entry ${entrySt} (OR ${orOk}); exit ${exitOk}, size ${sizeOk}, risk checks ${riskChecks}, paper button off in SAMPLE ${paperOff}; time machine same seed same odds ${tmOk} (${tm1.slice(0, 40)}); news ${newsOk}; insiders ${insOk}`);
+      // any NSE stock, everywhere: markets, Ctrl+K, a stock NOT in the SAMPLE set, its levels, the day-trade hand-off and plan alerts
+      w.__ml.go('markets'); await sleep(400);
+      const mktOk = !!q('#idx-strip') && d.querySelectorAll('#sector-heat .tile').length >= 3 && /up/.test(text('#mk-breadth'));
+      click(q('#cmdk-open')); await sleep(100);
+      const ck = q('#cmdk-q'); ck.value = 'zomato'; ck.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(150);
+      const cmdkOk = /ETERNAL/.test(text('#cmdk-list .cmdk-item')); q('#cmdk').close();
+      const opened = await w.__ml.openSymbol('IRCTC', {}, 'research'); await sleep(300);
+      const anyOk = opened === 'IRCTC' && /IRCTC/.test(text('#v-research')) && d.querySelectorAll('#r-levels .lv').length >= 7 && /CPR/.test(text('#r-levels'));
+      w.__ml.go('entry'); await sleep(300);
+      const enSym = (q('#en-sym') || {}).value, enOk = enSym === 'IRCTC' && !!q('#en-out .stp') && !!q('#dt-setup');
+      click(q('#en-plan')); await sleep(300);
+      const ticketOk = /SIMULATED ticket \(paper, no broker\): BUY \d+ IRCTC/.test(text('#tr-ticket'));
+      click(q('#tr-alerts')); await sleep(200);
+      const planAlerts = st.priceAlerts.filter(r => r.fromPlan && r.symbol === 'IRCTC').map(r => r.type).sort().join(',');
+      w.__ml.go('alerts'); await sleep(200);
+      const alertsOk = planAlerts === 'stop,target,time' && /IRCTC/.test(text('#al-table'));
+      log('marketlens-anystock', mktOk && cmdkOk && anyOk && enOk && ticketOk && alertsOk, `markets ${mktOk}; Ctrl+K zomato -> ETERNAL ${cmdkOk}; IRCTC (not in SAMPLE) stock page + levels ${anyOk}; entry carries IRCTC ${enOk}; paper ticket ${ticketOk}; plan alerts ${planAlerts} shown ${alertsOk}`);
       const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && snap && /\d+ shares/.test(shares) &&
         st.paper.orders.length === before + 2 && placed.status === 'filled' && placed.simulated === true && blocked.status === 'rejected' && /Kill switch/.test(blocked.reason) &&
         tested && /does not tell you to buy or sell/.test(ans);
@@ -757,6 +798,8 @@ async function run() {
       const w = await frame('../17-tenderbridge/'); await sleep(900);
       const d = w.document, q = sel => d.querySelector(sel), btn = re => [...d.querySelectorAll('#main button')].find(b => re.test(b.textContent));
       const st = () => w.__tb.state;
+      // first visit: a welcome offers "Set up my company", the sample sits underneath
+      const welcome = !!d.querySelector('#dlg-welcome [data-w=own]'); const wd = d.getElementById('dlg-welcome'); if (wd && wd.open) wd.close();
       const needs = d.querySelectorAll('.need').length;
       const pump = st().tenders.find(t => /Submersible/.test(t.title));
       const amc = st().tenders.find(t => /AMC/.test(t.title));
@@ -793,12 +836,21 @@ async function run() {
       const consultantCards = d.querySelectorAll('#main .tcard').length;
       const moneyHidden = q('#nav [data-v=money]').classList.contains('hidden');
       sel.value = 'U-1'; sel.dispatchEvent(new w.Event('change')); await sleep(200);
+      // find tenders: the pasted sample list, best matches first; pricing has the BOQ rates; results show L1 history; settings hold the data tools
+      w.__tb.go('find'); await sleep(200);
+      const leads = d.querySelectorAll('#main .lead').length, strong = d.querySelectorAll('#main .lead .match.strong').length;
+      w.__tb.go('tender', { id: pump.id, tab: 'pricing' }); await sleep(200);
+      const boq = /Price schedule \(BOQ\)/.test(q('#main').textContent) && !!q('[data-act=csv-boq]');
+      w.__tb.go('insights'); await sleep(200);
+      const l1 = /Our quote against/.test(q('#main').textContent) && /Sample Valve Traders/.test(q('#main').textContent);
+      w.__tb.go('team'); await sleep(200);
+      const dataTools = !!q('[data-cmd=backup]') && !!q('[data-cmd=start-own]');
       // money: one aging strip, the biggest blocker, the MSME 45-day note
       w.__tb.go('money'); await sleep(200);
       const segs = d.querySelectorAll('#main .aging-seg').length, blocker = /Biggest blocker/.test(q('#main').textContent), msme = /MSMED Act 2006/.test(q('#main').textContent);
       const deposits = /Deposits with buyers/.test(q('#main').textContent) && /Refund due/.test(q('#main').textContent), interest = /Interest owed/.test(q('#main').textContent);
-      const ok = needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
-      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}`); errs(w, 'tenderbridge');
+      const ok = welcome && leads >= 5 && strong >= 2 && boq && l1 && dataTools && needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
+      log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}; welcome ${welcome}; leads ${leads} (strong ${strong}); BOQ ${boq}; L1 history ${l1}; data tools ${dataTools}`); errs(w, 'tenderbridge');
     },
     async seeds() {
       // first run with empty storage: each app shows its sample data, marked as sample; deleted samples stay deleted

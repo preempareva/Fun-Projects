@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TenderBridge</title>
-<meta name="claude:search" content="Tender, bid and contract workspace for a small Indian business: read a tender PDF into requirements with page citations and confidence, check eligibility against a company profile and document vault where expired certificates block, bid or no-bid with a reason, corrigendum comparison that reopens tasks, a bid checklist with owners and review gates, a pricing worksheet with EMD cost and sensitivity, readiness review and submission log, then contract milestones, shipments, acceptance, invoices, part payments and receivables aging.">
+<meta name="claude:search" content="Tender, bid and contract workspace for a small Indian business: find tenders by pasting portal lists and matching your keywords, read a tender PDF into requirements with page citations and confidence, check eligibility against a company profile and document vault where expired certificates block, bid or no-bid with a reason, corrigendum comparison that reopens tasks, a bid checklist with owners and review gates, a pricing worksheet with per-line GST, a BOQ rate schedule, EMD cost and sensitivity, an answer library for repeated bid text, L1 price and competitor history, readiness review and submission log, then contract milestones, shipments, acceptance, invoices, part payments and receivables aging.">
 <script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/base.css">
 <link rel="stylesheet" href="style.css">
@@ -16,30 +16,20 @@
   <span class="spacer"></span>
   <label class="who" for="as-user">Acting as</label>
   <select id="as-user" title="Switch person to see what each role may do"></select>
-  <details class="menu" id="data-menu">
-    <summary class="btn">Data ▾</summary>
-    <div class="menu-list">
-      <button data-cmd="backup">Save a backup (.json)</button>
-      <label class="btn">Restore a backup<input type="file" id="in-backup" accept=".json,application/json" class="hidden"></label>
-      <button data-cmd="csv-tenders">Tenders (.csv)</button>
-      <button data-cmd="csv-audit">Audit trail (.csv)</button>
-      <hr>
-      <button data-cmd="sample">Reload the sample company</button>
-      <button data-cmd="empty" class="danger">Start my own company (empty)</button>
-    </div>
-  </details>
+  <input type="file" id="in-backup" accept=".json,application/json" class="hidden" aria-label="Choose a backup file">
   <span class="theme-slot" data-theme-toggle></span>
 </header>
 
 <div class="shell">
   <nav class="side" id="nav" aria-label="Sections">
     <button data-v="today">Today <b data-count="today"></b></button>
-    <button data-v="tenders">Tenders <b data-count="tenders"></b></button>
-    <button data-v="company">Company &amp; documents <b data-count="company"></b></button>
+    <button data-v="find">Find tenders <b data-count="find"></b></button>
+    <button data-v="tenders">My tenders <b data-count="tenders"></b></button>
     <button data-v="contracts">Contracts <b data-count="contracts"></b></button>
     <button data-v="money">Money <b data-count="money"></b></button>
-    <button data-v="insights">Insights</button>
-    <button data-v="team">Team &amp; history</button>
+    <button data-v="company">Company <b data-count="company"></b></button>
+    <button data-v="insights">Results</button>
+    <button data-v="team">Settings</button>
   </nav>
   <main class="main" id="main"></main>
 </div>

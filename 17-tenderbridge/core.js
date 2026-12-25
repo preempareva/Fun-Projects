@@ -109,6 +109,7 @@
       v: 1, seq: 1, policy: Object.assign({}, DEFAULT_POLICY), users: [], userId: null,
       company: { name: '', city: '', gstin: '', udyam: '', sectors: [], products: [], states: [], turnover: [], experience: [], partners: [] },
       vault: [], tenders: [], contracts: [], audit: [],
+      watch: { keywords: [], exclude: [], states: [], minValue: 0, maxValue: 0 }, leads: [], library: [],
     };
   }
 
@@ -692,15 +693,49 @@
     audit(s, 'pricing.update', 'tender', t.id, Object.keys(patch).join(', '));
     return p;
   }
-  function addPriceLine(s, tenderId, { item, qty, unitCost, basis, supplier, quoteDate }) {
+  function addPriceLine(s, tenderId, { item, qty, unitCost, basis, supplier, quoteDate, unit, gstPct }) {
     mustTender(s, 'pricing.edit', tenderId);
     const t = tender(s, tenderId);
     if (!clean(item) || !(+qty > 0) || !(+unitCost >= 0)) throw fail('INVALID', 'A line needs an item, a quantity and a unit cost');
     if (!BASIS[basis || 'estimate']) throw fail('INVALID', 'Where does this cost come from?');
-    const l = { id: nextId(s, 'PL'), item: clean(item), qty: +qty, unitCost: +unitCost, basis: basis || 'estimate', supplier: clean(supplier), quoteDate: quoteDate || '', confirmedAt: null, followUp: basis === 'verbal' ? 'Get the price in writing from ' + (clean(supplier) || 'the supplier') : '' };
+    const l = { id: nextId(s, 'PL'), item: clean(item), qty: +qty, unit: clean(unit), unitCost: +unitCost, gstPct: lineGst(gstPct), basis: basis || 'estimate', supplier: clean(supplier), quoteDate: quoteDate || '', confirmedAt: null, followUp: basis === 'verbal' ? 'Get the price in writing from ' + (clean(supplier) || 'the supplier') : '' };
     t.pricing.lines.push(l);
     if (t.pricing.approval) { t.pricing.approval = null; t.pricing.stale = 'A cost line was added after approval: approve it again.'; }
     audit(s, 'pricing.line', 'tender', t.id, l.item + ' ' + l.qty + ' x ' + money(l.unitCost) + ' (' + BASIS[l.basis] + (l.supplier ? ', ' + l.supplier : '') + ')');
+    return l;
+  }
+  /** A line's own GST rate (blank = the sheet's rate). */
+  function lineGst(v) {
+    if (v === undefined || v === null || clean(v) === '') return null;
+    const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 40) throw fail('INVALID', 'GST % for a line must be between 0 and 40, or blank to use the sheet rate');
+    return n;
+  }
+  /** Change a cost line (item, quantity, unit, unit cost, GST rate, supplier). A verbal price stays verbal until confirmed in writing. */
+  function updatePriceLine(s, tenderId, lineId, patch) {
+    mustTender(s, 'pricing.edit', tenderId);
+    const t = tender(s, tenderId), l = t.pricing.lines.find(x => x.id === lineId);
+    if (!l) throw fail('INVALID', 'No such line');
+    const next = Object.assign({}, l);
+    if (patch.item !== undefined) next.item = clean(patch.item);
+    if (patch.qty !== undefined) next.qty = +patch.qty;
+    if (patch.unitCost !== undefined) next.unitCost = +patch.unitCost;
+    if (patch.unit !== undefined) next.unit = clean(patch.unit);
+    if (patch.gstPct !== undefined) next.gstPct = lineGst(patch.gstPct);
+    if (patch.supplier !== undefined) next.supplier = clean(patch.supplier);
+    if (!next.item || !(next.qty > 0) || !(next.unitCost >= 0)) throw fail('INVALID', 'A line needs an item, a quantity and a unit cost');
+    const moved = next.qty !== l.qty || next.unitCost !== l.unitCost || next.gstPct !== l.gstPct;
+    Object.assign(l, next);
+    if (moved && t.pricing.approval) { t.pricing.approval = null; t.pricing.stale = 'A cost line changed after approval: approve it again.'; }
+    audit(s, 'pricing.line_edit', 'tender', t.id, l.item + ' ' + l.qty + ' x ' + money(l.unitCost));
+    return l;
+  }
+  function removePriceLine(s, tenderId, lineId) {
+    mustTender(s, 'pricing.edit', tenderId);
+    const t = tender(s, tenderId), i = t.pricing.lines.findIndex(x => x.id === lineId);
+    if (i < 0) throw fail('INVALID', 'No such line');
+    const [l] = t.pricing.lines.splice(i, 1);
+    if (t.pricing.approval) { t.pricing.approval = null; t.pricing.stale = 'A cost line was removed after approval: approve it again.'; }
+    audit(s, 'pricing.line_remove', 'tender', t.id, l.item);
     return l;
   }
   /** The supplier sent the price in writing. The line becomes a written quote. */
@@ -721,7 +756,10 @@
     const emdCost = p.emdMode === 'exempt' ? 0 : p.emdMode === 'bg' ? (+p.emdAmount || 0) * (+p.bgCommissionPct || 0) / 100 * (+p.emdMonths || 0) / 12 : (+p.emdAmount || 0) * (+p.interestPct || 0) / 100 * (+p.emdMonths || 0) / 12;
     const cost = base + emdCost;
     const priceEx = cost * (1 + (+p.marginPct || 0) / 100);
-    const gst = priceEx * (+p.gstPct || 0) / 100;
+    const own = p.lines.some(l => l.gstPct != null);
+    // with per-line rates, each line's share of the price carries its own GST; freight and the rest are spread over the lines
+    const gst = !own || !material ? priceEx * (+p.gstPct || 0) / 100 : p.lines.reduce((a, l) => a + priceEx * (l.qty * l.unitCost / material) * (l.gstPct != null ? l.gstPct : +p.gstPct || 0) / 100, 0);
+    const gstRate = priceEx ? gst / priceEx : (+p.gstPct || 0) / 100;
     const quote = priceEx + gst;
     const marginAt = c => priceEx ? (priceEx - c) / priceEx * 100 : 0;
     const scenarios = [
@@ -729,10 +767,10 @@
       { label: 'Costs 10% higher, same price', priceEx, marginPct: r2(marginAt(cost * 1.1)) },
       { label: 'Price cut 5% to compete', priceEx: priceEx * 0.95, marginPct: r2(priceEx ? (priceEx * 0.95 - cost) / (priceEx * 0.95) * 100 : 0) },
       { label: 'Break-even price (no margin)', priceEx: cost, marginPct: 0 },
-    ].map(x => Object.assign(x, { priceEx: Math.round(x.priceEx), quote: Math.round(x.priceEx * (1 + (+p.gstPct || 0) / 100)) }));
+    ].map(x => Object.assign(x, { priceEx: Math.round(x.priceEx), quote: Math.round(own ? x.priceEx * (1 + gstRate) : x.priceEx * (1 + (+p.gstPct || 0) / 100)) }));
     const unverified = p.lines.filter(l => l.basis === 'verbal');
     const assumptions = p.lines.filter(l => l.basis === 'estimate');
-    return { material: Math.round(material), freight: Math.round(+p.freight || 0), otherCosts: Math.round(+p.otherCosts || 0), emdCost: Math.round(emdCost), cost: Math.round(cost), priceEx: Math.round(priceEx), gst: Math.round(gst), quote: Math.round(quote), marginAmt: Math.round(priceEx - cost), scenarios, unverified, assumptions };
+    return { material: Math.round(material), freight: Math.round(+p.freight || 0), otherCosts: Math.round(+p.otherCosts || 0), emdCost: Math.round(emdCost), cost: Math.round(cost), priceEx: Math.round(priceEx), gst: Math.round(gst), gstRatePct: r2(gstRate * 100), mixedGst: own, quote: Math.round(quote), marginAmt: Math.round(priceEx - cost), scenarios, unverified, assumptions };
   }
   function approvalNeeds(s, t) { const q = priceSheet(t.pricing).quote; return q > s.policy.ownerApprovalAbove ? 'owner' : 'bid_manager'; }
   /** In-app approval by the right role is formal. A phone or in-person approval is recorded, but informal until confirmed in writing. */
@@ -813,12 +851,13 @@
     return attempt;
   }
   const OUTCOMES = { won: 'Won', lost: 'Lost', disqualified: 'Disqualified', cancelled: 'Cancelled by buyer', no_response: 'No result yet' };
-  function recordOutcome(s, tenderId, { result, reason, ourRank, l1Price }) {
+  function recordOutcome(s, tenderId, { result, reason, ourRank, l1Price, l1Name, bidders }) {
     mustTender(s, 'decision.make', tenderId);
     const t = tender(s, tenderId);
     if (!OUTCOMES[result]) throw fail('INVALID', 'Pick the result');
     if (['won', 'lost', 'disqualified'].includes(result) && !['Submitted', 'Won', 'Lost', 'Disqualified'].includes(t.stage)) throw fail('BLOCKED', 'Record the submission first.');
-    t.outcome = { result, reason: clean(reason) || 'Unknown', ourRank: clean(ourRank), l1Price: +l1Price || null, by: user(s).name, at: now() };
+    const list = Array.isArray(bidders) ? bidders : parseBidders(bidders);
+    t.outcome = { result, reason: clean(reason) || 'Unknown', ourRank: clean(ourRank), l1Price: +l1Price || null, l1Name: clean(l1Name), bidders: list, by: user(s).name, at: now() };
     t.stage = { won: 'Won', lost: 'Lost', disqualified: 'Disqualified', cancelled: 'Cancelled', no_response: t.stage }[result];
     audit(s, 'tender.outcome', 'tender', t.id, OUTCOMES[result] + ': ' + t.outcome.reason);
     return t.outcome;
@@ -1052,6 +1091,7 @@
       deposits(s).rows.filter(r => r.overdue).forEach(r => push('medium', (r.kind === 'emd' ? 'EMD refund due: ' : 'Guarantee to release: ') + r.title.split(' · ')[0], money(r.amount) + ' with ' + (r.buyer || 'the buyer') + '. ' + r.action + '.', r.ref, 'money',
         r.kind === 'emd' ? 'Your money has been with the buyer ' + r.days + ' days since the result.' + (r.label.includes('bank guarantee') ? ' The bank keeps charging commission until it is returned.' : '') : 'The bank keeps charging commission and the limit stays blocked until it is released.'));
     }
+    if (me.role !== 'consultant' && Array.isArray(s.leads)) leadNeeds(s).forEach(n => out.push(n));
     const rank = { high: 0, medium: 1, low: 2 };
     return out.sort((a, b) => rank[a.sev] - rank[b.sev]);
   }
@@ -1156,7 +1196,7 @@
     const gaps = el.items.filter(i => ['missing', 'expired'].includes(i.result));
     add('eligibility', el.hard || gaps.length ? 'bad' : el.review ? 'warn' : 'ok', 'Eligibility gaps',
       el.hard ? el.hard + ' rule not met' + (gaps.length ? ', ' + gaps.length + ' document gap(s)' : '') : gaps.length ? gaps.length + ' open: ' + gaps.map(i => i.label + (i.result === 'expired' ? ' (expired)' : ' (missing)')).join(', ') : el.review ? el.review + ' unclear clause(s) to read' : 'None open',
-      el.hard ? 'Decide with the owner: bid with a reason, or drop it' : gaps.length ? 'Upload the renewed or missing document' + (gaps.length > 1 ? 's' : '') + ' in Company & documents' : 'Record how the unclear clause should be read', 'eligibility');
+      el.hard ? 'Decide with the owner: bid with a reason, or drop it' : gaps.length ? 'Upload the renewed or missing document' + (gaps.length > 1 ? 's' : '') + ' under Company' : 'Record how the unclear clause should be read', 'eligibility');
     const reqs = activeReqs(t).filter(r => r.status !== 'removed');
     const checked = reqs.filter(r => ['confirmed', 'corrected', 'added'].includes(r.status)).length;
     const low = reqs.filter(r => r.mandatory && r.status === 'extracted' && r.conf < s.policy.reviewConfidence).length;
@@ -1286,7 +1326,8 @@
       const ms = msmeStatus(s); ms.rows.filter(r => inWin(r.limit)).forEach(r => add(r.limit, 'msme', '45-day MSME limit: ' + r.invoice, money(r.balance) + ' from ' + r.buyer, r.contractId, 'money'));
       deposits(s).rows.filter(r => r.kind === 'pbg' && !r.returned && inWin(r.release)).forEach(r => add(r.release, 'deposit', 'Guarantee can be released: ' + r.title.split(' · ')[0], money(r.amount) + ' from ' + r.buyer, r.ref, 'contract'));
     }
-    const rank = { bid: 0, meeting: 1, expiry: 2, milestone: 3, invoice: 4, msme: 5, deposit: 6 };
+    if (me.role !== 'consultant') (s.leads || []).filter(l => l.status === 'shortlisted' && inWin(l.closing)).forEach(l => add(l.closing, 'lead', 'Shortlisted tender closes: ' + l.title, l.buyer, l.id, 'find'));
+    const rank = { bid: 0, meeting: 1, expiry: 2, milestone: 3, invoice: 4, msme: 5, deposit: 6, lead: 7 };
     return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '') || rank[a.kind] - rank[b.kind]);
   }
   /** Contract header: value, invoiced, received, outstanding, delivered %, and what a pending change would do. */
@@ -1444,7 +1485,7 @@
       else L.push('DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + addDays(e.date, 1).replace(/-/g, ''));
       L.push('SUMMARY:' + icsText(e.label));
       if (e.detail) L.push('DESCRIPTION:' + icsText(e.detail));
-      L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.label), 'TRIGGER:' + (e.kind === 'bid' ? '-P2D' : '-P1D'), 'END:VALARM', 'END:VEVENT');
+      L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.label), 'TRIGGER:' + (e.kind === 'bid' || e.kind === 'lead' ? '-P2D' : '-P1D'), 'END:VALARM', 'END:VEVENT');
     }
     L.push('END:VCALENDAR');
     return L.map(icsFold).join('\r\n') + '\r\n';
@@ -1481,6 +1522,359 @@
     });
   }
 
+  /* ---------- day-to-day additions: a fresh company, setup steps, tender details ---------- */
+  /** Fills fields that older saved data does not have yet. Safe to run on any state, any number of times. */
+  function upgrade(s) {
+    if (!s || typeof s !== 'object') return s;
+    s.policy = Object.assign({}, DEFAULT_POLICY, s.policy || {});
+    s.watch = Object.assign({ keywords: [], exclude: [], states: [], minValue: 0, maxValue: 0 }, s.watch || {});
+    if (!Array.isArray(s.leads)) s.leads = [];
+    if (!Array.isArray(s.library)) s.library = [];
+    if (!s.company.partners) s.company.partners = [];
+    s.tenders.forEach(t => { if (t.outcome && !Array.isArray(t.outcome.bidders)) t.outcome.bidders = []; });
+    return s;
+  }
+  /** A new, empty workspace for a real company: one owner, the profile, keywords to watch, starter answers. */
+  function startCompany({ name, city, owner, gstin, udyam, products, sectors, states, keywords } = {}) {
+    if (!clean(name)) throw fail('INVALID', 'Type your company name');
+    const list = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(clean).filter(Boolean);
+    const s = upgrade(blank());
+    s.users = [{ id: 'U-1', name: clean(owner) || 'Owner', role: 'owner', access: [] }]; s.userId = 'U-1';
+    Object.assign(s.company, { name: clean(name), city: clean(city), gstin: clean(gstin).toUpperCase(), udyam: clean(udyam), products: list(products), sectors: list(sectors), states: list(states) });
+    s.watch.keywords = list(keywords);
+    s.watch.states = list(states);
+    audit(s, 'company.create', 'company', '', s.company.name);
+    STARTER_ANSWERS.forEach(a => addAnswer(s, a));
+    return s;
+  }
+  /** "Getting started": what a new company should fill in so the checks mean something. */
+  function setupSteps(s) {
+    const c = s.company, docs = s.vault.length;
+    const steps = [
+      { key: 'profile', label: 'Company details', done: !!(c.gstin && c.products.length), detail: c.gstin && c.products.length ? c.products.length + ' product' + (c.products.length > 1 ? 's' : '') + ', GSTIN ' + c.gstin : 'Add your GSTIN and what you sell. The bid score uses your products.', act: 'profile-edit' },
+      { key: 'documents', label: 'Your key documents', done: docs >= 3, detail: docs ? docs + ' in the vault' : 'GST, PAN, Udyam, ISO and the like, with expiry dates. Expired ones block bids.', act: 'vault-quick' },
+      { key: 'turnover', label: 'Turnover, last three years', done: c.turnover.length >= 3, detail: c.turnover.length ? c.turnover.length + ' of 3 years entered' : 'Almost every tender asks for it.', act: 'turnover-add' },
+      { key: 'experience', label: 'Past work with proof', done: c.experience.some(e => e.docId), detail: c.experience.length ? c.experience.filter(e => e.docId).length + ' of ' + c.experience.length + ' with a work order or completion certificate' : 'Orders you completed, with the work order or completion certificate.', act: 'exp-add' },
+      { key: 'watch', label: 'Words to watch for', done: s.watch.keywords.length > 0, detail: s.watch.keywords.length ? s.watch.keywords.join(', ') : 'So pasted tender lists are sorted by what matters to you.', act: 'watch-edit' },
+      { key: 'tender', label: 'Your first tender', done: s.tenders.length > 0, detail: s.tenders.length ? s.tenders.length + ' added' : 'Paste it or upload the PDF; it is read into a checklist.', act: 'add-tender' },
+    ];
+    return { steps, done: steps.filter(x => x.done).length, total: steps.length };
+  }
+  /** Edit the tender's own details. The document text never changes; use a new version for that. */
+  function updateTender(s, tenderId, { title, buyer, ref, url, ownerId }) {
+    mustTender(s, 'tender.create', tenderId);
+    const t = tender(s, tenderId); if (!t) throw fail('INVALID', 'No such tender');
+    if (title !== undefined) { if (!clean(title)) throw fail('INVALID', 'Give the tender a short name'); t.title = clean(title); }
+    if (buyer !== undefined) t.buyer = clean(buyer);
+    if (ref !== undefined) t.ref = clean(ref);
+    if (url !== undefined) t.source.url = clean(url);
+    if (ownerId) { const u = s.users.find(x => x.id === ownerId); if (!u || u.revoked) throw fail('INVALID', 'Pick someone who still has access'); t.ownerId = ownerId; }
+    audit(s, 'tender.edit', 'tender', t.id, t.title + (t.buyer ? ' · ' + t.buyer : '') + (t.ref ? ' · ' + t.ref : ''));
+    return t;
+  }
+  /** Sets the bid deadline by hand when the reader did not find it (or found it wrong). Kept as a requirement checked by a person. */
+  function setDeadline(s, tenderId, { date, time, note }) {
+    mustTender(s, 'req.edit', tenderId);
+    const t = tender(s, tenderId); if (!t) throw fail('INVALID', 'No such tender');
+    const d = parseDate(date); if (!d) throw fail('INVALID', 'Pick the closing date');
+    const tm = time ? parseTime(time) : null;
+    const value = d.iso + (tm ? 'T' + tm : ''), display = d.iso + (tm ? ' ' + tm : '');
+    const r = reqByKey(t, 'bid_due');
+    if (r) { reviewRequirement(s, tenderId, r.id, { action: 'correct', display, value, note: clean(note) || 'Entered by hand' }); return t; }
+    t.requirements.push({ id: nextId(s, 'R'), version: latest(t).v, active: true, key: 'bid_due', cat: 'deadline', label: 'Bid submission deadline', value, display, clause: clean(note) || 'Entered by a person: the reader did not find the deadline in the text.', page: null, section: '', conf: 1, method: 'person', status: 'added', ambiguous: '', mandatory: true, risk: '', docType: '' });
+    syncDeadline(t);
+    if (t.decision && t.decision.choice === 'bid') t.tasks.filter(k => k.deadlineDependent && !k.due).forEach(k => { k.due = addDays(value, k.reqKey === 'pricing' || k.reqKey === 'review' ? -1 : -2); });
+    audit(s, 'tender.deadline', 'tender', t.id, 'Deadline set by hand: ' + display);
+    return t;
+  }
+  function setPolicy(s, patch) {
+    must(s, 'settings');
+    const num = (k, min, max) => { if (patch[k] === undefined || patch[k] === '') return; const v = Number(patch[k]); if (!Number.isFinite(v) || v < min || v > max) throw fail('INVALID', k + ' must be between ' + min + ' and ' + max); s.policy[k] = v; };
+    num('ownerApprovalAbove', 0, 1e11); num('expiringDays', 1, 365); num('deadlineWarnDays', 1, 60);
+    audit(s, 'settings.policy', 'company', '', 'Owner approves above ' + money(s.policy.ownerApprovalAbove) + '; warn ' + s.policy.expiringDays + ' days before expiry, ' + s.policy.deadlineWarnDays + ' days before a deadline');
+    return s.policy;
+  }
+
+  /* ---------- find tenders: paste a list from a portal or an alert email, see what matches you ---------- */
+  const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Puducherry', 'Chandigarh', 'Andaman and Nicobar', 'Lakshadweep', 'Dadra and Nagar Haveli and Daman and Diu'];
+  const PORTALS = [
+    { name: 'GeM bids', url: 'https://bidplus.gem.gov.in/all-bids', how: 'Search your item, then copy the list of bids.' },
+    { name: 'Central Public Procurement Portal (CPPP)', url: 'https://eprocure.gov.in/cppp/latestactivetendersnew/cpppdata', how: 'Search by keyword, then copy the results table.' },
+    { name: 'Your state e-procurement portal', url: 'https://eprocure.gov.in/cppp/', how: 'Most state portals run on the same NIC software: copy the "Latest tenders" table.' },
+  ];
+  const DATE_RE = /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}\b|\b\d{1,2}(?:st|nd|rd|th)?[\s\-]+[A-Za-z]{3,9}[\s\-,]+\d{4}\b/g;
+  const REF_RE = [/\bGEM\/\d{4}\/[A-Z]\/\d+\b/i, /\b\d{4}_[A-Z0-9]+_\d+_\d+\b/, /\b(?:tender|bid|nit|ref(?:erence)?)\s*(?:no\.?|id|number|ref)?\s*[:#]\s*([A-Z0-9][A-Z0-9\/\-_.]{3,})/i];
+  const HEAD = {
+    title: /^(title|name|items?|item description|description|work|name of work|tender title|subject)$/i,
+    buyer: /^(buyer|organi[sz]ation|organi[sz]ation chain|department|ministry|ministry\/state|department name|authority)$/i,
+    ref: /^(ref|ref\.? ?no\.?|reference|tender id|tender no\.?|bid no\.?|bid number|tender reference)$/i,
+    closing: /^(closing|closing date|end date|bid end date|last date|due date|deadline|bid submission end date)$/i,
+    value: /^(value|tender value|estimated value|estimated cost|amount|ecv)$/i,
+    state: /^(state|location|place)$/i,
+    url: /^(url|link)$/i,
+  };
+  function csvRows(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; continue; }
+      if (ch === '"') q = true; else if (ch === ',' || ch === '\t') { row.push(cell); cell = ''; } else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else if (ch !== '\r') cell += ch;
+    }
+    row.push(cell); rows.push(row);
+    return rows.filter(r => r.some(c => clean(c)));
+  }
+  function closingFrom(block) {
+    const lab = /(?:end date|closing date|closing|bid end|last date|due date|submission end|deadline)[^0-9A-Za-z]{0,20}([^\n]{6,40})/i.exec(block);
+    const fromLab = lab && parseDate(lab[1]);
+    if (fromLab) { const tm = parseTime(lab[1]); return fromLab.iso + (tm ? 'T' + tm : ''); }
+    const all = (block.match(DATE_RE) || []).map(x => ({ raw: x, d: parseDate(x) })).filter(x => x.d);
+    if (!all.length) return '';
+    // CPPP rows are: published, closing, opening. GeM: start, end. Otherwise the only date.
+    const pick = all.length >= 3 ? all[1] : all.length === 2 ? (all[0].d.iso > all[1].d.iso ? all[0] : all[1]) : all[0];
+    const after = block.slice(block.indexOf(pick.raw) + pick.raw.length, block.indexOf(pick.raw) + pick.raw.length + 12);
+    const tm = /^\s*\d{1,2}:\d{2}/.test(after) ? parseTime(after) : null;
+    return pick.d.iso + (tm ? 'T' + tm : '');
+  }
+  function leadFromBlock(block) {
+    const b = String(block).replace(/ /g, ' ').trim();
+    const lines = b.split('\n').map(clean).filter(Boolean);
+    const lab = re => { for (const l of lines) { const m = re.exec(l); if (m && clean(m[1])) return clean(m[1]); } return ''; };
+    let ref = ''; for (const re of REF_RE) { const m = re.exec(b); if (m) { ref = clean(m[1] || m[0]); break; } }
+    const brackets = (b.match(/\[([^\]]{3,})\]/g) || []).map(x => clean(x.slice(1, -1)));
+    let title = lab(/^(?:items?|title|name of work|work|description|item description|subject)\s*[:\-]\s*(.+)$/i) || brackets[0] || '';
+    if (!title) {
+      const cand = lines.map(l => l.replace(REF_RE[0], '').replace(DATE_RE, '').replace(/^\s*\d+\.?\s+/, '').replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/gi, '').replace(/\s{2,}/g, ' ').trim()).filter(l => /[a-z]{3}/i.test(l) && !/^(bid no|start date|end date|quantity|department|ministry|organi[sz]ation)\b/i.test(l));
+      title = cand[0] || '';
+    }
+    title = title.replace(/\s*\t+\s*/g, ' ').slice(0, 160);
+    let buyer = lab(/^(?:department name and address|department|organi[sz]ation(?: chain)?|ministry(?:\/state name)?|buyer|authority)\s*[:\-]\s*(.+)$/i);
+    if (!buyer) { const cols = b.split('\t').map(clean).filter(Boolean); if (cols.length >= 4) buyer = cols[cols.length - 1].replace(/\s*\|\|\s*/g, ' · '); }
+    const valLab = /(?:value|estimated cost|tender value|ecv|amount)[^0-9₹]{0,25}((?:rs\.?|inr|₹)?\s*\d[\d,]*(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|cr\b)?)/i.exec(b);
+    const value = (valLab && (parseAmount(valLab[1]) || +valLab[1].replace(/[^\d.]/g, '') || null)) || parseAmount(b.replace(DATE_RE, ' ')) || null;
+    const state = STATES.find(x => new RegExp('\\b' + x.replace(/ /g, '\\s+') + '\\b', 'i').test(b)) || '';
+    const url = (/(https?:\/\/[^\s"'<>]+)/.exec(b) || [])[1] || '';
+    const qty = lab(/^quantity\s*[:\-]\s*(.+)$/i);
+    return { title, buyer: buyer.slice(0, 160), ref, closing: closingFrom(b), value, state, url, qty, raw: b.slice(0, 2000) };
+  }
+  /** Splits a pasted list (CSV, a portal results table, or an alert email) into rows. Nothing is fetched. */
+  function parseListings(text) {
+    const txt = String(text || '').replace(/\r/g, '').trim(); if (!txt) return [];
+    const first = txt.split('\n')[0];
+    const cells = first.split(/[,\t]/).map(c => clean(c.replace(/^"|"$/g, '')));
+    const heads = cells.map(c => Object.keys(HEAD).find(k => HEAD[k].test(c)) || null);
+    if (heads.filter(Boolean).length >= 2 && heads.includes('title')) {
+      return csvRows(txt).slice(1).map(r => {
+        const o = {}; heads.forEach((h, i) => { if (h && r[i] != null) o[h] = clean(r[i]); });
+        const d = parseDate(o.closing || ''), tm = parseTime(o.closing || '');
+        return { title: (o.title || '').slice(0, 160), buyer: (o.buyer || '').slice(0, 160), ref: o.ref || '', closing: d ? d.iso + (tm ? 'T' + tm : '') : '', value: o.value ? (parseAmount(o.value) || +o.value.replace(/[^\d.]/g, '') || null) : null, state: o.state || '', url: o.url || '', qty: '', raw: r.join(' | ').slice(0, 2000) };
+      }).filter(x => x.title);
+    }
+    let blocks;
+    if (/\n\s*\n/.test(txt)) blocks = txt.split(/\n\s*\n+/);
+    else if ((txt.match(/BID NO/gi) || []).length > 1) blocks = txt.split(/(?=BID NO)/i);
+    else blocks = txt.split('\n');
+    return blocks.map(leadFromBlock).filter(x => x.title && x.title.length >= 6 && !/^(s\.?\s?no|sl\.?\s?no)\b/i.test(x.title));
+  }
+  const phrase = p => String(p || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  /** How well a listed tender matches what you watch for. Plain reasons, no magic: words found, words excluded, state, value, date. */
+  function matchLead(s, lead) {
+    const w = s.watch || { keywords: [], exclude: [], states: [] };
+    const hayText = phrase([lead.title, lead.buyer, lead.raw].join(' ')), hay = ' ' + hayText + ' ', words = new Set(fitWords(hayText));
+    const terms = Array.from(new Set((w.keywords || []).concat(s.company.products || []).map(clean).filter(Boolean)));
+    const strong = [], partial = [], reasons = [];
+    for (const k of terms) {
+      const p = phrase(k); if (!p) continue;
+      if (hay.includes(' ' + p + ' ') || hay.includes(' ' + p.replace(/s$/, '') + ' ')) strong.push(k);
+      else { const kw = fitWords(k); const n = kw.filter(x => words.has(x)).length; if (kw.length && n / kw.length >= 0.5) partial.push(k); }
+    }
+    const excluded = (w.exclude || []).find(x => phrase(x) && hay.includes(' ' + phrase(x) + ' '));
+    let score = Math.min(100, strong.length * 50 + partial.length * 25);
+    if (strong.length) reasons.push('Mentions ' + strong.join(', '));
+    if (partial.length) reasons.push('Close to ' + partial.join(', '));
+    if (!strong.length && !partial.length) reasons.push(terms.length ? 'None of your words found' : 'Add words to watch for');
+    if (excluded) { score = 0; reasons.push('Has "' + excluded + '", which you exclude'); }
+    if ((w.states || []).length && lead.state && !w.states.some(x => phrase(x) === phrase(lead.state))) { score = Math.max(0, score - 40); reasons.push(lead.state + ' is outside the states you serve'); }
+    if (lead.value && w.minValue && lead.value < w.minValue) { score = Math.max(0, score - 30); reasons.push('Below your minimum value'); }
+    if (lead.value && w.maxValue && lead.value > w.maxValue) { score = Math.max(0, score - 30); reasons.push('Above your maximum value'); }
+    const left = lead.closing ? daysBetween(today(), lead.closing) : null;
+    if (left !== null && left < 0) { score = 0; reasons.push('Already closed'); }
+    else if (left !== null && left <= 3) reasons.push('Closes in ' + left + ' day' + (left === 1 ? '' : 's') + ': little time to prepare');
+    return { score, level: score >= 50 ? 'strong' : score >= 25 ? 'possible' : 'weak', hits: strong.concat(partial), reasons, daysLeft: left };
+  }
+  function setWatch(s, patch) {
+    must(s, 'tender.create');
+    const list = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(clean).filter(Boolean);
+    ['keywords', 'exclude', 'states'].forEach(k => { if (patch[k] !== undefined) s.watch[k] = list(patch[k]); });
+    ['minValue', 'maxValue'].forEach(k => { if (patch[k] !== undefined) { const v = patch[k] === '' ? 0 : Number(patch[k]); if (!Number.isFinite(v) || v < 0) throw fail('INVALID', 'Value limits are rupee amounts, 0 or more'); s.watch[k] = v; } });
+    audit(s, 'watch.update', 'company', '', 'Watching: ' + (s.watch.keywords.join(', ') || 'no words') + (s.watch.exclude.length ? '; excluding ' + s.watch.exclude.join(', ') : ''));
+    return s.watch;
+  }
+  /** Adds the rows of a pasted list as leads. Duplicates (same reference, or same name and buyer) are skipped. */
+  function addLeads(s, text, source) {
+    must(s, 'tender.create');
+    const rows = parseListings(text);
+    if (!rows.length) throw fail('INVALID', 'No tenders found in that text. Paste the rows of a results list, one tender per line or block, or a CSV with a "title" column.');
+    const key = x => x.ref ? 'r:' + x.ref.toLowerCase() : 't:' + phrase(x.title) + '|' + phrase(x.buyer);
+    const have = new Set(s.leads.map(key).concat(s.tenders.filter(t => t.ref).map(t => 'r:' + t.ref.toLowerCase())));
+    const added = [];
+    for (const r of rows) {
+      if (have.has(key(r))) continue; have.add(key(r));
+      const l = Object.assign({ id: nextId(s, 'L'), source: clean(source) || 'Pasted list', addedAt: now(), status: 'new', reason: '', tenderId: null }, r);
+      s.leads.push(l); added.push(l);
+    }
+    audit(s, 'lead.add', 'lead', '', added.length + ' of ' + rows.length + ' listed tenders added from ' + (clean(source) || 'a pasted list'));
+    return { added, found: rows.length, duplicates: rows.length - added.length };
+  }
+  const LEAD_STATUS = { new: 'New', shortlisted: 'Shortlisted', dismissed: 'Not for us', tracked: 'Added as a tender' };
+  function setLeadStatus(s, leadId, status, reason) {
+    must(s, 'tender.create');
+    const l = s.leads.find(x => x.id === leadId); if (!l) throw fail('INVALID', 'No such lead');
+    if (!LEAD_STATUS[status] || status === 'tracked') throw fail('INVALID', 'Shortlist it, or mark it not for us');
+    if (status === 'dismissed' && !clean(reason)) throw fail('INVALID', 'Say why in a few words. It shows which tenders to skip next time.');
+    l.status = status; l.reason = clean(reason);
+    audit(s, 'lead.' + status, 'lead', l.id, l.title + (l.reason ? ': ' + l.reason : ''));
+    return l;
+  }
+  /** Turns a lead into a tender once you have its document. The listing's closing date is used if the document does not state one. */
+  function trackLead(s, leadId, { text, fileName, title, buyer, ref, url }) {
+    const l = s.leads.find(x => x.id === leadId); if (!l) throw fail('INVALID', 'No such lead');
+    const t = createTender(s, { title: clean(title) || l.title, buyer: clean(buyer) || l.buyer, ref: clean(ref) || l.ref, url: clean(url) || l.url, channel: /^GEM\//i.test(l.ref) ? 'gem' : 'portal', fileName: fileName || 'Tender document', text });
+    if (!t.deadline && l.closing) setDeadline(s, t.id, { date: l.closing.slice(0, 10), time: l.closing.slice(11, 16), note: 'Closing date from the portal listing (' + (l.source || 'pasted list') + '). Check it against the document.' });
+    l.status = 'tracked'; l.tenderId = t.id;
+    audit(s, 'lead.tracked', 'lead', l.id, l.title + ' became ' + t.id);
+    return t;
+  }
+  function leadRows(s, filter) {
+    return s.leads.filter(l => !filter || filter === 'all' || l.status === filter || (filter === 'open' && (l.status === 'new' || l.status === 'shortlisted')))
+      .map(l => Object.assign({ lead: l }, { match: matchLead(s, l) }))
+      .sort((a, b) => (a.lead.status === 'shortlisted' ? 0 : 1) - (b.lead.status === 'shortlisted' ? 0 : 1) || b.match.score - a.match.score || (a.lead.closing || '9').localeCompare(b.lead.closing || '9'));
+  }
+
+  /* ---------- answer library: text you reuse in every bid ---------- */
+  const STARTER_ANSWERS = [
+    { title: 'Company introduction', tags: 'about us, company profile, introduction, bidder information', text: '{company} is a {enterprise} based in {city}. We make and supply {products} for {sectors}. GSTIN: {gstin}. Average annual turnover over the last three financial years: {turnover_avg}.' },
+    { title: 'Past work summary', tags: 'experience, similar work, past orders, credentials', text: 'Orders completed in the last years:\n{experience}\nCopies of the work orders and completion certificates are attached.' },
+    { title: 'After-sales service undertaking', tags: 'service, warranty, after-sales, undertaking, maintenance, complaint', text: 'We undertake to attend to any complaint within [48] hours during the warranty period of [12] months from commissioning, through our service team at {city}, and to keep essential spares available for [5] years.' },
+    { title: 'Delivery schedule', tags: 'delivery, schedule, supply period, dispatch', text: 'We will deliver the full quantity within [60] days of the purchase order, in [2] lots, to the consignee address in the order. Each dispatch will carry the invoice, the e-way bill and the test certificate.' },
+    { title: 'MSE status and EMD exemption request', tags: 'mse, msme, udyam, emd, emd exemption, purchase preference, small enterprise', text: '{company} is registered as a micro or small enterprise (Udyam {udyam}). We request the EMD exemption and the purchase preference available to MSEs under the tender terms. A copy of the Udyam certificate is attached.' },
+    { title: 'Quality and testing', tags: 'quality, iso, testing, inspection, standards', text: 'Every unit is tested before dispatch against the relevant Indian Standard and the tender specification. Test certificates are supplied with each lot, and the buyer may inspect at our works with [7] days\' notice.' },
+  ];
+  function addAnswer(s, { title, tags, text }) {
+    must(s, 'vault.edit');
+    if (!clean(title) || !clean(text)) throw fail('INVALID', 'A saved answer needs a name and the text');
+    const a = { id: nextId(s, 'A'), title: clean(title), tags: clean(tags), text: String(text).trim(), updated: now(), by: user(s).name, uses: 0 };
+    s.library.push(a);
+    audit(s, 'library.add', 'answer', a.id, a.title);
+    return a;
+  }
+  function updateAnswer(s, id, { title, tags, text }) {
+    must(s, 'vault.edit');
+    const a = s.library.find(x => x.id === id); if (!a) throw fail('INVALID', 'No such answer');
+    if (title !== undefined) { if (!clean(title)) throw fail('INVALID', 'Give it a name'); a.title = clean(title); }
+    if (tags !== undefined) a.tags = clean(tags);
+    if (text !== undefined) { if (!clean(text)) throw fail('INVALID', 'The text is empty'); a.text = String(text).trim(); }
+    a.updated = now(); a.by = user(s).name;
+    audit(s, 'library.edit', 'answer', a.id, a.title);
+    return a;
+  }
+  function removeAnswer(s, id) {
+    must(s, 'vault.edit');
+    const i = s.library.findIndex(x => x.id === id); if (i < 0) throw fail('INVALID', 'No such answer');
+    const [a] = s.library.splice(i, 1);
+    audit(s, 'library.remove', 'answer', a.id, a.title);
+    return a;
+  }
+  /** Fills {company}, {city}, {gstin} and the like from your profile. Unknown fields stay visible as [to fill: ...]. */
+  function fillAnswer(s, text) {
+    const c = s.company, tv = avgTurnover(s, 3);
+    const ud = c.udyam ? 'micro or small enterprise' : 'company';
+    const map = {
+      company: c.name, city: c.city, gstin: c.gstin, udyam: c.udyam, enterprise: ud,
+      products: (c.products || []).join(', '), sectors: (c.sectors || []).join(', '), states: (c.states || []).join(', '),
+      turnover_avg: tv.n ? money(tv.avg) + ' (' + tv.n + ' year' + (tv.n > 1 ? 's' : '') + ')' : '',
+      experience: (c.experience || []).map((e, i) => (i + 1) + '. ' + e.title + ', ' + e.buyer + ', ' + money(e.value) + (e.completed ? ', completed ' + e.completed : '')).join('\n'),
+    };
+    return String(text || '').replace(/\{(\w+)\}/g, (m, k) => clean(map[k]) ? map[k] : '[to fill: ' + k.replace(/_/g, ' ') + ']');
+  }
+  /** Saved answers that look relevant to a requirement or task, best first. */
+  function suggestAnswers(s, text, n) {
+    const hay = ' ' + phrase(text) + ' ', words = new Set(fitWords(text));
+    return s.library.map(a => {
+      const tagHits = a.tags.split(',').map(phrase).filter(t => t && hay.includes(' ' + t + ' ')).length;
+      const wordHits = fitWords(a.title + ' ' + a.tags).filter(w => words.has(w)).length;
+      return { a, score: tagHits * 3 + wordHits };
+    }).filter(x => x.score >= 2).sort((x, y) => y.score - x.score).slice(0, n || 3).map(x => x.a);
+  }
+  function useAnswer(s, id) { const a = s.library.find(x => x.id === id); if (a) a.uses = (a.uses || 0) + 1; return a; }
+
+  /* ---------- results: L1 prices and who you meet in tenders ---------- */
+  /** "Sample Traders 12,40,000; Other Co - 13 lakh" -> [{ name, price, rank }]. One bidder per line or separated by ";". */
+  function parseBidders(text) {
+    return String(text || '').split(/\n|;/).map(clean).filter(Boolean).map((line, i) => {
+      const price = parseAmount(line) || (/(\d[\d,]{3,}(?:\.\d+)?)/.exec(line) ? +(/(\d[\d,]{3,}(?:\.\d+)?)/.exec(line)[1].replace(/,/g, '')) : null);
+      const name = clean(line.replace(/\bL\d+\b/i, '').replace(/(?:rs\.?|inr|₹)?\s*\d[\d,]*(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|cr\b\.?)?/gi, '').replace(/[:\-–,]+\s*$/, '').replace(/^\s*[:\-–,]+/, ''));
+      const rank = (/\bL(\d+)\b/i.exec(line) || [])[1];
+      return { name: name || 'Bidder ' + (i + 1), price: price || null, rank: rank ? 'L' + rank : '' };
+    });
+  }
+  /** Every result with an L1 price: our quote against L1, and the gap. */
+  function resultsHistory(s) {
+    const our = t => t.pricing && t.pricing.approval ? t.pricing.approval.quote : tenderValue(t);
+    return s.tenders.filter(t => t.outcome && ['won', 'lost', 'disqualified'].includes(t.outcome.result)).map(t => {
+      const o = t.outcome, q = our(t), l1 = o.l1Price || (o.result === 'won' && q ? q : null);
+      return { tenderId: t.id, title: t.title, buyer: t.buyer, date: o.at.slice(0, 10), result: o.result, ourQuote: q || null, l1Price: l1, l1Name: o.l1Name || (o.result === 'won' ? s.company.name : ''), ourRank: o.ourRank || (o.result === 'won' ? 'L1' : ''), gapPct: q && l1 ? r1((q - l1) / l1 * 100) : null, bidders: o.bidders || [] };
+    }).sort((a, b) => b.date.localeCompare(a.date));
+  }
+  /** Who you meet in tenders, how often they were L1, and their prices. Built only from results you typed in. */
+  function competitorStats(s) {
+    const map = {};
+    const add = (name, row, price, isL1) => {
+      const k = phrase(name); if (!k || k === phrase(s.company.name)) return;
+      const c = map[k] || (map[k] = { name: clean(name), met: 0, l1: 0, prices: [], tenders: [] });
+      if (!c.tenders.includes(row.tenderId)) { c.met++; c.tenders.push(row.tenderId); }
+      if (isL1) c.l1++;
+      if (price) c.prices.push({ price, tenderId: row.tenderId, title: row.title, ourQuote: row.ourQuote });
+    };
+    for (const r of resultsHistory(s)) {
+      if (r.l1Name) add(r.l1Name, r, r.l1Price, true);
+      r.bidders.forEach(b => add(b.name, r, b.price, phrase(b.name) === phrase(r.l1Name) || b.rank === 'L1'));
+    }
+    return Object.values(map).map(c => Object.assign(c, { l1: Math.min(c.l1, c.met), belowUs: c.prices.filter(p => p.ourQuote && p.price < p.ourQuote).length })).sort((a, b) => b.met - a.met || b.l1 - a.l1);
+  }
+  /** Past results like this tender (same buyer, or the same kind of item): how far L1 was below our quote. */
+  function priceBenchmark(s, tenderId) {
+    const t = tender(s, tenderId);
+    // compare what is bought, not who buys it: words of the buyer's name do not count
+    const itemWords = (title, buyer) => { const b = new Set(fitWords(buyer)); return fitWords(title).filter(w => !b.has(w)); };
+    const mine = new Set(itemWords(t.title, t.buyer));
+    const rows = resultsHistory(s).filter(r => r.tenderId !== t.id && r.gapPct != null && (phrase(r.buyer) === phrase(t.buyer) || itemWords(r.title, r.buyer).filter(w => mine.has(w)).length >= 1));
+    if (!rows.length) return { rows, avgGap: null, text: '' };
+    const lost = rows.filter(r => r.gapPct > 0);
+    const avgGap = lost.length ? r1(lost.reduce((a, r) => a + r.gapPct, 0) / lost.length) : 0;
+    const text = lost.length ? 'In ' + lost.length + ' similar past result' + (lost.length > 1 ? 's' : '') + ', L1 was on average ' + avgGap + '% below our quote.' : 'In ' + rows.length + ' similar past result' + (rows.length > 1 ? 's' : '') + ', our quote was L1.';
+    return { rows, avgGap, text: text + ' A record of your own results, not a forecast.' };
+  }
+  /** The price schedule as the portal asks for it: a rate per unit for each item. Freight, other costs, EMD cost and margin are spread over the items in proportion. */
+  function boqRows(p) {
+    const sh = priceSheet(p), material = p.lines.reduce((a, l) => a + l.qty * l.unitCost, 0);
+    const f = material ? sh.priceEx / material : 0;
+    return p.lines.map((l, i) => {
+      const rate = Math.round(l.unitCost * f * 100) / 100, g = l.gstPct != null ? l.gstPct : +p.gstPct || 0;
+      const ex = Math.round(rate * l.qty * 100) / 100, gst = Math.round(ex * g) / 100;
+      return { 'S.No': i + 1, Item: l.item, Qty: l.qty, Unit: l.unit || 'Nos', 'Rate per unit before GST': rate, 'GST %': g, 'Amount before GST': ex, GST: gst, 'Total with GST': Math.round((ex + gst) * 100) / 100 };
+    });
+  }
+
+  /* ---------- reminders for leads and backups ---------- */
+  function leadNeeds(s) {
+    const out = [];
+    const rows = leadRows(s, 'open');
+    const fresh = rows.filter(r => r.lead.status === 'new' && r.match.level === 'strong' && (r.match.daysLeft == null || r.match.daysLeft >= 0));
+    if (fresh.length) out.push({ sev: 'low', title: fresh.length + ' listed tender' + (fresh.length > 1 ? 's match' : ' matches') + ' your words', detail: fresh.slice(0, 3).map(r => r.lead.title).join('; '), ref: '', tab: 'find', why: 'Shortlist the ones worth a look, or mark them not for us.' });
+    rows.filter(r => r.lead.status === 'shortlisted' && r.match.daysLeft != null && r.match.daysLeft >= 0 && r.match.daysLeft <= 7).forEach(r => out.push({ sev: 'medium', title: 'Shortlisted tender closes in ' + r.match.daysLeft + ' day' + (r.match.daysLeft === 1 ? '' : 's'), detail: r.lead.title + (r.lead.buyer ? ' · ' + r.lead.buyer : ''), ref: r.lead.id, tab: 'find', why: 'Download the document and add it as a tender, or drop it.' }));
+    return out;
+  }
+
   return {
     GLOSSARY, ROLES, PERMS, DEFAULT_POLICY, DOC_TYPES, STAGES, CHANNELS, TASK_STATUSES, FLOW, BASIS, RESULT, OUTCOMES, ACCEPT, INV_CHANNELS, PAY_MODES,
     setClock, now, today, addDays, daysBetween, localDay, money, checksum, blank, user, can, must, canSeeTender, audit,
@@ -1497,5 +1891,9 @@
     shortMoney, barRows, tenderValue, approvalStatus, ldRisk, pricingRisks, readinessChecklist, eligibilitySummary, tendersBlockedByDoc,
     blockedText, agingStrip, invoiceAcceptance, msmeStatus, biggestBlocker, timeline, contractSummary,
     msmeInterest, setBankRate, fitWith, buyerRecord, bidScore, deposits, recordDepositReturn, setOrderQty, toIcs,
+    updatePriceLine, removePriceLine, boqRows, upgrade, startCompany, setupSteps, updateTender, setDeadline, setPolicy,
+    STATES, PORTALS, LEAD_STATUS, parseListings, matchLead, setWatch, addLeads, setLeadStatus, trackLead, leadRows, leadNeeds,
+    STARTER_ANSWERS, addAnswer, updateAnswer, removeAnswer, fillAnswer, suggestAnswers, useAnswer,
+    parseBidders, resultsHistory, competitorStats, priceBenchmark,
   };
 });
