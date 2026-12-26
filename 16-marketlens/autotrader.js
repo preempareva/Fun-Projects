@@ -22,14 +22,11 @@
 
   const ALGOS = {
     trend: { name: 'Trend-day rider', short: 'Trend', about: 'Trades only on days the whole market is moving one way. At 10:20 (when the 10:15 bar closes), if the stocks watched are up on average more than 0.3% since the open and at least 65% of them are above VWAP, it buys up to 3 of the strongest that have broken their 30-minute high and stay above VWAP (mirror for a falling market). Stop at the 30-minute low, no target: it rides to the flat-by time. On other days it does nothing.' },
-    orb: { name: 'Opening-range breakout', short: 'ORB', about: 'The first 5-minute bar that closes beyond the 09:15-09:30 range, on the same side of VWAP, on at least 1.2x the usual volume. Stop at the range middle, target 2R. Off by default: lost money after charges on 60 days of real bars.' },
-    vwap: { name: 'VWAP trend pullback', short: 'VWAP', about: 'After 10:00, in a trend (EMA 9 over EMA 21), price dips to VWAP and the bar closes back on the trend side. Stop under the last 3 lows, target 2R. Off by default: lost money after charges on 60 days of real bars.' },
-    burst: { name: 'Momentum burst', short: 'Burst', about: 'A bar twice the usual size on twice the usual volume that closes near its extreme. Stop at the other end of the bar, target 1.5R. Off by default: lost money after charges on 60 days of real bars.' },
   };
-  const VERSION = 2;                              // 2: trend-day rider on, the three older algos off
+  const VERSION = 3;                              // 2: trend-day rider on, older algos off; 3: the older algos removed
   const DEFAULTS = {
     startCash: 5000, riskPct: 1, maxOpen: 3, maxTradesDay: 6, dailyLossPct: 3, leverage: 1, flatBy: '15:10', noEntryAfter: '14:45',
-    firstEntry: '09:30', slipTicks: 1, shorts: true, adaptive: true, splitCash: true, algos: { trend: true, orb: false, vwap: false, burst: false },
+    firstEntry: '09:30', slipTicks: 1, shorts: true, adaptive: true, splitCash: true, algos: { trend: true },
     trend: { slot: 12, minMove: 0.3, minBreadth: 65, picks: 3, maxRiskPct: 2.5 },
   };
 
@@ -60,43 +57,9 @@
 
   /* ---------------- the algos: signals on a CLOSED bar ---------------- */
   function okRisk(entry, stop, minPct = 0.15, maxPct = 2.5) { const p = Math.abs(entry - stop) / entry * 100; return p >= minPct && p <= maxPct; }
-  function signals(P, i, cfg) {
-    const out = [], x = P.bars[i], prev = P.bars[i - 1], s = P.slot[i], tick = S.tickSize(x.c);
-    const add = (algo, side, stop, rr, why, score) => {
-      if (!cfg.algos[algo] || (side === 'SELL' && !cfg.shorts) || P.fired[algo + side]) return;
-      stop = S.onGrid(stop, tick, side === 'BUY' ? 'down' : 'up');
-      if (!okRisk(x.c, stop)) return;
-      const risk = Math.abs(x.c - stop), target = S.onGrid(side === 'BUY' ? x.c + rr * risk : x.c - rr * risk, tick, side === 'BUY' ? 'down' : 'up');
-      out.push({ algo, side, ref: x.c, stop, target, why, score: score || 1 });
-    };
-    // ORB: the first close beyond the opening range (bars 09:15, 09:20, 09:25)
-    const volOk = !P.volAvg[i] || x.v >= 1.2 * P.volAvg[i];          // no volume data (SAMPLE, Yahoo's first bar): not checked
-    if (P.or && s >= 3 && volOk) {
-      if (x.c > P.or.high && x.c > P.vwap[i] && !P.bars.slice(0, i).some((y, k) => P.slot[k] >= 3 && y.c > P.or.high)) {
-        let stop = P.or.mid; if (!okRisk(x.c, stop)) stop = P.or.low;
-        add('orb', 'BUY', stop, 2, 'closed ' + x.c.toFixed(2) + ' above the opening-range high ' + P.or.high.toFixed(2), P.volAvg[i] ? x.v / P.volAvg[i] : 1);
-      }
-      if (x.c < P.or.low && x.c < P.vwap[i] && !P.bars.slice(0, i).some((y, k) => P.slot[k] >= 3 && y.c < P.or.low)) {
-        let stop = P.or.mid; if (!okRisk(x.c, stop)) stop = P.or.high;
-        add('orb', 'SELL', stop, 2, 'closed ' + x.c.toFixed(2) + ' below the opening-range low ' + P.or.low.toFixed(2), P.volAvg[i] ? x.v / P.volAvg[i] : 1);
-      }
-    }
-    // VWAP trend pullback, from 10:00
-    if (s >= 9 && i >= 3) {
-      const vw = P.vwap[i], lows = P.bars.slice(i - 2, i + 1).map(y => y.l), highs = P.bars.slice(i - 2, i + 1).map(y => y.h);
-      if (P.ema9[i] > P.ema21[i] && x.c > vw && x.c > x.o && (x.l <= vw * 1.0015 || prev.l <= P.vwap[i - 1] * 1.0015))
-        add('vwap', 'BUY', Math.min(...lows) - tick, 2, 'uptrend, dipped to VWAP ' + vw.toFixed(2) + ' and closed back above', 1.2);
-      if (P.ema9[i] < P.ema21[i] && x.c < vw && x.c < x.o && (x.h >= vw * 0.9985 || prev.h >= P.vwap[i - 1] * 0.9985))
-        add('vwap', 'SELL', Math.max(...highs) + tick, 2, 'downtrend, rallied to VWAP ' + vw.toFixed(2) + ' and closed back under', 1.2);
-    }
-    // Momentum burst, from 09:45
-    if (s >= 6 && i >= 1 && P.volAvg[i] && x.v > 2 * P.volAvg[i] && x.h - x.l > 2 * P.atr[i - 1]) {
-      const pos = (x.c - x.l) / (x.h - x.l || 1);
-      if (pos >= 0.75) add('burst', 'BUY', x.l - tick, 1.5, 'a bar ' + ((x.h - x.l) / P.atr[i - 1]).toFixed(1) + 'x the usual size on ' + (x.v / P.volAvg[i]).toFixed(1) + 'x volume, closing near the high', x.v / P.volAvg[i]);
-      if (pos <= 0.25) add('burst', 'SELL', x.h + tick, 1.5, 'a bar ' + ((x.h - x.l) / P.atr[i - 1]).toFixed(1) + 'x the usual size on ' + (x.v / P.volAvg[i]).toFixed(1) + 'x volume, closing near the low', x.v / P.volAvg[i]);
-    }
-    return out;
-  }
+  // The per-bar algos (opening-range breakout, VWAP pullback, momentum burst) were removed in VERSION 3: on 60 days of
+  // real 5-minute bars they lost about 18% after charges. Kept as a no-op so callers stay simple.
+  function signals() { return []; }
 
   /**
    * Trend-day rider, decided across all the stocks at once on the bar of slot cfg.trend.slot (10:15): the market's move
@@ -314,5 +277,75 @@
       byAlgo: Object.fromEntries(Object.keys(ALGOS).map(a => [a, stats(trades.filter(t => t.algo === a))])) };
   }
 
-  return { VERSION, ALGOS, DEFAULTS, prepare, signals, trendSignals, scorecard, backtest, runDay, stats, riskMult, byDay, newAccount, advance, allTrades, cashOf };
+  /* ---------------- Rocket radar: news + breakout + volume across the whole market (shows, never trades) ---------------- */
+  const POS_NEWS = ['results', 'order', 'deal', 'buyback', 'dividend/bonus/split'], NEG_NEWS = ['risk', 'regulatory'];
+  /**
+   * barsBySym: several days of 5-minute bars per symbol (today last); newsBySym: { SYM: [{ category, subject, time }] } with
+   * time an ISO string; day: today's IST date; nowSlot: the last closed 5-minute slot (12 = the 10:15 bar).
+   * Returns one row per symbol with news since the previous session's close, best first.
+   */
+  function radar(barsBySym, newsBySym, day, nowSlot = 74) {
+    const out = [];
+    Object.entries(newsBySym || {}).forEach(([sym, items]) => {
+      const bars = (barsBySym[sym] || []).filter(b => b && b.c != null).slice().sort((a, z) => a.t - z.t);
+      const days = {}; bars.forEach(b => { const z = S.ist(b.t); const k = Math.floor((z.min - OPEN) / STEP); if (k >= 0 && k < 75) (days[z.d] ||= [])[k] = b; });
+      const order = Object.keys(days).sort(), prevDay = order.filter(d => d < day).pop();
+      const since = prevDay ? Date.parse(prevDay + 'T10:00:00Z') : Date.parse(day + 'T00:00:00Z') - 86400000;   // 15:30 IST = 10:00 UTC
+      const dayEnd = Date.parse(day + 'T10:00:00Z'), decide = Date.parse(day + 'T04:45:00Z');   // 15:30 and 10:15 IST
+      const fresh = (items || []).filter(x => x && x.time && Date.parse(x.time) > since && Date.parse(x.time) <= dayEnd && x.category !== 'routine');
+      if (!fresh.length) return;
+      const pos = fresh.some(x => POS_NEWS.includes(x.category)), neg = fresh.some(x => NEG_NEWS.includes(x.category));
+      const posBy1015 = fresh.some(x => POS_NEWS.includes(x.category) && Date.parse(x.time) <= decide);   // the setup only counts news out by 10:15
+      const B = days[day] || [], last = Math.min(nowSlot, B.length - 1);
+      const row = { symbol: sym, news: fresh.slice(0, 3), pos, neg, move: null, rvol: null, breakout: false, aboveVwap: false, setup: false, state: 'news' };
+      if (B[0] && B[last]) {
+        const at = Math.min(last, 12);   // the setup is judged on the 10:15 bar, as in the research; the move is shown up to now
+        let pv = 0, vv = 0, vol = 0, val = 0; for (let k = 0; k <= at; k++) if (B[k]) { const tp = (B[k].h + B[k].l + B[k].c) / 3; pv += tp * (B[k].v || 0); vv += B[k].v || 0; if (k >= 1) { vol += B[k].v || 0; val += (B[k].v || 0) * B[k].c; } }
+        const x = B[at] || B[last], vw = vv ? pv / vv : x.c;
+        row.move = r2((B[last].c / B[0].o - 1) * 100); row.move1015 = r2((x.c / B[0].o - 1) * 100); row.aboveVwap = x.c > vw;
+        if (at >= 6) { const r30 = B.slice(0, 6).filter(Boolean); if (r30.length === 6) row.breakout = x.c > Math.max(...r30.map(b => b.h)); }
+        const past = order.filter(d => d < day).slice(-14).map(d => { let v = 0; for (let k = 1; k <= at; k++) if (days[d][k]) v += days[d][k].v || 0; return v; }).filter(v => v > 0);
+        if (past.length >= 10 && at >= 1) row.rvol = r2(vol / (past.reduce((a, v) => a + v, 0) / past.length));
+        row.liquid = x.c >= 50 && val >= 5e7;   // at least ₹5 crore traded by 10:15 and a price of ₹50 or more, as in the research
+        row.setup = posBy1015 && row.liquid && row.breakout && row.aboveVwap && row.rvol != null && row.rvol >= 2 && at === 12;
+        row.state = row.setup ? 'setup' : last < 12 ? 'waiting' : 'news';
+      }
+      out.push(row);
+    });
+    const rank = r => (r.setup ? 1000 : 0) + (r.pos ? 100 : 0) + (r.rvol || 0) * 10 + (r.move || 0);
+    return out.sort((a, z) => rank(z) - rank(a));
+  }
+
+  /* ---------------- the research behind the one algo (Dec 2026), shown on the screen ---------------- */
+  const RESEARCH = {
+    period: '58 sessions, 29 Sep to 24 Dec 2026, real 5-minute bars, NIFTY 500 (500 stocks) and 13,793 NSE announcements',
+    method: 'Entry at the 10:20 bar open, stop at the other side of the 09:15-09:45 range (at most 2.5% away), exit at 15:10, 12 bps round-trip charges. Each rule scored on the first 29 sessions and the last 29 apart; a rule has to make money in both.',
+    rules: [
+      ['Trend rider, NIFTY 50 (the one kept)', 26, 41, 65, 13, 37, 69, true],
+      ['Trend rider, picks from NIFTY 100', 26, 57, 69, 14, 24, 64],
+      ['Trend rider, picks from NIFTY 500', 23, 7, 52, 10, 96, 50],
+      ['Trend rider, NIFTY 500 market filter and picks', 17, -63, 35, 9, -29, 44],
+      ['Trend rider, NIFTY 500 picks, news first', 21, 122, 81, 5, 10, 80],
+      ['Trend rider, NIFTY 500 picks, sector agrees', 21, -16, 48, 12, 70, 42],
+      ['Trend rider, NIFTY 500 picks, volume ≥ 1.5x', 17, 70, 65, 9, 89, 44],
+      ['Trend rider, NIFTY 50, news first', 22, 16, 55, 11, 46, 73],
+      ['Rocket trade: news + breakout + volume ≥ 2x, every match', 38, 70, 63, 13, -35, 31],
+      ['Rocket trade, top 3 by volume, up > 1%', 33, 31, 55, 11, -37, 36],
+      ['Stocks in play: top volume breakouts, any day', 60, 14, 52, 87, -31, 29],
+    ],
+    odds: [   // P(rest of day > +3%) and the average 10:20-15:10 move before charges, liquid NIFTY 500 stock-days
+      ['All stocks', 2.7, 20043, -5],
+      ['Positive news since the last close', 5.2, 706, -2],
+      ['Breakout above the 30-minute high', 3.6, 3249, 4],
+      ['Volume ≥ 2x usual', 5.3, 2329, 6],
+      ['News + breakout', 8.7, 104, 17],
+      ['News + breakout + volume ≥ 2x (radar setup)', 13.2, 53, 55],
+      ['Results news', 7.6, 354, 9],
+      ['Order-win news', 4.6, 65, -24],
+    ],
+    engine: 'Full engine with ₹5,000, real charges and the risk rules, NIFTY 50, 60 sessions: +3.48%, 25 trades, 72% won, profit factor 2.86, worst drop 1.1% (first half +1.89%, second half +1.56%). NIFTY Next 50 as a holdout: -1.0% on 19 trades.',
+    verdict: 'Only the trend rider made money in both halves. Whole-market picks and news-first ranking swung between halves on few trades. News + breakout + volume is a real signal for big moves (about 5x the usual odds of a +3% afternoon) but as a trade it lost money in the second half, so the radar shows those stocks and the account does not buy them.',
+  };
+
+  return { VERSION, ALGOS, RESEARCH, radar, POS_NEWS, NEG_NEWS, DEFAULTS, prepare, signals, trendSignals, scorecard, backtest, runDay, stats, riskMult, byDay, newAccount, advance, allTrades, cashOf };
 });

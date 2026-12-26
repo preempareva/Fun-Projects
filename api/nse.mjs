@@ -28,6 +28,7 @@ const KINDS = Object.keys(SRC).filter(k => k !== 'announcementsRss');
 
 const ANN_TAGS = [
   ['results', /financial result|integrated filing.{0,3}financ|results? update|limited review/i],
+  ['order', /bagging|receiving of order|order (?:win|received|book)|award(?:ed)? .{0,30}(?:contract|order)|letter of (?:award|intent)|contract (?:worth|for|from)/i],
   ['board meeting', /board meeting|outcome of (?:the )?board/i],
   ['dividend/bonus/split', /\bdividend\b|\bbonus\b|sub-?division|stock split|split of|record date|book closure/i],
   ['buyback', /\bbuy-?back\b/i],
@@ -102,12 +103,16 @@ async function companyName(sym) {
 async function announcements(sym, p) {
   const today = istToday();
   let url = `${NSE}/api/corporate-announcements?index=equities`;
+  // recent=1 (market-wide only): the last 4 days, so the previous session's evening filings are in even after a weekend
+  const recent = !sym && p.get('recent') === '1';
   if (sym) url += `&symbol=${encodeURIComponent(sym.symbol)}&from_date=${nseDate(addDays(today, -30))}&to_date=${nseDate(today)}`;
+  else if (recent) url += `&from_date=${nseDate(addDays(today, -4))}&to_date=${nseDate(today)}`;
   let firstErr;
   try {
-    const items = parseAnnouncementsJson(await nseJson(url), sym && sym.symbol);
+    let items = parseAnnouncementsJson(await nseJson(url), sym && sym.symbol);
     items.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
-    return { source: SRC.announcements, data: { symbol: sym ? sym.symbol : null, items: items.slice(0, 100) } };
+    if (recent) items = items.filter(x => x.category !== 'routine');
+    return { source: SRC.announcements, data: { symbol: sym ? sym.symbol : null, items: items.slice(0, recent ? 1500 : 100) } };
   } catch (err) { firstErr = err; }
   // Fallback, as india-news does: the no-cookie RSS of today's announcements.
   try {

@@ -58,7 +58,7 @@
     if ((acc.v || 1) < A.VERSION) {                // the algos changed: restart the account on the new defaults, keep the rest of the settings
       const c = acc.cfg || {};
       acc = ctx.s.autoTrader = A.newAccount(days[0], { universe: c.universe, riskPct: c.riskPct, maxOpen: c.maxOpen, maxTradesDay: c.maxTradesDay, dailyLossPct: c.dailyLossPct, leverage: c.leverage, shorts: c.shorts, adaptive: c.adaptive });
-      st.note = 'The algos were updated: the trend-day rider is now on and the three older algos are off (they lost money after charges on 60 days of real bars). The account restarted with ₹5,000 from ' + ctx.niceDate(days[0]) + '.';
+      st.note = 'The Auto trader now runs one algo, the trend-day rider: the three older algos were removed after they lost money on 60 days of real bars, and a whole-market news radar was added. The account restarted with ₹5,000 from ' + ctx.niceDate(days[0]) + '.';
     }
     const out = A.advance(acc, byDay, isComplete(ctx));
     st.live = out.live;
@@ -138,7 +138,7 @@
         '<p class="small muted">Adaptive risk ' + (cfg.adaptive ? 'on' : 'off') + ': after 8 trades, an algo losing over its last 20 gets half the risk and a clear winner 1.5x, judged only on earlier days.</p></div>' +
       '<div class="card"><h3>Sessions</h3>' + (booked.length ? '<div class="table-wrap"><table class="tbl" id="at-days"><thead><tr><th>Day</th><th class="num">Start ₹</th><th class="num">End ₹</th><th class="num">P&amp;L</th><th class="num">Trades</th><th></th></tr></thead><tbody>' +
         booked.slice().reverse().map(d => '<tr><td>' + E(ctx.niceDate(d.day)) + '</td><td class="num">' + d.startCash.toFixed(2) + '</td><td class="num">' + d.endCash.toFixed(2) + '</td><td class="num">' + sign(ctx, Math.round((d.endCash - d.startCash) * 100) / 100) + '</td><td class="num">' + d.trades.length + '</td><td><small class="muted">' + (d.dayLossHit ? 'loss limit hit' : '') + '</small></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No finished sessions yet.</div>') + '</div>' +
-      btCard(ctx, cfg) +
+      radarCard(ctx) + btCard(ctx, cfg) + researchCard(ctx) +
       '<div class="card"><details class="fold"><summary>Rules and reset <span class="muted">(risk ' + cfg.riskPct + '% a trade, up to ' + cfg.maxOpen + ' open, ' + (cfg.leverage > 1 ? cfg.leverage + 'x leverage' : 'no leverage') + ')</span></summary>' +
         '<div class="form-grid">' + num('riskPct', 'Risk per trade (% of the day\'s start)', 0.25, 0.25, 5) + num('maxOpen', 'Most trades open at once', 1, 1, 10) + num('maxTradesDay', 'Most new trades a day', 1, 1, 30) + num('dailyLossPct', 'Daily loss limit %', 0.5, 0.5, 20) +
         '<div><label for="at-leverage">Leverage</label><select id="at-leverage" data-at-cfg="leverage"><option value="1"' + (cfg.leverage == 1 ? ' selected' : '') + '>None (1x)</option><option value="5"' + (cfg.leverage == 5 ? ' selected' : '') + '>5x intraday margin (riskier)</option></select></div>' +
@@ -180,6 +180,55 @@
     } catch (e) { st.bt = { error: 'Backtest failed: ' + (e.message || e) }; }
     if (ctx.view === 'autotrade') ctx.softRender();
   }
+
+  /* ---------------- Rocket radar: the whole market (NIFTY 500), NSE news since the last close + the 10:15 setup ---------------- */
+  async function runRadar(ctx) {
+    if (st.radar && st.radar.loading) return;
+    if (!ctx.LIVE) { st.radar = { error: 'The radar needs live NSE announcements; SAMPLE mode has none.' }; ctx.softRender(); return; }
+    st.radar = { loading: true, progress: 'reading NSE announcements' }; ctx.softRender();
+    try {
+      const [annR, ix] = await Promise.all([ctx.L.api('nse', { kind: 'announcements', recent: '1' }, 30000), ctx.L.indexList('nifty500')]);
+      const items = ((annR && (annR.data || annR)) || {}).items || [];
+      const in500 = new Set((ix.items || []).map(x => x.symbol)), news = {};
+      items.forEach(it => { if (it.symbol && in500.has(it.symbol)) (news[it.symbol] ||= []).push(it); });
+      const cands = Object.keys(news).filter(k => news[k].some(x => A.POS_NEWS.includes(x.category) || A.NEG_NEWS.includes(x.category)))
+        .sort((a, z) => String(news[z][0].time).localeCompare(String(news[a][0].time))).slice(0, 80);
+      const out = {};
+      for (let i = 0; i < cands.length; i += 10) {
+        st.radar.progress = 'bars for ' + Math.min(i + 10, cands.length) + ' of ' + cands.length + ' stocks with news'; ctx.softRender();
+        Object.assign(out, (await ctx.L.intradayMany(cands.slice(i, i + 10), { interval: '5m', range: '1mo' })).results);
+      }
+      const bars = {}; Object.entries(out).forEach(([k, v]) => { if (v && v.ok) bars[k] = v.bars; });
+      const day = Object.keys(A.byDay(bars)).sort().pop() || ctx.T.ist(new Date()).day;
+      const pick = {}; cands.forEach(k => { pick[k] = news[k]; });
+      st.radar = { rows: A.radar(bars, pick, day), day, at: Date.now(), announcements: items.length, stocks: cands.length, universe: in500.size, source: (annR && annR.source) || 'NSE corporate announcements' };
+      ctx.log('autotrade.radar', st.radar.rows.filter(r => r.setup).length + ' setups among ' + cands.length + ' stocks with news');
+    } catch (e) { st.radar = { error: 'Radar failed: ' + (e.message || e) }; }
+    if (ctx.view === 'autotrade') ctx.softRender();
+  }
+  function radarCard(ctx) {
+    const E = ctx.E, R = st.radar || {}, rows = (R.rows || []).slice(0, 25);
+    const verdict = r => r.setup ? '<span class="pill live">ROCKET SETUP</span>' : r.state === 'waiting' ? '<span class="pill">waits for 10:15</span>' : r.neg && !r.pos ? '<span class="pill">bad news</span>' : '<small class="muted">news only</small>';
+    const pc = x => x == null ? '-' : (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
+    return '<div class="card" id="at-radar"><h3>Rocket radar: news across the whole market</h3>' +
+      '<p class="small muted">Every NIFTY 500 stock with an NSE announcement since the last close, checked on the 10:15 bar: above its 30-minute high, above VWAP, on at least 2x its usual volume. In the research that setup rose more than 3% by 15:10 in 13.2% of cases (53 cases), against 2.7% for any stock. As a trade it lost money in the second half of the test, so the account does not buy these: this is a watchlist with reasons, not a buy signal.</p>' +
+      (R.error ? '<div class="empty err-box">' + E(R.error) + '</div>' : '') +
+      (R.rows ? (rows.length ? '<div class="table-wrap"><table class="tbl" id="at-radar-table"><thead><tr><th>Stock</th><th>News since the last close</th><th class="num">Move now</th><th class="num">Volume vs usual</th><th>At 10:15</th><th>Verdict</th></tr></thead><tbody>' +
+        rows.map(r => '<tr><td><b>' + E(r.symbol) + '</b></td><td><small>' + r.news.map(n => '<b>' + E(n.category) + '</b> ' + E(String(n.subject || '').slice(0, 90))).join('<br>') + '</small></td><td class="num">' + pc(r.move) + '</td><td class="num">' + (r.rvol == null ? '-' : r.rvol.toFixed(1) + 'x') + '</td><td><small>' + (r.move1015 == null ? '-' : (r.breakout ? 'breakout' : 'no breakout') + ', ' + (r.aboveVwap ? 'above' : 'below') + ' VWAP') + '</small></td><td>' + verdict(r) + '</td></tr>').join('') + '</tbody></table></div>'
+        : '<div class="empty">No NIFTY 500 stock has results, orders, deals, buybacks, dividends or bad news since the last close.</div>') +
+        '<p class="small muted">' + R.stocks + ' stocks with news out of ' + R.universe + ' scanned, from ' + R.announcements + ' announcements · bars of ' + E(ctx.niceDate(R.day)) + ' · ' + E(R.source) + '</p>' : '') +
+      '<div class="row"><button id="at-radar-run"' + (R.loading ? ' disabled' : '') + '>' + (R.loading ? 'Scanning… ' + E(R.progress || '') : R.rows ? 'Scan again' : 'Scan the market') + '</button></div></div>';
+  }
+  function researchCard(ctx) {
+    const E = ctx.E, X = A.RESEARCH, sg = x => (x > 0 ? '+' : '') + x;
+    return '<div class="card" id="at-research"><details class="fold"><summary><b>How the one algo was chosen</b> <span class="muted">(every rule tested, both halves)</span></summary>' +
+      '<p class="small">' + E(X.period) + '. ' + E(X.method) + '</p>' +
+      '<div class="table-wrap"><table class="tbl" id="at-research-table"><thead><tr><th>Rule</th><th class="num">1st half trades</th><th class="num">Avg bps</th><th class="num">Won</th><th class="num">2nd half trades</th><th class="num">Avg bps</th><th class="num">Won</th></tr></thead><tbody>' +
+      X.rules.map(r => '<tr' + (r[7] ? ' class="row-hi"' : '') + '><td>' + (r[7] ? '<b>' + E(r[0]) + '</b>' : E(r[0])) + '</td><td class="num">' + r[1] + '</td><td class="num">' + sg(r[2]) + '</td><td class="num">' + r[3] + '%</td><td class="num">' + r[4] + '</td><td class="num">' + sg(r[5]) + '</td><td class="num">' + r[6] + '%</td></tr>').join('') + '</tbody></table></div>' +
+      '<h4>What comes before a big afternoon</h4><div class="table-wrap"><table class="tbl"><thead><tr><th>Seen at 10:15</th><th class="num">Rose > 3% by 15:10</th><th class="num">Cases</th><th class="num">Avg move, bps</th></tr></thead><tbody>' +
+      X.odds.map(o => '<tr><td>' + E(o[0]) + '</td><td class="num">' + o[1] + '%</td><td class="num">' + o[2].toLocaleString('en-IN') + '</td><td class="num">' + sg(o[3]) + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<p class="small">' + E(X.engine) + '</p><p class="small"><b>' + E(X.verdict) + '</b></p><p class="small muted">Past results only; few trades. Nothing here promises a profit.</p></details></div>';
+  }
   function wire(ctx, el) {
     const $ = s => el.querySelector(s), acc = account(ctx);
     const rerun = () => { st.bt = null; if (st.data) run(ctx); ctx.render(); };   // a changed setting makes an old backtest stale
@@ -209,6 +258,8 @@
     $('#at-reset-next').onclick = () => reset(false);
     $('#at-reset-back').onclick = () => reset(true);
     const bt = $('#at-bt-run'); if (bt) bt.onclick = () => runBacktest(ctx);
+    const rr = $('#at-radar-run'); if (rr) rr.onclick = () => runRadar(ctx);
+    if (ctx.LIVE && !st.radar) runRadar(ctx);                       // scan once when the screen first opens
   }
 
   window.MLViews = window.MLViews || {};

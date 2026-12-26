@@ -6,7 +6,7 @@ const A = require('../../16-marketlens/autotrader.js');
 
 const at = (day, hhmm) => Date.parse(day + 'T' + hhmm + ':00+05:30') / 1000;
 /** 5-minute bars from closes: open = previous close, a small wick each side, volume 1000 (0 on the first bar, as Yahoo does)
- *  and 2000 on the 09:45 and 10:10 bars, where the test breakouts happen (ORB wants 1.2x the usual volume). */
+ *  and 2000 on the 09:45 and 10:10 bars. */
 function mk(day, closes, opts = {}) {
   let prev = opts.open != null ? opts.open : closes[0];
   return closes.map((c, i) => {
@@ -17,71 +17,53 @@ function mk(day, closes, opts = {}) {
 }
 const flat = (n, x) => Array.from({ length: n }, () => x);
 const D = '2026-12-24';
-// a range 100-101 for 09:15-09:30, quiet, a close above 101 at the 09:45 bar, then a climb that reaches 2R
-const breakout = mk(D, [100.5, 100.9, 100.2, 100.6, 100.7, 100.8, 101.4, 101.6, 101.9, 102.3, 102.6, 103.0, 103.2].concat(flat(62, 103.2)));
-const cfgOnlyOrb = { algos: { trend: false, orb: true, vwap: false, burst: false } };
+const shift = (m, sec) => Object.fromEntries(Object.entries(m).map(([k, bars]) => [k, bars.map(x => Object.assign({}, x, { t: x.t + sec }))]));
+const cut = (m, n) => Object.fromEntries(Object.entries(m).map(([k, bars]) => [k, bars.slice(0, n)]));
 
-test('ORB long: signal on the bar close, fill at the next bar open, target inside a later bar, cash goes up by the net', () => {
-  const r = A.runDay({ day: D, barsBySym: { AAA: breakout }, startCash: 5000, cfg: cfgOnlyOrb });
-  assert.equal(r.trades.length, 1);
-  const t = r.trades[0];
-  assert.equal(t.algo, 'orb'); assert.equal(t.side, 'BUY');
-  assert.equal(t.signalAt, '09:50', 'the 09:45 bar closes at 09:50');
-  assert.equal(t.entry, 101.41, 'next bar opens at 101.40, plus one tick (0.01 under ₹250) slippage');
-  assert.equal(t.exitType, 'target');
-  assert.ok(t.qty >= 1 && t.qty * Math.abs(t.entry - t.stop) <= 50 + 1, 'risk about 1% of ₹5,000 = ₹50');
-  assert.equal(r.endCash, Math.round((5000 + t.net) * 100) / 100);
-  assert.ok(t.net > 0 && t.charges > 0);
-  assert.ok(r.complete && r.log.some(l => /SIGNAL AAA ORB long/.test(l.text)) && r.log.some(l => /^WIN AAA/.test(l.text)));
+test('one algo: only the trend-day rider is left, and the per-bar signals are gone', () => {
+  assert.deepEqual(Object.keys(A.ALGOS), ['trend']);
+  assert.deepEqual(A.DEFAULTS.algos, { trend: true });
+  assert.deepEqual(A.signals(), []);
+  assert.equal(A.VERSION, 3);
 });
-test('no look-ahead: a run cut off mid-session makes exactly the same early decisions', () => {
-  const full = A.runDay({ day: D, barsBySym: { AAA: breakout }, startCash: 5000, cfg: cfgOnlyOrb });
-  const cut = breakout.slice(0, 8);                                // up to the 09:50 bar (forming) only
-  const part = A.runDay({ day: D, barsBySym: { AAA: cut }, startCash: 5000, cfg: cfgOnlyOrb, partial: true });
-  assert.equal(part.complete, false); assert.equal(part.lastBarTime, '09:50');
-  assert.equal(part.pending.length, 1, 'the signal is there, the fill waits for the next bar');
-  assert.equal(part.pending[0].id, full.trades[0].id);
-  const again = A.runDay({ day: D, barsBySym: { AAA: breakout }, startCash: 5000, cfg: cfgOnlyOrb });
-  assert.deepEqual(again.trades, full.trades, 'same bars, same trades');
+test('fills: decided on the 10:15 bar, filled at the 10:20 open plus one tick, closed at 15:10, cash goes up by the net', () => {
+  const m = market(D, 0.06), r = A.runDay({ day: D, barsBySym: m, startCash: 5000 });
+  assert.equal(r.trades.length, 3);
+  const t = r.trades.find(x => x.symbol === 'S11');
+  assert.equal(t.signalAt, '10:20');
+  assert.equal(t.entry, +(m.S11[13].o + 0.01).toFixed(2), 'next bar open plus one tick (0.01 under ₹250)');
+  assert.equal(t.exitType, 'flat'); assert.ok(t.events.some(e => /^15:10:00 Flat-by time/.test(e)));
+  assert.equal(r.endCash, Math.round((5000 + r.trades.reduce((x, y) => x + y.net, 0)) * 100) / 100);
+  assert.ok(r.trades.every(x => x.charges > 0));
+  assert.ok(r.complete && r.log.some(l => /SIGNAL S11 Trend long/.test(l.text)) && r.log.some(l => /^WIN S11/.test(l.text)));
 });
-test('sizing: a stock dearer than the free cash is skipped with the reason; shorts can be switched off', () => {
-  const pricey = mk(D, [9000, 9030, 8990, 9010, 9015, 9020, 9080, 9100].concat(flat(67, 9100)), { wick: 5 });
-  const r = A.runDay({ day: D, barsBySym: { BIG: pricey }, startCash: 5000, cfg: cfgOnlyOrb });
-  assert.equal(r.trades.length, 0);
-  assert.ok(r.log.some(l => /BIG ORB long skipped: one share costs 9080\.00, more than the 1667 free for one trade/.test(l.text)), 'a third of the cash per trade (3 slots)');
-  const down = mk(D, [100.5, 100.9, 100.2, 100.4, 100.3, 100.2, 99.6, 99.3, 99.0, 98.6, 98.2].concat(flat(64, 98.2)));
-  assert.equal(A.runDay({ day: D, barsBySym: { DN: down }, startCash: 5000, cfg: { algos: cfgOnlyOrb.algos, shorts: false } }).trades.length, 0);
-  const sh = A.runDay({ day: D, barsBySym: { DN: down }, startCash: 5000, cfg: cfgOnlyOrb });
-  assert.equal(sh.trades[0].side, 'SELL'); assert.ok(sh.trades[0].net > 0, 'the short makes money on the fall');
+test('no look-ahead: a run cut off at the 10:20 bar makes exactly the same decision, and reruns are identical', () => {
+  const m = market(D, 0.06), full = A.runDay({ day: D, barsBySym: m, startCash: 5000 });
+  const part = A.runDay({ day: D, barsBySym: cut(m, 14), startCash: 5000, partial: true });   // the 10:20 bar is still forming
+  assert.equal(part.complete, false); assert.equal(part.lastBarTime, '10:20');
+  assert.equal(part.pending.length, 3, 'the signals are there, the fills wait for the next bar');
+  assert.deepEqual(part.pending.map(p => p.id).sort(), full.trades.map(t => t.id).sort());
+  assert.deepEqual(A.runDay({ day: D, barsBySym: m, startCash: 5000 }).trades, full.trades, 'same bars, same trades');
 });
-test('ORB filters: a breakout on ordinary volume is ignored, and a stock that already lost today is not traded again', () => {
-  const quiet = mk(D, [100.5, 100.9, 100.2, 100.6, 100.7, 100.8, 101.4, 101.6].concat(flat(67, 101.6)), { vol: () => 1000 });
-  assert.equal(A.runDay({ day: D, barsBySym: { AAA: quiet }, startCash: 5000, cfg: cfgOnlyOrb }).trades.length, 0);
-  // long stopped out, then a short signal on the same stock later: refused
-  const whip = mk(D, [100.5, 100.9, 100.2, 100.6, 100.7, 100.8, 101.4, 100.4, 100.3, 100.2, 100.2, 99.5].concat(flat(63, 99.5)));
-  const r = A.runDay({ day: D, barsBySym: { W: whip }, startCash: 5000, cfg: cfgOnlyOrb });
-  assert.equal(r.trades.length, 1); assert.equal(r.trades[0].exitType, 'stop');
-  assert.ok(r.log.some(l => /W ORB short skipped: W already lost once today/.test(l.text)));
+test('sizing: a pick dearer than its share of the cash is skipped with the reason', () => {
+  const m = market(D, 0.06);
+  m.S11 = m.S11.map(x => Object.assign({}, x, { o: +(x.o * 90).toFixed(2), h: +(x.h * 90).toFixed(2), l: +(x.l * 90).toFixed(2), c: +(x.c * 90).toFixed(2) }));
+  const r = A.runDay({ day: D, barsBySym: m, startCash: 5000 });
+  assert.ok(!r.trades.some(t => t.symbol === 'S11'));
+  assert.ok(r.log.some(l => /S11 Trend long skipped: one share costs [\d.]+, more than the 1667 free for one trade/.test(l.text)), 'a third of the cash per trade (3 slots)');
 });
-test('flat-by: a trade that never hits stop or target is closed at 15:10', () => {
-  const drift = mk(D, [100.5, 100.9, 100.2, 100.6, 100.7, 100.8, 101.3].concat(flat(68, 101.35)));
-  const r = A.runDay({ day: D, barsBySym: { AAA: drift }, startCash: 5000, cfg: cfgOnlyOrb });
-  assert.equal(r.trades[0].exitType, 'flat');
-  assert.ok(r.trades[0].events.some(e => /^15:10:00 Flat-by time/.test(e)));
-});
-test('daily loss limit stops new trades after the day is down 3%', () => {
-  // three stocks break out at 09:45 and all fall to their stops; with a 1% loss limit the later signal is refused
-  const loser = mk(D, [100.5, 100.9, 100.2, 100.6, 100.7, 100.8, 101.4, 100.4, 100.0].concat(flat(66, 100)));
-  const late = mk(D, [50.2, 50.4, 50.0, 50.2, 50.2, 50.2, 50.2, 50.2, 50.2, 50.2, 50.2, 50.6].concat(flat(63, 50.6)));
-  const r = A.runDay({ day: D, barsBySym: { L1: loser, LATE: late }, startCash: 5000, cfg: Object.assign({ dailyLossPct: 0.5, splitCash: false }, cfgOnlyOrb) });
-  assert.equal(r.trades.length, 1); assert.equal(r.trades[0].exitType, 'stop');
+test('daily loss limit: a crash after the entries stops the day out and logs it', () => {
+  const m = market(D, 0.06);
+  Object.keys(m).forEach((k, j) => { const base = 100 + +k.slice(1); m[k] = m[k].map((x, i) => i < 15 ? x : Object.assign({}, x, { o: base - 1.5, h: base - 1.45, l: base - 1.55, c: base - 1.5 })); });
+  const r = A.runDay({ day: D, barsBySym: m, startCash: 5000, cfg: { dailyLossPct: 0.5 } });
+  assert.ok(r.trades.length === 3 && r.trades.every(t => t.exitType === 'stop' && t.net < 0));
   assert.ok(r.dayLossHit && r.log.some(l => /Daily loss limit hit/.test(l.text)));
 });
 test('account: books finished days in order, carries the cash, leaves today live, and does not double-book', () => {
   const D2 = '2026-12-28';
-  const acc = A.newAccount('2026-12-24', cfgOnlyOrb);
-  assert.equal(acc.startCash, 5000);
-  const data = { [D]: { AAA: breakout }, '2026-12-23': { AAA: breakout.map(b => Object.assign({}, b, { t: b.t - 86400 })) }, [D2]: { AAA: breakout.slice(0, 9).map(b => Object.assign({}, b, { t: b.t + 4 * 86400 })) } };
+  const acc = A.newAccount('2026-12-24', {});
+  assert.equal(acc.startCash, 5000); assert.equal(acc.v, 3);
+  const data = { [D]: market(D, 0.06), '2026-12-23': shift(market(D, 0.06), -86400), [D2]: cut(shift(market(D, 0.06), 4 * 86400), 9) };
   const out = A.advance(acc, data, d => d < D2);
   assert.deepEqual(out.booked.map(d => d.day), [D], 'the day before the start is ignored');
   assert.equal(acc.days[0].startCash, 5000);
@@ -95,12 +77,30 @@ test('account: books finished days in order, carries the cash, leaves today live
 test('stats and adaptive risk: a losing algo gets half the risk, a winner 1.5x, after 8 trades', () => {
   const st = A.stats([{ entry: 1, net: 30, rMultiple: 1.5, charges: 2 }, { entry: 1, net: -10, rMultiple: -1, charges: 2 }, { entry: null, net: 0 }]);
   assert.deepEqual([st.n, st.wins, st.winRate, st.net, st.pf, st.avgR, st.charges], [2, 1, 50, 20, 3, 0.25, 4]);
-  const lose = Array.from({ length: 10 }, (_, i) => ({ algo: 'vwap', entry: 1, net: i < 3 ? 10 : -10 }));
-  const win = Array.from({ length: 10 }, (_, i) => ({ algo: 'orb', entry: 1, net: i < 7 ? 10 : -10 }));
-  assert.equal(A.riskMult('vwap', lose, A.DEFAULTS), 0.5);
-  assert.equal(A.riskMult('orb', win, A.DEFAULTS), 1.5);
-  assert.equal(A.riskMult('burst', win, A.DEFAULTS), 1, 'no history, normal risk');
-  assert.equal(A.riskMult('vwap', lose, Object.assign({}, A.DEFAULTS, { adaptive: false })), 1);
+  const lose = Array.from({ length: 10 }, (_, i) => ({ algo: 'trend', entry: 1, net: i < 3 ? 10 : -10 }));
+  const win = Array.from({ length: 10 }, (_, i) => ({ algo: 'trend', entry: 1, net: i < 7 ? 10 : -10 }));
+  assert.equal(A.riskMult('trend', lose, A.DEFAULTS), 0.5);
+  assert.equal(A.riskMult('trend', win, A.DEFAULTS), 1.5);
+  assert.equal(A.riskMult('trend', [], A.DEFAULTS), 1, 'no history, normal risk');
+  assert.equal(A.riskMult('trend', lose, Object.assign({}, A.DEFAULTS, { adaptive: false })), 1);
+});
+test('rocket radar: news by 10:15 + breakout above the 30-minute high + volume 2x on the 10:15 bar is a setup; news alone is not', () => {
+  const prevDays = ['2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23'];   // RVOL needs 10 days
+  const quietDay = d => mk(d, flat(75, 100), { vol: () => 100000 });
+  const rocket = mk(D, [100.5, 100.9, 100.2, 100.6, 100.7, 100.8].concat(Array.from({ length: 69 }, (_, i) => +(101 + i * 0.05).toFixed(2))), { vol: i => i < 13 ? 300000 : 100000 });   // about ₹36 crore by 10:15: liquid
+  const dull = mk(D, flat(75, 100), { vol: () => 100000 });
+  const bars = { ROCK: prevDays.map(quietDay).flat().concat(rocket), DULL: prevDays.map(quietDay).flat().concat(dull), LATE: prevDays.map(quietDay).flat().concat(rocket) };
+  const n = (cat, iso) => [{ category: cat, subject: cat + ' filing', time: iso }];
+  const news = { ROCK: n('results', '2026-12-23T12:00:00Z'), DULL: n('order', '2026-12-24T03:00:00Z'), LATE: n('results', '2026-12-23T09:00:00Z'), ROUT: n('routine', '2026-12-24T03:00:00Z') };
+  const rows = A.radar(bars, news, D);
+  assert.deepEqual(rows.map(r => r.symbol), ['ROCK', 'DULL'], 'LATE filed before the previous close; ROUT is routine');
+  const rock = rows[0];
+  assert.ok(rock.setup && rock.breakout && rock.aboveVwap && rock.rvol >= 2.9, JSON.stringify(rock));
+  assert.ok(!rows[1].setup && rows[1].pos && rows[1].state === 'news');
+  const afterTen = A.radar(bars, Object.assign({}, news, { ROCK: n('results', '2026-12-24T06:00:00Z') }), D);   // filed at 11:30 IST
+  assert.ok(!afterTen.find(r => r.symbol === 'ROCK').setup, 'news after 10:15 is shown but does not make a setup');
+  const early = A.radar(bars, news, D, 8);
+  assert.equal(early.find(r => r.symbol === 'ROCK').state, 'waiting', 'before 10:15 it only waits');
 });
 
 // 12 stocks: on a trend day all rise from 09:30; the 3 strongest break their 30-minute high, so the rider buys them at 10:20

@@ -809,12 +809,17 @@ async function run() {
       const atChain = atAcc.days.every((r, i) => !i || r.startCash === atAcc.days[i - 1].endCash);
       const atKpis = d.querySelectorAll('#v-autotrade .at-kpis .kpi').length, atAlgos = d.querySelectorAll('#at-algos [data-at-algo]').length;
       const atSample = /SAMPLE/.test(text('#v-autotrade .src'));
-      click(q('[data-at-algo=burst]')); await sleep(200);
-      const atToggle = w.__ml.state.autoTrader.cfg.algos.burst === true && w.__ml.state.autoTrader.cfg.algos.trend === true;
+      click(q('[data-at-algo=trend]')); await sleep(200);
+      const atOff = w.__ml.state.autoTrader.cfg.algos.trend === false;
+      click(q('[data-at-algo=trend]')); await sleep(200);
+      const atToggle = atOff && w.__ml.state.autoTrader.cfg.algos.trend === true;
+      const atResearch = d.querySelectorAll('#at-research-table tbody tr').length >= 10;
+      click(q('#at-radar-run')); await sleep(200);
+      const atRadar = /needs live NSE announcements/.test(text('#at-radar'));
       click(q('#at-reset-next')); await sleep(300);
       const atReset = w.__ml.state.autoTrader.days.length === 0 && /5,000\.00/.test(text('#at-equity'));
-      log('marketlens-autotrade', atTitle && atStart && atChain && atKpis === 5 && atAlgos === 4 && atSample && atToggle && atReset,
-        `title ${atTitle}; ₹5,000 start, ${atAcc.days.length} sessions ${atStart}; cash carried ${atChain}; kpis ${atKpis}; algos ${atAlgos}; SAMPLE ${atSample}; toggle ${atToggle}; reset ${atReset}`);
+      log('marketlens-autotrade', atTitle && atStart && atChain && atKpis === 5 && atAlgos === 1 && atSample && atToggle && atResearch && atRadar && atReset,
+        `title ${atTitle}; ₹5,000 start, ${atAcc.days.length} sessions ${atStart}; cash carried ${atChain}; kpis ${atKpis}; algos ${atAlgos}; SAMPLE ${atSample}; toggle ${atToggle}; research ${atResearch}; radar in SAMPLE ${atRadar}; reset ${atReset}`);
       const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && snap && /\d+ shares/.test(shares) &&
         st.paper.orders.length === before + 2 && placed.status === 'filled' && placed.simulated === true && blocked.status === 'rejected' && /Kill switch/.test(blocked.reason) &&
         tested && /does not tell you to buy or sell/.test(ans);
