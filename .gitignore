@@ -12,3 +12,6 @@ Thumbs.db
 tools/skills/
 16-marketlens/.dhan.local.json
 16-marketlens/.dhan-cache/
+
+# research data (refetch with 16-marketlens/research/fetch-data.mjs)
+16-marketlens/research/data/

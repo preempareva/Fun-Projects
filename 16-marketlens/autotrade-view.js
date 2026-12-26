@@ -88,10 +88,10 @@
   }
   function tradeRows(ctx, rows) {
     const E = ctx.E;
-    return '<div class="table-wrap"><table class="tbl at-trades"><thead><tr><th>Stock</th><th>Algo</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Stop / target</th><th class="num">Exit / now</th><th>How</th><th class="num">Net ₹</th><th class="num">R</th></tr></thead><tbody>' +
-      rows.map(t => '<tr title="' + E((t.why || '') + '\n' + (t.events || []).join('\n')) + '"><td><b>' + E(t.symbol) + '</b> <small class="muted">' + (t.side === 'SELL' ? 'short' : 'long') + '</small></td><td>' + E(A.ALGOS[t.algo] ? A.ALGOS[t.algo].short : t.algo) + '</td><td class="num">' + t.qty + '</td>' +
-        '<td class="num">' + (t.entry != null ? t.entry.toFixed(2) : '-') + '</td><td class="num"><small>' + t.stop.toFixed(2) + ' / ' + (t.target != null ? t.target.toFixed(2) : 'ride') + '</small></td><td class="num">' + (t.exit != null ? t.exit.toFixed(2) : t.mark != null ? t.mark.toFixed(2) : '-') + '</td>' +
-        '<td><small>' + E(t.exitType || (t.state === 'open' ? 'open' : t.state)) + '</small></td><td class="num">' + (t.entry != null ? sign(ctx, t.net) : '-') + '</td><td class="num">' + (t.rMultiple != null ? t.rMultiple.toFixed(2) : '-') + '</td></tr>').join('') + '</tbody></table></div>';
+    return '<div class="table-wrap"><table class="tbl at-trades"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">Exit / now</th><th>How</th><th class="num">Before charges ₹</th><th class="num">Charges ₹</th><th class="num">Net ₹</th><th class="num">R</th></tr></thead><tbody>' +
+      rows.map(t => '<tr title="' + E((t.why || '') + '\n' + (t.events || []).join('\n')) + '"><td><b>' + E(t.symbol) + '</b> <small class="muted">' + (t.side === 'SELL' ? 'short' : 'long') + '</small></td><td class="num">' + t.qty + '</td>' +
+        '<td class="num">' + (t.entry != null ? t.entry.toFixed(2) : '-') + '</td><td class="num"><small>' + t.stop.toFixed(2) + (t.target != null ? ' / ' + t.target.toFixed(2) : '') + '</small></td><td class="num">' + (t.exit != null ? t.exit.toFixed(2) : t.mark != null ? t.mark.toFixed(2) : '-') + '</td>' +
+        '<td><small>' + E(t.exitType || (t.state === 'open' ? 'open' : t.state)) + '</small></td><td class="num">' + (t.entry != null && t.gross != null ? sign(ctx, t.gross) : '-') + '</td><td class="num">' + (t.entry != null && t.charges != null ? t.charges.toFixed(2) : '-') + '</td><td class="num">' + (t.entry != null ? sign(ctx, t.net) : '-') + '</td><td class="num">' + (t.rMultiple != null ? t.rMultiple.toFixed(2) : '-') + '</td></tr>').join('') + '</tbody></table></div>';
   }
 
   function render(ctx, el) {
@@ -133,6 +133,7 @@
       '<div class="card"><h3>' + (live ? 'Today\'s trades' : 'Trades on ' + (todayRow ? E(ctx.niceDate(todayRow.day)) : 'the last session')) + '</h3>' +
         (tradesShown.length ? tradeRows(ctx, tradesShown) : '<div class="empty">' + (st.loading ? 'Working…' : 'No trades ' + (live ? 'yet today. The algos wait for the opening range (09:30) and only take setups that pass the risk rules.' : 'that day: no setup passed the rules.')) + '</div>') +
         (logShown.length ? '<details class="fold"' + (live ? ' open' : '') + '><summary>What it did and why <span class="muted">(' + logShown.length + ' entries, newest first)</span></summary><ul class="lines at-log">' + logShown.map(l => '<li class="at-' + E(l.kind) + '"><b>' + E(l.time) + '</b> ' + E(l.text) + '</li>').join('') + '</ul></details>' : '') + '</div>' +
+      decisionCard(ctx, todayRow) + statusCard(ctx, acc, all) +
       '<div class="card"><h3>The algos</h3><div class="table-wrap"><table class="tbl" id="at-algos"><thead><tr><th>On</th><th>Algo</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Net ₹</th><th class="num">Avg R</th><th class="num">Risk</th></tr></thead><tbody>' +
         algoStats.map(a => '<tr><td><input type="checkbox" data-at-algo="' + a.k + '"' + (cfg.algos[a.k] ? ' checked' : '') + ' aria-label="' + E(A.ALGOS[a.k].name) + '"></td><td><b>' + E(A.ALGOS[a.k].name) + '</b><br><small class="muted">' + E(A.ALGOS[a.k].about) + '</small></td><td class="num">' + a.st.n + '</td><td class="num">' + (a.st.n ? a.st.winRate + '%' : '-') + '</td><td class="num">' + (a.st.n ? sign(ctx, a.st.net) : '-') + '</td><td class="num">' + (a.st.avgR != null ? a.st.avgR.toFixed(2) : '-') + '</td><td class="num">x' + a.mult + '</td></tr>').join('') + '</tbody></table></div>' +
         '<p class="small muted">Adaptive risk ' + (cfg.adaptive ? 'on' : 'off') + ': after 8 trades, an algo losing over its last 20 gets half the risk and a clear winner 1.5x, judged only on earlier days.</p></div>' +
@@ -181,6 +182,104 @@
     if (ctx.view === 'autotrade') ctx.softRender();
   }
 
+
+  /* ---------------- charts (SVG, drawn from the bars already loaded for the account) ---------------- */
+  const IST_OPEN = 555;                                           // 09:15 in minutes
+  const istMin = t => { const d = new Date((t + 19800) * 1000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+  function dayBars(day) {
+    const by = st.data ? A.byDay(st.data) : {};
+    return by[day] || null;
+  }
+  /** Candles for one stock's day with VWAP, the 09:15-09:45 range, the stop and the entry/exit marks. */
+  function candleSvg(ctx, bars, t) {
+    const P = A.prepare(bars), b = P.bars; if (b.length < 3) return '';
+    const W = 640, H = 220, L = 46, R = 8, T = 10, B = 22, n = b.length, cw = (W - L - R) / n;
+    let lo = Math.min(...b.map(x => x.l)), hi = Math.max(...b.map(x => x.h));
+    if (t && t.stop) { lo = Math.min(lo, t.stop); hi = Math.max(hi, t.stop); }
+    const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+    const y = v => T + (hi - v) / (hi - lo) * (H - T - B), x = i => L + i * cw + cw / 2;
+    const ix = tt => { let k = 0; b.forEach((q, i) => { if (q.t <= tt) k = i; }); return k; };
+    let g = '';
+    if (P.or30) g += '<rect x="' + L + '" y="' + y(P.or30.high).toFixed(1) + '" width="' + (6 * cw).toFixed(1) + '" height="' + (y(P.or30.low) - y(P.or30.high)).toFixed(1) + '" fill="currentColor" opacity="0.08"><title>09:15-09:45 range ' + P.or30.low.toFixed(2) + ' to ' + P.or30.high.toFixed(2) + '</title></rect>' +
+      '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(P.or30.high).toFixed(1) + '" y2="' + y(P.or30.high).toFixed(1) + '" stroke="currentColor" opacity="0.25" stroke-dasharray="3 3"/>' +
+      '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(P.or30.low).toFixed(1) + '" y2="' + y(P.or30.low).toFixed(1) + '" stroke="currentColor" opacity="0.25" stroke-dasharray="3 3"/>';
+    b.forEach((q, i) => { const up = q.c >= q.o, col = up ? '#1a7f37' : '#cf222e';
+      g += '<line x1="' + x(i).toFixed(1) + '" x2="' + x(i).toFixed(1) + '" y1="' + y(q.h).toFixed(1) + '" y2="' + y(q.l).toFixed(1) + '" stroke="' + col + '"/>' +
+        '<rect x="' + (x(i) - cw * 0.35).toFixed(1) + '" y="' + y(Math.max(q.o, q.c)).toFixed(1) + '" width="' + Math.max(1, cw * 0.7).toFixed(1) + '" height="' + Math.max(1, Math.abs(y(q.o) - y(q.c))).toFixed(1) + '" fill="' + col + '"><title>' + ('0' + Math.floor(istMin(q.t) / 60)).slice(-2) + ':' + ('0' + istMin(q.t) % 60).slice(-2) + ' O ' + q.o + ' H ' + q.h + ' L ' + q.l + ' C ' + q.c + '</title></rect>'; });
+    g += '<polyline fill="none" stroke="#7c4dff" stroke-width="1.5" points="' + P.vwap.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ') + '"><title>VWAP</title></polyline>';
+    const i1015 = P.slot.indexOf(12); if (i1015 >= 0) g += '<line x1="' + (x(i1015) + cw / 2).toFixed(1) + '" x2="' + (x(i1015) + cw / 2).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="currentColor" opacity="0.35"><title>10:20 decision</title></line>';
+    if (t) {
+      if (t.stop) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t.stop).toFixed(1) + '" y2="' + y(t.stop).toFixed(1) + '" stroke="#cf222e" stroke-dasharray="5 3"><title>stop ' + t.stop.toFixed(2) + '</title></line>';
+      const mark = (tt, px, label, col) => { const i = ix(tt); return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(px).toFixed(1) + '" r="5" fill="' + col + '" stroke="white"><title>' + label + ' ' + px.toFixed(2) + '</title></circle>'; };
+      if (t.entry != null && t.entryT) g += mark(t.entryT, t.entry, 'entry', '#0969da');
+      if (t.exit != null && t.exitT) g += mark(t.exitT, t.exit, 'exit', '#bf8700');
+    }
+    const ticks = [lo + pad, (lo + hi) / 2, hi - pad].map(v => '<text x="' + (L - 4) + '" y="' + (y(v) + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="currentColor" opacity="0.7">' + v.toFixed(v > 1000 ? 0 : 1) + '</text>').join('');
+    const times = [0, 12, 36, 60].filter(k => P.slot.indexOf(k) >= 0).map(k => { const i = P.slot.indexOf(k), m = IST_OPEN + k * 5; return '<text x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.7">' + ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2) + '</text>'; }).join('');
+    return '<svg class="at-candles" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="5-minute candles">' + g + ticks + times + '</svg>';
+  }
+  /** The market through the day: average move since the open and the share above VWAP, with the rider's thresholds. */
+  function marketSvg(ctx, byS, m) {
+    const per = {}; Object.values(byS || {}).forEach(bars => { const P = A.prepare(bars); if (P.slot[0] !== 0) return;
+      P.bars.forEach((q, i) => { const k = P.slot[i]; (per[k] ||= { s: 0, a: 0, n: 0 }); per[k].s += q.c / P.bars[0].o - 1; per[k].a += q.c > P.vwap[i] ? 1 : 0; per[k].n++; }); });
+    const ks = Object.keys(per).map(Number).sort((a, z) => a - z).filter(k => per[k].n >= 5); if (ks.length < 3) return '';
+    const mv = ks.map(k => per[k].s / per[k].n * 100), br = ks.map(k => per[k].a / per[k].n * 100);
+    const W = 640, H = 200, L = 46, R = 40, T = 10, B = 22, xm = k => L + k / 74 * (W - L - R);
+    const lim = Math.max(0.6, ...mv.map(Math.abs), (m && m.minMove || 0.3) * 1.5), ym = v => T + (lim - v) / (2 * lim) * (H - T - B), yb = v => T + (100 - v) / 100 * (H - T - B);
+    const thr = m ? m.minMove : 0.3, bt = m ? m.minBreadth : 65;
+    let g = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ym(0) + '" y2="' + ym(0) + '" stroke="currentColor" opacity="0.3"/>';
+    [thr, -thr].forEach(v => { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ym(v).toFixed(1) + '" y2="' + ym(v).toFixed(1) + '" stroke="#0969da" stroke-dasharray="4 3" opacity="0.6"><title>move threshold ' + (v > 0 ? '+' : '') + v + '%</title></line>'; });
+    [bt, 100 - bt].forEach(v => { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yb(v).toFixed(1) + '" y2="' + yb(v).toFixed(1) + '" stroke="#bf8700" stroke-dasharray="2 4" opacity="0.6"><title>breadth threshold ' + v + '%</title></line>'; });
+    g += '<line x1="' + xm(12.5).toFixed(1) + '" x2="' + xm(12.5).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="currentColor" opacity="0.4"><title>10:20 decision</title></line>';
+    g += '<polyline fill="none" stroke="#0969da" stroke-width="2" points="' + ks.map((k, i) => xm(k).toFixed(1) + ',' + ym(mv[i]).toFixed(1)).join(' ') + '"><title>average move since 09:15</title></polyline>';
+    g += '<polyline fill="none" stroke="#bf8700" stroke-width="1.5" points="' + ks.map((k, i) => xm(k).toFixed(1) + ',' + yb(br[i]).toFixed(1)).join(' ') + '"><title>share of stocks above VWAP</title></polyline>';
+    g += [lim, 0, -lim].map(v => '<text x="' + (L - 4) + '" y="' + (ym(v) + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="#0969da">' + (v > 0 ? '+' : '') + v.toFixed(1) + '%</text>').join('');
+    g += [100, 50, 0].map(v => '<text x="' + (W - R + 4) + '" y="' + (yb(v) + 3).toFixed(1) + '" font-size="10" fill="#bf8700">' + v + '%</text>').join('');
+    g += [[0, '09:15'], [12, '10:15'], [36, '12:15'], [60, '14:15']].map(([k, l]) => '<text x="' + xm(k).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.7">' + l + '</text>').join('');
+    return '<svg class="at-market" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Market move and breadth through the day">' + g + '</svg>' +
+      '<p class="small muted"><span style="color:#0969da">━</span> average move of the stocks since 09:15 (left axis, dashed: ±' + thr + '%) · <span style="color:#bf8700">━</span> share above VWAP (right axis, dotted: ' + bt + '% / ' + (100 - bt) + '%) · vertical line: the 10:20 decision</p>';
+  }
+  /* ---------------- why today was (not) a trade day, and what happened to each stock ---------------- */
+  function decisionCard(ctx, row) {
+    const E = ctx.E; if (!row) return '';
+    const d = row.decision, m = (d && d.market) || row.market, byS = dayBars(row.day);
+    let h = '<div class="card" id="at-decision"><h3>Why ' + E(ctx.niceDate(row.day)) + (m && m.side ? ' was a trade day' : ' was not a trade day') + '</h3>';
+    if (!m) h += '<p class="small muted">' + (row.complete === false ? 'The rider decides at 10:20 on the 10:15 bar; nothing to judge yet.' : 'No decision was recorded for this session (no 10:15 bar, or booked before explanations were kept).') + '</p>';
+    else {
+      const okMove = Math.abs(m.move) > (m.minMove != null ? m.minMove : 0.3), thrB = m.minBreadth != null ? m.minBreadth : 65, okBr = m.move >= 0 ? m.breadth >= thrB : m.breadth <= 100 - thrB;
+      h += '<div class="table-wrap"><table class="tbl" id="at-conditions"><thead><tr><th>Condition at 10:20</th><th class="num">Needed</th><th class="num">Actual</th><th>Result</th></tr></thead><tbody>' +
+        '<tr><td>Average move of the ' + m.stocks + ' stocks since 09:15</td><td class="num">beyond ±' + (m.minMove != null ? m.minMove : 0.3) + '%</td><td class="num">' + (m.move >= 0 ? '+' : '') + m.move + '%</td><td>' + (okMove ? '✓ passed' : '✗ failed') + '</td></tr>' +
+        '<tr><td>Stocks on the trend side of VWAP</td><td class="num">' + thrB + '% or more</td><td class="num">' + (m.move >= 0 ? m.breadth : 100 - m.breadth) + '%</td><td>' + (okBr ? '✓ passed' : '✗ failed') + '</td></tr>' +
+        '</tbody></table></div>' +
+        '<p class="small">' + (m.side ? '<b>Eligible: trend day ' + (m.side === 'BUY' ? 'up' : 'down') + '.</b>' : '<b>Not eligible:</b> ' + E((m.failed || []).join('; ') || 'a condition failed')) + '</p>';
+      if (d && d.considered && d.considered.length) h += '<h4>Stocks the rider looked at</h4><div class="table-wrap"><table class="tbl" id="at-considered"><thead><tr><th>Stock</th><th class="num">Move at 10:15</th><th>VWAP</th><th>Decision</th></tr></thead><tbody>' +
+        d.considered.map(c => '<tr><td><b>' + E(c.symbol) + '</b></td><td class="num">' + (c.move >= 0 ? '+' : '') + c.move + '%</td><td><small>' + (c.above ? 'above' : 'below') + '</small></td><td>' + (c.taken ? '<span class="pill live">taken</span>' : '<small>' + E(c.reason || 'not taken') + '</small>') + '</td></tr>').join('') + '</tbody></table></div>';
+    }
+    if (byS) h += marketSvg(ctx, byS, m);
+    const trades = (row.trades || []).filter(t => t.entry != null);
+    if (byS && trades.length) h += '<h4>Each trade, candle by candle</h4>' + trades.map(t => {
+      const bars = byS[t.symbol]; if (!bars) return '';
+      return '<div class="at-trade-chart"><p class="small"><b>' + E(t.symbol) + '</b> ' + (t.side === 'SELL' ? 'short' : 'long') + ' x' + t.qty + ': entry ' + t.entry.toFixed(2) + (t.exit != null ? ', exit ' + t.exit.toFixed(2) + ' (' + E(t.exitType || '') + ')' : '') +
+        ' · before charges ' + (t.gross >= 0 ? '+' : '') + (t.gross || 0).toFixed(2) + ' · charges ' + (t.charges || 0).toFixed(2) + ' · <b>net ' + (t.net >= 0 ? '+' : '') + t.net.toFixed(2) + '</b></p>' + candleSvg(ctx, bars, t) + '</div>'; }).join('') +
+      '<p class="small muted">Shaded band: the 09:15-09:45 range. Purple: VWAP. Red dashes: the stop. Blue dot: entry, gold dot: exit. Hover a candle for its prices.</p>';
+    else if (!byS && m) h += '<p class="small muted">Charts need this session\'s bars, which are kept for the last 5 sessions only.</p>';
+    return h + '</div>';
+  }
+  /* ---------------- strategy status and scorecard ---------------- */
+  const STATUS = ['Experimental', 'Under validation', 'Forward paper-tested', 'Validated for its universe'];
+  function statusCard(ctx, acc, all) {
+    const E = ctx.E, X = A.RESEARCH, cur = 1;   // under validation: the history was used to build it; forward paper data is still thin
+    const days = acc ? acc.days : [], sc = days.length ? A.scorecard(days.map(d => ({ start: d.startCash, end: d.endCash, pnl: d.endCash - d.startCash, n: d.trades.length })), all, acc.startCash) : null;
+    return '<div class="card" id="at-status-card"><h3>Strategy scorecard</h3>' +
+      '<div class="row">' + STATUS.map((x, i) => '<span class="pill' + (i === cur ? ' live' : '') + '"' + (i === cur ? ' aria-current="true"' : '') + '>' + x + '</span>').join(' ') + '</div>' +
+      '<p class="small"><b>Status: ' + STATUS[cur] + '.</b> ' + E(X.status) + '</p>' +
+      '<div class="table-wrap"><table class="tbl" id="at-scorecard"><thead><tr><th></th><th class="num">Trades</th><th class="num">Won</th><th class="num">Net per trade</th><th class="num">Profit factor</th><th class="num">Worst drop</th></tr></thead><tbody>' +
+      '<tr><td>History, NIFTY 50 (used to build it)</td><td class="num">25</td><td class="num">72%</td><td class="num">+51 bps (95% CI +5 to +97 by trade; by day the range includes a loss)</td><td class="num">2.86</td><td class="num">1.1%</td></tr>' +
+      '<tr><td><small>NIFTY 50 by thirds: Sep-Oct, Nov, Dec</small></td><td class="num">15 / 7 / 3</td><td></td><td class="num">₹119 / ₹50 / ₹4</td><td></td><td></td></tr>' +
+      '<tr><td>Same history, NIFTY Next 50</td><td class="num">19</td><td class="num">63%</td><td class="num">-8 bps (CI -85 to +59)</td><td class="num">0.69</td><td class="num">1.6%</td></tr>' +
+      '<tr><td>This paper account (forward)</td><td class="num">' + (sc ? sc.n : 0) + '</td><td class="num">' + (sc && sc.winRate != null ? sc.winRate + '%' : '-') + '</td><td class="num">' + (sc && sc.n ? '₹' + sc.expectancy : '-') + '</td><td class="num">' + (sc && sc.pf != null ? (sc.pf === Infinity ? '∞' : sc.pf) : '-') + '</td><td class="num">' + (sc ? sc.maxDDPct + '%' : '-') + '</td></tr>' +
+      '</tbody></table></div><p class="small muted">' + E(X.promote) + ' A positive history does not promise future profits.</p></div>';
+  }
   /* ---------------- Rocket radar: the whole market (NIFTY 500), NSE news since the last close + the 10:15 setup ---------------- */
   async function runRadar(ctx) {
     if (st.radar && st.radar.loading) return;

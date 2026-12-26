@@ -27,7 +27,8 @@
   const DEFAULTS = {
     startCash: 5000, riskPct: 1, maxOpen: 3, maxTradesDay: 6, dailyLossPct: 3, leverage: 1, flatBy: '15:10', noEntryAfter: '14:45',
     firstEntry: '09:30', slipTicks: 1, shorts: true, adaptive: true, splitCash: true, algos: { trend: true },
-    trend: { slot: 12, minMove: 0.3, minBreadth: 65, picks: 3, maxRiskPct: 2.5 },
+    trend: { slot: 12, minMove: 0.3, minBreadth: 65, picks: 3, maxRiskPct: 2.5, rank: 'movers' },
+    costs: 'dhan',                                 // a livesim cost schedule name or object (see LiveSim.SCHEDULES)
   };
 
   /* ---------------- indicators, each value uses only bars up to its index ---------------- */
@@ -77,25 +78,36 @@
     if (rows.length < 10) return { market: null, picks: [] };
     const move = rows.reduce((a, r) => a + r.ret, 0) / rows.length * 100, breadth = rows.filter(r => r.above).length / rows.length * 100;
     const side = move > T.minMove && breadth >= T.minBreadth ? 'BUY' : (move < -T.minMove && breadth <= 100 - T.minBreadth && cfg.shorts ? 'SELL' : null);
-    const market = { move: r2(move), breadth: Math.round(breadth), side, stocks: rows.length };
-    if (!side) return { market, picks: [] };
+    const failed = [];
+    if (move > 0 ? move <= T.minMove : move >= -T.minMove) failed.push('average move ' + (move >= 0 ? '+' : '') + move.toFixed(2) + '% is inside ±' + T.minMove + '%');
+    if (move > 0 ? breadth < T.minBreadth : breadth > 100 - T.minBreadth) failed.push((move > 0 ? 'only ' + Math.round(breadth) + '% above VWAP, needs ' + T.minBreadth + '%' : Math.round(100 - breadth) + '% below VWAP, needs ' + T.minBreadth + '%'));
+    if (!failed.length && move < 0 && !cfg.shorts) failed.push('a falling market, and shorts are off');
+    const market = { move: r2(move), breadth: Math.round(breadth), side, stocks: rows.length, minMove: T.minMove, minBreadth: T.minBreadth, failed };
+    if (!side) return { market, picks: [], considered: [] };
     const long = side === 'BUY';
-    const ranked = rows.slice().sort((a, z) => long ? z.ret - a.ret : a.ret - z.ret).slice(0, T.picks);
+    // why a stock cannot be taken (null = it qualifies)
+    const why = r => { const o = r.p.or30; if (!o) return 'no complete 09:15-09:45 range';
+      if (long ? !(r.x.c > o.high) : !(r.x.c < o.low)) return long ? 'not above its 30-minute high ' + o.high.toFixed(2) : 'not below its 30-minute low ' + o.low.toFixed(2);
+      if (long ? !r.above : r.above) return long ? 'below VWAP' : 'above VWAP'; return null; };
+    const sorted = rows.slice().sort((a, z) => long ? z.ret - a.ret : a.ret - z.ret);
+    // rank 'movers' (default, as researched): the top picks by move, then only those breaking out; 'breakouts': the top picks among the breakouts
+    const ranked = T.rank === 'breakouts' ? sorted.filter(r => !why(r)).slice(0, T.picks) : sorted.slice(0, T.picks);
+    const considered = sorted.slice(0, Math.max(8, T.picks * 2)).map(r => ({ symbol: r.sym, move: r2(r.ret * 100), above: r.above, price: r.x.c,
+      reason: ranked.includes(r) ? why(r) : (why(r) || 'breaking out, but not in the top ' + T.picks + ' by move') }));
+    const reject = (sym, text) => { const c = considered.find(x => x.symbol === sym); if (c) c.reason = text; };
     const picks = [];
     ranked.forEach(r => {
-      const o = r.p.or30; if (!o) return;
-      const brk = long ? r.x.c > o.high && r.above : r.x.c < o.low && !r.above;
-      if (!brk) return;
+      const o = r.p.or30; if (!o || why(r)) return;
       const tick = S.tickSize(r.x.c);
       let stop = long ? o.low : o.high;
       const cap = r.x.c * T.maxRiskPct / 100;
       if (Math.abs(r.x.c - stop) > cap) stop = long ? r.x.c - cap : r.x.c + cap;   // a very wide range: the stop is held at maxRiskPct
       stop = S.onGrid(stop, tick, long ? 'down' : 'up');
-      if (!okRisk(r.x.c, stop, 0.15, T.maxRiskPct + 0.01)) return;
+      if (!okRisk(r.x.c, stop, 0.15, T.maxRiskPct + 0.01)) { reject(r.sym, 'stop too close to the price (under 0.15%)'); return; }
       picks.push({ symbol: r.sym, P: r.p, algo: 'trend', side, ref: r.x.c, stop, target: null, score: 10 + Math.abs(r.ret) * 100,
         why: (long ? 'trend day up: ' : 'trend day down: ') + 'stocks ' + (move >= 0 ? '+' : '') + move.toFixed(2) + '% on average with ' + Math.round(breadth) + '% above VWAP; ' + r.sym + ' ' + (r.ret >= 0 ? '+' : '') + (r.ret * 100).toFixed(2) + '% since the open, ' + (long ? 'above its 30-minute high ' + o.high.toFixed(2) : 'below its 30-minute low ' + o.low.toFixed(2)) + '. No target: rides to the flat-by time' });
     });
-    return { market, picks };
+    return { market, picks, considered };
   }
 
   /* ---------------- results ---------------- */
@@ -134,7 +146,7 @@
     const say = (s, text, kind) => log.push({ time: mm(OPEN + s * STEP + STEP), text, kind: kind || 'info' });
     const mult = {}; Object.keys(ALGOS).forEach(a => { mult[a] = riskMult(a, o.prior, cfg); });
     Object.entries(mult).forEach(([a, m]) => { if (m !== 1) log.push({ time: '09:15', text: ALGOS[a].short + ' risk x' + m + ' (adaptive: ' + (m < 1 ? 'losing' : 'winning') + ' over its recent trades)', kind: 'info' }); });
-    let cash = startCash, dayLossHit = false, entriesToday = 0, market = null;
+    let cash = startCash, dayLossHit = false, entriesToday = 0, market = null, decision = null;
     const trades = [];                                               // { tr, algo, why }
     const openOnes = () => trades.filter(x => x.tr.state === 'open' || x.tr.state === 'waiting');
     const realised = () => trades.filter(x => x.tr.state === 'closed' && !x.booked);
@@ -160,7 +172,7 @@
         const cands = [];
         Object.entries(P).forEach(([sym, p]) => { const i = p.slot.indexOf(s); if (i >= 0) signals(p, i, cfg).forEach(sg => cands.push(Object.assign({ symbol: sym, P: p }, sg))); });
         const td = trendSignals(P, s, cfg);
-        if (td.market) { market = td.market; say(s, td.market.side ? 'Trend day ' + (td.market.side === 'BUY' ? 'UP' : 'DOWN') + ': stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average since the open, ' + td.market.breadth + '% above VWAP. ' + (td.picks.length ? 'Taking the strongest breakouts.' : 'No stock among the strongest has broken its 30-minute range.') : 'Not a trend day (stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average, ' + td.market.breadth + '% above VWAP): the trend rider sits out today.', 'info'); }
+        if (td.market) { market = td.market; decision = { market: td.market, considered: td.considered || [] }; say(s, td.market.side ? 'Trend day ' + (td.market.side === 'BUY' ? 'UP' : 'DOWN') + ': stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average since the open, ' + td.market.breadth + '% above VWAP. ' + (td.picks.length ? 'Taking the strongest breakouts.' : 'No stock among the strongest has broken its 30-minute range.') : 'Not a trend day (stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average, ' + td.market.breadth + '% above VWAP): the trend rider sits out today.', 'info'); }
         td.picks.forEach(c => cands.push(c));
         cands.sort((a, b) => b.score - a.score || (a.symbol < b.symbol ? -1 : 1));
         for (const c of cands) {
@@ -179,7 +191,7 @@
           const qty = Math.min(byRisk, byCash);
           if (qty < 1) { say(s, label + ' skipped: ' + (byCash < 1 ? 'one share costs ' + c.ref.toFixed(2) + ', more than the ' + share.toFixed(0) + ' free for one trade' : 'the stop is ' + perShare.toFixed(2) + ' a share, more than the ' + riskInr.toFixed(0) + ' risk allowed per trade'), 'skip'); continue; }
           const tr = S.createTrade({ id: day + '-' + c.symbol + '-' + c.algo + '-' + s, symbol: c.symbol, side: c.side, qty, entry: { type: 'market' }, stop: c.stop, target: c.target,
-            flatBy: cfg.flatBy, squareOff: '15:20', noEntryAfter: mm(Math.min(hm(cfg.flatBy), lastM + 15)), slipTicks: cfg.slipTicks, note: c.why });
+            flatBy: cfg.flatBy, squareOff: '15:20', noEntryAfter: mm(Math.min(hm(cfg.flatBy), lastM + 15)), slipTicks: cfg.slipTicks, schedule: cfg.costs, note: c.why });
           trades.push({ tr, algo: c.algo, why: c.why, ref: c.ref, signalAt: mm(closeM) });
           entriesToday++;
           say(s, 'SIGNAL ' + label + ' x' + qty + ': ' + c.why + '. Stop ' + c.stop.toFixed(2) + (c.target != null ? ', target ' + c.target.toFixed(2) : ', no target') + ', buying' + (c.side === 'SELL' ? ' (selling short)' : '') + ' at the next bar\'s open', 'signal');
@@ -194,10 +206,16 @@
       if (x.tr.state === 'open') { S.closeNow(x.tr); const r = S.result(x.tr); cash = r2(cash + r.net); x.booked = true; log.push({ time: 'close', text: x.tr.plan.symbol + ' closed at the last price (no later bar)', kind: r.net >= 0 ? 'win' : 'loss' }); }
       else S.cancel(x.tr);
     });
-    const rows = trades.map(x => Object.assign(S.result(x.tr), { id: x.tr.plan.id, algo: x.algo, why: x.why, signalAt: x.signalAt, stop: x.tr.plan.stop, target: x.tr.plan.target, events: x.tr.events.map(e => e.time + ' ' + e.text) }));
+    if (decision) decision.considered.forEach(c => {               // fill in what happened to each stock the rider looked at
+      if (c.reason) return;
+      if (trades.some(x => x.algo === 'trend' && x.tr.plan.symbol === c.symbol)) { c.taken = true; return; }
+      const l = log.find(x => x.kind === 'skip' && x.text.indexOf(c.symbol + ' Trend') === 0);
+      c.reason = l ? l.text.replace(/^.*? skipped: /, 'risk rules: ') : 'not taken';
+    });
+    const rows = trades.map(x => Object.assign(S.result(x.tr), { entryT: x.tr.fill ? x.tr.fill.t : null, exitT: x.tr.exit ? x.tr.exit.t : null, id: x.tr.plan.id, algo: x.algo, why: x.why, signalAt: x.signalAt, stop: x.tr.plan.stop, target: x.tr.plan.target, events: x.tr.events.map(e => e.time + ' ' + e.text) }));
     const mtm = openOnes().filter(x => x.tr.fill).reduce((a, x) => a + S.result(x.tr).net, 0);
     return { day, startCash, endCash: cash, equity: r2(cash + mtm), trades: rows.filter(r => r.entry != null), pending: rows.filter(r => r.entry == null && r.state === 'waiting'),
-      open: rows.filter(r => r.state === 'open'), log, curve, complete, lastSlot, lastBarTime: lastSlot >= 0 ? mm(OPEN + lastSlot * STEP + STEP) : null, dayLossHit, market, symbols: Object.keys(P).length };
+      open: rows.filter(r => r.state === 'open'), log, curve, complete, lastSlot, lastBarTime: lastSlot >= 0 ? mm(OPEN + lastSlot * STEP + STEP) : null, dayLossHit, market, decision, symbols: Object.keys(P).length };
   }
 
   /** Split many days of 5-minute bars into { day: { SYM: bars } }. */
@@ -232,7 +250,7 @@
       const r = runDay({ day, barsBySym: dataByDay[day], startCash: cashOf(acc), cfg: acc.cfg, prior: allTrades(acc), partial: !complete });
       if (!complete) { live = r; break; }
       if (!r.symbols) continue;
-      const row = { day, startCash: r.startCash, endCash: r.endCash, trades: r.trades.map(t => Object.assign({}, t, { chargeDetail: undefined })), log: r.log.filter(x => x.kind !== 'skip').concat(r.log.some(x => x.kind === 'skip') ? [{ time: 'all day', text: r.log.filter(x => x.kind === 'skip').length + ' signals skipped by the risk rules', kind: 'skip' }] : []), curve: r.curve.filter((x, i) => i % 3 === 2 || i === r.curve.length - 1), dayLossHit: r.dayLossHit, market: r.market, symbols: r.symbols };
+      const row = { day, startCash: r.startCash, endCash: r.endCash, trades: r.trades.map(t => Object.assign({}, t, { chargeDetail: undefined })), log: r.log.filter(x => x.kind !== 'skip').concat(r.log.some(x => x.kind === 'skip') ? [{ time: 'all day', text: r.log.filter(x => x.kind === 'skip').length + ' signals skipped by the risk rules', kind: 'skip' }] : []), curve: r.curve.filter((x, i) => i % 3 === 2 || i === r.curve.length - 1), dayLossHit: r.dayLossHit, market: r.market, decision: r.decision, symbols: r.symbols };
       acc.days.push(row); booked.push(row);
     }
     return { booked, live };
@@ -344,6 +362,8 @@
       ['Order-win news', 4.6, 65, -24],
     ],
     engine: 'Full engine with ₹5,000, real charges and the risk rules, NIFTY 50, 60 sessions: +3.48%, 25 trades, 72% won, profit factor 2.86, worst drop 1.1% (first half +1.89%, second half +1.56%). NIFTY Next 50 as a holdout: -1.0% on 19 trades.',
+    status: 'The rules were chosen on the same 60 days they are scored on, so the history cannot prove them. Status moves to Forward paper-tested after at least 30 paper trades over 8 or more weeks with positive net per trade, and to Validated for NIFTY 50 if a fresh 60-day window (fetched after 24 Dec 2026, never used to tune) is also positive after stress costs.',
+    promote: 'Research report: MARKETLENS_AUTOTRADER_RESEARCH.md in the repo (every experiment, costs, walk-forward and bootstrap intervals).',
     verdict: 'Only the trend rider made money in both halves. Whole-market picks and news-first ranking swung between halves on few trades. News + breakout + volume is a real signal for big moves (about 5x the usual odds of a +3% afternoon) but as a trade it lost money in the second half, so the radar shows those stocks and the account does not buy them.',
   };
 

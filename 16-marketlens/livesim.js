@@ -58,23 +58,37 @@
    * dhanCharges({ buyValue, sellValue, product='MIS'|'CNC', exchange='NSE'|'BSE', orders, autoSquareOff })
    * -> { brokerage, stt, exchange, sebi, stamp, gst, squareOffFee, total }
    * Intraday brokerage min(₹20, 0.03%) per executed order (delivery ₹0); STT 0.025% on the intraday sell (0.1% both
-   * sides delivery); exchange NSE 0.00297% / BSE 0.00375%; SEBI ₹10 a crore; stamp 0.003% intraday buy (0.015% delivery);
+   * sides delivery); exchange NSE 0.00297% / BSE 0.00375% plus IPFT 0.0001%; SEBI ₹10 a crore; stamp 0.003% intraday buy (0.015% delivery);
    * GST 18% on brokerage + exchange + SEBI (+ the square-off fee). `orders` = executed orders per side value, when
    * one side filled in more than one order (default one each).
    */
-  function dhanCharges({ buyValue = 0, sellValue = 0, product = 'MIS', exchange = 'NSE', autoSquareOff = false } = {}) {
-    const intraday = String(product).toUpperCase() !== 'CNC';
+  /**
+   * Cost schedules (rates as fractions of value). `dhan` is the default. Intraday sales of equity ETFs pay the same 0.025%
+   * STT as shares (0.001% applies only to ETF delivery/BTST sales), so `etf` differs from `dhan` only on delivery.
+   * `impactBps` is execution cost (spread and impact) per side, on top of the tick slippage the fill engine applies.
+   */
+  const SCHEDULES = {};
+  SCHEDULES.dhan = { name: 'Dhan, shares (Dec 2026)', brokeragePct: 0.0003, brokerageMax: 20, deliveryBrokerage: 0, sttIntradaySell: 0.00025, sttDelivery: 0.001, sttDeliverySellOnly: false,
+    exchNSE: 0.0000297, exchBSE: 0.0000375, ipft: 0.000001, sebi: 0.000001, stampIntraday: 0.00003, stampDelivery: 0.00015, gst: 0.18, autoSquareOffFee: 20, impactBps: 0 };
+  SCHEDULES.etf = Object.assign({}, SCHEDULES.dhan, { name: 'Dhan, equity ETF', sttDelivery: 0.00001, sttDeliverySellOnly: true });
+  SCHEDULES.flat20 = Object.assign({}, SCHEDULES.dhan, { name: 'Flat ₹20 an order', brokeragePct: 1, brokerageMax: 20 });
+  SCHEDULES.stress = Object.assign({}, SCHEDULES.dhan, { name: 'Stress: Dhan + 5 bps impact a side', impactBps: 5 });
+  const schedOf = s => Object.assign({}, SCHEDULES.dhan, typeof s === 'string' ? SCHEDULES[s] : (s || {}));
+  function dhanCharges({ buyValue = 0, sellValue = 0, product = 'MIS', exchange = 'NSE', autoSquareOff = false, schedule } = {}) {
+    const R = schedOf(schedule), intraday = String(product).toUpperCase() !== 'CNC';
     const turnover = buyValue + sellValue;
     let brokerage = 0;
-    if (intraday) for (const v of [buyValue, sellValue]) if (v > 0) brokerage += Math.min(DHAN.intradayBrokerageMax, DHAN.intradayBrokeragePct * v);
-    const stt = intraday ? 0.00025 * sellValue : 0.001 * turnover;
-    const exch = (String(exchange).toUpperCase() === 'BSE' ? 0.0000375 : 0.0000297) * turnover;
-    const sebi = 0.000001 * turnover;
-    const stamp = (intraday ? 0.00003 : 0.00015) * buyValue;
-    const sq = autoSquareOff ? DHAN.autoSquareOffFee : 0;
-    const gst = DHAN.gstPct * (brokerage + exch + sebi + sq);
-    const total = brokerage + stt + exch + sebi + stamp + sq + gst;
-    return { brokerage: r2(brokerage), stt: r2(stt), exchange: r2(exch), sebi: r2(sebi), stamp: r2(stamp), squareOffFee: r2(sq), gst: r2(gst), total: r2(total) };
+    if (intraday) { for (const v of [buyValue, sellValue]) if (v > 0) brokerage += Math.min(R.brokerageMax, R.brokeragePct * v); }
+    else brokerage = (buyValue > 0 ? R.deliveryBrokerage : 0) + (sellValue > 0 ? R.deliveryBrokerage : 0);
+    const stt = intraday ? R.sttIntradaySell * sellValue : R.sttDelivery * (R.sttDeliverySellOnly ? sellValue : turnover);
+    const exch = ((String(exchange).toUpperCase() === 'BSE' ? R.exchBSE : R.exchNSE) + R.ipft) * turnover;
+    const sebi = R.sebi * turnover;
+    const stamp = (intraday ? R.stampIntraday : R.stampDelivery) * buyValue;
+    const sq = autoSquareOff ? R.autoSquareOffFee : 0;
+    const gst = R.gst * (brokerage + exch + sebi + sq);
+    const impact = R.impactBps / 1e4 * turnover;
+    const total = brokerage + stt + exch + sebi + stamp + sq + gst + impact;
+    return { brokerage: r2(brokerage), stt: r2(stt), exchange: r2(exch), sebi: r2(sebi), stamp: r2(stamp), squareOffFee: r2(sq), gst: r2(gst), impact: r2(impact), total: r2(total), schedule: R.name };
   }
 
   /* ======================================================================= bars from ticks */
@@ -290,7 +304,7 @@
     const buy = long ? tr.fill.price : exitPx, sell = long ? exitPx : tr.fill.price;
     const perShare = r2(sell - buy);
     const gross = r2(perShare * p.qty);
-    const ch = dhanCharges({ buyValue: buy * p.qty, sellValue: sell * p.qty, product: p.product, exchange: p.exchange, autoSquareOff: !!(tr.exit && tr.exit.autoSquareOff) });
+    const ch = dhanCharges({ buyValue: buy * p.qty, sellValue: sell * p.qty, product: p.product, exchange: p.exchange, autoSquareOff: !!(tr.exit && tr.exit.autoSquareOff), schedule: p.schedule });
     const riskPs = p.stop != null ? Math.abs(tr.fill.price - p.stop) : null;
     return Object.assign(out, { perShare, gross, chargeDetail: ch, charges: ch.total, net: r2(gross - ch.total),
       riskInr: riskPs != null ? r2(riskPs * p.qty) : null, rMultiple: riskPs ? r2(perShare / riskPs) : null,
@@ -357,5 +371,5 @@
       detail: ['If it triggers: risk ' + lossTxt + ' at the stop, ' + gainTxt + ' at the target, after Dhan charges.'].concat(dhanSteps(plan)) });
   }
 
-  return { DHAN, dhanCharges, BarBuilder, rollup, ticksFromBars, walk, createTrade, step, closeNow, cancel, result, dhanSteps, coach, ist, tickSize, onGrid };
+  return { DHAN, SCHEDULES, dhanCharges, BarBuilder, rollup, ticksFromBars, walk, createTrade, step, closeNow, cancel, result, dhanSteps, coach, ist, tickSize, onGrid };
 });

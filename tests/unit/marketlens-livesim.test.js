@@ -68,7 +68,7 @@ test('instrument list: both Dhan CSV formats map NSE equities to security ids, E
 /* ---------------- charges ---------------- */
 test('Dhan charges: intraday ₹20 cap per order, statutory lines, square-off fee with GST', () => {
   const c = S.dhanCharges({ buyValue: 100000, sellValue: 101000 });
-  assert.equal(c.brokerage, 40); assert.equal(c.stt, 25.25); assert.equal(c.exchange, 5.97); assert.equal(c.sebi, 0.2); assert.equal(c.stamp, 3); assert.equal(c.gst, 8.31); assert.equal(c.total, 82.73);
+  assert.equal(c.brokerage, 40); assert.equal(c.stt, 25.25); assert.equal(c.exchange, 6.17, 'NSE 0.00297% + IPFT 0.0001%'); assert.equal(c.sebi, 0.2); assert.equal(c.stamp, 3); assert.equal(c.gst, 8.35); assert.equal(c.total, 82.97);
   const small = S.dhanCharges({ buyValue: 10000, sellValue: 10000 });
   assert.equal(small.brokerage, 6, '0.03% of ₹10,000 is ₹3 an order, under the ₹20 cap');
   const sq = S.dhanCharges({ buyValue: 10000, sellValue: 10000, autoSquareOff: true });
@@ -198,4 +198,14 @@ test('the bridge and the page never place orders: no order endpoints, no POST ex
   assert.deepEqual(posts, ['https://api.dhan.co/v2/charts/intraday']);
   assert.match(br, /listen\(PORT, '127\.0\.0\.1'/, 'binds to this computer only');
   assert.match(br, /scrub/, 'the token is scrubbed from every log line');
+});
+
+test('cost schedules: ETF intraday pays the same STT as shares, only delivery differs; stress adds impact; unknown fields fall back to Dhan', () => {
+  const v = { buyValue: 100000, sellValue: 101000 };
+  assert.equal(S.dhanCharges(Object.assign({ schedule: 'etf' }, v)).stt, S.dhanCharges(v).stt, 'intraday ETF STT 0.025% on the sell');
+  assert.equal(S.dhanCharges(Object.assign({ schedule: 'etf', product: 'CNC' }, v)).stt, 1.01, 'ETF delivery: 0.001% on the sell only');
+  assert.equal(S.dhanCharges(Object.assign({ product: 'CNC' }, v)).stt, 201, 'shares delivery: 0.1% both sides');
+  assert.equal(S.dhanCharges(Object.assign({ schedule: 'stress' }, v)).impact, 100.5, '5 bps a side');
+  assert.equal(S.dhanCharges(Object.assign({ schedule: { brokerageMax: 0 } }, v)).brokerage, 0);
+  assert.equal(S.dhanCharges({ buyValue: 1667, sellValue: 1680 }).brokerage, 1, 'small orders pay 0.03%, not the ₹20 cap');
 });

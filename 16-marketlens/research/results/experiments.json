@@ -1,0 +1,3209 @@
+{
+ "generated": "2026-12-26T15:08:43.596Z",
+ "engineVersion": 3,
+ "days": {
+  "from": "2026-09-28",
+  "to": "2026-12-24",
+  "n": 60
+ },
+ "baselineParams": {
+  "slot": 12,
+  "minMove": 0.3,
+  "minBreadth": 65,
+  "picks": 3,
+  "maxRiskPct": 2.5,
+  "rank": "movers"
+ },
+ "experiments": [
+  {
+   "universe": "nifty50",
+   "id": "base",
+   "group": "baseline",
+   "label": "Baseline: move 0.30%, breadth 65%, top 3, rank by move",
+   "params": {},
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 72,
+   "gross": 209.24,
+   "charges": 35.48,
+   "net": 173.76,
+   "retPct": 3.48,
+   "pf": 2.86,
+   "avgWin": 14.85,
+   "avgLoss": -13.37,
+   "avgNetBps": 51,
+   "maxDDPct": 1.1,
+   "sharpe": 2.97,
+   "sortino": 5.82,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 119.3
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 50.16
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 51.25,
+    "lo": 5.3,
+    "hi": 97.32,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -17.39,
+    "hi": 391.72,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "move0.2",
+   "group": "movement threshold",
+   "label": "move 0.20%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.2,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 20,
+   "days": 60,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 189.04,
+   "charges": 36.56,
+   "net": 152.48,
+   "retPct": 3.05,
+   "pf": 2.33,
+   "avgWin": 14.85,
+   "avgLoss": -14.36,
+   "avgNetBps": 41,
+   "maxDDPct": 1.1,
+   "sharpe": 2.56,
+   "sortino": 4.84,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 119.3
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 8,
+     "net": 28.88
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 41.16,
+    "lo": -6.13,
+    "hi": 88.02,
+    "pPositive": 0.96
+   },
+   "ciTotal": {
+    "lo": -52.55,
+    "hi": 379.29,
+    "pPositive": 0.92
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "move0.25",
+   "group": "movement threshold",
+   "label": "move 0.25%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.25,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 19,
+   "days": 60,
+   "trades": 25,
+   "winRate": 72,
+   "gross": 209.24,
+   "charges": 35.48,
+   "net": 173.76,
+   "retPct": 3.48,
+   "pf": 2.86,
+   "avgWin": 14.85,
+   "avgLoss": -13.37,
+   "avgNetBps": 51,
+   "maxDDPct": 1.1,
+   "sharpe": 2.97,
+   "sortino": 5.82,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 119.3
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 50.16
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 51.25,
+    "lo": 5.3,
+    "hi": 97.32,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -17.39,
+    "hi": 391.72,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "move0.35",
+   "group": "movement threshold",
+   "label": "move 0.35%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.35,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 72,
+   "gross": 209.24,
+   "charges": 35.48,
+   "net": 173.76,
+   "retPct": 3.48,
+   "pf": 2.86,
+   "avgWin": 14.85,
+   "avgLoss": -13.37,
+   "avgNetBps": 51,
+   "maxDDPct": 1.1,
+   "sharpe": 2.97,
+   "sortino": 5.82,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 119.3
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 50.16
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 51.25,
+    "lo": 5.3,
+    "hi": 97.32,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -17.39,
+    "hi": 391.72,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "breadth55",
+   "group": "breadth threshold",
+   "label": "breadth 55%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 55,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 25,
+   "days": 60,
+   "trades": 32,
+   "winRate": 62.5,
+   "gross": 175.92,
+   "charges": 44.9,
+   "net": 131.02,
+   "retPct": 2.62,
+   "pf": 1.86,
+   "avgWin": 14.17,
+   "avgLoss": -12.7,
+   "avgNetBps": 28,
+   "maxDDPct": 1.1,
+   "sharpe": 2.16,
+   "sortino": 3.93,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 16,
+     "net": 127.51
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 11,
+     "net": 8.02
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 5,
+     "net": -4.51
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 28.02,
+    "lo": -14.83,
+    "hi": 70.49,
+    "pPositive": 0.9
+   },
+   "ciTotal": {
+    "lo": -54.25,
+    "hi": 328.22,
+    "pPositive": 0.91
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "breadth60",
+   "group": "breadth threshold",
+   "label": "breadth 60%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 60,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 24,
+   "days": 60,
+   "trades": 32,
+   "winRate": 62.5,
+   "gross": 175.92,
+   "charges": 44.9,
+   "net": 131.02,
+   "retPct": 2.62,
+   "pf": 1.86,
+   "avgWin": 14.17,
+   "avgLoss": -12.7,
+   "avgNetBps": 28,
+   "maxDDPct": 1.1,
+   "sharpe": 2.16,
+   "sortino": 3.93,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 16,
+     "net": 127.51
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 11,
+     "net": 8.02
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 5,
+     "net": -4.51
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 28.02,
+    "lo": -14.83,
+    "hi": 70.49,
+    "pPositive": 0.9
+   },
+   "ciTotal": {
+    "lo": -54.25,
+    "hi": 328.22,
+    "pPositive": 0.91
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "breadth70",
+   "group": "breadth threshold",
+   "label": "breadth 70%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 70,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 19,
+   "winRate": 63.16,
+   "gross": 62.59,
+   "charges": 26.41,
+   "net": 36.18,
+   "retPct": 0.72,
+   "pf": 1.39,
+   "avgWin": 10.82,
+   "avgLoss": -13.37,
+   "avgNetBps": 19,
+   "maxDDPct": 1.12,
+   "sharpe": 0.91,
+   "sortino": 1.23,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 11,
+     "net": 57.8
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": -25.92
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 19.27,
+    "lo": -29.64,
+    "hi": 65.82,
+    "pPositive": 0.79
+   },
+   "ciTotal": {
+    "lo": -74.95,
+    "hi": 191.21,
+    "pPositive": 0.71
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "top2",
+   "group": "stocks selected",
+   "label": "top 2 (max open 3)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 2,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    },
+    "maxOpen": 3
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 14,
+   "winRate": 64.29,
+   "gross": 132.79,
+   "charges": 19.93,
+   "net": 112.86,
+   "retPct": 2.26,
+   "pf": 2.86,
+   "avgWin": 19.27,
+   "avgLoss": -12.11,
+   "avgNetBps": 56,
+   "maxDDPct": 0.48,
+   "sharpe": 2.9,
+   "sortino": 6.58,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 10,
+     "net": 84.13
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 3,
+     "net": 37.93
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 1,
+     "net": -9.2
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 55.93,
+    "lo": -12.68,
+    "hi": 123.85,
+    "pPositive": 0.94
+   },
+   "ciTotal": {
+    "lo": -14.56,
+    "hi": 279.6,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "top4",
+   "group": "stocks selected",
+   "label": "top 4 (max open 4)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 4,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    },
+    "maxOpen": 4
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 30,
+   "winRate": 66.67,
+   "gross": 139.79,
+   "charges": 33.47,
+   "net": 106.32,
+   "retPct": 2.13,
+   "pf": 2.32,
+   "avgWin": 9.35,
+   "avgLoss": -8.06,
+   "avgNetBps": 35,
+   "maxDDPct": 0.48,
+   "sharpe": 2.95,
+   "sortino": 7.03,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 57.52
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 9,
+     "net": 57.73
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 6,
+     "net": -8.93
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 35.32,
+    "lo": -2.88,
+    "hi": 73.65,
+    "pPositive": 0.96
+   },
+   "ciTotal": {
+    "lo": 0.58,
+    "hi": 236.85,
+    "pPositive": 0.98
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "top5",
+   "group": "stocks selected",
+   "label": "top 5 (max open 5)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 5,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    },
+    "maxOpen": 5
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 32,
+   "winRate": 62.5,
+   "gross": 106.66,
+   "charges": 28.61,
+   "net": 78.05,
+   "retPct": 1.56,
+   "pf": 1.97,
+   "avgWin": 7.94,
+   "avgLoss": -6.72,
+   "avgNetBps": 28,
+   "maxDDPct": 0.47,
+   "sharpe": 2.35,
+   "sortino": 5.49,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 29.35
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 12,
+     "net": 57.68
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 5,
+     "net": -8.98
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 27.82,
+    "lo": -9.66,
+    "hi": 64.91,
+    "pPositive": 0.92
+   },
+   "ciTotal": {
+    "lo": -10.22,
+    "hi": 192.33,
+    "pPositive": 0.95
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "rankBreakouts",
+   "group": "selection order",
+   "label": "top 3 among the breakouts (not top 3 movers then breakouts)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "breakouts"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 30,
+   "winRate": 63.33,
+   "gross": 201.51,
+   "charges": 43.4,
+   "net": 158.11,
+   "retPct": 3.16,
+   "pf": 2.33,
+   "avgWin": 14.59,
+   "avgLoss": -10.82,
+   "avgNetBps": 39,
+   "maxDDPct": 1.25,
+   "sharpe": 2.5,
+   "sortino": 4.75,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 16,
+     "net": 113.18
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 9,
+     "net": 52.76
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 5,
+     "net": -7.83
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 38.75,
+    "lo": -1.34,
+    "hi": 78.9,
+    "pPositive": 0.97
+   },
+   "ciTotal": {
+    "lo": -50.37,
+    "hi": 404.21,
+    "pPositive": 0.93
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "longOnly",
+   "group": "sides",
+   "label": "shorts off",
+   "params": {
+    "shorts": false
+   },
+   "startCash": 5000,
+   "eligibleDays": 9,
+   "days": 60,
+   "trades": 11,
+   "winRate": 81.82,
+   "gross": 124.85,
+   "charges": 14.94,
+   "net": 109.91,
+   "retPct": 2.2,
+   "pf": 35.78,
+   "avgWin": 12.56,
+   "avgLoss": -1.58,
+   "avgNetBps": 78,
+   "maxDDPct": 0.02,
+   "sharpe": 3.97,
+   "sortino": 212.65,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 8,
+     "net": 79.29
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 3,
+     "net": 30.62
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 0,
+     "net": 0
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 77.6,
+    "lo": 38.93,
+    "hi": 118.51,
+    "pPositive": 1
+   },
+   "ciTotal": {
+    "lo": 13.72,
+    "hi": 252.58,
+    "pPositive": 0.98
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "noAdaptive",
+   "group": "sizing",
+   "label": "adaptive risk off",
+   "params": {
+    "adaptive": false
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 72,
+   "gross": 209.24,
+   "charges": 35.48,
+   "net": 173.76,
+   "retPct": 3.48,
+   "pf": 2.86,
+   "avgWin": 14.85,
+   "avgLoss": -13.37,
+   "avgNetBps": 51,
+   "maxDDPct": 1.1,
+   "sharpe": 2.97,
+   "sortino": 5.82,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 119.3
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 50.16
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 51.25,
+    "lo": 5.3,
+    "hi": 97.32,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -17.39,
+    "hi": 391.72,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "slip2",
+   "group": "costs",
+   "label": "2 ticks slippage a side",
+   "params": {
+    "slipTicks": 2
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 72,
+   "gross": 202.86,
+   "charges": 35.48,
+   "net": 167.38,
+   "retPct": 3.35,
+   "pf": 2.75,
+   "avgWin": 14.6,
+   "avgLoss": -13.63,
+   "avgNetBps": 49,
+   "maxDDPct": 1.12,
+   "sharpe": 2.87,
+   "sortino": 5.54,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 116.32
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 47.56
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 3.5
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 49.41,
+    "lo": 3.39,
+    "hi": 95.48,
+    "pPositive": 0.98
+   },
+   "ciTotal": {
+    "lo": -22.23,
+    "hi": 384.79,
+    "pPositive": 0.95
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "slip3",
+   "group": "costs",
+   "label": "3 ticks slippage a side",
+   "params": {
+    "slipTicks": 3
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 72,
+   "gross": 196.48,
+   "charges": 35.48,
+   "net": 161,
+   "retPct": 3.22,
+   "pf": 2.66,
+   "avgWin": 14.35,
+   "avgLoss": -13.89,
+   "avgNetBps": 48,
+   "maxDDPct": 1.13,
+   "sharpe": 2.78,
+   "sortino": 5.26,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 113.34
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 44.96
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 2.7
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 47.57,
+    "lo": 1.54,
+    "hi": 93.59,
+    "pPositive": 0.98
+   },
+   "ciTotal": {
+    "lo": -27.09,
+    "hi": 377.6,
+    "pPositive": 0.95
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "flat20",
+   "group": "costs",
+   "label": "flat ₹20 brokerage an order",
+   "params": {
+    "costs": "flat20"
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 22,
+   "winRate": 0,
+   "gross": 154.75,
+   "charges": 1046.58,
+   "net": -891.83,
+   "retPct": -17.84,
+   "pf": 0,
+   "avgWin": null,
+   "avgLoss": -40.54,
+   "avgNetBps": -408,
+   "maxDDPct": 17.84,
+   "sharpe": -7.9,
+   "sortino": -7.12,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 14,
+     "net": -567.98
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 6,
+     "net": -242.12
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -81.73
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -408.36,
+    "lo": -463.08,
+    "hi": -351.94,
+    "pPositive": 0
+   },
+   "ciTotal": {
+    "lo": -1359.32,
+    "hi": -287.43,
+    "pPositive": 0
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "stress",
+   "group": "costs",
+   "label": "Dhan + 5 bps impact a side",
+   "params": {
+    "costs": "stress"
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 64,
+   "gross": 209.24,
+   "charges": 68.81,
+   "net": 140.43,
+   "retPct": 2.81,
+   "pf": 2.35,
+   "avgWin": 15.28,
+   "avgLoss": -11.57,
+   "avgNetBps": 41,
+   "maxDDPct": 1.17,
+   "sharpe": 2.46,
+   "sortino": 4.41,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 100.56
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 39.1
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 0.77
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 41.25,
+    "lo": -4.71,
+    "hi": 87.34,
+    "pPositive": 0.96
+   },
+   "ciTotal": {
+    "lo": -42.7,
+    "hi": 351.87,
+    "pPositive": 0.93
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "stress10",
+   "group": "costs",
+   "label": "Dhan + 10 bps impact a side",
+   "params": {
+    "costs": {
+     "impactBps": 10
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 64,
+   "gross": 204,
+   "charges": 101.65,
+   "net": 102.35,
+   "retPct": 2.05,
+   "pf": 1.88,
+   "avgWin": 13.66,
+   "avgLoss": -12.92,
+   "avgNetBps": 31,
+   "maxDDPct": 1.24,
+   "sharpe": 1.88,
+   "sortino": 3.03,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 81.82
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 23.29
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": -2.76
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 31.24,
+    "lo": -14.72,
+    "hi": 77.36,
+    "pPositive": 0.91
+   },
+   "ciTotal": {
+    "lo": -71.75,
+    "hi": 301.95,
+    "pPositive": 0.87
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "cash50k",
+   "group": "order size",
+   "label": "₹50,000 account (orders about ₹16,700)",
+   "params": {},
+   "startCash": 50000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 43,
+   "winRate": 65.12,
+   "gross": 3229.46,
+   "charges": 730.83,
+   "net": 2498.63,
+   "retPct": 5,
+   "pf": 2.27,
+   "avgWin": 159.49,
+   "avgLoss": -131.14,
+   "avgNetBps": 38,
+   "maxDDPct": 1.24,
+   "sharpe": 3.04,
+   "sortino": 6.25,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 22,
+     "net": 1502.65
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 13,
+     "net": 1345.82
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 8,
+     "net": -349.84
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 37.57,
+    "lo": 5.22,
+    "hi": 71.33,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -522.87,
+    "hi": 5464.82,
+    "pPositive": 0.94
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "cash5L",
+   "group": "order size",
+   "label": "₹5,00,000 account (orders about ₹1.67 lakh: brokerage capped at ₹20)",
+   "params": {},
+   "startCash": 500000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 43,
+   "winRate": 65.12,
+   "gross": 34967.17,
+   "charges": 4625.3,
+   "net": 30341.87,
+   "retPct": 6.07,
+   "pf": 2.57,
+   "avgWin": 1776.01,
+   "avgLoss": -1292.43,
+   "avgNetBps": 42,
+   "maxDDPct": 1.25,
+   "sharpe": 3.45,
+   "sortino": 7.57,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 22,
+     "net": 17424.2
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 13,
+     "net": 16137.17
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 8,
+     "net": -3219.5
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 41.88,
+    "lo": 9.52,
+    "hi": 75.64,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -2386.16,
+    "hi": 62572.3,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "volAdj1",
+   "group": "volatility-adjusted move",
+   "label": "move > 1 x median |market move at 10:15| of the last 15 sessions",
+   "params": {
+    "volAdjusted": 1
+   },
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 25,
+   "winRate": 72,
+   "gross": 209.24,
+   "charges": 35.48,
+   "net": 173.76,
+   "retPct": 3.48,
+   "pf": 2.86,
+   "avgWin": 14.85,
+   "avgLoss": -13.37,
+   "avgNetBps": 51,
+   "maxDDPct": 1.1,
+   "sharpe": 2.97,
+   "sortino": 5.82,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 119.3
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 50.16
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 51.25,
+    "lo": 5.3,
+    "hi": 97.32,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -17.39,
+    "hi": 391.72,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "volAdj1.5",
+   "group": "volatility-adjusted move",
+   "label": "move > 1.5 x median |market move at 10:15| of the last 15 sessions",
+   "params": {
+    "volAdjusted": 1.5
+   },
+   "eligibleDays": 13,
+   "days": 60,
+   "trades": 20,
+   "winRate": 80,
+   "gross": 226.89,
+   "charges": 27.21,
+   "net": 199.68,
+   "retPct": 3.99,
+   "pf": 6.55,
+   "avgWin": 14.73,
+   "avgLoss": -9,
+   "avgNetBps": 71,
+   "maxDDPct": 0.46,
+   "sharpe": 4.08,
+   "sortino": 16.44,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": 119.3
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 2,
+     "net": 76.08
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 70.63,
+    "lo": 25.09,
+    "hi": 117.61,
+    "pPositive": 1
+   },
+   "ciTotal": {
+    "lo": 22.34,
+    "hi": 407.56,
+    "pPositive": 0.99
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "volAdj2",
+   "group": "volatility-adjusted move",
+   "label": "move > 2 x median |market move at 10:15| of the last 15 sessions",
+   "params": {
+    "volAdjusted": 2
+   },
+   "eligibleDays": 12,
+   "days": 60,
+   "trades": 19,
+   "winRate": 78.95,
+   "gross": 190.89,
+   "charges": 25.55,
+   "net": 165.34,
+   "retPct": 3.31,
+   "pf": 5.59,
+   "avgWin": 13.42,
+   "avgLoss": -9,
+   "avgNetBps": 63,
+   "maxDDPct": 0.46,
+   "sharpe": 3.56,
+   "sortino": 13.65,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 14,
+     "net": 84.96
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 2,
+     "net": 76.08
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 4.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 62.87,
+    "lo": 18.02,
+    "hi": 109.2,
+    "pPositive": 1
+   },
+   "ciTotal": {
+    "lo": 7.19,
+    "hi": 357.64,
+    "pPositive": 0.98
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "base",
+   "group": "baseline",
+   "label": "Baseline: move 0.30%, breadth 65%, top 3, rank by move",
+   "params": {},
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 19,
+   "winRate": 63.16,
+   "gross": -26.29,
+   "charges": 25.58,
+   "net": -51.87,
+   "retPct": -1.04,
+   "pf": 0.69,
+   "avgWin": 9.64,
+   "avgLoss": -23.93,
+   "avgNetBps": -8,
+   "maxDDPct": 1.6,
+   "sharpe": -0.93,
+   "sortino": -1.14,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -58.65
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 17.39
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -10.61
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -8.48,
+    "lo": -85.14,
+    "hi": 58.6,
+    "pPositive": 0.43
+   },
+   "ciTotal": {
+    "lo": -192.99,
+    "hi": 127.83,
+    "pPositive": 0.4
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "move0.2",
+   "group": "movement threshold",
+   "label": "move 0.20%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.2,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 17,
+   "days": 60,
+   "trades": 21,
+   "winRate": 57.14,
+   "gross": -16.44,
+   "charges": 26.77,
+   "net": -43.21,
+   "retPct": -0.86,
+   "pf": 0.73,
+   "avgWin": 9.64,
+   "avgLoss": -17.65,
+   "avgNetBps": -9,
+   "maxDDPct": 1.6,
+   "sharpe": -0.79,
+   "sortino": -0.97,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -58.65
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 17.39
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 4,
+     "net": -1.95
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -9.12,
+    "lo": -78.26,
+    "hi": 51,
+    "pPositive": 0.4
+   },
+   "ciTotal": {
+    "lo": -188.18,
+    "hi": 131.08,
+    "pPositive": 0.42
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "move0.25",
+   "group": "movement threshold",
+   "label": "move 0.25%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.25,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 19,
+   "winRate": 63.16,
+   "gross": -26.29,
+   "charges": 25.58,
+   "net": -51.87,
+   "retPct": -1.04,
+   "pf": 0.69,
+   "avgWin": 9.64,
+   "avgLoss": -23.93,
+   "avgNetBps": -8,
+   "maxDDPct": 1.6,
+   "sharpe": -0.93,
+   "sortino": -1.14,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -58.65
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 17.39
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -10.61
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -8.48,
+    "lo": -85.14,
+    "hi": 58.6,
+    "pPositive": 0.43
+   },
+   "ciTotal": {
+    "lo": -192.99,
+    "hi": 127.83,
+    "pPositive": 0.4
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "move0.35",
+   "group": "movement threshold",
+   "label": "move 0.35%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.35,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 14,
+   "days": 60,
+   "trades": 19,
+   "winRate": 63.16,
+   "gross": -26.29,
+   "charges": 25.58,
+   "net": -51.87,
+   "retPct": -1.04,
+   "pf": 0.69,
+   "avgWin": 9.64,
+   "avgLoss": -23.93,
+   "avgNetBps": -8,
+   "maxDDPct": 1.6,
+   "sharpe": -0.93,
+   "sortino": -1.14,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -58.65
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 17.39
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -10.61
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -8.48,
+    "lo": -85.14,
+    "hi": 58.6,
+    "pPositive": 0.43
+   },
+   "ciTotal": {
+    "lo": -192.99,
+    "hi": 127.83,
+    "pPositive": 0.4
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "breadth55",
+   "group": "breadth threshold",
+   "label": "breadth 55%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 55,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 27,
+   "days": 60,
+   "trades": 31,
+   "winRate": 58.06,
+   "gross": 44.93,
+   "charges": 49.08,
+   "net": -4.15,
+   "retPct": -0.08,
+   "pf": 0.99,
+   "avgWin": 15.48,
+   "avgLoss": -21.75,
+   "avgNetBps": 6,
+   "maxDDPct": 2.57,
+   "sharpe": -0.02,
+   "sortino": -0.03,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 20,
+     "net": 76.82
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 8,
+     "net": -56.8
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": -24.17
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 6.46,
+    "lo": -53.11,
+    "hi": 65.08,
+    "pPositive": 0.6
+   },
+   "ciTotal": {
+    "lo": -218.24,
+    "hi": 286.35,
+    "pPositive": 0.53
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "breadth60",
+   "group": "breadth threshold",
+   "label": "breadth 60%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 60,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 22,
+   "days": 60,
+   "trades": 27,
+   "winRate": 62.96,
+   "gross": 62.84,
+   "charges": 42.76,
+   "net": 20.08,
+   "retPct": 0.4,
+   "pf": 1.08,
+   "avgWin": 16.66,
+   "avgLoss": -26.31,
+   "avgNetBps": 13,
+   "maxDDPct": 2.11,
+   "sharpe": 0.28,
+   "sortino": 0.42,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 16,
+     "net": 63.93
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 8,
+     "net": -56.8
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 12.95
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 12.53,
+    "lo": -58,
+    "hi": 78.62,
+    "pPositive": 0.65
+   },
+   "ciTotal": {
+    "lo": -190.58,
+    "hi": 314.98,
+    "pPositive": 0.63
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "breadth70",
+   "group": "breadth threshold",
+   "label": "breadth 70%",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 70,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 12,
+   "days": 60,
+   "trades": 17,
+   "winRate": 70.59,
+   "gross": 38.39,
+   "charges": 26.46,
+   "net": 11.93,
+   "retPct": 0.24,
+   "pf": 1.09,
+   "avgWin": 11.86,
+   "avgLoss": -26.07,
+   "avgNetBps": 5,
+   "maxDDPct": 1.59,
+   "sharpe": 0.23,
+   "sortino": 0.32,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 11,
+     "net": -23.57
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 3,
+     "net": 22.55
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 12.95
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 4.84,
+    "lo": -77.91,
+    "hi": 75.63,
+    "pPositive": 0.57
+   },
+   "ciTotal": {
+    "lo": -139.44,
+    "hi": 180.17,
+    "pPositive": 0.67
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "top2",
+   "group": "stocks selected",
+   "label": "top 2 (max open 3)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 2,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    },
+    "maxOpen": 3
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 12,
+   "winRate": 75,
+   "gross": -36.05,
+   "charges": 16.76,
+   "net": -52.81,
+   "retPct": -1.06,
+   "pf": 0.5,
+   "avgWin": 5.98,
+   "avgLoss": -35.55,
+   "avgNetBps": -20,
+   "maxDDPct": 1.68,
+   "sharpe": -1.31,
+   "sortino": -1.38,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 8,
+     "net": -64.13
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 3,
+     "net": 2.82
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 1,
+     "net": 8.5
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -19.76,
+    "lo": -124.21,
+    "hi": 52.3,
+    "pPositive": 0.37
+   },
+   "ciTotal": {
+    "lo": -209.74,
+    "hi": 62.81,
+    "pPositive": 0.29
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "top4",
+   "group": "stocks selected",
+   "label": "top 4 (max open 4)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 4,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    },
+    "maxOpen": 4
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 23,
+   "winRate": 56.52,
+   "gross": -57.36,
+   "charges": 23.84,
+   "net": -81.2,
+   "retPct": -1.62,
+   "pf": 0.54,
+   "avgWin": 7.48,
+   "avgLoss": -17.84,
+   "avgNetBps": -19,
+   "maxDDPct": 1.85,
+   "sharpe": -1.69,
+   "sortino": -2,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 15,
+     "net": -71.06
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 6,
+     "net": -6.96
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -3.18
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -18.82,
+    "lo": -89.76,
+    "hi": 48.69,
+    "pPositive": 0.3
+   },
+   "ciTotal": {
+    "lo": -202.49,
+    "hi": 90.17,
+    "pPositive": 0.26
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "top5",
+   "group": "stocks selected",
+   "label": "top 5 (max open 5)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 5,
+     "maxRiskPct": 2.5,
+     "rank": "movers"
+    },
+    "maxOpen": 5
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 25,
+   "winRate": 52,
+   "gross": -42.38,
+   "charges": 22.65,
+   "net": -65.03,
+   "retPct": -1.3,
+   "pf": 0.59,
+   "avgWin": 7.2,
+   "avgLoss": -13.22,
+   "avgNetBps": -25,
+   "maxDDPct": 1.39,
+   "sharpe": -1.46,
+   "sortino": -1.79,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 16,
+     "net": -56.5
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 6,
+     "net": 1.16
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": -9.69
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -24.62,
+    "lo": -92.08,
+    "hi": 37.78,
+    "pPositive": 0.23
+   },
+   "ciTotal": {
+    "lo": -167.39,
+    "hi": 101.83,
+    "pPositive": 0.37
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "rankBreakouts",
+   "group": "selection order",
+   "label": "top 3 among the breakouts (not top 3 movers then breakouts)",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "breakouts"
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 23,
+   "winRate": 56.52,
+   "gross": -64.51,
+   "charges": 26.1,
+   "net": -90.61,
+   "retPct": -1.81,
+   "pf": 0.48,
+   "avgWin": 6.39,
+   "avgLoss": -17.37,
+   "avgNetBps": -21,
+   "maxDDPct": 2.12,
+   "sharpe": -1.99,
+   "sortino": -2.16,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 16,
+     "net": -104.82
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 17.39
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -3.18
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -20.7,
+    "lo": -85.96,
+    "hi": 38.55,
+    "pPositive": 0.27
+   },
+   "ciTotal": {
+    "lo": -228.43,
+    "hi": 83.55,
+    "pPositive": 0.34
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "longOnly",
+   "group": "sides",
+   "label": "shorts off",
+   "params": {
+    "shorts": false
+   },
+   "startCash": 5000,
+   "eligibleDays": 8,
+   "days": 60,
+   "trades": 9,
+   "winRate": 77.78,
+   "gross": 55.91,
+   "charges": 14.71,
+   "net": 41.2,
+   "retPct": 0.82,
+   "pf": 1.95,
+   "avgWin": 12.11,
+   "avgLoss": -21.77,
+   "avgNetBps": 36,
+   "maxDDPct": 0.57,
+   "sharpe": 1.79,
+   "sortino": 2.98,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 5,
+     "net": 14.17
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 4,
+     "net": 27.03
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 0,
+     "net": 0
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 35.82,
+    "lo": -42.74,
+    "hi": 112.97,
+    "pPositive": 0.82
+   },
+   "ciTotal": {
+    "lo": -27.9,
+    "hi": 136.92,
+    "pPositive": 0.91
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "noAdaptive",
+   "group": "sizing",
+   "label": "adaptive risk off",
+   "params": {
+    "adaptive": false
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 21,
+   "winRate": 66.67,
+   "gross": 49.44,
+   "charges": 32.49,
+   "net": 16.95,
+   "retPct": 0.34,
+   "pf": 1.1,
+   "avgWin": 13.58,
+   "avgLoss": -24.73,
+   "avgNetBps": 10,
+   "maxDDPct": 1.6,
+   "sharpe": 0.31,
+   "sortino": 0.41,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 13,
+     "net": -29.16
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 33.16
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 3,
+     "net": 12.95
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 9.51,
+    "lo": -64.4,
+    "hi": 74.33,
+    "pPositive": 0.62
+   },
+   "ciTotal": {
+    "lo": -98.65,
+    "hi": 186.81,
+    "pPositive": 0.74
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "slip2",
+   "group": "costs",
+   "label": "2 ticks slippage a side",
+   "params": {
+    "slipTicks": 2
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 19,
+   "winRate": 63.16,
+   "gross": -20.4,
+   "charges": 24.75,
+   "net": -45.15,
+   "retPct": -0.9,
+   "pf": 0.71,
+   "avgWin": 9.36,
+   "avgLoss": -22.5,
+   "avgNetBps": -11,
+   "maxDDPct": 1.62,
+   "sharpe": -0.82,
+   "sortino": -1.01,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -62.19
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 16.37
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": 0.67
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -10.57,
+    "lo": -87,
+    "hi": 56.46,
+    "pPositive": 0.41
+   },
+   "ciTotal": {
+    "lo": -191.08,
+    "hi": 128.47,
+    "pPositive": 0.42
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "slip3",
+   "group": "costs",
+   "label": "3 ticks slippage a side",
+   "params": {
+    "slipTicks": 3
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 19,
+   "winRate": 63.16,
+   "gross": -29.76,
+   "charges": 24.4,
+   "net": -54.16,
+   "retPct": -1.08,
+   "pf": 0.66,
+   "avgWin": 8.75,
+   "avgLoss": -22.74,
+   "avgNetBps": -13,
+   "maxDDPct": 1.64,
+   "sharpe": -0.99,
+   "sortino": -1.2,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -65.73
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 15.35
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -3.78
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -12.67,
+    "lo": -88.96,
+    "hi": 54.29,
+    "pPositive": 0.39
+   },
+   "ciTotal": {
+    "lo": -199.27,
+    "hi": 119.23,
+    "pPositive": 0.37
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "flat20",
+   "group": "costs",
+   "label": "flat ₹20 brokerage an order",
+   "params": {
+    "costs": "flat20"
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 18,
+   "winRate": 0,
+   "gross": -8.46,
+   "charges": 856.42,
+   "net": -864.88,
+   "retPct": -17.3,
+   "pf": 0,
+   "avgWin": null,
+   "avgLoss": -48.05,
+   "avgNetBps": -488,
+   "maxDDPct": 17.3,
+   "sharpe": -6.86,
+   "sortino": -6.34,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 11,
+     "net": -551.28
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": -217.04
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -96.56
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -488.47,
+    "lo": -585.36,
+    "hi": -396.38,
+    "pPositive": 0
+   },
+   "ciTotal": {
+    "lo": -1323.35,
+    "hi": -350.5,
+    "pPositive": 0
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "stress",
+   "group": "costs",
+   "label": "Dhan + 5 bps impact a side",
+   "params": {
+    "costs": "stress"
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 19,
+   "winRate": 57.89,
+   "gross": -20.04,
+   "charges": 47.32,
+   "net": -67.36,
+   "retPct": -1.35,
+   "pf": 0.59,
+   "avgWin": 8.87,
+   "avgLoss": -20.62,
+   "avgNetBps": -18,
+   "maxDDPct": 1.7,
+   "sharpe": -1.23,
+   "sortino": -1.45,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -75.52
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 12.77
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -4.61
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -18.47,
+    "lo": -95.15,
+    "hi": 48.65,
+    "pPositive": 0.33
+   },
+   "ciTotal": {
+    "lo": -217.01,
+    "hi": 103.93,
+    "pPositive": 0.32
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "stress10",
+   "group": "costs",
+   "label": "Dhan + 10 bps impact a side",
+   "params": {
+    "costs": {
+     "impactBps": 10
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 19,
+   "winRate": 52.63,
+   "gross": -20.04,
+   "charges": 70.3,
+   "net": -90.34,
+   "retPct": -1.81,
+   "pf": 0.49,
+   "avgWin": 8.57,
+   "avgLoss": -19.56,
+   "avgNetBps": -28,
+   "maxDDPct": 1.85,
+   "sharpe": -1.62,
+   "sortino": -1.84,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 12,
+     "net": -92.39
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 8.1
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -6.05
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -28.49,
+    "lo": -105.18,
+    "hi": 38.64,
+    "pPositive": 0.23
+   },
+   "ciTotal": {
+    "lo": -247.16,
+    "hi": 78.92,
+    "pPositive": 0.23
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "cash50k",
+   "group": "order size",
+   "label": "₹50,000 account (orders about ₹16,700)",
+   "params": {},
+   "startCash": 50000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 29,
+   "winRate": 65.52,
+   "gross": 927.5,
+   "charges": 405.05,
+   "net": 522.45,
+   "retPct": 1.04,
+   "pf": 1.28,
+   "avgWin": 125.92,
+   "avgLoss": -187,
+   "avgNetBps": 18,
+   "maxDDPct": 1.96,
+   "sharpe": 0.82,
+   "sortino": 1.18,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 17,
+     "net": -406.23
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 644.52
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 5,
+     "net": 284.16
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 18.45,
+    "lo": -42.05,
+    "hi": 72.9,
+    "pPositive": 0.73
+   },
+   "ciTotal": {
+    "lo": -1274.01,
+    "hi": 2986.13,
+    "pPositive": 0.83
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "cash5L",
+   "group": "order size",
+   "label": "₹5,00,000 account (orders about ₹1.67 lakh: brokerage capped at ₹20)",
+   "params": {},
+   "startCash": 500000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 31,
+   "winRate": 70.97,
+   "gross": 10097.84,
+   "charges": 3059.16,
+   "net": 7038.68,
+   "retPct": 1.41,
+   "pf": 1.32,
+   "avgWin": 1316.33,
+   "avgLoss": -2435.61,
+   "avgNetBps": 25,
+   "maxDDPct": 1.91,
+   "sharpe": 0.95,
+   "sortino": 1.33,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 17,
+     "net": -5716.6
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 7077.29
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 7,
+     "net": 5677.99
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 25.2,
+    "lo": -32.27,
+    "hi": 77.37,
+    "pPositive": 0.82
+   },
+   "ciTotal": {
+    "lo": -13035.86,
+    "hi": 33864.81,
+    "pPositive": 0.84
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "volAdj1",
+   "group": "volatility-adjusted move",
+   "label": "move > 1 x median |market move at 10:15| of the last 15 sessions",
+   "params": {
+    "volAdjusted": 1
+   },
+   "eligibleDays": 12,
+   "days": 60,
+   "trades": 16,
+   "winRate": 56.25,
+   "gross": -37.84,
+   "charges": 19.58,
+   "net": -57.42,
+   "retPct": -1.15,
+   "pf": 0.63,
+   "avgWin": 10.93,
+   "avgLoss": -22.26,
+   "avgNetBps": -15,
+   "maxDDPct": 1.61,
+   "sharpe": -1.06,
+   "sortino": -1.3,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 9,
+     "net": -71.63
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 5,
+     "net": 17.39
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -3.18
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -15.39,
+    "lo": -106.57,
+    "hi": 62.89,
+    "pPositive": 0.37
+   },
+   "ciTotal": {
+    "lo": -198.75,
+    "hi": 107.74,
+    "pPositive": 0.34
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "volAdj1.5",
+   "group": "volatility-adjusted move",
+   "label": "move > 1.5 x median |market move at 10:15| of the last 15 sessions",
+   "params": {
+    "volAdjusted": 1.5
+   },
+   "eligibleDays": 10,
+   "days": 60,
+   "trades": 14,
+   "winRate": 57.14,
+   "gross": -42.33,
+   "charges": 17.69,
+   "net": -60.02,
+   "retPct": -1.2,
+   "pf": 0.59,
+   "avgWin": 10.87,
+   "avgLoss": -24.5,
+   "avgNetBps": -21,
+   "maxDDPct": 1.61,
+   "sharpe": -1.11,
+   "sortino": -1.36,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 9,
+     "net": -71.63
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 3,
+     "net": 14.79
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -3.18
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -21.12,
+    "lo": -120.13,
+    "hi": 66.11,
+    "pPositive": 0.34
+   },
+   "ciTotal": {
+    "lo": -200.78,
+    "hi": 105.17,
+    "pPositive": 0.32
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "volAdj2",
+   "group": "volatility-adjusted move",
+   "label": "move > 2 x median |market move at 10:15| of the last 15 sessions",
+   "params": {
+    "volAdjusted": 2
+   },
+   "eligibleDays": 8,
+   "days": 60,
+   "trades": 11,
+   "winRate": 45.45,
+   "gross": -60.17,
+   "charges": 14.64,
+   "net": -74.81,
+   "retPct": -1.5,
+   "pf": 0.49,
+   "avgWin": 14.43,
+   "avgLoss": -24.5,
+   "avgNetBps": -41,
+   "maxDDPct": 1.67,
+   "sharpe": -1.41,
+   "sortino": -1.71,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 9,
+     "net": -71.63
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 0,
+     "net": 0
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 2,
+     "net": -3.18
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -40.76,
+    "lo": -162.24,
+    "hi": 70.74,
+    "pPositive": 0.25
+   },
+   "ciTotal": {
+    "lo": -211.2,
+    "hi": 93.49,
+    "pPositive": 0.21
+   }
+  }
+ ],
+ "walkForward": {
+  "nifty50": [
+   {
+    "key": "minMove",
+    "grid": [
+     0.2,
+     0.25,
+     0.3,
+     0.35
+    ],
+    "folds": [
+     {
+      "train": "2026-09-28..2026-10-27",
+      "test": "2026-10-28..2026-11-11",
+      "chosen": 0.2,
+      "testNet": -46.13,
+      "baselineTestNet": -24.85
+     },
+     {
+      "train": "2026-10-13..2026-11-11",
+      "test": "2026-11-12..2026-11-26",
+      "chosen": 0.25,
+      "testNet": 75.01,
+      "baselineTestNet": 75.01
+     },
+     {
+      "train": "2026-10-28..2026-11-26",
+      "test": "2026-11-27..2026-12-10",
+      "chosen": 0.25,
+      "testNet": -9.2,
+      "baselineTestNet": -9.2
+     },
+     {
+      "train": "2026-11-12..2026-12-10",
+      "test": "2026-12-11..2026-12-24",
+      "chosen": 0.2,
+      "testNet": 13.5,
+      "baselineTestNet": 13.5
+     }
+    ],
+    "chosenTotal": 33.18,
+    "baselineTotal": 54.46
+   },
+   {
+    "key": "minBreadth",
+    "grid": [
+     55,
+     60,
+     65,
+     70
+    ],
+    "folds": [
+     {
+      "train": "2026-09-28..2026-10-27",
+      "test": "2026-10-28..2026-11-11",
+      "chosen": 55,
+      "testNet": -24.85,
+      "baselineTestNet": -24.85
+     },
+     {
+      "train": "2026-10-13..2026-11-11",
+      "test": "2026-11-12..2026-11-26",
+      "chosen": 55,
+      "testNet": 32.87,
+      "baselineTestNet": 75.01
+     },
+     {
+      "train": "2026-10-28..2026-11-26",
+      "test": "2026-11-27..2026-12-10",
+      "chosen": 65,
+      "testNet": -9.2,
+      "baselineTestNet": -9.2
+     },
+     {
+      "train": "2026-11-12..2026-12-10",
+      "test": "2026-12-11..2026-12-24",
+      "chosen": 65,
+      "testNet": 13.5,
+      "baselineTestNet": 13.5
+     }
+    ],
+    "chosenTotal": 12.32,
+    "baselineTotal": 54.46
+   },
+   {
+    "key": "picks",
+    "grid": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "folds": [
+     {
+      "train": "2026-09-28..2026-10-27",
+      "test": "2026-10-28..2026-11-11",
+      "chosen": 3,
+      "testNet": -24.85,
+      "baselineTestNet": -24.85
+     },
+     {
+      "train": "2026-10-13..2026-11-11",
+      "test": "2026-11-12..2026-11-26",
+      "chosen": 3,
+      "testNet": 75.01,
+      "baselineTestNet": 75.01
+     },
+     {
+      "train": "2026-10-28..2026-11-26",
+      "test": "2026-11-27..2026-12-10",
+      "chosen": 5,
+      "testNet": -18.64,
+      "baselineTestNet": -9.2
+     },
+     {
+      "train": "2026-11-12..2026-12-10",
+      "test": "2026-12-11..2026-12-24",
+      "chosen": 5,
+      "testNet": -1.33,
+      "baselineTestNet": 13.5
+     }
+    ],
+    "chosenTotal": 30.19,
+    "baselineTotal": 54.46
+   }
+  ]
+ },
+ "pullback": {
+  "nifty50": {
+   "trades": 54,
+   "net": -66.08,
+   "charges": 77.51,
+   "winRate": 18.52,
+   "ciNetBpsPerTrade": {
+    "mean": -9.8,
+    "lo": -22.13,
+    "hi": 4.7,
+    "pPositive": 0.08
+   },
+   "overlapWithRider": 3,
+   "firstHalfNet": -44.53,
+   "secondHalfNet": -21.55
+  },
+  "next50": {
+   "trades": 44,
+   "net": -99.69,
+   "charges": 67.67,
+   "winRate": 20.45,
+   "ciNetBpsPerTrade": {
+    "mean": -14.1,
+    "lo": -28.24,
+    "hi": 1.73,
+    "pPositive": 0.04
+   },
+   "overlapWithRider": 0,
+   "firstHalfNet": -84.23,
+   "secondHalfNet": -15.46
+  }
+ },
+ "rejected": {
+  "onEligibleDays": [
+   {
+    "group": "breaking out, but not in the top 3 by move",
+    "n": 68,
+    "avgNetBps": 15,
+    "positive": 56
+   },
+   {
+    "group": "taken",
+    "n": 43,
+    "avgNetBps": 37,
+    "positive": 67
+   },
+   {
+    "group": "not above its 30-minute high",
+    "n": 17,
+    "avgNetBps": 12,
+    "positive": 47
+   },
+   {
+    "group": "not below its 30-minute low",
+    "n": 15,
+    "avgNetBps": -29,
+    "positive": 40
+   },
+   {
+    "group": "stop too close to the price (under 0.15%)",
+    "n": 1,
+    "avgNetBps": -2,
+    "positive": 0
+   }
+  ],
+  "ineligibleDaysTopPicks": [
+   {
+    "group": "both conditions failed",
+    "n": 30,
+    "avgNetBps": 21,
+    "positive": 57
+   },
+   {
+    "group": "breadth too low",
+    "n": 26,
+    "avgNetBps": -7,
+    "positive": 54
+   },
+   {
+    "group": "move too small",
+    "n": 9,
+    "avgNetBps": -67,
+    "positive": 22
+   }
+  ]
+ },
+ "universes": {
+  "nifty50": {
+   "avgFirstHourTurnoverCr": 112.83,
+   "avgDayRangePct": 2.23,
+   "topSectors": [
+    [
+     "Financial Services",
+     11
+    ],
+    [
+     "Healthcare",
+     5
+    ],
+    [
+     "Automobile and Auto Components",
+     5
+    ]
+   ]
+  },
+  "next50": {
+   "avgFirstHourTurnoverCr": 52.54,
+   "avgDayRangePct": 2.64,
+   "topSectors": [
+    [
+     "Financial Services",
+     11
+    ],
+    [
+     "Capital Goods",
+     10
+    ],
+    [
+     "Power",
+     4
+    ]
+   ]
+  }
+ },
+ "costPerTrade": [
+  {
+   "orderValue": 1667,
+   "intradayShares": {
+    "brokerage": 1,
+    "stt": 0.42,
+    "exchange": 0.1,
+    "sebi": 0,
+    "stamp": 0.05,
+    "squareOffFee": 0,
+    "gst": 0.2,
+    "impact": 0,
+    "total": 1.77,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "intradayEtf": {
+    "brokerage": 1,
+    "stt": 0.42,
+    "exchange": 0.1,
+    "sebi": 0,
+    "stamp": 0.05,
+    "squareOffFee": 0,
+    "gst": 0.2,
+    "impact": 0,
+    "total": 1.77,
+    "schedule": "Dhan, equity ETF"
+   },
+   "deliveryShares": {
+    "brokerage": 0,
+    "stt": 3.33,
+    "exchange": 0.1,
+    "sebi": 0,
+    "stamp": 0.25,
+    "squareOffFee": 0,
+    "gst": 0.02,
+    "impact": 0,
+    "total": 3.71,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "deliveryEtf": {
+    "brokerage": 0,
+    "stt": 0.02,
+    "exchange": 0.1,
+    "sebi": 0,
+    "stamp": 0.25,
+    "squareOffFee": 0,
+    "gst": 0.02,
+    "impact": 0,
+    "total": 0.39,
+    "schedule": "Dhan, equity ETF"
+   },
+   "bps": {
+    "intradayShares": 10.62,
+    "intradayEtf": 10.62,
+    "deliveryShares": 22.26,
+    "deliveryEtf": 2.34
+   }
+  },
+  {
+   "orderValue": 16667,
+   "intradayShares": {
+    "brokerage": 10,
+    "stt": 4.17,
+    "exchange": 1.02,
+    "sebi": 0.03,
+    "stamp": 0.5,
+    "squareOffFee": 0,
+    "gst": 1.99,
+    "impact": 0,
+    "total": 17.71,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "intradayEtf": {
+    "brokerage": 10,
+    "stt": 4.17,
+    "exchange": 1.02,
+    "sebi": 0.03,
+    "stamp": 0.5,
+    "squareOffFee": 0,
+    "gst": 1.99,
+    "impact": 0,
+    "total": 17.71,
+    "schedule": "Dhan, equity ETF"
+   },
+   "deliveryShares": {
+    "brokerage": 0,
+    "stt": 33.33,
+    "exchange": 1.02,
+    "sebi": 0.03,
+    "stamp": 2.5,
+    "squareOffFee": 0,
+    "gst": 0.19,
+    "impact": 0,
+    "total": 37.08,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "deliveryEtf": {
+    "brokerage": 0,
+    "stt": 0.17,
+    "exchange": 1.02,
+    "sebi": 0.03,
+    "stamp": 2.5,
+    "squareOffFee": 0,
+    "gst": 0.19,
+    "impact": 0,
+    "total": 3.91,
+    "schedule": "Dhan, equity ETF"
+   },
+   "bps": {
+    "intradayShares": 10.63,
+    "intradayEtf": 10.63,
+    "deliveryShares": 22.25,
+    "deliveryEtf": 2.35
+   }
+  },
+  {
+   "orderValue": 50000,
+   "intradayShares": {
+    "brokerage": 30,
+    "stt": 12.5,
+    "exchange": 3.07,
+    "sebi": 0.1,
+    "stamp": 1.5,
+    "squareOffFee": 0,
+    "gst": 5.97,
+    "impact": 0,
+    "total": 53.14,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "intradayEtf": {
+    "brokerage": 30,
+    "stt": 12.5,
+    "exchange": 3.07,
+    "sebi": 0.1,
+    "stamp": 1.5,
+    "squareOffFee": 0,
+    "gst": 5.97,
+    "impact": 0,
+    "total": 53.14,
+    "schedule": "Dhan, equity ETF"
+   },
+   "deliveryShares": {
+    "brokerage": 0,
+    "stt": 100,
+    "exchange": 3.07,
+    "sebi": 0.1,
+    "stamp": 7.5,
+    "squareOffFee": 0,
+    "gst": 0.57,
+    "impact": 0,
+    "total": 111.24,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "deliveryEtf": {
+    "brokerage": 0,
+    "stt": 0.5,
+    "exchange": 3.07,
+    "sebi": 0.1,
+    "stamp": 7.5,
+    "squareOffFee": 0,
+    "gst": 0.57,
+    "impact": 0,
+    "total": 11.74,
+    "schedule": "Dhan, equity ETF"
+   },
+   "bps": {
+    "intradayShares": 10.63,
+    "intradayEtf": 10.63,
+    "deliveryShares": 22.25,
+    "deliveryEtf": 2.35
+   }
+  },
+  {
+   "orderValue": 166667,
+   "intradayShares": {
+    "brokerage": 40,
+    "stt": 41.67,
+    "exchange": 10.23,
+    "sebi": 0.33,
+    "stamp": 5,
+    "squareOffFee": 0,
+    "gst": 9.1,
+    "impact": 0,
+    "total": 106.34,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "intradayEtf": {
+    "brokerage": 40,
+    "stt": 41.67,
+    "exchange": 10.23,
+    "sebi": 0.33,
+    "stamp": 5,
+    "squareOffFee": 0,
+    "gst": 9.1,
+    "impact": 0,
+    "total": 106.34,
+    "schedule": "Dhan, equity ETF"
+   },
+   "deliveryShares": {
+    "brokerage": 0,
+    "stt": 333.33,
+    "exchange": 10.23,
+    "sebi": 0.33,
+    "stamp": 25,
+    "squareOffFee": 0,
+    "gst": 1.9,
+    "impact": 0,
+    "total": 370.8,
+    "schedule": "Dhan, shares (Dec 2026)"
+   },
+   "deliveryEtf": {
+    "brokerage": 0,
+    "stt": 1.67,
+    "exchange": 10.23,
+    "sebi": 0.33,
+    "stamp": 25,
+    "squareOffFee": 0,
+    "gst": 1.9,
+    "impact": 0,
+    "total": 39.14,
+    "schedule": "Dhan, equity ETF"
+   },
+   "bps": {
+    "intradayShares": 6.38,
+    "intradayEtf": 6.38,
+    "deliveryShares": 22.25,
+    "deliveryEtf": 2.35
+   }
+  }
+ ],
+ "experimentCount": 60
+}

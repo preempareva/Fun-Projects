@@ -21,3 +21,4 @@ shared/run.mjs
 # local only: the Dhan bridge's credentials and cache
 16-marketlens/.dhan.local.json
 16-marketlens/.dhan-cache/
+16-marketlens/research/
