@@ -28,16 +28,22 @@ def set_today(d: date | None) -> None:
 
 
 def clean(v: object, n: int = 500) -> str:
-    return re.sub(r"\s+", " ", str(v or "")).strip()[:n]
+    return re.sub(r"\s+", " ", str(v or "").replace("\x00", "")).strip()[:n]
 
 
-def dec(v: object, what: str, minimum: float | None = 0) -> Decimal:
+# the money and quantity columns hold up to 10^11 (numeric(14,3) / (16,2)); anything bigger is a typo
+MAX_NUMBER = Decimal("99999999999")
+
+
+def dec(v: object, what: str, minimum: float | None = 0, maximum: float | Decimal | None = MAX_NUMBER) -> Decimal:
     try:
         d = Decimal(str(v).replace(",", "").strip())
     except (InvalidOperation, AttributeError):
         raise invalid(f"{what} must be a number")
     if not d.is_finite() or (minimum is not None and d < Decimal(str(minimum))):
         raise invalid(f"{what} must be {minimum} or more")
+    if maximum is not None and d > Decimal(str(maximum)):
+        raise invalid(f"{what} is too large (at most {Decimal(str(maximum)):,f})")
     return d
 
 

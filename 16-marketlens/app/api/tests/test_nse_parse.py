@@ -182,6 +182,20 @@ def test_trading_days_skip_holidays():
 # ---------------------------------------------------------------- deals
 
 
+def test_csv_fixtures_exist_and_are_not_git_ignored():
+    """The root .gitignore has *.csv: these fixtures need its exemption, or a fresh clone fails 5 tests."""
+    import shutil
+    import subprocess
+    names = ["bulk.csv", "block.csv", "sec_list.csv"]
+    assert all((FIX / n).is_file() for n in names)
+    if not shutil.which("git"):
+        pytest.skip("git not installed")
+    r = subprocess.run(["git", "check-ignore", *[str(FIX / n) for n in names]], cwd=FIX, capture_output=True, text=True)
+    if r.returncode == 128:
+        pytest.skip("not inside a git checkout")
+    assert r.stdout.strip() == "", "ignored by git: " + r.stdout
+
+
 def test_bulk_and_block_csv():
     bulk = p.parse_deals(raw("bulk.csv"), "bulk")
     assert len(bulk) == 24

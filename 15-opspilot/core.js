@@ -43,6 +43,7 @@
     'payment.verify': ['owner', 'manager'],
     'masters.edit': ['owner', 'manager'],
     'exception.resolve': ['owner', 'manager', 'operator'],
+    'exception.override': ['owner', 'manager'],
     'settings': ['owner'],
   };
   const DEFAULT_POLICY = {
@@ -157,6 +158,8 @@
     if (!sku(s, skuId)) throw fail('INVALID', 'Unknown product');
     if (!Number.isFinite(qty) || qty === 0) throw fail('INVALID', 'Quantity must be a number other than 0');
     if (!MOVE_TYPES[type]) throw fail('INVALID', 'Unknown movement type');
+    // receipts, returns and opening stock only add; taking stock out is an adjustment (manager + reason)
+    if (type !== 'adjustment' && type !== 'dispatch' && qty < 0) throw fail('INVALID', MOVE_TYPES[type] + ' must be more than 0. To remove stock, use an adjustment.');
     if (type === 'adjustment') { must(s, 'stock.adjust'); if (!note || !String(note).trim()) throw fail('INVALID', 'An adjustment needs a reason'); }
     if (onHand(s, skuId) + qty < 0) throw fail('NEGATIVE', 'This would take ' + sku(s, skuId).code + ' below zero on hand');
     const e = { id: nextId(s, 'M'), ts: now(), sku: skuId, qty, type, ref: ref || '', note: note || '', by: user(s).name };
@@ -186,6 +189,8 @@
     LATE_ENTRY: { sev: 'low', title: 'Logged long after it happened' },
   };
   const SEV_RANK = { high: 0, medium: 1, low: 2 };
+  // open exceptions of these codes stop an order from being confirmed; only a manager or the owner may clear them
+  const BLOCKS_CONFIRM = ['DUPLICATE_PO', 'INJECTION_SUSPECT', 'UNKNOWN_SKU', 'PRICE_MISMATCH'];
   function raise(s, code, { key, ref, detail, data } = {}) {
     key = key || code + ':' + (ref || '');
     const open = s.exceptions.find(e => e.key === key && e.status === 'open');
@@ -199,7 +204,7 @@
   }
   function resolve(s, excId, note, by) {
     const e = s.exceptions.find(x => x.id === excId); if (!e || e.status !== 'open') return null;
-    if (by !== 'system') must(s, 'exception.resolve');
+    if (by !== 'system') { must(s, 'exception.resolve'); if (BLOCKS_CONFIRM.includes(e.code)) must(s, 'exception.override'); }
     e.status = 'resolved'; e.resolvedAt = now(); e.resolvedBy = by === 'system' ? 'System' : user(s).name; e.note = note || '';
     audit(s, 'exception.resolve', 'exception', e.id, e.code + (note ? ': ' + note : ''), by === 'system');
     return e;
@@ -270,7 +275,7 @@
     }
     for (const p of priceIssues(s, lines)) {
       warnings.push(p.sku + ' at ' + p.price + ' vs list ' + p.list);
-      raise(s, 'PRICE_MISMATCH', { key: 'PRICE:' + o.id + ':' + p.sku, ref: o.id, detail: p.sku + ' priced ' + money(p.price) + ', list ' + money(p.list) + ' (' + (p.pct > 0 ? '+' : '') + p.pct + '%).' });
+      raise(s, 'PRICE_MISMATCH', { key: 'PRICE:' + o.id + ':' + p.sku + ':' + p.price, ref: o.id, detail: p.sku + ' priced ' + money(p.price) + ', list ' + money(p.list) + ' (' + (p.pct > 0 ? '+' : '') + p.pct + '%).' });
     }
     const unknown = lines.filter(l => !l.sku);
     if (unknown.length) { warnings.push(unknown.length + ' line(s) not matched to a product'); raise(s, 'UNKNOWN_SKU', { key: 'UNK:' + o.id, ref: o.id, detail: unknown.map(l => '"' + l.text + '"').join(', ') + ' not in the product list.' }); }
@@ -356,7 +361,7 @@
     audit(s, 'order.edit', 'order', o.id, 'was ' + before + '; now ' + clean.map(l => ((sku(s, l.sku) || {}).code || l.text) + ' x ' + l.qty).join(', '));
     if (!clean.some(l => !l.sku)) resolveKey(s, 'UNK:' + o.id, 'All lines matched');
     s.exceptions.filter(e => e.status === 'open' && e.key.startsWith('PRICE:' + o.id + ':')).forEach(e => resolve(s, e.id, 'Lines edited', 'system'));
-    for (const p of priceIssues(s, clean)) raise(s, 'PRICE_MISMATCH', { key: 'PRICE:' + o.id + ':' + p.sku, ref: o.id, detail: p.sku + ' priced ' + money(p.price) + ', list ' + money(p.list) + ' (' + (p.pct > 0 ? '+' : '') + p.pct + '%).' });
+    for (const p of priceIssues(s, clean)) raise(s, 'PRICE_MISMATCH', { key: 'PRICE:' + o.id + ':' + p.sku + ':' + p.price, ref: o.id, detail: p.sku + ' priced ' + money(p.price) + ', list ' + money(p.list) + ' (' + (p.pct > 0 ? '+' : '') + p.pct + '%).' });
     return o;
   }
   function setExpected(s, purchaseId, date, note) {
@@ -369,13 +374,14 @@
   function nextSteps(s, o) { return (FLOW[o.status] || []).filter(t => t !== 'Draft' && t !== 'Needs Review'); }
 
   /* ---------- purchasing ---------- */
+  const OVER_RECEIPT_TOLERANCE = 0.1;
   const PO_FLOW = { 'Requested': ['Approved', 'Rejected'], 'Approved': ['Ordered'], 'Ordered': ['Received'], 'Partly received': ['Received'] };
   function requestPurchase(s, { sku: skuId, qty, supplier, expected, note }) {
     if (!sku(s, skuId) || !(+qty > 0)) throw fail('INVALID', 'Pick a product and a quantity');
     const p = { id: nextId(s, 'PR'), sku: skuId, qty: +qty, received: 0, supplier: supplier || sku(s, skuId).supplier || '', expected: expected || '', status: 'Requested', created: now(), by: user(s).name, note: note || '', history: [] };
     s.purchases.push(p); audit(s, 'purchase.request', 'purchase', p.id, sku(s, skuId).code + ' x ' + qty); return p;
   }
-  function purchaseStep(s, id, to, { qty, note, supplierPromise } = {}) {
+  function purchaseStep(s, id, to, { qty, note, supplierPromise, reason } = {}) {
     const p = s.purchases.find(x => x.id === id); if (!p) throw fail('INVALID', 'No such purchase');
     if (!(PO_FLOW[p.status] || []).includes(to)) throw fail('BAD_MOVE', p.status + ' cannot go to ' + to);
     if (to === 'Approved' || to === 'Rejected') must(s, 'purchase.approve');
@@ -383,7 +389,11 @@
     if (to === 'Received') {
       const q = qty == null ? p.qty - p.received : +qty;
       if (!(q > 0)) throw fail('INVALID', 'Received quantity must be above 0');
+      // up to 10% over the request is normal supplier rounding; more needs a written reason
+      const cap = p.qty * (1 + OVER_RECEIPT_TOLERANCE) - p.received;
+      if (q > cap + 1e-9 && !(reason && String(reason).trim())) throw fail('OVER_RECEIPT', 'Receiving ' + q + ' against ' + p.id + ' (requested ' + p.qty + ', already received ' + p.received + ') is more than 10% over. Write a reason to accept it.');
       move(s, { sku: p.sku, qty: q, type: 'receipt', ref: p.id, note });
+      if (q > cap + 1e-9) audit(s, 'purchase.over_receipt', 'purchase', p.id, q + ' received, ' + (p.qty - p.received) + ' open. Reason: ' + reason);
       p.received += q;
       if (p.received < p.qty) { p.status = 'Partly received'; p.history.push({ ts: now(), to: p.status, by: user(s).name }); audit(s, 'purchase.receive', 'purchase', p.id, q + ' of ' + p.qty); return p; }
       resolveKey(s, 'SUPPLIER:' + p.id, 'Received');
@@ -575,7 +585,9 @@
       const m = matchSku(s, line);
       const cells = line.split(/\s*\|\s*|\t|\s{2,}/).map(c => c.trim()).filter(Boolean);
       let qty = null, qConf = 0, price = null, unit = '';
-      const qu = /(\d[\d,]*(?:\.\d+)?)\s*(pcs|pc|nos|no\.?|kg|kgs|units?|box(?:es)?|pkts?|sets?|mtrs?|m|rolls?)\b/i.exec(line);
+      // "Threaded Rod M10 1m 50 pcs": "1m" is part of the item name; a count unit wins over a length
+      const found = [...line.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(pcs|pc|nos|no\.?|kg|kgs|units?|box(?:es)?|pkts?|sets?|mtrs?|m|rolls?)\b/gi)];
+      const qu = found.find(f => !/^(m|mtrs?)$/i.test(f[2])) || found[0] || null;
       if (cells.length >= 3) {
         const itemIdx = cells.reduce((bi, c, i) => (c.replace(/[^A-Za-z]/g, '').length > cells[bi].replace(/[^A-Za-z]/g, '').length ? i : bi), 0);
         const nums = cells.slice(itemIdx + 1).map(c => ({ c, n: num(c.replace(/\s*(pcs|pc|nos|kg|units?|box(es)?|pkts?|sets?|mtrs?|rolls?)$/i, '')) })).filter(x => x.n != null);

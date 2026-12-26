@@ -420,3 +420,33 @@ test('nse: results use the period profit when "attributable to owners" is filed 
   const q2 = { end: '2026-09-30', format: 'ind-as', values: { revenue: 1e10, profit_owners: 5e8, profit: 6e8 } };
   assert.equal(quarterRow(q2, 'Consolidated').netProfit, 50);
 });
+
+test('api routes are not an open proxy: own site, localhost or allow-listed origins only, plus a per-IP limit', async () => {
+  const lib = await load('_lib');
+  const remote = (headers, ip = '203.0.113.5') => ({ method: 'GET', url: '/api/search?q=tcs', headers: { host: 'markets.example.app', ...headers }, socket: { remoteAddress: ip } });
+  const run = req => { const res = fakeRes(); const refused = lib.methodGuard(req, res); return { refused, res }; };
+  lib.resetRateLimit();
+  assert.equal(run(remote({ referer: 'https://markets.example.app/16-marketlens/' })).refused, false, 'own pages');
+  assert.equal(run(remote({ origin: 'http://127.0.0.1:5173' })).refused, false, 'localhost origin');
+  assert.equal(run(remote({ 'sec-fetch-site': 'same-origin' })).refused, false, 'browser with the Referer stripped');
+  const evil = run(remote({ origin: 'https://evil.example' }));
+  assert.equal(evil.refused, true); assert.equal(evil.res.statusCode, 403); assert.equal(evil.res.json.code, 'FORBIDDEN');
+  assert.equal(run(remote({})).res.statusCode, 403, 'curl with no Origin/Referer from the internet');
+  assert.equal(run({ method: 'GET', url: '/', headers: {}, socket: { remoteAddress: '127.0.0.1' } }).refused, false, 'local runner, no headers');
+  process.env.MARKETLENS_ALLOWED_ORIGINS = 'https://friend.example';
+  assert.equal(run(remote({ origin: 'https://friend.example' })).refused, false);
+  delete process.env.MARKETLENS_ALLOWED_ORIGINS;
+  // rate limit
+  lib.resetRateLimit();
+  const max = lib.RATE.max; lib.RATE.max = 3;
+  const r = [1, 2, 3, 4].map(() => run(remote({ referer: 'https://markets.example.app/' }, '198.51.100.9')));
+  assert.deepEqual(r.map(x => x.res.statusCode), [200, 200, 200, 429]);
+  assert.ok(Number(r[3].res.headers['retry-after']) > 0);
+  assert.equal(run(remote({ referer: 'https://markets.example.app/' }, '198.51.100.10')).refused, false, 'other IPs unaffected');
+  assert.equal([1, 2, 3, 4, 5].every(() => !run({ method: 'GET', url: '/', headers: {}, socket: { remoteAddress: '::1' } }).refused), true, 'loopback is not limited');
+  lib.RATE.max = max; lib.resetRateLimit();
+  // the real handlers use the guard
+  const { default: search } = await load('search');
+  const res = fakeRes(); await search(remote({ origin: 'https://evil.example' }), res);
+  assert.equal(res.statusCode, 403);
+});

@@ -76,7 +76,7 @@ def overview(ctx: Ctx, t: Tender) -> dict:
 def add(ctx: Ctx, tender_id: int, question: str, requirement_id: int | None = None, section: str = "", page: int | None = None,
         clause: str = "") -> dict:
     ctx.require("req.edit")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     if t.stage not in T.LIVE:
         raise conflict("CLOSED", "Pre-bid queries are only for tenders still being prepared")
     q = clean(question, 2000)
@@ -104,7 +104,7 @@ def add(ctx: Ctx, tender_id: int, question: str, requirement_id: int | None = No
 def update(ctx: Ctx, tender_id: int, qid: int, action: str, question: str = "", via: str = "", answer: str = "") -> dict:
     """edit (a draft), sent (with how it was sent), answered (with the reply), dropped, or reopen."""
     ctx.require("req.edit")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     qs = _queries(t)
     q = next((x for x in qs if x["id"] == qid), None)
     if not q:

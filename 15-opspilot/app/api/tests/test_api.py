@@ -50,7 +50,9 @@ def test_wrong_password_and_duplicate_email(client):
     r = client.post("/api/auth/login", json={"email": "owner@shakti.example", "password": "wrong-password"}, headers=H)
     assert r.status_code == 401 and r.json()["error"]["code"] == "BAD_LOGIN"
     r = client.post("/api/auth/signup", json={"company": "X", "name": "Y", "email": "OWNER@shakti.example", "password": "long-enough-pw"}, headers=H)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "EMAIL_TAKEN"
+    # neutral: the message must not confirm that the email has an account
+    msg = r.json()["error"]["message"]
+    assert r.status_code == 422 and "exists" not in msg and "already" not in msg.split("If you")[0]
     assert client.post("/api/auth/login", json={"email": "owner@shakti.example", "password": "long-enough-pw"}, headers=H).status_code == 200
 
 
@@ -59,6 +61,66 @@ def test_login_throttle(client):
         client.post("/api/auth/login", json={"email": "a@b.example", "password": "nope-nope-nope"}, headers=H)
     r = client.post("/api/auth/login", json={"email": "a@b.example", "password": "nope-nope-nope"}, headers=H)
     assert r.status_code == 429
+
+
+def test_login_throttle_ignores_spoofed_forwarded_for(client):
+    # a new made-up X-Forwarded-For on every try must not reset the counter
+    for i in range(10):
+        client.post("/api/auth/login", json={"email": "s@b.example", "password": "nope-nope-nope"},
+                    headers={**H, "X-Forwarded-For": f"10.0.0.{i}"})
+    r = client.post("/api/auth/login", json={"email": "s@b.example", "password": "nope-nope-nope"},
+                    headers={**H, "X-Forwarded-For": "10.9.9.9"})
+    assert r.status_code == 429
+
+
+def test_client_ip_uses_only_the_proxy_hop():
+    from types import SimpleNamespace
+    from opspilot.main import _client_ip
+    req = lambda peer, fwd: SimpleNamespace(client=SimpleNamespace(host=peer), headers={"x-forwarded-for": fwd})
+    # behind the local web proxy: the right-most hop is the one the proxy wrote
+    assert _client_ip(req("127.0.0.1", "6.6.6.6, 203.0.113.7")) == "203.0.113.7"
+    # from anywhere else the header is ignored
+    assert _client_ip(req("198.51.100.2", "6.6.6.6")) == "198.51.100.2"
+
+
+def test_edit_customer_and_product_with_audit_and_duplicate_warning(client):
+    signup(client)
+    a = client.post("/api/customers", json={"name": "Bharat Engineering", "city": "Rajkot"}, headers=H).json()
+    # exact same name (case and spacing aside) is a 409 the UI shows; "add anyway" goes through
+    r = client.post("/api/customers", json={"name": "bharat  engineering"}, headers=H)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "DUPLICATE_NAME"
+    assert client.post("/api/customers", json={"name": "bharat engineering", "allow_duplicate_name": True}, headers=H).status_code == 200
+    r = client.patch(f"/api/customers/{a['id']}", json={"gstin": "27AAACA1111A1Z1", "credit_days": 45, "aliases": ["BEW"]}, headers=H)
+    assert r.status_code == 200 and r.json()["credit_days"] == 45 and r.json()["gstin"] == "27AAACA1111A1Z1"
+    b = client.post("/api/customers", json={"name": "Other Co"}, headers=H).json()
+    assert client.patch(f"/api/customers/{b['id']}", json={"gstin": "27AAACA1111A1Z1"}, headers=H).status_code == 422
+    client.post("/api/import/products", json={"csv": "code,name,price,reorder\nGR-10,Grinder Disc,40,50"}, headers=H)
+    pid = client.get("/api/products").json()[0]["id"]
+    r = client.patch(f"/api/products/{pid}", json={"price": "42.5", "reorder_level": "80", "name": "Grinder Disc 4in"}, headers=H)
+    assert r.status_code == 200 and r.json()["price"] == "42.5" and r.json()["name"] == "Grinder Disc 4in"
+    audit = [x for x in client.get("/api/audit", headers=H).json() if x["action"] in ("customer.edit", "product.edit")]
+    assert len(audit) == 2 and any("price: 40 -> 42.5" in x["detail"] for x in audit) and any("credit_days: 0 -> 45" in x["detail"] for x in audit)
+
+
+def test_upload_checks_magic_bytes(client):
+    signup(client)
+    up = lambda name, data, ct: client.post("/api/documents/upload", files={"file": (name, data, ct)}, headers=H)
+    assert up("po.pdf", b"MZ\x90\x00 fake", "application/pdf").status_code == 422
+    assert up("po.png", b"%PDF-1.4", "image/png").status_code == 422
+    assert up("po.txt", b"Order\x00\x01binary", "text/plain").status_code == 422
+    assert up("po.txt", "PO 12\nHex Nut M10 100 pcs".encode(), "text/plain").status_code == 200
+    assert up("po.jpg", b"\xff\xd8\xff\xe0" + b"0" * 20, "image/jpeg").status_code == 200
+
+
+def test_logout_revokes_the_token(client):
+    from opspilot.main import COOKIE
+    signup(client)
+    old = client.cookies.get(COOKIE)
+    assert old and client.get("/api/me", headers=H).status_code == 200
+    client.post("/api/auth/logout", headers=H)
+    client.cookies.clear()
+    client.cookies.set(COOKIE, old)
+    assert client.get("/api/me", headers=H).status_code == 401
 
 
 def test_login_throttle_counts_failures_per_email_only(client):

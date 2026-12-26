@@ -275,5 +275,44 @@
     return { booked, live };
   }
 
-  return { VERSION, ALGOS, DEFAULTS, prepare, signals, trendSignals, runDay, stats, riskMult, byDay, newAccount, advance, allTrades, cashOf };
+  /**
+   * Scorecard over a run of days: return, trades, win rate, profit factor, expectancy, worst drawdown, Sharpe and Sortino
+   * (daily returns, x sqrt(250)), days traded, best and worst day. daily: [{ start, end, pnl, n }].
+   */
+  function scorecard(daily, trades, startCash) {
+    const st = stats(trades), rets = daily.map(d => d.start ? d.pnl / d.start : 0);
+    const mean = rets.length ? rets.reduce((a, x) => a + x, 0) / rets.length : 0;
+    const sd = rets.length > 1 ? Math.sqrt(rets.reduce((a, x) => a + (x - mean) ** 2, 0) / (rets.length - 1)) : 0;
+    const down = rets.filter(x => x < 0), dsd = down.length ? Math.sqrt(down.reduce((a, x) => a + x * x, 0) / rets.length) : 0;
+    let peak = startCash, cash = startCash, dd = 0;
+    daily.forEach(d => { cash = d.end; peak = Math.max(peak, cash); dd = Math.max(dd, (peak - cash) / peak * 100); });
+    const end = daily.length ? daily[daily.length - 1].end : startCash;
+    return { days: daily.length, daysTraded: daily.filter(d => d.n > 0).length, startCash, endCash: r2(end), net: r2(end - startCash), retPct: r2((end - startCash) / startCash * 100),
+      n: st.n, winRate: st.winRate, pf: st.pf, avgR: st.avgR, charges: st.charges, expectancy: st.n ? r2(st.net / st.n) : null, maxDDPct: r2(dd),
+      sharpe: sd > 0 ? r2(mean / sd * Math.sqrt(250)) : null, sortino: dsd > 0 ? r2(mean / dsd * Math.sqrt(250)) : null,
+      bestDay: daily.length ? Math.max(...daily.map(d => d.pnl)) : null, worstDay: daily.length ? Math.min(...daily.map(d => d.pnl)) : null };
+  }
+  /**
+   * Backtest the settings over every day in the data, carrying the cash from day to day, exactly as the live account
+   * would have traded (same engine, same fills and charges). Also scores the first and the second half separately:
+   * settings that only work in one half are probably luck.
+   */
+  function backtest(dataByDay, cfg, startCash) {
+    startCash = startCash || (cfg && cfg.startCash) || DEFAULTS.startCash;
+    const days = Object.keys(dataByDay || {}).sort(), trades = [], daily = [];
+    let cash = startCash;
+    for (const day of days) {
+      const r = runDay({ day, barsBySym: dataByDay[day], startCash: cash, cfg, prior: trades });
+      if (!r.symbols) continue;
+      r.trades.forEach(t => trades.push(Object.assign({ day }, t)));
+      daily.push({ day, start: cash, end: r.endCash, pnl: r2(r.endCash - cash), n: r.trades.length, market: r.market });
+      cash = r.endCash;
+    }
+    const half = Math.floor(daily.length / 2);
+    const part = rows => { const ds = new Set(rows.map(d => d.day)); return rows.length ? Object.assign(scorecard(rows, trades.filter(t => ds.has(t.day)), rows[0].start), { from: rows[0].day, to: rows[rows.length - 1].day }) : null; };
+    return { score: scorecard(daily, trades, startCash), first: part(daily.slice(0, half)), second: part(daily.slice(half)), daily, trades,
+      byAlgo: Object.fromEntries(Object.keys(ALGOS).map(a => [a, stats(trades.filter(t => t.algo === a))])) };
+  }
+
+  return { VERSION, ALGOS, DEFAULTS, prepare, signals, trendSignals, scorecard, backtest, runDay, stats, riskMult, byDay, newAccount, advance, allTrades, cashOf };
 });

@@ -40,7 +40,7 @@ def signup(db: Session, company: str, city: str, name: str, email: str, password
         raise invalid("Company name and your name are needed")
     _password(password)
     if email_taken(db, email):
-        raise conflict("EMAIL_TAKEN", "An account with this email already exists. Sign in instead.")
+        raise conflict("SIGNUP_FAILED", "We could not create an account with these details. If you already use TenderBridge, sign in or ask your company owner to add you.")
     cid = db.execute(text("select create_company(:n, :c)"), {"n": company[:200], "c": (city or "").strip()[:100]}).scalar_one()
     bind_tenant(db, cid, None, "owner")
     u = User(company_id=cid, email=email, name=name[:120], role="owner", password_hash=hash_password(password))

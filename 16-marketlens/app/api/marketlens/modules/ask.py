@@ -147,7 +147,7 @@ def answer(ctx: Ctx, question: str) -> dict:
         lines = [f"{s} closed at {A.money(qd['close'])} on {qd['day']} ({_pct(qd['change_pct'])} on the day). Source: {qd['data']['label']}."]
         if sig:
             lines.append("Rules that fired: " + "; ".join(x["name"] for x in sig) + ".")
-        lines.append("MarketLens has no news feed, so it cannot tell you the reason for a move. Check the company's exchange filings and results.")
+        lines.append(f"These rules only read prices, so they cannot tell you the reason for a move. For that, see the news, NSE announcements and results on the {s} page, and the company's exchange filings.")
         return {"answer": " ".join(lines), "source": "rules"}
     if re.search(r"\b(portfolio|holdings|my account|how am i doing)\b", ql):
         pf = PF.summary(ctx)

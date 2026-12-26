@@ -31,6 +31,29 @@ def test_signup_login_me_logout(api):
     assert c.get("/api/me").status_code == 200
 
 
+def test_logout_ends_the_old_token_too(api):
+    old = api.cookies.get("ml_session")
+    assert old and api.post("/api/auth/logout").status_code == 200
+    api.cookies.clear()
+    api.cookies.set("ml_session", old)  # someone kept a copy of the cookie
+    assert api.get("/api/me").status_code == 401
+
+
+def test_login_throttle_trusts_only_the_proxy_hop():
+    from starlette.requests import Request as SR
+
+    from marketlens.main import _ip
+
+    def req(peer, xff=None):
+        headers = [(b"x-forwarded-for", xff.encode())] if xff else []
+        return SR({"type": "http", "method": "POST", "path": "/", "headers": headers, "client": (peer, 1234)})
+    # the web proxy (web/server.mjs) overwrites the header; if a client value slipped in front, only the last hop counts
+    assert _ip(req("127.0.0.1", "6.6.6.6, 203.0.113.9")) == "203.0.113.9"
+    assert _ip(req("127.0.0.1", "203.0.113.9")) == "203.0.113.9"
+    assert _ip(req("198.51.100.4", "6.6.6.6")) == "198.51.100.4"  # header from a non-local peer is ignored
+    assert _ip(req("127.0.0.1")) == "127.0.0.1"
+
+
 def test_wrong_password_and_duplicate_email(api):
     c = client_for("x@example.com")
     c.cookies.clear()
@@ -91,7 +114,11 @@ def test_portfolio_maths_through_the_api(api):
     h = p["holdings"][0]
     assert h["qty"] == 6 and h["avg_cost"] == pytest.approx(3001)
     assert p["realized"] == pytest.approx(4 * 3300 - 5 - 4 * 3001)
-    assert p["cash"] == pytest.approx(700000 - 30010 + 13195)
+    # a new account has no made-up cash: account value is the holdings only
+    assert p["cash"] == 0 and p["cash_tracked"] is False and p["total"] == pytest.approx(p["invested"])
+    assert api.put("/api/settings", json={"start_cash": 700000}).status_code == 200
+    p = api.get("/api/portfolio").json()
+    assert p["cash"] == pytest.approx(700000 - 30010 + 13195) and p["cash_tracked"] is True
     assert h["price"] == sample_bars("TCS")[-1]["c"] and h["data"]["sample"] is True
     r = api.post("/api/transactions", json={"d": b2["d"].isoformat(), "symbol": "TCS", "side": "sell", "qty": 7, "price": 3300})
     assert r.status_code == 422 and "only 6 held" in r.json()["error"]["message"]
@@ -106,6 +133,34 @@ def test_transaction_csv_import_is_all_or_nothing(api):
     r = api.post("/api/transactions/import", json={"csv": bad})
     assert r.status_code == 422 and "only 0 held" in r.json()["error"]["message"]
     assert len(api.get("/api/portfolio").json()["transactions"]) == 2
+
+
+def test_transaction_csv_import_skips_bad_rows_and_duplicates(api):
+    future = (date.today() + timedelta(days=30)).isoformat()
+    csv = (f"date,symbol,side,qty,price\n{D},TCS,buy,5,3000\n{D},TCS,bonus,5,0.01\n"
+           f"31-31-2026,TCS,buy,1,1\n{future},TCS,buy,1,3000\n")
+    r = api.post("/api/transactions/import", json={"csv": csv})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["imported"] == 1 and j["skipped"] == 3 and j["duplicates"] == 0
+    assert any("future" in e for e in j["errors"]) and any("buy or sell" in e for e in j["errors"]) and any("Date not understood" in e for e in j["errors"])
+    again = api.post("/api/transactions/import", json={"csv": csv}).json()
+    assert again["imported"] == 0 and again["duplicates"] == 1
+    assert len(api.get("/api/portfolio").json()["transactions"]) == 1
+    # a file where nothing is usable is a 4xx with a message, never a 500
+    r = api.post("/api/transactions/import", json={"csv": "date,symbol,side,qty,price\n31-31-2026,TCS,buy,1,1\n"})
+    assert r.status_code == 422 and "Date not understood" in r.json()["error"]["message"]
+
+
+def test_zerodha_tradebook_import(api):
+    z = ("symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time\n"
+         f"INFY,INE009A01021,{D},NSE,EQ,EQ,buy,false,10.000000,1500.50,55001,1100000001,{D}T09:20:11\n"
+         f"INFY,INE009A01021,{D},NSE,EQ,EQ,buy,false,10.000000,1500.50,55002,1100000001,{D}T09:20:11\n"
+         f"TCS,INE467B01029,{D},NSE,EQ,EQ,buy,false,3.000000,3800,55003,1100000002,{D}T10:01:00\n")
+    j = api.post("/api/transactions/import", json={"csv": z}).json()
+    assert j["imported"] == 3 and j["skipped"] == 0, j
+    again = api.post("/api/transactions/import", json={"csv": z}).json()
+    assert again["imported"] == 0 and again["duplicates"] == 3
 
 
 def test_price_csv_import_wins_and_is_labelled(api):
@@ -156,6 +211,20 @@ def test_live_prices_are_cached_labelled_and_kept_when_a_refresh_fails():
     live.run(lambda ctx: M.refresh(ctx, ["TCS"], force=True))
     s = live.run(lambda ctx: M.meta_of(M.series(ctx, "TCS")))
     assert s["source"] == "yahoo" and "Last refresh failed" in s["note"]
+
+
+def test_live_portfolio_never_mixes_real_and_sample_prices():
+    live = Person("live-mix@example.com", data_mode="live")
+    providers.use_provider(FakeYahoo())
+    live.run(lambda ctx: M.refresh(ctx, ["TITAN"], force=True))
+    d = sample_bars("TITAN")[-30]["d"]
+    live.run(lambda ctx: PF.add_txn(ctx, d, "TITAN", "buy", 2, 3000, 0))
+    live.run(lambda ctx: PF.add_txn(ctx, d, "HINDUNILVR", "buy", 3, 2500, 0))  # never fetched: would fall back to SAMPLE
+    s = live.run(lambda ctx: PF.summary(ctx))
+    assert s["partial"] is True and s["excluded_symbols"] == ["HINDUNILVR"]
+    assert s["total"] == pytest.approx(2 * (sample_bars("TITAN")[-1]["c"] + 1))  # the real price only
+    assert s["warnings"][0]["code"] == "PARTIAL_TOTAL" and "HINDUNILVR" in s["warnings"][0]["text"]
+    assert not any(w["code"] == "NO_PRICE" for w in s["warnings"])
 
 
 def test_refresh_runs_as_a_background_job():
@@ -325,7 +394,7 @@ class FakeAnalyst:
 def test_ask_answers_from_rules_and_optional_ai(api):
     assert "does not tell you to buy or sell" in api.post("/api/ask", json={"question": "Should I buy TCS?"}).json()["answer"]
     assert "RSI" in api.post("/api/ask", json={"question": "what is rsi"}).json()["answer"]
-    assert "no news feed" in api.post("/api/ask", json={"question": "why did TCS fall"}).json()["answer"]
+    assert "cannot tell you the reason" in api.post("/api/ask", json={"question": "why did TCS fall"}).json()["answer"]
     assert "switched off" in api.post("/api/ask", json={"question": "tell me a story about my money"}).json()["answer"]
     fake = FakeAnalyst()
     ask.use_analyst(fake)

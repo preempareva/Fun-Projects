@@ -220,7 +220,7 @@ def eligibility_summary(el: dict) -> dict:
 def tenders_blocked_by_doc(ctx: Ctx, doc_id: int) -> list[dict]:
     """Live tenders that an expired vault document is blocking right now."""
     out = []
-    for t in ctx.db.scalars(select(Tender).where(Tender.stage.in_(T.LIVE)).order_by(Tender.id)).all():
+    for t in ctx.db.scalars(select(Tender).where(Tender.stage.in_(T.LIVE), Tender.archived.is_(None)).order_by(Tender.id)).all():
         if any(i.get("document_id") == doc_id and i["result"] == "expired" for i in T.eligibility(ctx, t)["items"]):
             out.append({"id": t.id, "title": t.title, "value": tender_value(ctx, t) if can(ctx.role, "pricing.view") else 0})
     return out
@@ -398,7 +398,7 @@ def timeline(ctx: Ctx, days: int = 30) -> list[dict]:
                     "ref_kind": kind_ref, "ref": ref, "tab": tab, "days": (dd - start).days})
 
     priced = can(ctx.role, "pricing.view")
-    for t in ctx.db.scalars(select(Tender).where(Tender.stage.in_(T.LIVE)).order_by(Tender.id)).all():
+    for t in ctx.db.scalars(select(Tender).where(Tender.stage.in_(T.LIVE), Tender.archived.is_(None)).order_by(Tender.id)).all():
         if t.deadline:
             v = tender_value(ctx, t) if priced else 0
             add(t.deadline, "bid", f"Bid deadline: {t.title}", f"Quote {short_money(v)}" if v else "", "tender", t.id, "overview")
@@ -508,6 +508,9 @@ def buyer_record(ctx: Ctx, buyer: str) -> dict | None:
     return {"invoices": len(lates), "avg_late": round(sum(lates) / len(lates))} if lates else None
 
 
+MIN_READ_TO_SCORE = 5  # fewer requirements than this and the score is mostly neutral defaults
+
+
 def bid_score(ctx: Ctx, t: Tender) -> dict | None:
     """Six checks out of 100. Needs the vault (eligibility); a consultant gets none rather than a misleading one."""
     if not can(ctx.role, "vault.view"):
@@ -560,6 +563,11 @@ def bid_score(ctx: Ctx, t: Tender) -> dict | None:
     add("money", "Money tied up, penalties", 10, lock, ", ".join(why) if why else "EMD likely exempt (MSE); light guarantees" if exempt else "Light guarantees and penalties")
     score = sum(x["points"] for x in f)
     weak = [x["label"].lower() for x in f if x["points"] / x["max"] < 0.5]
+    read = len(T.active_reqs(ctx, t))
+    if read < MIN_READ_TO_SCORE and not hard:
+        # neutral defaults would otherwise add up to a confident-looking number on an almost empty reading
+        msg = f"Not enough read to score: only {_plural(read, 'requirement')} found. Check the reading or add the key clauses."
+        return {"score": None, "band": "unknown", "label": "Not enough read to score", "factors": f, "weak": weak, "summary": msg}
     band = "bad" if hard else "good" if score >= 70 else "warn" if score >= 50 else "bad"
     label = ("No bid, unless a partner covers the hard rule" if hard else "Worth bidding" if score >= 70 else "Bid with care" if score >= 50 else "Leans towards no bid")
     return {"score": score, "band": band, "label": label, "factors": f, "weak": weak,

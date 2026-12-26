@@ -64,7 +64,7 @@ def tender_detail(ctx: Ctx, t: Tender) -> dict:
     out = tender_summary(ctx, t)
     out.update({
         "ref": t.ref, "source_url": t.source_url, "received_at": iso(t.received_at), "owner_id": t.owner_id, "flags": t.flags or [],
-        "decision": t.decision, "signoff": t.signoff, "outcome": t.outcome, "price_stale": t.price_stale,
+        "decision": t.decision, "signoff": t.signoff, "outcome": t.outcome, "price_stale": t.price_stale, "archived": t.archived,
         "versions": [version(v) for v in T.versions(ctx, t)],
         "requirements": [requirement(r) for r in T.active_reqs(ctx, t)],
         "amendments": [{"version": a.version, "changes": a.changes, "reopened": a.reopened, "acknowledged_by": a.acknowledged_by,
@@ -138,7 +138,7 @@ def invoice(ctx: Ctx, i: Invoice) -> dict:
             "delivery_ids": list(i.delivery_ids or []), "shipments": sorted(nums.values()),
             "shortfall": f(i.shortfall), **K.invoice_state(ctx, i),
             "payments": [{"id": p.id, "amount": f(p.amount), "tds": f(p.tds), "other": f(p.other), "paid_on": iso(p.paid_on), "mode": p.mode, "utr": p.utr,
-                          "note": p.note, "by": p.by_name} for p in K.payments(ctx, i.id)]}
+                          "note": p.note, "by": p.by_name, "reverses_id": p.reverses_id} for p in K.payments(ctx, i.id)]}
 
 
 def audit(a: AuditEntry) -> dict:

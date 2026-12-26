@@ -125,8 +125,14 @@ test('portfolio: average cost, partial sells, realized and unrealized P&L, cash'
   near(h.unrealized, 150 * 550 - 150 * 450.1);
   near(s.cash, 200000 - 40010 - 50010 + 29995);
   assert.throws(() => C.portfolioSummary(tx.concat({ date: '2026-04-01', symbol: 'ITC', side: 'sell', qty: 151, price: 1 }), 0, () => 1, () => ''), /only 150 held/);
-  const conc = C.portfolioSummary(tx, 0, () => 550, () => 'FMCG');
+  const conc = C.portfolioSummary(tx, 1000, () => 550, () => 'FMCG');
   assert.ok(conc.warnings.some(w => w.code === 'NEGATIVE_CASH'));
+  // no opening cash set: account value is the holdings only, never a made-up cash pile
+  const bare = C.portfolioSummary(tx, 0, () => 550, () => 'FMCG');
+  assert.equal(bare.cashTracked, false); assert.equal(bare.cash, 0); near(bare.total, 150 * 550);
+  assert.ok(!bare.warnings.some(w => w.code === 'NEGATIVE_CASH'));
+  const ser = C.accountSeries(tx, 0, () => [{ d: '2026-01-01', c: 550 }], ['2026-03-03']);
+  near(ser[0].v, 150 * 550);
 });
 
 test('paper trading: SIMULATED fills, idempotent client order ids', () => {
@@ -221,6 +227,28 @@ test('CSV: bars and transactions are parsed, bad rows are reported not guessed',
   assert.deepEqual(t.rows[0], { date: '2026-01-02', symbol: 'ITC', side: 'buy', qty: 10, price: 400.5, fees: 2 });
   assert.equal(t.errors.length, 2);
   assert.match(C.parseBarsCsv('a,b\n1,2').errors[0], /Columns needed/);
+});
+
+test('transaction import: exact sides only, no future dates, duplicates skipped on re-import', () => {
+  const csv = 'date,symbol,side,qty,price\n2026-01-02,ITC,BUY,10,400\n2026-01-03,ITC,bonus,5,0.01\n2026-01-04,ITC,S,2,410\n2026-01-05,TCS,b,1,3000\n2099-01-01,ITC,buy,1,1\n';
+  const a = C.parseTransactionsCsv(csv, { today: '2026-12-26' });
+  assert.deepEqual(a.rows.map(r => r.side), ['buy', 'sell', 'buy'], '"bonus" is not read as a buy');
+  assert.equal(a.errors.length, 2); assert.ok(a.errors.some(e => /future/.test(e))); assert.ok(a.errors.some(e => /buy or sell/.test(e)));
+  const again = C.parseTransactionsCsv(csv, { today: '2026-12-26', existing: a.rows });
+  assert.equal(again.rows.length, 0); assert.equal(again.duplicates, 3);
+});
+
+test('transaction import: Zerodha tradebook header, trade_id dedupe', () => {
+  const z = 'symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time\n' +
+    'INFY,INE009A01021,2026-04-01,NSE,EQ,EQ,buy,false,10.000000,1500.50,55001,1100000001,2026-04-01T09:20:11\n' +
+    'INFY,INE009A01021,2026-04-01,NSE,EQ,EQ,buy,false,10.000000,1500.50,55002,1100000001,2026-04-01T09:20:11\n' +
+    'TCS,INE467B01029,2026-05-02,NSE,EQ,EQ,sell,false,3.000000,3800,55003,1100000002,2026-05-02T10:01:00\n';
+  const r = C.parseTransactionsCsv(z, { today: '2026-12-26' });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.rows.length, 3, 'two fills with the same price but different trade_id are both kept');
+  assert.deepEqual(r.rows[0], { date: '2026-04-01', symbol: 'INFY', side: 'buy', qty: 10, price: 1500.5, fees: 0, tradeId: '55001' });
+  const again = C.parseTransactionsCsv(z, { today: '2026-12-26', existing: r.rows });
+  assert.equal(again.rows.length, 0); assert.equal(again.duplicates, 3);
 });
 
 test('number formatting never prints a negative zero', () => {

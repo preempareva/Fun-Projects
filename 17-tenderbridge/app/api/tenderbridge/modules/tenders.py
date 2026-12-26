@@ -27,10 +27,39 @@ RESULT = {"meets": "Meets", "fails": "Does not meet", "expired": "Evidence expir
           "review": "Needs human review", "info": "For information"}
 
 
-def get(ctx: Ctx, tender_id: int) -> Tender:
-    t = ctx.db.get(Tender, tender_id)  # row-level security hides tenders not shared with a consultant
+def get(ctx: Ctx, tender_id: int, lock: bool = False, archived_ok: bool = False) -> Tender:
+    """lock=True takes SELECT ... FOR UPDATE on the row and re-reads it, so two requests that read-modify-write the
+    JSON columns (pricing, decision, sign-off, outcome, EMD refund, pre-bid queries) queue instead of losing an update.
+    Every write path that changes the tender row passes lock=True."""
+    # row-level security hides tenders not shared with a consultant
+    t = ctx.db.get(Tender, tender_id, with_for_update=True, populate_existing=True) if lock else ctx.db.get(Tender, tender_id)
     if not t:
         raise not_found("Tender")
+    if lock and t.archived and not archived_ok:
+        raise conflict("ARCHIVED", f"{t.number} is archived ({t.archived.get('reason', '')}). Restore it before changing it.")
+    return t
+
+
+def archive(ctx: Ctx, tender_id: int, reason: str) -> Tender:
+    """Void a tender entered by mistake (or no longer wanted). Nothing is deleted: the row, versions and audit stay."""
+    ctx.require("tender.create")
+    t = get(ctx, tender_id, lock=True, archived_ok=True)
+    if t.archived:
+        raise conflict("ARCHIVED", f"{t.number} is already archived")
+    if not clean(reason):
+        raise invalid("Say why it is being archived")
+    t.archived = {"by": ctx.user_name, "at": now().isoformat(timespec="seconds"), "reason": clean(reason)}
+    ctx.audit("tender.archive", "tender", t.number, clean(reason))
+    return t
+
+
+def restore(ctx: Ctx, tender_id: int, reason: str = "") -> Tender:
+    ctx.require("tender.create")
+    t = get(ctx, tender_id, lock=True, archived_ok=True)
+    if not t.archived:
+        raise conflict("NOT_ARCHIVED", f"{t.number} is not archived")
+    t.archived = None
+    ctx.audit("tender.restore", "tender", t.number, clean(reason) or "restored")
     return t
 
 
@@ -87,6 +116,7 @@ def _read_upload(text: str, data: bytes | None, content_type: str) -> tuple[str,
 
 def _new_version(ctx: Ctx, t: Tender, kind: str, file_name: str, text: str, data: bytes | None, content_type: str) -> TenderVersion:
     body, note = _read_upload(text or "", data, content_type)
+    body = body.replace("\x00", "")  # Postgres text cannot hold NUL; a pasted NUL is never meaningful
     if data is None and not body.strip():
         raise invalid("Paste the tender text or upload a text-based PDF")
     raw = data if data is not None else body.encode()
@@ -117,6 +147,13 @@ def create(ctx: Ctx, title: str, buyer: str = "", ref: str = "", channel: str = 
         raise invalid("Where did this tender come from? portal, email, whatsapp, paper or gem")
     if data is None and not (text or "").strip():
         raise invalid("Paste the tender text or upload a text-based PDF")
+    # same digest as _new_version stores, so the same file or pasted text is caught across the company
+    sha = storage.digest(data if data is not None else (text or "").replace("\x00", "").encode())
+    same = ctx.db.execute(select(Tender.id, Tender.number, Tender.title).join(TenderVersion, TenderVersion.tender_id == Tender.id)
+                          .where(TenderVersion.sha256 == sha).limit(1)).first()
+    if same:
+        raise conflict("DUPLICATE_TENDER", f"This document is already in {same.number} ({same.title}). Open that tender instead.",
+                       {"tender_id": same.id, "number": same.number, "url": f"/tenders/{same.id}"})
     t = Tender(company_id=ctx.company_id, number=ctx.next_number("tender", "TB"), title=clean(title, 200), buyer=clean(buyer, 200), ref=clean(ref, 120),
                channel=channel, source_url=clean(url, 500), received_at=received_at or now(), owner_id=ctx.user_id,
                pricing=blank_pricing())
@@ -128,7 +165,7 @@ def create(ctx: Ctx, title: str, buyer: str = "", ref: str = "", channel: str = 
 
 def add_version(ctx: Ctx, tender_id: int, file_name: str = "", text: str = "", data: bytes | None = None, content_type: str = "text/plain") -> TenderVersion:
     ctx.require("tender.create")
-    t = get(ctx, tender_id)
+    t = get(ctx, tender_id, lock=True)
     if t.stage not in LIVE:
         raise conflict("BAD_MOVE", f"{t.number} is {t.stage}; a corrigendum can only be added while the tender is live")
     return _new_version(ctx, t, "corrigendum", file_name, text, data, content_type)
@@ -169,7 +206,7 @@ def extract_version(ctx: Ctx, version_id: int, ai: tuple[dict | None, str] | Non
         raise not_found("Tender version")
     if v.status != "queued":
         return v
-    t = get(ctx, v.tender_id)
+    t = get(ctx, v.tender_id, lock=True, archived_ok=True)
     ex = R.extract(v.text)
     answer, note = ai if ai is not None else (None, "")
     if answer is not None:
@@ -306,7 +343,7 @@ def _now() -> str:
 
 def acknowledge(ctx: Ctx, tender_id: int, version: int) -> Amendment:
     ctx.require("req.edit")
-    t = get(ctx, tender_id)
+    t = get(ctx, tender_id, lock=True)
     a = ctx.db.scalars(select(Amendment).where(Amendment.tender_id == t.id, Amendment.version == version)).first()
     if not a:
         raise not_found("Corrigendum")
@@ -356,7 +393,7 @@ def review(ctx: Ctx, req_id: int, action: str, display: str = "", value: object 
 def add_requirement(ctx: Ctx, tender_id: int, label: str, category: str, display: str, clause: str, page: int | None = None,
                     doc_type: str = "", mandatory: bool = True) -> Requirement:
     ctx.require("req.edit")
-    t = get(ctx, tender_id)
+    t = get(ctx, tender_id, lock=True)
     if not clean(label) or not clean(clause):
         raise invalid("A requirement needs a name and the clause it comes from")
     if category not in ("eligibility", "scope", "deadline", "emd", "payment", "penalty", "form", "submission"):
@@ -467,7 +504,7 @@ def eligibility(ctx: Ctx, t: Tender) -> dict:
 
 def decide(ctx: Ctx, tender_id: int, choice: str, rationale: str, effort_hours: float = 0, override: str = "") -> Tender:
     ctx.require("decision.make")
-    t = get(ctx, tender_id)
+    t = get(ctx, tender_id, lock=True)
     if t.stage not in ("Reviewing", "Bidding"):
         raise conflict("BAD_MOVE", f"{t.number} is {t.stage}")
     if choice not in ("bid", "no_bid"):

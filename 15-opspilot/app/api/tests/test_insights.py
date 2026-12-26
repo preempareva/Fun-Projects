@@ -66,7 +66,8 @@ def test_brief_says_nothing_needs_you_when_calm(company):
     assert b == [{"sev": "ok", "text": "Nothing needs you right now.", "href": "/orders"}]
 
 
-def test_today_search_and_filters_over_http():
+def test_today_search_and_filters_over_http(monkeypatch):
+    import opspilot.main as M
     _attempts.clear()
     with TestClient(app) as c:
         c.post("/api/auth/signup", json={"company": "Neel Tools", "name": "Asha", "email": "asha@neel.example", "password": "long-enough-pw"}, headers=H)
@@ -77,11 +78,21 @@ def test_today_search_and_filters_over_http():
         c.post("/api/import/stock", json={"csv": "code,qty\nGR-10,500"}, headers=H)
         cust = c.post("/api/customers", json={"name": "Bharat Engineering Works", "city": "Rajkot"}, headers=H).json()
         pid = c.get("/api/products").json()[0]["id"]
-        late = c.post("/api/orders", json={"customer_id": cust["id"], "po_number": "BEW-9", "due_date": str(date.today() - timedelta(days=1)),
+        # a due date in the past is refused when the order is entered
+        r = c.post("/api/orders", json={"customer_id": cust["id"], "due_date": str(date.today() - timedelta(days=1)),
+                                        "lines": [{"product_id": pid, "qty": "1"}]}, headers=H)
+        assert r.status_code == 422 and "in the past" in r.json()["error"]["message"]
+        late = c.post("/api/orders", json={"customer_id": cust["id"], "po_number": "BEW-9", "due_date": str(date.today() + timedelta(days=1)),
                                            "lines": [{"product_id": pid, "qty": "10"}]}, headers=H).json()["order"]
-        soon = c.post("/api/orders", json={"customer_id": cust["id"], "po_number": "BEW-10", "due_date": str(date.today() + timedelta(days=1)),
+        soon = c.post("/api/orders", json={"customer_id": cust["id"], "po_number": "BEW-10", "due_date": str(date.today() + timedelta(days=3)),
                                            "lines": [{"product_id": pid, "qty": "5"}]}, headers=H).json()["order"]
         assert c.post(f"/api/orders/{late['id']}/move", json={"to": "Confirmed"}, headers=H).status_code == 200
+        # two days later: BEW-9 is late and BEW-10 is due soon
+        real = date.today()
+        later = type("Later", (date,), {"today": classmethod(lambda cls: real + timedelta(days=2))})
+        import opspilot.views as V
+        monkeypatch.setattr(M, "date", later)
+        monkeypatch.setattr(V, "date", later)
         t = c.get("/api/today").json()
         assert t["setup"] == []
         assert (t["kpis"]["late"], t["kpis"]["due_soon"], t["kpis"]["to_buy"]) == (1, 1, 0)

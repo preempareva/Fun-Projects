@@ -135,6 +135,7 @@ class Tender(Base):
     outcome: Mapped[dict | None] = mapped_column(JSONB)
     emd_refund: Mapped[dict | None] = mapped_column(JSONB)
     prebid_queries: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    archived: Mapped[dict | None] = mapped_column(JSONB)  # {by, at, reason}: voided by a person, kept for the audit trail
     created_at: Mapped[datetime] = _created()
 
 
@@ -375,6 +376,7 @@ class Payment(Base):
     utr: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
     by_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    reverses_id: Mapped[int | None] = mapped_column(BigInteger)  # set on a reversal row; it counts as minus the original
     created_at: Mapped[datetime] = _created()
 
 

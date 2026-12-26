@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, inr, shortInr } from "@/lib/api";
-import { Empty } from "@/lib/shell";
+import { Empty, LoadState } from "@/lib/shell";
 
 type Ins = {
   funnel: { label: string; n: number; pct?: number | null }[]; win_rate: number | null; loss_reasons: Record<string, number>; disqualifications: Record<string, number>;
@@ -32,8 +32,9 @@ function Counts({ title, data, empty, scale }: { title: string; data: Record<str
 
 export default function Insights() {
   const [d, setD] = useState<Ins | null>(null);
-  useEffect(() => { api.get<Ins>("/insights").then(setD); }, []);
-  if (!d) return <p className="muted">Loading…</p>;
+  const [err, setErr] = useState("");
+  useEffect(() => { api.get<Ins>("/insights").then(setD).catch((e) => setErr(e.message)); }, []);
+  if (!d) return <LoadState err={err} />;
   if (!d.funnel[0].n) return <><h1>Insights</h1><Empty>Insights appear once you have a few tenders.</Empty></>;
   const top = d.funnel[0].n;
   const scale = d.scale ?? top;

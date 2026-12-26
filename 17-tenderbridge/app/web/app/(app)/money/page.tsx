@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Aging, AgingStrip, api, Blocker, dayText, Deposit, Deposits, inr, Invoice, Msme } from "@/lib/api";
 import { InvoiceTable } from "@/lib/invoices";
-import { Empty, Help, useAction, useMe } from "@/lib/shell";
+import { Empty, Help, LoadState, useAction, useMe } from "@/lib/shell";
 
 type MoneyData = { aging: Aging; strip?: AgingStrip; blocker?: Blocker | null; msme?: Msme; deposits?: Deposits; invoices: Invoice[] };
 const SEG: Record<string, string> = { "Not yet due": "a0", "1-30 days": "a1", "31-60 days": "a2", "61-90 days": "a3", "Over 90 days": "a4" };
@@ -120,9 +120,10 @@ export default function Money() {
   const { can } = useMe();
   const [d, setD] = useState<MoneyData | null>(null);
   const [all, setAll] = useState(false);
-  const load = useCallback(() => api.get<MoneyData>("/money").then(setD), []);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => api.get<MoneyData>("/money").then(setD).catch((e) => setErr(e.message)), []);
   useEffect(() => { load(); }, [load]);
-  if (!d) return <p className="muted">Loading…</p>;
+  if (!d) return <LoadState err={err} />;
   const open = d.invoices.filter((i) => i.balance > 0 && !i.closed_reason);
   return (
     <>

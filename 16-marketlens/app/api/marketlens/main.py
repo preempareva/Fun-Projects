@@ -154,9 +154,12 @@ def _throttle(key: str, limit: int = 10, window: float = 900) -> None:
 
 
 def _ip(request: Request) -> str:
+    """The client address for throttling. Only the web proxy on this machine is trusted, and only for the
+    hop it appended itself (the LAST X-Forwarded-For entry; web/server.mjs overwrites the header with the
+    real peer). Earlier entries are whatever the client sent, so they are ignored."""
     peer = request.client.host if request.client else ""
     if peer in {"127.0.0.1", "::1"}:
-        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
         if fwd:
             return fwd
     return peer
@@ -218,7 +221,22 @@ def login(body: LoginIn, request: Request, response: Response, db: DB):
 
 
 @app.post("/api/auth/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    """Bumps the token version, so a copy of the old session cookie stops working too (not just this browser's)."""
+    claims = read_token(request.cookies.get(COOKIE, ""))
+    if claims:
+        db = new_session()
+        try:
+            uid = int(claims["sub"])
+            bind_user(db, uid)
+            u = db.get(User, uid)
+            if u and u.token_version == claims.get("tv"):
+                u.token_version += 1
+            db.commit()
+        except Exception:
+            db.rollback()  # signing out never fails: the cookie is cleared either way
+        finally:
+            db.close()
     response.delete_cookie(COOKIE, path="/")
     return {"ok": True}
 
@@ -530,7 +548,7 @@ def delete_txn(txn_id: int, ctx: C):
 
 @app.post("/api/transactions/import")
 def import_txns(body: CsvIn, ctx: C):
-    return {"imported": PF.import_txns(ctx, body.csv)}
+    return PF.import_txns(ctx, body.csv)
 
 
 class PlanIn(BaseModel):

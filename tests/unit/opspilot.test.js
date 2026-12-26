@@ -562,3 +562,56 @@ test('a payment claim or verbal order that fails its checks leaves nothing half-
   assert.equal(s.captures.length, before, 'no stray capture record');
   assert.equal(s.audit.length, audits, 'no audit row for something that did not happen');
 });
+
+test('a cleared price does not cover a later price edit', () => {
+  const { s, cu, bolt } = world();
+  s.userId = 'P';
+  const o = order(s, cu, [{ sku: bolt.id, qty: 10, price: 13 }]);
+  const ex = C.openExceptions(s).find(e => e.code === 'PRICE_MISMATCH');
+  assert.ok(ex);
+  s.userId = 'O'; C.resolve(s, ex.id, 'Customer agreed 13');
+  s.userId = 'P';
+  C.updateLines(s, o.id, [{ sku: bolt.id, qty: 10, price: 1 }]);
+  assert.deepEqual(codes(s), ['PRICE_MISMATCH'], 'the price changed after approval: checked again');
+  assert.throws(() => C.transition(s, o.id, 'Confirmed'), /Clear these first/);
+  C.updateLines(s, o.id, [{ sku: bolt.id, qty: 10, price: 13 }]);
+  assert.equal(C.transition(s, o.id, 'Confirmed').result, 'confirmed', 'back to the accepted price needs nothing new');
+});
+
+test('goods received and returns cannot remove stock; only an adjustment can', () => {
+  const { s, bolt } = world();
+  s.userId = 'P';
+  for (const type of ['receipt', 'return', 'opening']) assert.throws(() => C.move(s, { sku: bolt.id, qty: -50, type }), /more than 0/);
+  assert.equal(C.onHand(s, bolt.id), 100);
+});
+
+test('only a manager or the owner clears exceptions that block confirming', () => {
+  const { s, cu, bolt } = world();
+  s.userId = 'P';
+  order(s, cu, [{ sku: bolt.id, qty: 10, price: 13 }]);
+  const ex = C.openExceptions(s).find(e => e.code === 'PRICE_MISMATCH');
+  assert.throws(() => C.resolve(s, ex.id, 'looks fine'), /cannot/i);
+  s.userId = 'M';
+  assert.equal(C.resolve(s, ex.id, 'agreed').status, 'resolved');
+});
+
+test('"Threaded Rod M10 1m 50 pcs": 1m is part of the name, the quantity is 50', () => {
+  const { s } = world();
+  C.addSku(s, { code: 'TR-M10-1M', name: 'Threaded Rod M10 1m', price: 50 });
+  const ex = C.extractRules(s, 'PO No: X1\nThreaded Rod M10 1m 50 pcs');
+  assert.equal(ex.lines[0].qty.value, 50);
+  assert.equal(C.sku(s, ex.lines[0].sku.value).code, 'TR-M10-1M');
+});
+
+test('purchases refuse receiving far more than requested unless a reason is given', () => {
+  const { s, bolt } = world();
+  const p = C.requestPurchase(s, { sku: bolt.id, qty: 10 });
+  C.purchaseStep(s, p.id, 'Approved'); C.purchaseStep(s, p.id, 'Ordered');
+  assert.throws(() => C.purchaseStep(s, p.id, 'Received', { qty: 500 }), /more than 10% over/);
+  assert.equal(C.onHand(s, bolt.id), 100, 'nothing booked');
+  assert.equal(C.purchaseStep(s, p.id, 'Received', { qty: 11 }).status, 'Received', '10% over is accepted');
+  const q = C.requestPurchase(s, { sku: bolt.id, qty: 10 });
+  C.purchaseStep(s, q.id, 'Approved'); C.purchaseStep(s, q.id, 'Ordered');
+  assert.equal(C.purchaseStep(s, q.id, 'Received', { qty: 50, reason: 'Supplier sent a full box; keeping it' }).status, 'Received');
+  assert.equal(C.onHand(s, bolt.id), 161);
+});

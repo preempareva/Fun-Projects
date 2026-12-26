@@ -31,6 +31,7 @@ function Stock() {
   const [moves, setMoves] = useState<Move[]>([]);
   const [mv, setMv] = useState({ type: "receipt", qty: "", ref: "", note: "" });
   const [block, setBlock] = useState("");
+  const [edit, setEdit] = useState<{ id: number; name: string; price: string; cost: string; reorder_level: string; supplier: string } | null>(null);
   const [csv, setCsv] = useState("");
   const [result, setResult] = useState("");
   const [plan, setPlan] = useState<ReorderRow[]>([]);
@@ -51,7 +52,12 @@ function Stock() {
   useEffect(() => { if (sel) api.get<Move[]>(`/products/${sel}/moves`).then(setMoves).catch(() => setMoves([])); }, [sel, rows]);
   const p = rows?.find((r) => r.id === sel);
 
+  const saveProduct = () => a.run(async () => {
+    const { id, ...body } = edit!;
+    await api.patch(`/products/${id}`, body); setEdit(null); load(); refresh();
+  });
   const record = () => a.run(async () => {
+    if (mv.type !== "adjustment" && !(Number(mv.qty.replace(/,/g, "")) > 0)) throw new Error("Goods received and customer returns must be more than 0. To remove stock, use an adjustment.");
     await api.post("/stock/moves", { product_id: sel, qty: mv.qty.trim(), type: mv.type, ref: mv.ref, note: mv.note });
     setMv({ ...mv, qty: "", ref: "", note: "" }); load(); refresh();
   });
@@ -111,6 +117,16 @@ function Stock() {
             <>
               <h2><span className="mono">{p.code}</span> {p.name}</h2>
               <p className="small muted">Reorder at {qty(p.reorder_level)} · supplier {p.supplier || "not set"} · cost {p.cost ? inr(p.cost) : "not set"}</p>
+              {can("masters.edit") && (edit?.id === p.id ? (
+                <div className="row wrap">
+                  <div className="field"><label htmlFor="pn">Name</label><input id="pn" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
+                  <div className="field"><label htmlFor="pp">List price (₹)</label><input id="pp" inputMode="decimal" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value })} /></div>
+                  <div className="field"><label htmlFor="pc">Cost (₹)</label><input id="pc" inputMode="decimal" value={edit.cost} onChange={(e) => setEdit({ ...edit, cost: e.target.value })} /></div>
+                  <div className="field"><label htmlFor="pr">Reorder level</label><input id="pr" inputMode="decimal" value={edit.reorder_level} onChange={(e) => setEdit({ ...edit, reorder_level: e.target.value })} /></div>
+                  <div className="field"><label htmlFor="ps">Supplier</label><input id="ps" value={edit.supplier} onChange={(e) => setEdit({ ...edit, supplier: e.target.value })} /></div>
+                  <button className="primary" disabled={a.busy} onClick={saveProduct}>Save product</button> <button onClick={() => setEdit(null)}>Cancel</button>
+                </div>
+              ) : <button onClick={() => setEdit({ id: p.id, name: p.name, price: p.price, cost: p.cost ?? "", reorder_level: p.reorder_level, supplier: p.supplier })}>Edit product</button>)}
               {(() => { const r = plan.find((x) => x.product_id === p.id); return r?.status === "buy" ? <p className="note">On the buy list: suggested purchase {qty(r.suggest)} {r.unit}{r.supplier ? ` from ${r.supplier}` : ""}. Record it below as goods received when it arrives.</p> : null; })()}
               <div className="row">
                 <div className="field"><label htmlFor="ty">Movement</label>
@@ -119,7 +135,7 @@ function Stock() {
                     {can("stock.adjust") && <option value="adjustment">Adjustment (+ or −)</option>}
                     {can("stock.import") && <option value="opening">Opening stock</option>}
                   </select></div>
-                <div className="field"><label htmlFor="mq">Quantity</label><input id="mq" inputMode="decimal" value={mv.qty} onChange={(e) => setMv({ ...mv, qty: e.target.value })} placeholder={mv.type === "adjustment" ? "-12 or 12" : ""} /></div>
+                <div className="field"><label htmlFor="mq">Quantity</label><input id="mq" inputMode="decimal" value={mv.qty} onChange={(e) => setMv({ ...mv, qty: e.target.value })} placeholder={mv.type === "adjustment" ? "-12 or 12" : "more than 0"} /></div>
                 <div className="field"><label htmlFor="mr">Reference</label><input id="mr" value={mv.ref} onChange={(e) => setMv({ ...mv, ref: e.target.value })} placeholder="GRN or challan no." /></div>
               </div>
               <div className="field"><label htmlFor="mn">Reason / note</label><input id="mn" value={mv.note} onChange={(e) => setMv({ ...mv, note: e.target.value })} /></div>

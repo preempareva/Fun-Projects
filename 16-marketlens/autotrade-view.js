@@ -138,6 +138,7 @@
         '<p class="small muted">Adaptive risk ' + (cfg.adaptive ? 'on' : 'off') + ': after 8 trades, an algo losing over its last 20 gets half the risk and a clear winner 1.5x, judged only on earlier days.</p></div>' +
       '<div class="card"><h3>Sessions</h3>' + (booked.length ? '<div class="table-wrap"><table class="tbl" id="at-days"><thead><tr><th>Day</th><th class="num">Start ₹</th><th class="num">End ₹</th><th class="num">P&amp;L</th><th class="num">Trades</th><th></th></tr></thead><tbody>' +
         booked.slice().reverse().map(d => '<tr><td>' + E(ctx.niceDate(d.day)) + '</td><td class="num">' + d.startCash.toFixed(2) + '</td><td class="num">' + d.endCash.toFixed(2) + '</td><td class="num">' + sign(ctx, Math.round((d.endCash - d.startCash) * 100) / 100) + '</td><td class="num">' + d.trades.length + '</td><td><small class="muted">' + (d.dayLossHit ? 'loss limit hit' : '') + '</small></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">No finished sessions yet.</div>') + '</div>' +
+      btCard(ctx, cfg) +
       '<div class="card"><details class="fold"><summary>Rules and reset <span class="muted">(risk ' + cfg.riskPct + '% a trade, up to ' + cfg.maxOpen + ' open, ' + (cfg.leverage > 1 ? cfg.leverage + 'x leverage' : 'no leverage') + ')</span></summary>' +
         '<div class="form-grid">' + num('riskPct', 'Risk per trade (% of the day\'s start)', 0.25, 0.25, 5) + num('maxOpen', 'Most trades open at once', 1, 1, 10) + num('maxTradesDay', 'Most new trades a day', 1, 1, 30) + num('dailyLossPct', 'Daily loss limit %', 0.5, 0.5, 20) +
         '<div><label for="at-leverage">Leverage</label><select id="at-leverage" data-at-cfg="leverage"><option value="1"' + (cfg.leverage == 1 ? ' selected' : '') + '>None (1x)</option><option value="5"' + (cfg.leverage == 5 ? ' selected' : '') + '>5x intraday margin (riskier)</option></select></div>' +
@@ -148,9 +149,40 @@
     wire(ctx, el);
   }
 
+  /** The 60-session backtest of the current settings: same engine, fills and charges as the live account. */
+  function btCard(ctx, cfg) {
+    const E = ctx.E, b = st.bt || {}, r = b.result;
+    const pct = x => (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
+    const row = (label, x) => x ? '<tr><td>' + label + '<br><small class="muted">' + E(ctx.niceDate(x.from || (r.daily[0] || {}).day)) + ' to ' + E(ctx.niceDate(x.to || (r.daily[r.daily.length - 1] || {}).day)) + '</small></td><td class="num">' + x.days + ' / ' + x.daysTraded + '</td><td class="num">' + x.n + '</td><td class="num">' + (x.n ? x.winRate + '%' : '-') + '</td><td class="num">' + (x.pf == null ? '-' : x.pf === Infinity ? '∞' : x.pf) + '</td><td class="num">' + sign(ctx, x.net) + '<br><small class="muted">' + pct(x.retPct) + '</small></td><td class="num">' + x.maxDDPct.toFixed(2) + '%</td><td class="num">' + (x.sharpe == null ? '-' : x.sharpe) + '</td></tr>' : '';
+    return '<div class="card" id="at-bt"><h3>Backtest these settings</h3>' +
+      '<p class="small muted">Runs the current settings over the last ' + (st.sample ? 'SAMPLE sessions (made-up bars, so the numbers mean nothing)' :'60 sessions of Yahoo 5-minute bars (the most Yahoo serves)') + ' with the same engine, fills and charges as the account, starting from ₹5,000. The two halves are scored apart: settings that only work in one half are probably luck. A backtest describes the past; it does not promise future profits.</p>' +
+      (r ? '<div class="table-wrap"><table class="tbl" id="at-bt-table"><thead><tr><th>Period</th><th class="num">Days / traded</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Profit factor</th><th class="num">Net</th><th class="num">Worst drop</th><th class="num">Sharpe</th></tr></thead><tbody>' +
+        row('All', r.score) + row('First half', r.first) + row('Second half', r.second) + '</tbody></table></div>' +
+        '<p class="small muted">By algo: ' + Object.entries(r.byAlgo).filter(([, x]) => x.n).map(([k, x]) => E(A.ALGOS[k].short) + ' ' + x.n + ' trades, ' + x.winRate + '% won, net ₹' + x.net.toFixed(2)).join(' · ') + (Object.values(r.byAlgo).some(x => x.n) ? '' : 'no trades') + '. Charges ₹' + r.score.charges.toFixed(2) + '.' + (r.score.n < 30 ? ' <b>Fewer than 30 trades: treat this as a hint, not proof.</b>' : '') + ' ' + E(b.source || '') + '</p>' : '') +
+      (b.error ? '<div class="empty err-box">' + E(b.error) + '</div>' : '') +
+      '<div class="row"><button id="at-bt-run"' + (b.loading ? ' disabled' : '') + '>' + (b.loading ? 'Running… ' + E(b.progress || '') : r ? 'Run again' : 'Run the backtest') + '</button></div></div>';
+  }
+  async function runBacktest(ctx) {
+    const acc = account(ctx); if (!acc || (st.bt && st.bt.loading)) return;
+    st.bt = { loading: true, progress: 'loading bars' }; ctx.softRender();
+    try {
+      if (!st.list) { const u = await universe(ctx); st.list = u.list; st.listNote = u.note; }
+      const out = {}; let source = '';
+      for (let i = 0; i < st.list.length; i += 10) {                  // 10 stocks a call keeps each answer small
+        st.bt.progress = Math.min(i + 10, st.list.length) + ' of ' + st.list.length + ' stocks'; ctx.softRender();
+        const r = await ctx.L.intradayMany(st.list.slice(i, i + 10), { interval: '5m', range: '60d' });
+        Object.assign(out, r.results); source = r.source;
+      }
+      await new Promise(res => setTimeout(res, 0));
+      const result = A.backtest(A.byDay(out), acc.cfg, 5000);
+      st.bt = { result, source, at: Date.now() };
+      ctx.log('autotrade.backtest', result.score.retPct + '% over ' + result.score.days + ' days, ' + result.score.n + ' trades');
+    } catch (e) { st.bt = { error: 'Backtest failed: ' + (e.message || e) }; }
+    if (ctx.view === 'autotrade') ctx.softRender();
+  }
   function wire(ctx, el) {
     const $ = s => el.querySelector(s), acc = account(ctx);
-    const rerun = () => { if (st.data) run(ctx); ctx.render(); };
+    const rerun = () => { st.bt = null; if (st.data) run(ctx); ctx.render(); };   // a changed setting makes an old backtest stale
     const r = $('#at-refresh'); if (r) r.onclick = () => load(ctx, st.data ? '1d' : '5d');
     const rt = $('#at-retry'); if (rt) rt.onclick = () => load(ctx, '5d');
     if (!acc) return;
@@ -176,6 +208,7 @@
     }, 'Account reset to ₹5,000');
     $('#at-reset-next').onclick = () => reset(false);
     $('#at-reset-back').onclick = () => reset(true);
+    const bt = $('#at-bt-run'); if (bt) bt.onclick = () => runBacktest(ctx);
   }
 
   window.MLViews = window.MLViews || {};

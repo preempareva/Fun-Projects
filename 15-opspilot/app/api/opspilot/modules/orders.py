@@ -2,11 +2,11 @@
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ..context import Ctx
 from ..errors import AppError, conflict, invalid, not_found
-from ..models import Customer, Order, OrderEvent, OrderLine, Product, Reservation, StockMovement
+from ..models import Customer, Order, OrderEvent, OrderLine, Product, Reservation, StockMovement, User
 from . import exceptions as X
 from . import inventory as INV
 from .masters import dec, norm
@@ -135,7 +135,8 @@ def _check_lines(ctx: Ctx, o: Order, lines: list[dict]) -> list[str]:
         X.resolve(ctx, e.id, "Lines changed", system=True)
     for p in price_issues(ctx, lines):
         warnings.append(f"{p['code']} at {p['price']} vs list {p['list']}")
-        X.raise_exc(ctx, "PRICE_MISMATCH", f"PRICE:{o.id}:{p['product_id']}", "order", o.id,
+        # the price is part of the key: clearing 130 does not clear a later edit to 1
+        X.raise_exc(ctx, "PRICE_MISMATCH", f"PRICE:{o.id}:{p['product_id']}:{p['price'].normalize():f}", "order", o.id,
                     f"{p['code']} priced {p['price']}, list {p['list']} ({'+' if p['pct'] > 0 else ''}{p['pct']}%).")
     unknown = [l for l in lines if not l["product_id"]]
     if unknown:
@@ -260,6 +261,11 @@ def transition(ctx: Ctx, order_id: int, to: str, note: str = "", expected_versio
                             f"{money(t)} is above the {money(ctx.company.approval_limit)} limit. A manager or the owner must approve.")
                 ctx.audit("order.approval_requested", "order", o.number, money(t))
                 return {"order": o, "result": "needs_approval"}
+            if not _may_self_approve(ctx, o, note):
+                X.raise_exc(ctx, "APPROVAL_NEEDED", f"APPROVE:{o.id}", "order", o.id,
+                            f"{money(t)} is above the {money(ctx.company.approval_limit)} limit. {ctx.user_name} entered it, so another manager or the owner must approve.")
+                ctx.audit("order.approval_requested", "order", o.number, f"{money(t)}; creator cannot approve own order")
+                return {"order": o, "result": "needs_approval"}
             o.approved_by, o.certainty = ctx.user_id, CERTAINTY["manager"]
             X.resolve_key(ctx, f"APPROVE:{o.id}", f"Approved by {ctx.user_name}")
         if o.certainty == CERTAINTY["verbal"] and ctx.role != "operator":
@@ -288,13 +294,31 @@ def transition(ctx: Ctx, order_id: int, to: str, note: str = "", expected_versio
     return {"order": o, "result": "moved"}
 
 
-def approve(ctx: Ctx, order_id: int) -> dict:
+def _may_self_approve(ctx: Ctx, o: Order, reason: str) -> bool:
+    """Four-eyes rule for orders above the limit (value before GST).
+    The person who entered the order cannot approve it while another active manager or owner exists.
+    A company with a single approver may, but only with a written reason, which goes in the audit log."""
+    if o.created_by is None or o.created_by != ctx.user_id:
+        return True
+    others = ctx.db.scalar(select(func.count()).select_from(User).where(
+        User.company_id == ctx.company_id, User.active.is_(True), User.role.in_(["owner", "manager"]), User.id != ctx.user_id))
+    if others:
+        return False
+    if not (reason or "").strip():
+        raise conflict("REASON_NEEDED", "You entered this order and you are the only approver. Write a reason in the note box to approve it yourself.")
+    ctx.audit("order.self_approve", "order", o.number, f"{money(total(o))}; reason: {reason.strip()[:300]}")
+    return True
+
+
+def approve(ctx: Ctx, order_id: int, reason: str = "") -> dict:
     ctx.require("order.approve_large")
     o = get(ctx, order_id, lock=True)
+    if not _may_self_approve(ctx, o, reason):
+        raise conflict("SELF_APPROVAL", "You entered this order. Another manager or the owner must approve it.")
     o.approved_by, o.certainty = ctx.user_id, CERTAINTY["manager"]
     X.resolve_key(ctx, f"APPROVE:{o.id}", f"Approved by {ctx.user_name}")
     ctx.audit("order.approve", "order", o.number, money(total(o)))
-    return transition(ctx, order_id, "Confirmed", "Approved")
+    return transition(ctx, order_id, "Confirmed", reason.strip() or "Approved")
 
 
 def next_steps(o: Order) -> list[str]:

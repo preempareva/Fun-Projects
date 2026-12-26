@@ -4,6 +4,9 @@ import { Risk } from "./shell";
 
 /** The six weighted checks behind "bid or no bid", each with its reason. */
 export function ScoreCard({ s }: { s: BidScore }) {
+  if (s.score == null) {
+    return <div className="score unknown"><strong>{s.label}</strong><div className="muted small">{s.summary}</div></div>;
+  }
   return (
     <div className={"score " + s.band}>
       <div className="score-head">
@@ -37,7 +40,9 @@ export function OppCard({ t }: { t: TenderSummary }) {
         <span>Deadline <b>{t.deadline ? `${dayText(t.deadline)} ${t.deadline.slice(11, 16)}` : "not found"}</b>{left != null && left >= 0 && t.stage !== "Submitted" ? ` (${left} day${left === 1 ? "" : "s"})` : ""}</span>
         <span>Owner <b>{t.owner || "nobody"}</b></span>
         <span>Stage <b>{t.stage}</b></span>
-        {t.score ? <span className={"score-chip " + t.score.band} title={t.score.summary}>Bid score <b>{t.score.score}</b>/100</span> : null}
+        {t.score ? (t.score.score == null
+          ? <span className="score-chip unknown" title={t.score.summary}>Not enough read to score</span>
+          : <span className={"score-chip " + t.score.band} title={t.score.summary}>Bid score <b>{t.score.score}</b>/100</span>) : null}
         {t.flags ? <span className="late">Suspicious text found</span> : null}
       </div>
       <div className="next">Next: <b>{t.next.text}</b>{t.next.who ? <span className="muted"> ({t.next.who})</span> : null}{t.next.why ? <span className="muted"> · {t.next.why}</span> : null}</div>

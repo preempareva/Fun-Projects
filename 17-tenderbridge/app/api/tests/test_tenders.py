@@ -198,13 +198,11 @@ def test_corrigendum_diff_reopens_tasks_and_clears_price(company):
     tid = new_tender(company)
     company.run(lambda c: T.decide(c, tid, "bid", "Core product"), "bid_manager")
     emd = company.run(lambda c: next(k.id for k in T.tasks(c, T.get(c, tid)) if k.req_key == "emd"))
+    company.run(lambda c: W.assign_task(c, emd, company.ids["finance"]), "bid_manager")  # only the assignee or a manager moves a task
     company.run(lambda c: W.move_task(c, emd, "In progress"), "finance")
     company.run(lambda c: W.move_task(c, emd, "Review required"), "finance")
-
-    def price(c):
-        W.add_line(c, tid, "Pump set", 20, 30000, "written", "Own")
-        W.approve_pricing(c, tid)
-    company.run(price, "bid_manager")
+    company.run(lambda c: W.add_line(c, tid, "Pump set", 20, 30000, "written", "Own"), "bid_manager")
+    company.run(lambda c: W.approve_pricing(c, tid))  # maker-checker: someone other than the editor approves
     v2 = (TENDER.replace(f"{D(20)} 15:00", f"{D(27)} 15:00").replace("Rs. 50,000", "Rs. 40,000")
           .replace("(Annexure II).", "(Annexure II).\n3.5 Service undertaking in Annexure IV - Service Undertaking."))
     company.run(lambda c: T.add_version(c, tid, "corrigendum-1.txt", text=v2), "bid_manager")

@@ -105,7 +105,7 @@
     $('company').textContent = s.company.name + (s.company.city ? ', ' + s.company.city : '');
     // one person: no "Acting as" switch to puzzle over
     const many = s.users.filter(u => !u.revoked).length > 1 || me().revoked;
-    $('as-user').classList.toggle('hidden', !many); document.querySelector('label.who').classList.toggle('hidden', !many);
+    $('as-user').classList.toggle('hidden', !many); document.querySelector('label.who').classList.toggle('hidden', !many); $('as-user-note').classList.toggle('hidden', !many);
     $('as-user').innerHTML = s.users.map(u => '<option value="' + u.id + '"' + (u.id === s.userId ? ' selected' : '') + (u.revoked ? ' disabled' : '') + '>' + E(u.name + ' · ' + C.ROLES[u.role] + (u.revoked ? ' (removed)' : '')) + '</option>').join('');
     const needs = C.needsYou(s);
     const live = s.tenders.filter(t => ['Reviewing', 'Bidding', 'Ready'].includes(t.stage) && C.canSeeTender(s, t.id));

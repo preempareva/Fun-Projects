@@ -58,7 +58,7 @@ export default function SettingsPage() {
       <section className="card">
         <h2>Money</h2>
         <div className="row">
-          {([["start_cash", "Starting cash for your portfolio (₹)"], ["capital", "Capital for trade plans (₹)"], ["risk_pct", "Risk per trade (% of capital)"], ["stock_limit_pct", "Warn above, per stock (%)"], ["sector_limit_pct", "Warn above, per sector (%)"]] as const).map(([k, l]) => (
+          {([["start_cash", "Opening cash for your portfolio (₹, 0 = holdings only)"], ["capital", "Capital for trade plans (₹)"], ["risk_pct", "Risk per trade (% of capital)"], ["stock_limit_pct", "Warn above, per stock (%)"], ["sector_limit_pct", "Warn above, per sector (%)"]] as const).map(([k, l]) => (
             <div className="field" key={k}><label htmlFor={k}>{l}</label><input id={k} type="number" value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} /></div>
           ))}
         </div>

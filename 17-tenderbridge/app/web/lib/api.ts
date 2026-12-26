@@ -45,10 +45,11 @@ export type Me = {
 export type Next = { text: string; who: string; risk: "low" | "medium" | "high"; why: string; days_left: number | null };
 export type TenderSummary = {
   id: number; number: string; title: string; buyer: string; channel: string; stage: string; deadline: string; owner: string; next: Next; flags: number;
-  score?: { score: number; band: "good" | "warn" | "bad"; summary: string } | null;
+  score?: { score: number | null; band: "good" | "warn" | "bad" | "unknown"; summary: string } | null;
 };
 export type BidScore = {
-  score: number; band: "good" | "warn" | "bad"; label: string; summary: string; weak: string[];
+  // score is null when too little of the tender was read to score it honestly
+  score: number | null; band: "good" | "warn" | "bad" | "unknown"; label: string; summary: string; weak: string[];
   factors: { key: string; label: string; max: number; points: number; note: string }[];
 };
 export type Deposit = {

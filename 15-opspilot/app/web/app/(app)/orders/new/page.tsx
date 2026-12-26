@@ -33,7 +33,7 @@ export default function NewOrder() {
               <option value="">Pick a customer…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></div>
           <div className="field"><label htmlFor="po">PO number</label><input id="po" value={f.po_number} onChange={(e) => setF({ ...f, po_number: e.target.value })} /></div>
-          <div className="field"><label htmlFor="due">Promised dispatch</label><input id="due" type="date" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} /></div>
+          <div className="field"><label htmlFor="due">Promised dispatch</label><input id="due" type="date" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} /></div>
           <div className="field"><label htmlFor="ch">Received by</label>
             <select id="ch" value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })}>
               <option value="phone">Phone (verbal)</option><option value="walk-in">Walk-in</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="manual">Other</option>

@@ -43,7 +43,13 @@
   // else a local Ollama. If neither answers, the apps run offline with no "AI failed" messages.
   let detected = 'off';
   let claudeSample = null; // the artifact runtime's sample function, when the page runs inside Claude
-  function saved() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
+  // rememberKey false: the API key lives in sessionStorage only (gone when the tab closes), never in localStorage
+  const SKEY = KEY + ':session-key';
+  function saved() {
+    let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { s = {}; }
+    if (!s.claudeKey) { try { const k = sessionStorage.getItem(SKEY); if (k) s.claudeKey = k; } catch { /* storage blocked */ } }
+    return s;
+  }
   function load() {
     const s = saved();
     const c = Object.assign({}, DEFAULTS, { provider: detected }, s);
@@ -51,7 +57,14 @@
     if (c.provider === 'claude-app' && !claudeSample) c.provider = detected;
     return c;
   }
-  function save(cfg) { localStorage.setItem(KEY, JSON.stringify(cfg)); }
+  function save(cfg) {
+    const c = Object.assign({}, cfg);
+    try {
+      if (c.rememberKey === false) { if (c.claudeKey) sessionStorage.setItem(SKEY, c.claudeKey); else sessionStorage.removeItem(SKEY); c.claudeKey = ''; }
+      else sessionStorage.removeItem(SKEY);
+    } catch { /* sessionStorage blocked: keep the key out of localStorage anyway when asked */ if (c.rememberKey === false) c.claudeKey = ''; }
+    localStorage.setItem(KEY, JSON.stringify(c));
+  }
   const announce = () => document.dispatchEvent(new Event('fp-ai-detected'));
   if (window.claude && typeof window.claude.use === 'function') {
     Promise.resolve().then(() => window.claude.use('sample')).then(fn => {
@@ -238,7 +251,8 @@
         </section>
         <section data-for="claude">
           <label>Anthropic API key</label><input data-k="claudeKey" type="password" placeholder="sk-ant-...">
-          <small style="color:var(--warn)">The key stays in this browser only. Never commit it or paste it into a shared file. Use a separate key with a low spend limit, and revoke it if this device is shared.</small>
+          <small style="color:var(--warn)">The key is stored unencrypted in this browser (any script on this site, and anyone using this browser profile, can read it). It is sent only to Anthropic. Use a separate key with a low spend limit, and revoke it if this device is shared.</small>
+          <label class="inline" style="display:flex;gap:.4rem;align-items:center;margin-top:.4rem"><input type="checkbox" data-remember checked style="width:auto"> Remember the key on this device (untick: this tab only, forgotten when it closes)</label>
           <label>Model</label><input data-k="claudeModel">
         </section>
         <p class="muted" data-out style="min-height:1.5em"></p>
@@ -257,8 +271,9 @@
         const p = dlg.querySelector('[data-k=provider]').value;
         dlg.querySelectorAll('section[data-for]').forEach(s => s.classList.toggle('hidden', s.dataset.for !== p));
       };
-      const collect = () => { const c = load(); fields.forEach(f => { c[f.dataset.k] = f.value.trim(); }); return c; };
-      fab.onclick = () => { const c = load(); fields.forEach(f => { f.value = c[f.dataset.k] || ''; }); out.textContent = ''; sync(); dlg.showModal(); };
+      const remember = dlg.querySelector('[data-remember]');
+      const collect = () => { const c = load(); fields.forEach(f => { c[f.dataset.k] = f.value.trim(); }); c.rememberKey = remember.checked; return c; };
+      fab.onclick = () => { const c = load(); fields.forEach(f => { f.value = c[f.dataset.k] || ''; }); remember.checked = c.rememberKey !== false; out.textContent = ''; sync(); dlg.showModal(); };
       dlg.querySelector('[data-k=provider]').onchange = sync;
       dlg.querySelector('[data-act=close]').onclick = () => dlg.close();
       dlg.querySelector('[data-act=save]').onclick = () => { save(collect()); refreshFab(); dlg.close(); if (onChange) onChange(); };
@@ -317,8 +332,10 @@
 
   /** First-visit "How it works" card, plus a "?" button that reopens it.
    *  help({ key: 'media-sorter', title: 'How Media Sorter works', steps: ['...', '...', '...'], note: 'optional' })
-   *  The card does not block the page; "Got it" hides it for good on this device. */
-  function help({ key, title, steps, note }) {
+   *  The card does not block the page; "Got it" hides it for good on this device.
+   *  inline: 'css selector' puts the card at the top of that element, in the page flow (never over content),
+   *  and shows it only once on this device; the "?" button still reopens it. */
+  function help({ key, title, steps, note, inline }) {
     if (document.getElementById('fp-help')) return;
     const seenKey = 'fp-help-seen-' + key;
     const card = document.createElement('div');
@@ -332,14 +349,15 @@
     const hide = () => { card.classList.add('hidden'); try { localStorage.setItem(seenKey, '1'); } catch { /* storage blocked */ } };
     card.querySelector('.fp-help-ok').onclick = hide;
     card.querySelector('.fp-help-x').onclick = hide;
-    document.body.appendChild(card);
+    const host = inline && document.querySelector(inline);
+    if (host) { card.classList.add('inline'); card.setAttribute('role', 'region'); host.prepend(card); } else document.body.appendChild(card);
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'fp-help-btn no-print'; btn.textContent = '?'; btn.title = 'How this app works'; btn.setAttribute('aria-label', 'How this app works');
     btn.onclick = () => card.classList.toggle('hidden');
     const header = document.querySelector('.app-header');
     if (header) header.appendChild(btn); else { btn.classList.add('floating'); document.body.appendChild(btn); }
     let seen = false; try { seen = localStorage.getItem(seenKey) === '1'; } catch { /* storage blocked */ }
-    if (!seen) card.classList.remove('hidden');
+    if (!seen) { card.classList.remove('hidden'); if (host) { try { localStorage.setItem(seenKey, '1'); } catch { /* storage blocked */ } } }
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   // Inside Claude a page may not start downloads itself: it hands the file to the artifact

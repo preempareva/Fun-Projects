@@ -73,7 +73,8 @@ button.small { min-height: 30px; padding: .25em .65em; font-size: .85rem; }
 .main { padding: 1.1rem 1.3rem 3rem; min-width: 0; max-width: 1200px; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: 1fr; }
-  .side { flex-direction: row; overflow-x: auto; height: auto; top: 54px; z-index: 40; background: var(--bg); border-right: 0; border-bottom: 1px solid var(--line); padding: .4rem; }
+  /* wrap onto a second line instead of scrolling sideways, so Contracts and Money are never hidden off-screen */
+  .side { flex-direction: row; flex-wrap: wrap; height: auto; position: static; z-index: 40; background: var(--bg); border-right: 0; border-bottom: 1px solid var(--line); padding: .4rem; gap: 4px; }
   .side a { white-space: nowrap; flex: none; gap: .4em; }
   .main { padding: .9rem .8rem 4rem; }
   .two { grid-template-columns: 1fr; }

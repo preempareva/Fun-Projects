@@ -44,7 +44,7 @@ def login(db: Session, email: str, password: str) -> dict:
 
 
 SETTING_RULES = {
-    "capital": (1000, 1e10), "risk_pct": (0.1, 10), "start_cash": (1000, 1e10), "stock_limit_pct": (1, 100), "sector_limit_pct": (1, 100),
+    "capital": (1000, 1e10), "risk_pct": (0.1, 10), "start_cash": (0, 1e10), "stock_limit_pct": (1, 100), "sector_limit_pct": (1, 100),
 }
 COST_RULES = {"brokerage_pct": (0, 5), "brokerage_max": (0, 10000), "stt_pct": (0, 5), "exchange_pct": (0, 1), "sebi_per_crore": (0, 1000),
               "stamp_buy_pct": (0, 1), "gst_pct": (0, 50), "slippage_bps": (0, 500)}

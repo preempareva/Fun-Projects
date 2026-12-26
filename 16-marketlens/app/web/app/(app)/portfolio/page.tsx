@@ -8,6 +8,7 @@ import { Change, commonSource, DataLine, DataTag, Empty, Gain, Help, Insight, Kp
 type Holding = { symbol: string; qty: number; avg_cost: number; cost: number; price: number | null; value: number | null; unrealized: number | null; unrealized_pct: number | null; weight: number | null; sector: string; data: DataMeta };
 type Summary = {
   holdings: Holding[]; cash: number; invested: number; total: number; realized: number; unrealized: number; fees: number; start_cash: number;
+  cash_tracked: boolean; partial: boolean; excluded_symbols: string[];
   sectors: { sector: string; value: number; weight: number }[]; warnings: { code: string; text: string }[];
   transactions: { id: number; d: string; symbol: string; side: string; qty: number; price: number; fees: number; note: string }[]; any_sample: boolean;
   moved?: { up: Mover[]; down: Mover[]; total: number; concentration: string[]; note: string };
@@ -30,7 +31,7 @@ export default function PortfolioPage() {
     setT({ ...t, qty: "", price: "", fees: "" }); setShow(false); reload();
   });
   const del = (id: number) => a.run(async () => { await api.del(`/transactions/${id}`); reload(); });
-  const importCsv = () => a.run(async () => { const r = await api.post<{ imported: number }>("/transactions/import", { csv }); setCsv(""); a.setError(`Imported ${r.imported} transactions.`); reload(); });
+  const importCsv = () => a.run(async () => { const r = await api.post<{ imported: number; duplicates: number; skipped: number; errors: string[] }>("/transactions/import", { csv }); setCsv(""); a.setError(`Imported ${r.imported} transactions.` + (r.duplicates ? ` ${r.duplicates} already held, skipped.` : "") + (r.skipped ? ` ${r.skipped} bad rows skipped: ${r.errors.slice(0, 3).join("; ")}` : "")); reload(); });
   const d = s.data;
   if (s.error) return <p className="err">{s.error}</p>;
   if (!d) return <p className="muted">Loading your portfolio…</p>;
@@ -46,7 +47,7 @@ export default function PortfolioPage() {
       <Help id="portfolio" title="How the numbers are worked out">
         <ul>
           <li>Average cost: each buy adds its price plus charges; a sell takes out shares at the average cost, and the difference is your realised gain.</li>
-          <li>Account value = cash + holdings at the last close. Cash starts at your starting cash ({inr(d.start_cash, 0)}, in Settings); deposits are not modelled.</li>
+          <li>{d.cash_tracked ? <>Account value = cash + holdings at the last close. Cash starts at your opening cash ({inr(d.start_cash, 0)}, in Settings); deposits are not modelled.</> : <>Account value = holdings at the last close. No cash is assumed: set your opening cash in Settings to track cash too.</>}</li>
           <li>If you leave charges empty, MarketLens estimates them (brokerage, STT, exchange, SEBI, stamp duty, GST).</li>
         </ul>
       </Help>
@@ -71,7 +72,7 @@ export default function PortfolioPage() {
       ) : null}
       <p className="err" role="alert">{a.error}</p>
       <div className="grid kpis k4">
-        <Kpi label="Account value" value={inr(d.total, 0)} sub="shares + cash" />
+        <Kpi label={d.partial ? "Account value (partial)" : "Account value"} value={inr(d.total, 0)} sub={d.partial ? `leaves out ${d.excluded_symbols.join(", ")} (no live price)` : d.cash_tracked ? "shares + cash" : "shares only (no opening cash set)"} />
         <Kpi label="In shares" value={inr(d.invested, 0)} sub={`${pct(d.total ? d.invested / d.total : 0, 0, false)} of the account`} />
         <Kpi label="Cash" value={inr(d.cash, 0)} sub={`${pct(d.total ? d.cash / d.total : 0, 0, false)} of the account`} />
         <Kpi label="Unrealised gain" value={<Gain v={d.unrealized} />} sub="on shares you still hold" />

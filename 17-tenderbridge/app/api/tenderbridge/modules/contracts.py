@@ -241,7 +241,7 @@ def record_deposit_return(ctx: Ctx, kind: str, ref: int, returned_on: object, no
     d0 = day(returned_on, "Returned on", True)
     rec = {"date": d0.isoformat(), "ref": clean(note, 200), "by": ctx.user_name, "at": now().isoformat(timespec="seconds")}
     if kind == "emd":
-        t = T.get(ctx, ref)
+        t = T.get(ctx, ref, lock=True)
         if t.emd_refund:
             raise conflict("DUPLICATE", f"Already recorded as returned on {t.emd_refund['date']}")
         t.emd_refund = rec
@@ -262,8 +262,9 @@ def payments(ctx: Ctx, invoice_id: int) -> list[Payment]:
 
 def invoice_state(ctx: Ctx, i: Invoice) -> dict:
     ps = payments(ctx, i.id)
-    paid = sum((p.amount for p in ps), Decimal(0))
-    deducted = sum((p.tds + p.other for p in ps), Decimal(0))
+    # a reversal row (reverses_id set) repeats the original's figures and counts as minus them
+    paid = sum(((-p.amount if p.reverses_id else p.amount) for p in ps), Decimal(0))
+    deducted = sum(((-(p.tds + p.other)) if p.reverses_id else p.tds + p.other for p in ps), Decimal(0))
     balance = i.amount - paid - deducted
     status = "Paid" if balance <= 0 else "Short paid (disputed)" if i.closed_reason else "Part paid" if paid + deducted > 0 else "Unpaid"
     overdue = (today() - i.due).days if balance > 0 else 0
@@ -274,7 +275,7 @@ def invoice_state(ctx: Ctx, i: Invoice) -> dict:
 
 def add_payment(ctx: Ctx, invoice_id: int, amount: object, mode: str, utr: str = "", paid_on: object = None, tds: object = 0, other: object = 0, note: str = "") -> Payment:
     ctx.require("money.edit")
-    i = ctx.db.get(Invoice, invoice_id)
+    i = ctx.db.get(Invoice, invoice_id, with_for_update=True, populate_existing=True)  # two receipts at once must not both fit the balance
     if not i:
         raise not_found("Invoice")
     amt, t, o = dec(amount or 0, "Amount"), dec(tds or 0, "TDS"), dec(other or 0, "Other deduction")
@@ -295,6 +296,28 @@ def add_payment(ctx: Ctx, invoice_id: int, amount: object, mode: str, utr: str =
     ctx.db.flush()
     ctx.audit("payment.add", "contract", i.contract_id, f"{i.number}: {money(float(amt))} {mode}{' ' + p.utr if p.utr else ''}"
               + (f", TDS {money(float(t))}" if t else "") + f"; balance {money(invoice_state(ctx, i)['balance'])}")
+    return p
+
+
+def reverse_payment(ctx: Ctx, payment_id: int, reason: str) -> Payment:
+    """Undo a payment entered by mistake. payments is append-only, so a reversal row is added that cancels it."""
+    ctx.require("money.edit")
+    orig = ctx.db.get(Payment, payment_id)
+    if not orig:
+        raise not_found("Payment")
+    i = ctx.db.get(Invoice, orig.invoice_id, with_for_update=True, populate_existing=True)
+    if orig.reverses_id:
+        raise conflict("BAD_MOVE", "This entry is itself a reversal")
+    if ctx.db.scalars(select(Payment.id).where(Payment.reverses_id == orig.id)).first():
+        raise conflict("DUPLICATE", "This payment was already reversed")
+    if not clean(reason):
+        raise invalid("Say why the payment is being reversed")
+    p = Payment(company_id=ctx.company_id, invoice_id=orig.invoice_id, amount=orig.amount, tds=orig.tds, other=orig.other, paid_on=today(),
+                mode=orig.mode, utr=orig.utr, note=f"Reversal: {clean(reason)}", by_name=ctx.user_name, reverses_id=orig.id)
+    ctx.db.add(p)
+    ctx.db.flush()
+    ctx.audit("payment.reverse", "contract", i.contract_id, f"{i.number}: reversed {money(float(orig.amount))} {orig.mode}{' ' + orig.utr if orig.utr else ''}"
+              f" ({clean(reason)}); balance {money(invoice_state(ctx, i)['balance'])}")
     return p
 
 

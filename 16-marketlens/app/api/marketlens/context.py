@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from .models import AuditEntry, User
 
-DEFAULT_SETTINGS = {"capital": 700000.0, "risk_pct": 1.0, "start_cash": 700000.0, "stock_limit_pct": 25.0,
+DEFAULT_SETTINGS = {"capital": 700000.0, "risk_pct": 1.0, "start_cash": 0.0, "stock_limit_pct": 25.0,
                     "sector_limit_pct": 40.0, "data_mode": "live", "costs": {}}
 
 

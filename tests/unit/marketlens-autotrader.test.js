@@ -133,3 +133,19 @@ test('trend-day rider: buys the strongest breakouts on a day the whole market ri
   assert.ok(down.trades.length === 3 && down.trades.every(t => t.side === 'SELL') && down.endCash > 5000);
   assert.equal(A.runDay({ day: D, barsBySym: market(D, -0.06), startCash: 5000, cfg: { shorts: false } }).trades.length, 0);
 });
+
+test('backtest and scorecard: chains cash over days, scores both halves, matches running the days one by one', () => {
+  const days = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'];
+  const data = {}; days.forEach((d, k) => { data[d] = market(d, k % 2 ? -0.06 : 0.06); });
+  const b = A.backtest(data, {}, 5000);
+  assert.equal(b.score.days, 4); assert.equal(b.daily.length, 4);
+  let cash = 5000; const prior = [];
+  days.forEach(d => { const r = A.runDay({ day: d, barsBySym: data[d], startCash: cash, prior }); r.trades.forEach(t => prior.push(Object.assign({ day: d }, t))); cash = r.endCash; });
+  assert.equal(b.score.endCash, Math.round(cash * 100) / 100, 'same as the live account path');
+  assert.equal(b.first.days + b.second.days, 4);
+  assert.equal(b.second.startCash, b.first.endCash);
+  assert.ok(b.score.n === 12 && b.score.daysTraded === 4 && b.byAlgo.trend.n === 12);
+  assert.ok(b.score.maxDDPct >= 0 && b.score.sharpe != null);
+  const sc = A.scorecard([{ start: 100, end: 110, pnl: 10, n: 1 }, { start: 110, end: 99, pnl: -11, n: 1 }], [], 100);
+  assert.equal(sc.maxDDPct, 10); assert.equal(sc.retPct, -1); assert.equal(sc.worstDay, -11);
+});

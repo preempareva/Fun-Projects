@@ -86,7 +86,8 @@ def positions_from(txns: list[dict]) -> dict:
 
 def portfolio_summary(txns: list[dict], start_cash: float, price_of, sector_of, stock_pct: float = 25, sector_pct: float = 40) -> dict:
     r = positions_from(txns)
-    cash = start_cash + r["cash_flow"]
+    cash_tracked = (start_cash or 0) > 0  # 0 = no opening cash set: account value is the holdings only
+    cash = start_cash + r["cash_flow"] if cash_tracked else 0.0
     holdings = []
     for p in r["positions"]:
         if p["qty"] <= 0:
@@ -118,12 +119,13 @@ def portfolio_summary(txns: list[dict], start_cash: float, price_of, sector_of, 
     holdings.sort(key=lambda h: -(h["value"] or 0))
     return {"holdings": holdings, "cash": cash, "invested": invested, "total": total, "realized": r["realized"],
             "unrealized": sum(h["unrealized"] or 0 for h in holdings), "fees": r["fees"], "sectors": sector_rows,
-            "warnings": warnings, "start_cash": start_cash}
+            "warnings": warnings, "start_cash": start_cash, "cash_tracked": cash_tracked}
 
 
 def account_series(txns: list[dict], start_cash: float, bars_of, days: list[date]) -> list[dict]:
-    """Account value each trading day: cash plus holdings at that day's close."""
-    s, k, qty, cash, last_px, idx = _sorted(txns), 0, {}, start_cash, {}, {}
+    """Account value each trading day: cash plus holdings at that day's close (holdings only when no opening cash is set)."""
+    tracked = (start_cash or 0) > 0
+    s, k, qty, cash, last_px, idx = _sorted(txns), 0, {}, (start_cash if tracked else 0.0), {}, {}
     out = []
     for d in days:
         while k < len(s) and s[k]["d"] <= d:
@@ -131,7 +133,8 @@ def account_series(txns: list[dict], start_cash: float, bars_of, days: list[date
             k += 1
             sg = 1 if t["side"] == "buy" else -1
             qty[t["symbol"]] = qty.get(t["symbol"], 0) + sg * int(t["qty"])
-            cash -= sg * int(t["qty"]) * float(t["price"]) + float(t.get("fees") or 0)
+            if tracked:
+                cash -= sg * int(t["qty"]) * float(t["price"]) + float(t.get("fees") or 0)
         v = cash
         for sym, q in qty.items():
             if not q:

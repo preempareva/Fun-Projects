@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from . import storage
@@ -26,7 +27,7 @@ from .config import settings
 from .context import Ctx
 from .db import bind_tenant, new_session
 from .errors import AppError, invalid, not_found
-from .models import AuditEntry, Contract, Invoice, Tender, TenderVersion, User
+from .models import AuditEntry, Contract, Invoice, Task, Tender, TenderVersion, User
 from .modules import advice as AD
 from .modules import auth as A
 from .modules import contracts as K
@@ -64,6 +65,13 @@ async def validation_error(request: Request, e: RequestValidationError):
     field = ".".join(str(x) for x in first.get("loc", [])[1:])
     return _err(request, 422, "INVALID", f"{field}: {first.get('msg', 'invalid')}" if field else "Invalid request",
                 [{"field": ".".join(str(x) for x in er.get("loc", [])[1:]), "message": er.get("msg")} for er in e.errors()])
+
+
+@app.exception_handler(DataError)
+async def data_error(request: Request, e: DataError):
+    # the database refused a value the checks above let through (numeric overflow, a NUL byte in text)
+    log.warning("data error: %s", str(e.orig).splitlines()[0] if e.orig else e)
+    return _err(request, 422, "INVALID", "A value is too large or contains characters that cannot be stored. Check the numbers and text.")
 
 
 @app.exception_handler(Exception)
@@ -146,9 +154,11 @@ def _throttle(key: str, limit: int = 10, window: float = 900, record: bool = Tru
 
 def _client_ip(request: Request) -> str:
     peer = request.client.host if request.client else ""
-    # the web server proxies /api from this machine; only then is its forwarded address trusted
+    # the web server proxies /api from this machine; only then is its forwarded address trusted.
+    # The proxy appends the address it saw, so take the right-most hop: anything to its left came
+    # from the client and can be forged.
     if peer in {"127.0.0.1", "::1"}:
-        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
         if fwd:
             return fwd
     return peer
@@ -164,7 +174,28 @@ async def _read_file(file: UploadFile) -> tuple[bytes, str, str]:
     data = await file.read(limit + 1)
     if len(data) > limit:
         raise invalid(f"File is larger than {settings().max_upload_mb} MB")
-    return data, file.filename or "upload", (file.content_type or "").split(";")[0]
+    return data, file.filename or "upload", sniff_type(data, (file.content_type or "").split(";")[0].strip().lower())
+
+
+OFFICE = {"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/zip"}
+
+
+def sniff_type(data: bytes, declared: str) -> str:
+    """The type the bytes really are; the browser's declared type is only a hint. Refuses what we do not accept."""
+    if data.startswith(b"%PDF-"):
+        return "application/pdf"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"PK\x03\x04"):
+        if declared in OFFICE:
+            return declared
+        raise invalid("This file is a zip archive. Upload a PDF, image, .docx, .xlsx or text file.")
+    if b"\x00" in data:
+        raise invalid("This file is not a PDF, image, .docx, .xlsx or plain text file (it has binary content).")
+    return declared if declared in {"text/plain", "text/csv", "message/rfc822"} else "text/plain"
 
 
 def _me(ctx: Ctx) -> dict:
@@ -222,7 +253,23 @@ def login(body: LoginIn, request: Request, response: Response, db: DB):
 
 
 @app.post("/api/auth/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    # bump the token version so a copied cookie stops working too, not just this browser's
+    claims = read_token(request.cookies.get(COOKIE, ""))
+    if claims:
+        db = new_session()
+        try:
+            bind_tenant(db, int(claims["cid"]))
+            u = db.get(User, int(claims["sub"]))
+            if u and u.token_version == claims.get("tv"):
+                bind_tenant(db, u.company_id, u.id, u.role)
+                u.token_version += 1
+                db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
     response.delete_cookie(COOKIE, path="/")
     return {"ok": True}
 
@@ -359,7 +406,13 @@ def vault_verify(doc_id: int, ctx: C):
 
 @app.get("/api/users")
 def users(ctx: C):
-    """Everyone may see names (to assign tasks); only the owner manages them."""
+    """Staff see names (to assign tasks); only the owner manages them. An external consultant sees only the names
+    (no emails) of people on the tenders shared with them: tender owners and task assignees."""
+    if ctx.role == "consultant":
+        # row-level security already limits tenders and tasks to the shared ones
+        ids = set(ctx.db.scalars(select(Tender.owner_id)).all()) | set(ctx.db.scalars(select(Task.owner_id)).all()) | {ctx.user_id}
+        return [{"id": u.id, "name": u.name, "role": u.role, "role_label": ROLES.get(u.role, u.role), "active": True}
+                for u in A.list_users(ctx) if u.active and u.id in ids]
     return [V.user(u) for u in A.list_users(ctx) if u.active or can(ctx.role, "users.manage")]
 
 
@@ -406,7 +459,7 @@ def unshare(tender_id: int, body: ShareIn, ctx: C):
 
 @app.get("/api/today")
 def today(ctx: C):
-    ts = ctx.db.scalars(select(Tender).where(Tender.stage.in_(T.LIVE)).order_by(Tender.deadline)).all()
+    ts = ctx.db.scalars(select(Tender).where(Tender.stage.in_(T.LIVE), Tender.archived.is_(None)).order_by(Tender.deadline)).all()
     summaries = [V.tender_summary(ctx, t) for t in ts]
     kpis = {"live": len(ts), "closing_7_days": sum(1 for s in summaries if s["next"]["days_left"] is not None and 0 <= s["next"]["days_left"] <= 7),
             "high_risk": sum(1 for s in summaries if s["next"]["risk"] == "high")}
@@ -434,6 +487,10 @@ class TenderIn(BaseModel):
 @app.get("/api/tenders")
 def tenders(ctx: C, stage: str | None = None):
     q = select(Tender).order_by(Tender.id.desc()).limit(300)
+    # archived (voided) tenders stay in the database and audit trail but leave the lists; ?stage=archived shows them
+    if stage == "archived":
+        return [V.tender_summary(ctx, t) for t in ctx.db.scalars(q.where(Tender.archived.is_not(None))).all()]
+    q = q.where(Tender.archived.is_(None))
     if stage == "live":
         q = q.where(Tender.stage.in_(T.LIVE))
     elif stage:
@@ -623,12 +680,46 @@ class ApproveIn(BaseModel):
     channel: str = "in_app"
     approver_name: str = Field("", max_length=120)
     note: str = Field("", max_length=1000)
+    override_reason: str = Field("", max_length=1000)
 
 
 @app.post("/api/tenders/{tender_id}/approve")
 def approve(tender_id: int, body: ApproveIn, ctx: C):
-    W.approve_pricing(ctx, tender_id, body.channel, body.approver_name, body.note)
+    W.approve_pricing(ctx, tender_id, body.channel, body.approver_name, body.note, body.override_reason)
     return V.tender_detail(ctx, T.get(ctx, tender_id))
+
+
+class LineEditIn(BaseModel):
+    reason: str = Field(max_length=500)
+    item: str | None = Field(None, max_length=200)
+    qty: str | None = None
+    unit_cost: str | None = None
+    supplier: str | None = Field(None, max_length=200)
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(max_length=1000)
+
+
+@app.patch("/api/lines/{line_id}")
+def line_edit(line_id: int, body: LineEditIn, ctx: C):
+    line = W.update_line(ctx, line_id, body.reason, body.item, body.qty, body.unit_cost, body.supplier)
+    return V.tender_detail(ctx, T.get(ctx, line.tender_id))
+
+
+@app.delete("/api/lines/{line_id}")
+def line_remove(line_id: int, body: ReasonIn, ctx: C):
+    return V.tender_detail(ctx, W.remove_line(ctx, line_id, body.reason))
+
+
+@app.post("/api/tenders/{tender_id}/archive")
+def tender_archive(tender_id: int, body: ReasonIn, ctx: C):
+    return V.tender_detail(ctx, T.archive(ctx, tender_id, body.reason))
+
+
+@app.post("/api/tenders/{tender_id}/restore")
+def tender_restore(tender_id: int, body: ReasonIn, ctx: C):
+    return V.tender_detail(ctx, T.restore(ctx, tender_id, body.reason))
 
 
 class SignoffIn(BaseModel):
@@ -911,6 +1002,12 @@ class ShortIn(BaseModel):
 @app.post("/api/invoices/{invoice_id}/close-short")
 def invoice_short(invoice_id: int, body: ShortIn, ctx: C):
     return V.invoice(ctx, K.close_short(ctx, invoice_id, body.reason))
+
+
+@app.post("/api/payments/{payment_id}/reverse")
+def payment_reverse(payment_id: int, body: ShortIn, ctx: C):
+    p = K.reverse_payment(ctx, payment_id, body.reason)
+    return V.invoice(ctx, ctx.db.get(Invoice, p.invoice_id))
 
 
 @app.get("/api/money")

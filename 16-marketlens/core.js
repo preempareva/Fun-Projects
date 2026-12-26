@@ -273,17 +273,30 @@
     return { bars: [...seen.values()].sort((a, b) => a.d < b.d ? -1 : 1), errors };
   }
 
-  /** Transactions: date, symbol, side (buy/sell), qty, price[, fees]. */
-  function parseTransactionsCsv(text) {
+  /**
+   * Transactions: date, symbol, side (buy/sell), qty, price[, fees]. Also reads a Zerodha tradebook
+   * (trade_date, tradingsymbol, trade_type, quantity, price, trade_id; extra columns ignored).
+   * opts.existing: transactions already held; rows matching one (same trade_id, or same date, symbol,
+   * side, qty and price) are skipped and counted in `duplicates`. Future-dated rows are rejected.
+   */
+  function parseTransactionsCsv(text, opts = {}) {
     const rows = parseCsv(text); const errors = [], out = [];
-    if (!rows.length) return { rows: [], errors: ['The file is empty.'] };
+    if (!rows.length) return { rows: [], errors: ['The file is empty.'], duplicates: 0 };
     const h = rows[0].map(header);
     const col = names => h.findIndex(x => names.includes(x));
-    const ix = { d: col(['date', 'tradedate']), s: col(['symbol', 'stock', 'ticker', 'scrip']), side: col(['side', 'type', 'action', 'buysell']), q: col(['qty', 'quantity', 'shares']), p: col(['price', 'rate', 'avgprice']), f: col(['fees', 'charges', 'brokerage']) };
+    const ix = { d: col(['date', 'tradedate']), s: col(['symbol', 'tradingsymbol', 'stock', 'ticker', 'scrip']), side: col(['side', 'tradetype', 'type', 'action', 'buysell']), q: col(['qty', 'quantity', 'shares']), p: col(['price', 'rate', 'avgprice']), f: col(['fees', 'charges', 'brokerage']), id: col(['tradeid']) };
     const missing = ['d', 's', 'side', 'q', 'p'].filter(k => ix[k] < 0);
     if (missing.length) return { rows: [], errors: ['Columns needed: date, symbol, side, qty, price (fees optional). Found: ' + rows[0].join(', ')] };
+    const SIDES = { b: 'buy', buy: 'buy', bought: 'buy', s: 'sell', sell: 'sell', sold: 'sell' };
+    const todayD = opts.today || today();
+    const fkey = t => [t.date, String(t.symbol).toUpperCase(), t.side, +t.qty, +t.price].join('|');
+    const ex = opts.existing || [];
+    const haveId = new Set(ex.filter(t => t.tradeId).map(t => String(t.tradeId)));
+    const haveAll = new Set(ex.map(fkey)), haveNoId = new Set(ex.filter(t => !t.tradeId).map(fkey));
+    let duplicates = 0;
     rows.slice(1).forEach((r, i) => {
-      const line = i + 2, d = parseDay(r[ix.d]), side = String(r[ix.side] || '').toLowerCase().startsWith('b') ? 'buy' : String(r[ix.side] || '').toLowerCase().startsWith('s') ? 'sell' : null;
+      const line = i + 2, d = parseDay(r[ix.d]), side = SIDES[String(r[ix.side] || '').trim().toLowerCase()] || null;
+      const tradeId = ix.id >= 0 ? String(r[ix.id] || '').trim() : '';
       const qty = toNum(r[ix.q]), price = toNum(r[ix.p]), fees = ix.f >= 0 && r[ix.f] !== '' ? toNum(r[ix.f]) : 0;
       const symbol = String(r[ix.s] || '').toUpperCase().replace(/\.(NS|BO)$/, '').trim();
       if (!d) return errors.push('Line ' + line + ': date not understood');
@@ -292,9 +305,15 @@
       if (!(qty > 0) || !Number.isInteger(qty)) return errors.push('Line ' + line + ': quantity must be a whole number above 0');
       if (!(price > 0)) return errors.push('Line ' + line + ': price must be above 0');
       if (!(fees >= 0)) return errors.push('Line ' + line + ': fees cannot be negative');
-      out.push({ date: d, symbol, side, qty, price, fees });
+      if (d > todayD) return errors.push('Line ' + line + ': date ' + d + ' is in the future');
+      const t = { date: d, symbol, side, qty, price, fees };
+      if (tradeId) t.tradeId = tradeId;
+      const k = fkey(t);
+      if (tradeId ? haveId.has(tradeId) || haveNoId.has(k) : haveAll.has(k)) { duplicates++; return; }
+      if (tradeId) haveId.add(tradeId);
+      out.push(t);
     });
-    return { rows: out, errors };
+    return { rows: out, errors, duplicates };
   }
   function toCsv(rows) { if (!rows.length) return ''; const h = Object.keys(rows[0]); const q = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }; return [h.join(',')].concat(rows.map(r => h.map(k => q(r[k])).join(','))).join('\n'); }
 
@@ -370,10 +389,12 @@
   /**
    * Holdings valued at the latest close. startCash is the money the account started with;
    * deposits and withdrawals are not modelled, so all buys come out of it.
+   * startCash 0 (or unset) means "cash not tracked": account value = holdings only, never a made-up cash pile.
    */
   function portfolioSummary(txns, startCash, priceOf, sectorOf, limits = { stockPct: 25, sectorPct: 40 }) {
     const { positions, realized, cashFlow, fees } = positionsFrom(txns);
-    const cash = startCash + cashFlow;
+    const cashTracked = +startCash > 0;
+    const cash = cashTracked ? +startCash + cashFlow : 0;
     const holdings = positions.filter(p => p.qty > 0).map(p => {
       const px = priceOf(p.symbol); const value = px == null ? null : px * p.qty;
       return { symbol: p.symbol, qty: p.qty, avgCost: p.cost / p.qty, cost: p.cost, price: px, value, unrealized: value == null ? null : value - p.cost, unrealizedPct: value == null ? null : value / p.cost - 1, realized: p.realized, sector: sectorOf(p.symbol) || 'Unknown' };
@@ -389,14 +410,15 @@
     sectorRows.forEach(s => { if (s.weight > limits.sectorPct / 100) warnings.push({ code: 'SECTOR_CONCENTRATION', text: s.sector + ' is ' + pct(s.weight, 0, false) + ' of the account (your limit ' + limits.sectorPct + '%)' }); });
     if (cash < -0.005) warnings.push({ code: 'NEGATIVE_CASH', text: 'Cash is below zero (' + money(cash) + '): raise the starting cash in Settings so it covers your buys' });
     const unrealized = holdings.reduce((a, h) => a + (h.unrealized || 0), 0);
-    return { holdings: holdings.sort((a, b) => (b.value || 0) - (a.value || 0)), cash, invested, total, realized, unrealized, fees, sectors: sectorRows, warnings, startCash };
+    return { holdings: holdings.sort((a, b) => (b.value || 0) - (a.value || 0)), cash, invested, total, realized, unrealized, fees, sectors: sectorRows, warnings, startCash, cashTracked };
   }
   /** Account value each trading day (cash + holdings at that day's close), for drawdown and benchmark. */
   function accountSeries(txns, startCash, barsOf, days) {
-    const sorted = sortTx(txns); let k = 0; const qty = {}; let cash = startCash;
+    const tracked = +startCash > 0;
+    const sorted = sortTx(txns); let k = 0; const qty = {}; let cash = tracked ? +startCash : 0;
     const lastPx = {}; const idx = {};
     return days.map(d => {
-      while (k < sorted.length && sorted[k].date <= d) { const t = sorted[k++]; const sgn = t.side === 'buy' ? 1 : -1; qty[t.symbol] = (qty[t.symbol] || 0) + sgn * t.qty; cash -= sgn * t.qty * t.price + (+t.fees || 0); }
+      while (k < sorted.length && sorted[k].date <= d) { const t = sorted[k++]; const sgn = t.side === 'buy' ? 1 : -1; qty[t.symbol] = (qty[t.symbol] || 0) + sgn * t.qty; if (tracked) cash -= sgn * t.qty * t.price + (+t.fees || 0); }
       let v = cash;
       for (const s of Object.keys(qty)) {
         if (!qty[s]) continue;

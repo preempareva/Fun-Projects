@@ -165,6 +165,70 @@ def test_numbers_are_per_company(sample):
     assert o.number == "SO-0001"
 
 
+def test_cleared_price_does_not_cover_a_later_price_edit(sample):
+    P, C = ids(sample)
+    o, w = sample.run(lambda c: O.create(c, C["Deccan"], [{"product_id": P["HN-M10"], "qty": "10", "price": "3.00"}]), role="operator")
+    exc = sample.run(lambda c: [e for e in X.open_for(c, "order", o.id) if e.code == "PRICE_MISMATCH"])
+    assert len(exc) == 1
+    sample.run(lambda c: X.resolve(c, exc[0].id, "Customer agreed 3.00"), role="owner")
+    # the operator now changes the agreed price to 0.01: that must be checked again, not ride on the old OK
+    sample.run(lambda c: O.update_lines(c, o.id, [{"product_id": P["HN-M10"], "qty": "10", "price": "0.01"}]), role="operator")
+    fresh = sample.run(lambda c: [e for e in X.open_for(c, "order", o.id) if e.code == "PRICE_MISMATCH"])
+    assert len(fresh) == 1 and "0.01" in fresh[0].detail
+    with pytest.raises(AppError) as e:
+        sample.run(lambda c: O.transition(c, o.id, "Confirmed"), role="operator")
+    assert e.value.code == "BLOCKED"
+    # going back to the price the owner already accepted needs no new approval
+    sample.run(lambda c: O.update_lines(c, o.id, [{"product_id": P["HN-M10"], "qty": "10", "price": "3"}]), role="operator")
+    assert sample.run(lambda c: O.transition(c, o.id, "Confirmed"), role="operator")["result"] == "confirmed"
+
+
+def test_receipts_and_returns_cannot_remove_stock(sample):
+    P, _ = ids(sample)
+    before = sample.run(lambda c: INV.on_hand(c, P["HN-M10"]))
+    for t in ("receipt", "return"):
+        with pytest.raises(AppError) as e:
+            sample.run(lambda c: INV.move(c, P["HN-M10"], "-50", t, "GRN-1"), role="operator")
+        assert e.value.code == "INVALID" and "adjustment" in e.value.message
+    assert sample.run(lambda c: INV.on_hand(c, P["HN-M10"])) == before
+    sample.run(lambda c: INV.move(c, P["HN-M10"], "50", "receipt", "GRN-2"), role="operator")
+    assert sample.run(lambda c: INV.on_hand(c, P["HN-M10"])) == before + 50
+
+
+def _big(sample, role):
+    P, C = ids(sample)
+    o, _ = sample.run(lambda c: O.create(c, C["Konkan"], [{"product_id": P["AB-M16-200"], "qty": "4000"}, {"product_id": P["TR-M10-1M"], "qty": "100"}]),
+                      role=role)
+    assert O.total(o) > 200000
+    return o
+
+
+def test_creator_cannot_approve_own_large_order_when_another_approver_exists(sample):
+    o = _big(sample, "manager")
+    r = sample.run(lambda c: O.transition(c, o.id, "Confirmed"), role="manager")
+    assert r["result"] == "needs_approval" and r["order"].status == "Draft"
+    with pytest.raises(AppError) as e:
+        sample.run(lambda c: O.approve(c, o.id), role="manager")
+    assert e.value.code == "SELF_APPROVAL"
+    r = sample.run(lambda c: O.approve(c, o.id), role="owner")
+    assert r["order"].status == "Confirmed" and r["order"].approved_by == sample.owner_id
+
+
+def test_single_approver_may_self_approve_only_with_a_reason(sample):
+    from opspilot.models import AuditEntry as AuditLog
+    from opspilot.modules import auth as A
+
+    sample.run(lambda c: A.update_user(c, sample.manager_id, active=False))
+    o = _big(sample, "owner")
+    with pytest.raises(AppError) as e:
+        sample.run(lambda c: O.transition(c, o.id, "Confirmed"))
+    assert e.value.code == "REASON_NEEDED"
+    r = sample.run(lambda c: O.transition(c, o.id, "Confirmed", "Advance received, customer of 10 years"))
+    assert r["result"] == "confirmed"
+    logs = sample.run(lambda c: [a.detail for a in c.db.scalars(select(AuditLog).where(AuditLog.action == "order.self_approve")).all()])
+    assert len(logs) == 1 and "Advance received" in logs[0]
+
+
 def test_money_format():
     from decimal import Decimal
 

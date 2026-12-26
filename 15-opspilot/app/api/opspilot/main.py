@@ -135,9 +135,11 @@ def _throttle(key: str, limit: int = 10, window: float = 900, record: bool = Tru
 
 def _client_ip(request: Request) -> str:
     peer = request.client.host if request.client else ""
-    # the web server proxies /api from this machine; only then is its forwarded address trusted
+    # the web server (web/server.mjs) proxies /api from this machine and overwrites X-Forwarded-For with
+    # the socket address. Only then is the header trusted, and only its right-most hop: anything to the
+    # left of it was written by the client and can be made up.
     if peer in {"127.0.0.1", "::1"}:
-        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
         if fwd:
             return fwd
     return peer
@@ -197,7 +199,19 @@ def login(body: LoginIn, request: Request, response: Response, db: DB):
 
 
 @app.post("/api/auth/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    # bump the token version so a copied token stops working too, not just this browser's cookie
+    claims = read_token(request.cookies.get(COOKIE, ""))
+    if claims:
+        db = new_session()
+        try:
+            bind_tenant(db, int(claims["cid"]))
+            u = db.get(User, int(claims["sub"]))
+            if u and u.token_version == claims.get("tv"):
+                u.token_version += 1
+                db.commit()
+        finally:
+            db.close()
     response.delete_cookie(COOKIE, path="/")
     return {"ok": True}
 
@@ -334,6 +348,17 @@ class CustomerIn(BaseModel):
     phone: str = Field("", max_length=40)
     credit_days: int = Field(0, ge=0, le=365)
     aliases: list[str] = []
+    allow_duplicate_name: bool = False
+
+
+class CustomerPatch(BaseModel):
+    name: str | None = Field(None, max_length=200)
+    gstin: str | None = Field(None, max_length=20)
+    city: str | None = Field(None, max_length=100)
+    phone: str | None = Field(None, max_length=40)
+    credit_days: int | None = Field(None, ge=0, le=365)
+    aliases: list[str] | None = None
+    allow_duplicate_name: bool = False
 
 
 @app.get("/api/customers")
@@ -343,7 +368,14 @@ def customers(ctx: C):
 
 @app.post("/api/customers")
 def add_customer(body: CustomerIn, ctx: C):
-    return V.customer(MS.add_customer(ctx, body.name, body.gstin, body.city, body.phone, body.credit_days, body.aliases))
+    return V.customer(MS.add_customer(ctx, body.name, body.gstin, body.city, body.phone, body.credit_days, body.aliases,
+                                      allow_duplicate_name=body.allow_duplicate_name))
+
+
+@app.patch("/api/customers/{customer_id}")
+def edit_customer(customer_id: int, body: CustomerPatch, ctx: C):
+    fields = body.model_dump(exclude={"allow_duplicate_name"})
+    return V.customer(MS.update_customer(ctx, customer_id, fields, allow_duplicate_name=body.allow_duplicate_name))
 
 
 class ProductIn(BaseModel):
@@ -364,6 +396,23 @@ def products(ctx: C):
 @app.post("/api/products")
 def add_product(body: ProductIn, ctx: C):
     return V.product(MS.add_product(ctx, body.code, body.name, body.unit, body.price, body.cost, body.reorder_level, body.supplier))
+
+
+class ProductPatch(BaseModel):
+    name: str | None = Field(None, max_length=200)
+    unit: str | None = Field(None, max_length=20)
+    price: str | None = None
+    cost: str | None = None
+    reorder_level: str | None = None
+    supplier: str | None = Field(None, max_length=200)
+
+
+@app.patch("/api/products/{product_id}")
+def edit_product(product_id: int, body: ProductPatch, ctx: C):
+    p = MS.update_product(ctx, product_id, body.model_dump())
+    INV.check_low(ctx, p)
+    row = next(r for r in INV.levels(ctx) if r["product"].id == p.id)
+    return V.product(p, row)
 
 
 class CsvIn(BaseModel):
@@ -461,6 +510,8 @@ def list_orders(ctx: C, status: str | None = None, q: str | None = None, due: st
 
 @app.post("/api/orders")
 def create_order(body: OrderIn, ctx: C):
+    if body.due_date and body.due_date < date.today():
+        raise invalid(f"Due date {body.due_date:%d %b %Y} is in the past. Pick today or a later date.")
     o, warnings = O.create(ctx, body.customer_id, [l.model_dump() for l in body.lines], body.po_number, body.po_date, body.due_date,
                            channel=body.channel, notes=body.notes)
     return {"order": V.order_detail(ctx, o), "warnings": warnings}
@@ -493,9 +544,13 @@ def order_move(order_id: int, body: MoveOrderIn, ctx: C):
     return {"result": r["result"], "short": r.get("short"), "order": V.order_detail(ctx, r["order"])}
 
 
+class ApproveIn(BaseModel):
+    reason: str = Field("", max_length=300)
+
+
 @app.post("/api/orders/{order_id}/approve")
-def order_approve(order_id: int, ctx: C):
-    r = O.approve(ctx, order_id)
+def order_approve(order_id: int, ctx: C, body: ApproveIn | None = None):
+    r = O.approve(ctx, order_id, body.reason if body else "")
     return {"result": r["result"], "order": V.order_detail(ctx, r["order"])}
 
 

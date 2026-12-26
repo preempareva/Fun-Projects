@@ -685,8 +685,8 @@
   }
   async function receivePurchase(p) {
     if (!p) return;
-    const r = await ask('Receive ' + p.id + ': ' + skuLabel(p.sku), [{ id: 'qty', label: 'Quantity received now', type: 'number', value: p.qty - p.received }, { id: 'note', label: 'Challan or invoice number' }], { ok: 'Receive', intro: 'Ordered ' + fmt(p.qty) + ', received so far ' + fmt(p.received) + '.' });
-    if (r) act(() => C.purchaseStep(s, p.id, 'Received', { qty: +r.qty, note: r.note }), q => q.status === 'Received' ? 'Received in full' : 'Part received');
+    const r = await ask('Receive ' + p.id + ': ' + skuLabel(p.sku), [{ id: 'qty', label: 'Quantity received now', type: 'number', value: p.qty - p.received }, { id: 'note', label: 'Challan or invoice number' }, { id: 'reason', label: 'Reason, only if more than 10% over the request' }], { ok: 'Receive', intro: 'Ordered ' + fmt(p.qty) + ', received so far ' + fmt(p.received) + '.' });
+    if (r) act(() => C.purchaseStep(s, p.id, 'Received', { qty: +r.qty, note: r.note, reason: r.reason }), q => q.status === 'Received' ? 'Received in full' : 'Part received');
   }
   async function redatePurchase(p) {
     if (!p) return;
@@ -1025,7 +1025,9 @@
     'Purchase orders go into Inbox: OpsPilot reads them, you check what it was unsure about, and only then does an order exist.',
     'Orders move from confirmed to reserved, packed and dispatched. Dispatching raises the GST invoice; print the challan and invoice from the order.',
     'Stock tells you what to buy and how much, from your sales. Money shows who owes what and how late. Press / to find anything, N for a new order.'],
-    note: 'Everything stays in this browser. Data › Save a backup keeps a copy; Data › Start my own company begins empty.' });
+    note: 'Everything stays in this browser. Data › Save a backup keeps a copy; Data › Start my own company begins empty.',
+    // in the page flow at the top of the main area, shown once: a floating card covered the Money table and phone screens
+    inline: 'main.main' });
   window.__ops = { get state() { return s; }, printDoc: (kind, id) => printDoc(kind, C.order(s, id)) };
   if (s) {
     C.scan(s); save(); showWelcome(false);

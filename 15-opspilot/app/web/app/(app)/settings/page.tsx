@@ -39,7 +39,7 @@ export default function SettingsPage() {
         {can("settings") && (
           <section className="card">
             <h2>Rules</h2>
-            <div className="field"><label htmlFor="al">Orders above this value need a manager or the owner (₹)</label><input id="al" inputMode="decimal" value={limits.approval_limit} onChange={(e) => setLimits({ ...limits, approval_limit: e.target.value })} /></div>
+            <div className="field"><label htmlFor="al">Orders above this value (before GST) need a manager or the owner, other than the person who entered them (₹)</label><input id="al" inputMode="decimal" value={limits.approval_limit} onChange={(e) => setLimits({ ...limits, approval_limit: e.target.value })} /></div>
             <div className="field"><label htmlFor="pt">Flag prices that differ from the list by more than (%)</label><input id="pt" inputMode="decimal" value={limits.price_tolerance_pct} onChange={(e) => setLimits({ ...limits, price_tolerance_pct: e.target.value })} /></div>
             <button className="primary" disabled={a.busy} onClick={saveLimits}>Save rules</button>
           </section>

@@ -33,6 +33,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(refresh, [path, refresh]);
   if (!me) return <div className="auth card">{err || "Loading…"}</div>;
+  // a page whose permission this role lacks gets a plain message, not a spinner waiting on a 403
+  const locked = NAV.find(([href, , perm]) => href !== "/" && perm && path.startsWith(href) && !me.can.includes(perm));
   const logout = async () => {
     await api.post("/auth/logout");
     location.href = "/login";
@@ -59,7 +61,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <main className="main">
-          {children}
+          {locked ? <NoAccess what={locked[1]} /> : children}
           <p className="disclaimer small muted">
             TenderBridge helps you prepare and track bids. It does not guarantee a win, is not legal advice, and never submits or signs anything for you:
             you submit on the buyer&apos;s portal and record the result here.
@@ -108,6 +110,15 @@ export function Help({ id, title, children }: { id: string; title: string; child
 
 export function Risk({ level, why }: { level: string; why?: string }) {
   return <span className={"risk risk-" + level} title={why}>{level === "high" ? "High risk" : level === "medium" ? "Watch" : "On track"}{why ? `: ${why}` : ""}</span>;
+}
+
+export function NoAccess({ what }: { what: string }) {
+  return <div className="card"><h2>You don&apos;t have access to {what}</h2><p className="muted">Your role cannot open this page. Ask the owner if you need it.</p></div>;
+}
+
+/** What a page shows while loading, or the error (403 included) instead of an endless "Loading…". */
+export function LoadState({ err }: { err: string }) {
+  return err ? <div className="card"><p className="err">{err}</p></div> : <p className="muted">Loading…</p>;
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {

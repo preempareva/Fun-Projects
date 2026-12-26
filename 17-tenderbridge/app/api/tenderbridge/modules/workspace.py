@@ -5,13 +5,13 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from ..context import Ctx
-from ..errors import blocked, conflict, invalid, not_found
+from ..errors import blocked, conflict, forbidden, invalid, not_found
 from ..extraction.rules import money
 from ..models import Approval, PriceLine, Submission, Task, TaskEvidence, Tender, TenderAccess, User, VaultDocument, VaultVersion
 from ..security import PERMS
 from . import profile as P
 from . import tenders as T
-from .common import clean, dec, day, now, today
+from .common import MAX_NUMBER, clean, dec, day, now, today
 
 FLOW = {
     "Not started": ["In progress", "Needs evidence"],
@@ -31,10 +31,16 @@ def _now() -> str:
     return now().isoformat(timespec="seconds")
 
 
-def _task(ctx: Ctx, task_id: int) -> tuple[Task, Tender]:
+TASK_MANAGERS = PERMS["task.approve"]  # owner and bid manager may move or reassign any task
+
+
+def _task(ctx: Ctx, task_id: int, worker: bool = False) -> tuple[Task, Tender]:
+    """worker=True: only the task's assignee or a manager (owner, bid manager) may change it."""
     k = ctx.db.get(Task, task_id)
     if not k:
         raise not_found("Task")
+    if worker and k.owner_id != ctx.user_id and ctx.role not in TASK_MANAGERS:
+        raise forbidden("Only the person this task is assigned to, the owner or the bid manager can change it.")
     return k, T.get(ctx, k.tender_id)
 
 
@@ -46,7 +52,7 @@ def evidence(ctx: Ctx, k: Task) -> list[tuple[TaskEvidence, VaultVersion, VaultD
 
 def move_task(ctx: Ctx, task_id: int, to: str, note: str = "") -> Task:
     ctx.require("task.edit")
-    k, t = _task(ctx, task_id)
+    k, t = _task(ctx, task_id, worker=True)
     if to not in FLOW.get(k.status, []):
         raise conflict("BAD_MOVE", f"A task that is {k.status} cannot go to {to}")
     ev = evidence(ctx, k)
@@ -69,7 +75,9 @@ def move_task(ctx: Ctx, task_id: int, to: str, note: str = "") -> Task:
 
 def assign_task(ctx: Ctx, task_id: int, owner_id: int | None = None, due: object = None) -> Task:
     ctx.require("task.edit")
-    k, t = _task(ctx, task_id)
+    k, t = _task(ctx, task_id, worker=True)
+    if owner_id and owner_id != k.owner_id and ctx.role not in TASK_MANAGERS:
+        raise forbidden("Only the owner or the bid manager can hand a task to someone else.")
     if owner_id:
         u = ctx.db.get(User, owner_id)
         if not u or not u.active:
@@ -79,7 +87,10 @@ def assign_task(ctx: Ctx, task_id: int, owner_id: int | None = None, due: object
             raise invalid(f"Share {t.number} with {u.name} first")
         k.owner_id = owner_id
     if due:
-        k.due = day(due, "Due date")
+        d = day(due, "Due date")
+        if d < today():
+            raise invalid("The due date is in the past. Pick today or a later date.")
+        k.due = d
     ctx.audit("task.assign", "task", k.id, f"{t.number} {k.title}: {T.owner_name(ctx, k.owner_id)}" + (f", due {k.due}" if k.due else ""))
     return k
 
@@ -88,7 +99,7 @@ def attach_evidence(ctx: Ctx, task_id: int, document_id: int) -> Task:
     """Evidence is a specific version of a vault document. Expired versions are refused, never silently used."""
     ctx.require("task.edit")
     ctx.require("vault.view")
-    k, t = _task(ctx, task_id)
+    k, t = _task(ctx, task_id, worker=True)
     d = ctx.db.get(VaultDocument, document_id)
     if not d:
         raise not_found("Document")
@@ -144,20 +155,32 @@ def _clear_approval(t: Tender, why: str) -> None:
         t.price_approval_id, t.price_stale = None, why
 
 
+def _edited(ctx: Ctx, t: Tender) -> None:
+    """Remember who last changed the price, so that person cannot also approve it (maker-checker)."""
+    t.pricing = {**(t.pricing or T.blank_pricing()), "edited_by": ctx.user_id, "edited_by_name": ctx.user_name}
+
+
+# upper bounds: GST slabs top out at 28%; percentages above 100 and EMD periods above 10 years are typos
+PRICE_LIMITS = {"gst_pct": 28, "margin_pct": 100, "bg_commission_pct": 100, "interest_pct": 100, "emd_months": 120}
+
+
 def set_pricing(ctx: Ctx, tender_id: int, patch: dict) -> Tender:
     ctx.require("pricing.edit")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     p = dict(t.pricing or T.blank_pricing())
     for k in ("freight", "other_costs", "gst_pct", "margin_pct", "emd_amount", "bg_commission_pct", "interest_pct", "emd_months"):
         if patch.get(k) is not None:
-            p[k] = float(dec(patch[k], k.replace("_", " ")))
-    if p["margin_pct"] > 100:
-        raise invalid("Margin above 100% is almost certainly a typing mistake")
+            p[k] = float(dec(patch[k], k.replace("_", " ").replace(" pct", " %"), maximum=None))
+            if k == "margin_pct" and p[k] > 100:
+                raise invalid("Margin above 100% is almost certainly a typing mistake")
+            if p[k] > PRICE_LIMITS.get(k, MAX_NUMBER):
+                raise invalid(f"{k.replace('_', ' ').replace(' pct', ' %')} can be at most {PRICE_LIMITS.get(k, MAX_NUMBER):,}")
     if patch.get("emd_mode"):
         if patch["emd_mode"] not in ("bg", "online", "exempt"):
             raise invalid("EMD by bank guarantee (bg), online payment, or exempt")
         p["emd_mode"] = patch["emd_mode"]
     t.pricing = p
+    _edited(ctx, t)
     _clear_approval(t, "The price changed after approval: approve it again.")
     ctx.audit("pricing.update", "tender", t.number, ", ".join(k for k in patch if patch[k] is not None))
     return t
@@ -165,7 +188,7 @@ def set_pricing(ctx: Ctx, tender_id: int, patch: dict) -> Tender:
 
 def add_line(ctx: Ctx, tender_id: int, item: str, qty: object, unit_cost: object, basis: str = "estimate", supplier: str = "") -> PriceLine:
     ctx.require("pricing.edit")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     if not clean(item):
         raise invalid("A line needs an item")
     if basis not in BASIS:
@@ -176,9 +199,62 @@ def add_line(ctx: Ctx, tender_id: int, item: str, qty: object, unit_cost: object
     line = PriceLine(company_id=ctx.company_id, tender_id=t.id, item=clean(item, 200), qty=q, unit_cost=u, basis=basis, supplier=clean(supplier, 200))
     ctx.db.add(line)
     ctx.db.flush()
+    _edited(ctx, t)
     _clear_approval(t, "A cost line was added after approval: approve it again.")
     ctx.audit("pricing.line", "tender", t.number, f"{line.item} {q} x {u} ({BASIS[basis]}{', ' + line.supplier if line.supplier else ''})")
     return line
+
+
+def _line(ctx: Ctx, line_id: int) -> tuple[PriceLine, Tender]:
+    line = ctx.db.get(PriceLine, line_id)
+    if not line:
+        raise not_found("Cost line")
+    t = T.get(ctx, line.tender_id, lock=True)
+    ctx.db.refresh(line)
+    return line, t
+
+
+def update_line(ctx: Ctx, line_id: int, reason: str, item: str | None = None, qty: object = None, unit_cost: object = None, supplier: str | None = None) -> PriceLine:
+    """Fix a typed-in mistake. The before and after go to the audit trail; a changed cost voids the approval.
+    A new unit cost on a written quote turns it back into an estimate until it is confirmed again."""
+    ctx.require("pricing.edit")
+    line, t = _line(ctx, line_id)
+    if not clean(reason):
+        raise invalid("Say why the line is being changed")
+    before = f"{line.item} {line.qty} x {line.unit_cost}"
+    if item is not None:
+        if not clean(item):
+            raise invalid("A line needs an item")
+        line.item = clean(item, 200)
+    if qty not in (None, ""):
+        q = dec(qty, "Quantity")
+        if q <= 0:
+            raise invalid("Quantity must be above 0")
+        line.qty = q
+    if unit_cost not in (None, ""):
+        u = dec(unit_cost, "Unit cost")
+        if u != line.unit_cost and line.basis == "written":
+            line.basis, line.quote_ref, line.confirmed_at = "estimate", "", None
+        line.unit_cost = u
+    if supplier is not None:
+        line.supplier = clean(supplier, 200)
+    _edited(ctx, t)
+    _clear_approval(t, "A cost line was edited after approval: approve it again.")
+    ctx.audit("pricing.line_edit", "tender", t.number, f"{before} to {line.item} {line.qty} x {line.unit_cost}: {clean(reason)}")
+    return line
+
+
+def remove_line(ctx: Ctx, line_id: int, reason: str) -> Tender:
+    ctx.require("pricing.edit")
+    line, t = _line(ctx, line_id)
+    if not clean(reason):
+        raise invalid("Say why the line is being removed")
+    ctx.audit("pricing.line_remove", "tender", t.number, f"{line.item} {line.qty} x {line.unit_cost} ({BASIS.get(line.basis, line.basis)}): {clean(reason)}")
+    ctx.db.delete(line)
+    ctx.db.flush()
+    _edited(ctx, t)
+    _clear_approval(t, "A cost line was removed after approval: approve it again.")
+    return t
 
 
 def confirm_quote(ctx: Ctx, line_id: int, ref: str, unit_cost: object = None) -> PriceLine:
@@ -187,7 +263,7 @@ def confirm_quote(ctx: Ctx, line_id: int, ref: str, unit_cost: object = None) ->
     line = ctx.db.get(PriceLine, line_id)
     if not line:
         raise not_found("Cost line")
-    t = T.get(ctx, line.tender_id)
+    t = T.get(ctx, line.tender_id, lock=True)
     if not clean(ref):
         raise invalid("Note the quote reference or email date")
     before = line.unit_cost
@@ -195,6 +271,7 @@ def confirm_quote(ctx: Ctx, line_id: int, ref: str, unit_cost: object = None) ->
         line.unit_cost = dec(unit_cost, "Unit cost")
     line.basis, line.quote_ref, line.confirmed_at = "written", clean(ref, 200), now()
     if before != line.unit_cost:
+        _edited(ctx, t)
         _clear_approval(t, "A confirmed price differs from the verbal one: approve again.")
     ctx.audit("pricing.confirm", "tender", t.number, f"{line.item}: written quote {line.quote_ref}")
     return line
@@ -204,10 +281,12 @@ def approval_needs(ctx: Ctx, t: Tender) -> str:
     return "owner" if tender_sheet(ctx, t)["quote"] > float(ctx.company.owner_approval_above) else "bid_manager"
 
 
-def approve_pricing(ctx: Ctx, tender_id: int, channel: str = "in_app", approver_name: str = "", note: str = "") -> Approval:
-    """In-app approval by the right role is formal. A phone or in-person approval is recorded but stays informal."""
+def approve_pricing(ctx: Ctx, tender_id: int, channel: str = "in_app", approver_name: str = "", note: str = "", override_reason: str = "") -> Approval:
+    """In-app approval by the right role is formal. A phone or in-person approval is recorded but stays informal.
+    Maker-checker: whoever last changed the price cannot approve it while another approver exists. When there is
+    no one else, only the owner may approve their own price, and must give a reason that goes to the audit trail."""
     ctx.require("pricing.edit")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     s = tender_sheet(ctx, t)
     if not lines(ctx, t):
         raise invalid("Add the cost lines first")
@@ -217,8 +296,18 @@ def approve_pricing(ctx: Ctx, tender_id: int, channel: str = "in_app", approver_
         raise invalid("How was it approved: in_app, phone or in_person?")
     needs = approval_needs(ctx, t)
     v = T.latest_v(ctx, t)
+    self_note = ""
     if channel == "in_app":
-        ctx.require("pricing.approve_high" if needs == "owner" else "pricing.approve")
+        perm = "pricing.approve_high" if needs == "owner" else "pricing.approve"
+        ctx.require(perm)
+        if (t.pricing or {}).get("edited_by") == ctx.user_id:
+            others = ctx.db.scalars(select(User.id).where(User.active.is_(True), User.role.in_(PERMS[perm]), User.id != ctx.user_id)).all()
+            if others:
+                raise blocked("You made the last change to this price. Someone else who can approve it must approve it.")
+            if ctx.role != "owner" or not clean(override_reason):
+                raise blocked("You made the last change to this price and nobody else can approve it. "
+                              "The owner may approve it with a reason (override_reason), which is recorded.")
+            self_note = f"; self-approved, no other approver: {clean(override_reason)}"
         a = Approval(company_id=ctx.company_id, tender_id=t.id, quote=Decimal(s["quote"]), channel=channel, formal=True, by_name=ctx.user_name,
                      role=ctx.role, note=clean(note), version=v)
     else:
@@ -230,7 +319,7 @@ def approve_pricing(ctx: Ctx, tender_id: int, channel: str = "in_app", approver_
     ctx.db.flush()
     if a.formal:
         t.price_approval_id, t.price_stale = a.id, ""
-    ctx.audit("pricing.approve", "tender", t.number, f"{money(s['quote'])} " + ("approved by " + a.by_name if a.formal else
+    ctx.audit("pricing.approve", "tender", t.number, f"{money(s['quote'])} " + ("approved by " + a.by_name + self_note if a.formal else
               f"informal {channel.replace('_', ' ')} approval by {a.by_name}, recorded by {ctx.user_name}: not a signature, confirm in the app"))
     return a
 
@@ -278,7 +367,7 @@ def readiness(ctx: Ctx, t: Tender) -> dict:
 
 def sign_off(ctx: Ctx, tender_id: int, statement: str) -> Tender:
     ctx.require("signoff")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     if not any(w in (statement or "").lower() for w in ("true", "correct", "confirm")):
         raise invalid('Type the confirmation, for example "I confirm the declarations are true"')
     r = readiness(ctx, t)
@@ -294,7 +383,7 @@ def sign_off(ctx: Ctx, tender_id: int, statement: str) -> Tender:
 def record_submission(ctx: Ctx, tender_id: int, status: str, portal_ref: str = "", error: str = "") -> Submission:
     """TenderBridge never submits. A person submits on the portal and records what happened."""
     ctx.require("submission.record")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     if status not in ("success", "failed"):
         raise invalid("status is success or failed")
     if status == "success":
@@ -324,7 +413,7 @@ def submissions(ctx: Ctx, t: Tender) -> list[Submission]:
 
 def record_outcome(ctx: Ctx, tender_id: int, result: str, reason: str = "", our_rank: str = "", l1_price: object = None) -> Tender:
     ctx.require("decision.make")
-    t = T.get(ctx, tender_id)
+    t = T.get(ctx, tender_id, lock=True)
     if result not in OUTCOMES:
         raise invalid("result is won, lost, disqualified or cancelled")
     if result != "cancelled" and t.stage not in ("Submitted", "Won", "Lost", "Disqualified"):

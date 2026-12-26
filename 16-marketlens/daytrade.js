@@ -47,7 +47,7 @@
     const E = ctx.E;
     return '<div class="card clockbar"><div class="row"><b>' + E(ck.ms.label) + '</b><span class="spacer"></span><span class="pill' + (ck.replay ? ' replay' : ' live') + '">' + E(ck.label) + '</span></div>' +
       '<div class="row" style="margin-top:.4rem"><label class="inline"><input type="radio" name="ck" value="auto"' + (st.clock.mode === 'auto' ? ' checked' : '') + '> Live when NSE is open, else the last session</label>' +
-      '<label class="inline"><input type="radio" name="ck" value="replay"' + (st.clock.mode === 'replay' ? ' checked' : '') + '> Replay the last session at</label><input type="time" id="ck-time" value="' + E(st.clock.time) + '" min="09:15" max="15:30" step="300" style="width:auto"></div>' +
+      '<label class="inline"><input type="radio" name="ck" value="replay"' + (st.clock.mode === 'replay' ? ' checked' : '') + '> Replay the last session at</label><input type="time" id="ck-time" aria-label="Replay time (IST)" value="' + E(st.clock.time) + '" min="09:15" max="15:30" step="300" style="width:auto"></div>' +
       (note ? '<p class="small muted" style="margin:.3rem 0 0">' + note + '</p>' : '') + '</div>';
   }
   function wireClock(ctx, el) {
@@ -161,7 +161,7 @@
       '<div class="card"><div class="row"><label for="sc-list" style="margin:0">Scan</label><select id="sc-list" style="width:auto">' +
         [['nifty50', ctx.LIVE ? 'NIFTY 50 (NSE’s current list)' : 'the 15 SAMPLE stocks']].concat(ctx.LIVE ? [['niftynext50', 'NIFTY Next 50']] : [], [['mine', 'My watchlist and holdings'], ['custom', 'Stocks I type']])
           .map(o => '<option value="' + o[0] + '"' + (sc.list === o[0] ? ' selected' : '') + '>' + E(o[1]) + '</option>').join('') + '</select>' +
-        (sc.list === 'custom' ? '<input id="sc-custom" value="' + E(sc.custom) + '" placeholder="IRCTC, TATAPOWER, ETERNAL" style="flex:1;min-width:12rem;text-transform:uppercase" spellcheck="false">' : '') +
+        (sc.list === 'custom' ? '<input id="sc-custom" aria-label="Your own symbols, comma separated" value="' + E(sc.custom) + '" placeholder="IRCTC, TATAPOWER, ETERNAL" style="flex:1;min-width:12rem;text-transform:uppercase" spellcheck="false">' : '') +
       '<button class="primary" id="sc-run"' + (sc.running ? ' disabled' : '') + '>' + (sc.running ? 'Scanning…' : 'Run scan') + '</button><span class="spacer"></span>' + (ctx.LIVE ? '' : '<span class="tag-sample">SAMPLE</span>') + '</div>' +
       (r && r.listNote ? '<p class="small muted">List: ' + E(r.listNote) + '</p>' : '') +
       (sc.error ? '<div class="empty err-box">' + E(sc.error) + '</div>' : '') +
@@ -407,7 +407,7 @@
     const pit = ctx.LIVE ? load(ctx, 'pit:' + sym, () => L.api('nse', { kind: 'pit', symbol: sym }), 900000) : { data: { items: sample.pit.filter(p => p.symbol === sym).concat(sample.pit).slice(0, 6), source: 'SAMPLE disclosures (made up)' } };
     const dl = deals.data ? deals.data.items.filter(d => ins.scope === 'all' || mine.has(d.symbol)) : [];
     el.innerHTML = '<h2 class="view-title">Insiders &amp; big deals</h2><p class="view-sub">The two public records India has: NSE bulk and block deals (big investors buying or selling a large slice in one session) and SEBI PIT disclosures (promoters, directors and their relatives trading their own company\'s shares). From india-insiders. Who traded is a fact; why is not known.</p>' +
-      '<div class="card" id="in-deals"><div class="row"><h3 style="margin:0">Bulk and block deals' + (deals.data && deals.data.session ? ', ' + E(ctx.niceDate(deals.data.session)) : '') + '</h3><span class="spacer"></span><select id="in-scope" style="width:auto"><option value="mine"' + (ins.scope === 'mine' ? ' selected' : '') + '>My watchlist and holdings</option><option value="all"' + (ins.scope === 'all' ? ' selected' : '') + '>All stocks</option></select></div>' +
+      '<div class="card" id="in-deals"><div class="row"><h3 style="margin:0">Bulk and block deals' + (deals.data && deals.data.session ? ', ' + E(ctx.niceDate(deals.data.session)) : '') + '</h3><span class="spacer"></span><select id="in-scope" aria-label="Which stocks" style="width:auto"><option value="mine"' + (ins.scope === 'mine' ? ' selected' : '') + '>My watchlist and holdings</option><option value="all"' + (ins.scope === 'all' ? ' selected' : '') + '>All stocks</option></select></div>' +
       busy(deals, 'deals') + errBox(ctx, deals) + (deals.data ? srcLine(ctx, deals.data.source + (deals.data.fetchedAt ? ' · ' + L.istHHMM(deals.data.fetchedAt) : ''), !ctx.LIVE) +
         (dl.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>Who</th><th>Side</th><th class="num">Shares</th><th class="num">Price ₹</th><th class="num">Value</th><th>Type</th></tr></thead><tbody>' +
           dl.slice(0, 120).map(d => '<tr><td><b>' + E(d.symbol) + '</b><br><small class="muted">' + E(d.company || '') + '</small></td><td>' + E(d.client) + '</td><td class="' + (d.side === 'BUY' ? 'up' : 'down') + '">' + E(d.side) + '</td><td class="num">' + ctx.num(d.qty, 0) + '</td><td class="num">' + ctx.num(d.price, 2) + '</td><td class="num">₹' + ctx.num(d.qty * d.price / 1e7, 2) + ' cr</td><td>' + E(d.kind) + '</td></tr>').join('') + '</tbody></table></div>'
@@ -423,5 +423,15 @@
 
   const views = { scan: renderScan, entry: renderEntry, trade: renderTrade, timemachine: renderTM, news: renderNews, insiders: renderInsiders };
   window.MLViews = Object.fromEntries(Object.entries(views).map(([k, f]) => [k, (ctx, el) => { lastCtx = ctx; return f(ctx, el); }]));
-  window.MLDay = { state: st, runScan, clockOf };
+  /** Headlines and NSE announcements already loaded on the News screen (no new fetch), for the Ask snapshot. */
+  function recentNews(max = 3) {
+    const out = [];
+    Object.values(cache).forEach(c => {
+      const kind = c.key.startsWith('hl:') ? 'headline' : c.key.startsWith('ann:') ? 'announcement' : null;
+      const items = kind && c.data && Array.isArray(c.data.items) ? c.data.items : [];
+      items.slice(0, max).forEach(x => { const t = x.title || x.subject || x.desc; if (t) out.push({ symbol: c.key.slice(kind === 'headline' ? 3 : 4), kind, text: String(t).slice(0, 200), date: x.date || x.pubDate || x.dt || '' }); });
+    });
+    return out.slice(0, 20);
+  }
+  window.MLDay = { state: st, runScan, clockOf, recentNews };
 })();

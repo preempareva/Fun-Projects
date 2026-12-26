@@ -9,7 +9,7 @@ from ..core import costs as K
 from ..core import nse_market as NM
 from ..core import odds as OD
 from ..core.backtest import max_drawdown
-from ..core.csvio import CsvError, parse_transactions
+from ..core.csvio import CsvError, parse_transactions_report
 from ..errors import invalid, not_found
 from ..market import service as M
 from ..models import JournalEntry, Plan, Txn
@@ -59,26 +59,59 @@ def delete_txn(ctx: Ctx, txn_id: int) -> None:
     ctx.audit("txn.delete", "transaction", txn_id, f"{t.side} {t.qty} {t.symbol} on {t.d}")
 
 
-def import_txns(ctx: Ctx, text: str) -> int:
+def _fkey(r: dict) -> tuple:
+    return (r["d"], r["symbol"].upper(), r["side"], int(r["qty"]), round(float(r["price"]), 2))
+
+
+def import_txns(ctx: Ctx, text: str) -> dict:
+    """Bad rows (bad date, future date, unknown side or symbol) are skipped and reported, like the prototype.
+    Rows already held (same trade_id, or same date, symbol, side, qty and price) are skipped as duplicates."""
     known = {i.symbol for i in M.instruments(ctx)}
     try:
-        rows = parse_transactions(text, known)
+        rows, errors = parse_transactions_report(text, known, date.today())
     except CsvError as e:
         raise invalid(str(e))
-    _check([*txns(ctx), *rows])  # all or nothing
+    have = txns(ctx)
+    have_ids = {x["note"][9:] for x in have if (x["note"] or "").startswith("trade_id ")}
+    have_all = {_fkey(x) for x in have}
+    have_no_id = {_fkey(x) for x in have if not (x["note"] or "").startswith("trade_id ")}
+    new, duplicates = [], 0
     for r in rows:
+        tid = r.pop("trade_id", "")
+        k = _fkey(r)
+        if (tid in have_ids or k in have_no_id) if tid else k in have_all:
+            duplicates += 1
+            continue
+        if tid:
+            have_ids.add(tid)
+        new.append(r)
+    if not new and not duplicates:
+        raise invalid("No usable rows: " + (errors[0] if errors else "no transaction rows found"))
+    _check([*have, *new])  # the kept rows must still make sense together (no selling more than held)
+    for r in new:
         ctx.db.add(Txn(user_id=ctx.user_id, **{**r, "price": round(r["price"], 2), "fees": round(r["fees"], 2)}))
-    ctx.audit("txn.import", "transaction", "", f"{len(rows)} transactions from CSV")
-    return len(rows)
+    ctx.audit("txn.import", "transaction", "", f"{len(new)} transactions from CSV, {duplicates} duplicates and {len(errors)} bad rows skipped")
+    return {"imported": len(new), "duplicates": duplicates, "skipped": len(errors), "errors": errors[:20]}
 
 
 def summary(ctx: Ctx) -> dict:
     s = ctx.settings
     rows = txns(ctx)
     sectors = {i.symbol: i.sector for i in M.instruments(ctx)}
-    out = A.portfolio_summary(rows, s["start_cash"], lambda sym: M.last_close(ctx, sym), sectors.get, s["stock_limit_pct"], s["sector_limit_pct"])
+    live = s["data_mode"] == "live"
+    # live mode never mixes real and SAMPLE prices in one total: a symbol that fell back to SAMPLE is left out, visibly
+    fell_back = {sym for sym in {r["symbol"] for r in rows} if live and M.series(ctx, sym)["sample"]}
+    price_of = lambda sym: None if sym in fell_back else M.last_close(ctx, sym)  # noqa: E731
+    out = A.portfolio_summary(rows, s["start_cash"], price_of, sectors.get, s["stock_limit_pct"], s["sector_limit_pct"])
     for h in out["holdings"]:
         h["data"] = M.meta_of(M.series(ctx, h["symbol"]))
+        h["excluded"] = h["symbol"] in fell_back
+    excluded = [h["symbol"] for h in out["holdings"] if h["excluded"]]
+    out["warnings"] = [w for w in out["warnings"] if not (w["code"] == "NO_PRICE" and any(w["text"].startswith(f"No price for {x}:") for x in excluded))]
+    if excluded:
+        out["warnings"].insert(0, {"code": "PARTIAL_TOTAL", "text": f"Partial total: live prices unavailable for {', '.join(excluded)}, so they are left out of the account value (never valued at SAMPLE prices)."})
+    out["partial"] = bool(excluded)
+    out["excluded_symbols"] = excluded
     out["transactions"] = rows
     out["any_sample"] = any(h["data"]["sample"] for h in out["holdings"])
     out["moved"] = moved(rows, out, s["stock_limit_pct"], s["sector_limit_pct"])

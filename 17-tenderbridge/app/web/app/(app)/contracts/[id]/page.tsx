@@ -4,14 +4,15 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ContractDetail, dayText, inr } from "@/lib/api";
 import { InvoiceTable } from "@/lib/invoices";
-import { Empty, useAction, useMe } from "@/lib/shell";
+import { Empty, LoadState, useAction, useMe } from "@/lib/shell";
 
 export default function ContractPage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useMe();
   const [c, setC] = useState<ContractDetail | null>(null);
   const a = useAction();
-  const load = useCallback(() => api.get<ContractDetail>(`/contracts/${id}`).then(setC), [id]);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => api.get<ContractDetail>(`/contracts/${id}`).then(setC).catch((e) => setErr(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
   const [ms, setMs] = useState({ title: "", due: "" });
   const [dl, setDl] = useState({ qty: "", dispatched_on: "", transport_doc: "" });
@@ -19,7 +20,7 @@ export default function ContractPage() {
   const [inv, setInv] = useState({ number: "", invoice_date: "", amount: "", channel: "portal", channel_ref: "", credit_days: "30" });
   const [ack, setAck] = useState("");
   const [picked, setPicked] = useState<number[] | null>(null);
-  if (!c) return <p className="muted">Loading…</p>;
+  if (!c) return <LoadState err={err} />;
   // received shipments no invoice names yet are ticked by default
   const billed = new Set((c.invoices ?? []).flatMap((i) => i.delivery_ids ?? []));
   const suggested = c.deliveries.filter((d) => d.received_on && !billed.has(d.id)).map((d) => d.id);

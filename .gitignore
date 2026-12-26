@@ -8,6 +8,7 @@ node_modules/
 Thumbs.db
 .vercel
 !16-marketlens/app/api/marketlens/data/*.csv
+!16-marketlens/app/api/tests/fixtures/**/*.csv
 tools/skills/
 16-marketlens/.dhan.local.json
 16-marketlens/.dhan-cache/

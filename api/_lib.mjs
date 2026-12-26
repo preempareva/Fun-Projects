@@ -67,10 +67,67 @@ export function failFrom(res, err, source) {
   return fail(res, 'UPSTREAM', `${source} could not be reached (${(err && err.message) || err}).`, source);
 }
 
+// ---------------------------------------------------------------- who may call (not an open proxy)
+// A GET is served when it comes from this site's own pages (Origin or Referer on the same host), from
+// localhost (shared/run.mjs, the smoke tests), or from an origin in MARKETLENS_ALLOWED_ORIGINS
+// (comma-separated). A request with neither header is served only to a loopback caller. Each client IP
+// gets RATE.max requests per RATE.windowMs per instance (in memory; loopback is not limited); more gets 429.
+export const RATE = { max: 240, windowMs: 60 * 1000 };
+const hits = new Map();
+const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+function header(req, name) {
+  const h = req.headers || {};
+  const v = typeof h.get === 'function' ? h.get(name) : h[name];
+  return Array.isArray(v) ? v[0] : (v == null ? '' : String(v));
+}
+function originHost(url) { try { return new URL(url).host.toLowerCase(); } catch { return null; } }
+function isLoopback(req) {
+  const ra = req.socket && req.socket.remoteAddress;
+  return !ra || LOOPBACK.test(ra); // no socket: called in-process (unit tests)
+}
+// On Vercel the platform sets x-forwarded-for (client first); elsewhere only the socket is trusted.
+export function clientIp(req) {
+  if (process.env.VERCEL) { const f = header(req, 'x-forwarded-for').split(',')[0].trim(); if (f) return f; }
+  return (req.socket && req.socket.remoteAddress) || 'local';
+}
+export function allowedCaller(req) {
+  const self = (header(req, 'x-forwarded-host') || header(req, 'host')).split(',')[0].trim().toLowerCase();
+  const extra = String(process.env.MARKETLENS_ALLOWED_ORIGINS || '').split(',').map(s => originHost(s.trim())).filter(Boolean);
+  const from = header(req, 'origin') || header(req, 'referer');
+  if (!from && header(req, 'sec-fetch-site') === 'same-origin') return true; // browser, Referer stripped
+  if (!from || from === 'null') return !from && isLoopback(req);
+  const host = originHost(from);
+  if (!host) return false;
+  return host === self || LOCAL_HOSTS.has(host.replace(/:\d+$/, '')) || extra.includes(host);
+}
+// Returns true when the request was refused (403 or 429) and answered.
+export function accessGuard(req, res, now = timing.now()) {
+  if (!allowedCaller(req)) {
+    send(res, 403, { ok: false, error: 'This data endpoint only serves the MarketLens pages on this site.', code: 'FORBIDDEN', source: 'MarketLens' });
+    return true;
+  }
+  if (isLoopback(req)) return false;
+  const ip = clientIp(req);
+  let e = hits.get(ip);
+  if (!e || now - e.start >= RATE.windowMs) { e = { start: now, n: 0 }; hits.set(ip, e); }
+  e.n++;
+  if (hits.size > 5000) for (const [k, v] of hits) if (now - v.start >= RATE.windowMs) hits.delete(k);
+  if (e.n > RATE.max) {
+    res.setHeader('Retry-After', String(Math.ceil((e.start + RATE.windowMs - now) / 1000)));
+    send(res, 429, { ok: false, error: 'Too many requests from this address. Wait a minute and try again.', code: 'RATE_LIMITED', source: 'MarketLens' });
+    return true;
+  }
+  return false;
+}
+export function resetRateLimit() { hits.clear(); }
+
 // GET only. OPTIONS and HEAD are answered harmlessly without touching upstream. Returns true when handled.
+// A GET also passes accessGuard (same site or localhost, and the per-IP rate limit).
 export function methodGuard(req, res) {
   const m = (req.method || 'GET').toUpperCase();
-  if (m === 'GET') return false;
+  if (m === 'GET') return accessGuard(req, res);
   if (m === 'OPTIONS') {
     res.statusCode = 204;
     res.setHeader('Allow', 'GET, HEAD, OPTIONS');

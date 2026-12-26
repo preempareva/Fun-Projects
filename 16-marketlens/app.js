@@ -359,7 +359,11 @@
       const loc = I.searchSymbols(knownList(), q, 8).map(x => Object.assign({}, x));
       const y = (cmdYahoo[q.toUpperCase()] || []).filter(x => !loc.some(l => l.symbol === x.symbol)).map(x => Object.assign({ hint: 'Yahoo search' }, x));
       const scr = SCREENS.filter(x => x.label.toLowerCase().includes(q.toLowerCase())).slice(0, 3);
-      const direct = I.normSymbol(q) && !loc.concat(y).some(x => x.symbol === I.normSymbol(q)) && q.length >= 2 ? [{ symbol: I.normSymbol(q), name: 'Open ' + I.normSymbol(q) + ' as typed', hint: 'NSE symbol' }] : [];
+      // "as typed" only when the symbol could exist: a known rename (ZOMATO -> ETERNAL), in NSE's equity list when that
+      // is loaded, else (live only) not ruled out by Yahoo search. "xyzqq" gets no such offer.
+      const ns = I.normSymbol(q), yq = cmdYahoo[q.toUpperCase()];
+      const plausible = !!ns && (ns !== q.trim().toUpperCase().replace(/\.(NS|BO)$/, '') || (eqList && eqList.length ? eqList.some(e => e.symbol === ns) : LIVE && !(yq && !yq.length)));
+      const direct = plausible && !loc.concat(y).some(x => x.symbol === ns) && q.length >= 2 ? [{ symbol: I.normSymbol(q), name: 'Open ' + I.normSymbol(q) + ' as typed', hint: 'NSE symbol' }] : [];
       items = loc.concat(y, scr, direct);
       if (LIVE && q.length >= 3 && !cmdYahoo[q.toUpperCase()]) { clearTimeout(cmdTimer); cmdTimer = setTimeout(() => { L.search(q).then(r => { cmdYahoo[q.toUpperCase()] = (r.results || []).filter(x => x.exchange === 'NSE' && x.type === 'EQUITY'); if ($('cmdk').open && $('cmdk-q').value.trim() === q) drawCmdk(); }).catch(() => { cmdYahoo[q.toUpperCase()] = []; }); }, 300); }
     }
@@ -572,7 +576,7 @@
       '<tr><td>Pre-open</td><td class="num">' + E(ms.preOpen || '09:00-09:08') + '</td></tr><tr><td>Normal session</td><td class="num">09:15 to ' + E(ms2.sessionClose) + ' (' + E(ms.sessionClose) + ' for closing-auction F&amp;O stocks)</td></tr>' +
       '<tr><td>Practice day trades: flat by</td><td class="num">' + E(ms.flatBy) + ' (F&amp;O stocks) / ' + E(ms2.flatBy) + ' (others)</td></tr><tr><td>Next open</td><td class="num">' + E(ms.nextOpen) + '</td></tr></tbody></table>' +
       '<h4 style="margin:.7rem 0 .2rem">Next NSE holidays</h4><table class="tbl"><tbody>' + (next.length ? next.map(([d, n]) => '<tr><td class="nowrap">' + E(niceDate(d)) + '</td><td>' + E(n) + '</td></tr>').join('') : '<tr><td>' + E(T.HOLIDAYS_NOTE) + '</td></tr>') + '</tbody></table>' +
-      (ms.calendarKnown === false || !next.length || next[next.length - 1][0] < '2027-01-01' ? '<p class="small muted" style="margin:.3rem 0 0">' + E(T.HOLIDAYS_NOTE) + '</p>' : '') + '</div>';
+      (next.length && (ms.calendarKnown === false || next[next.length - 1][0] < '2027-01-01') ? /* empty list: the note is already the table row */ '<p class="small muted" style="margin:.3rem 0 0">' + E(T.HOLIDAYS_NOTE) + '</p>' : '') + '</div>';
   }
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-go]'); if (g && !g.closest('dialog') && g.dataset.go) { go(g.dataset.go); return; }
@@ -948,12 +952,14 @@
     if (span.length > 5) {
       const acct = C.accountSeries(s.transactions, s.startCash, barsOf, span);
       const idx = barsOf(C.INDEX.symbol).filter(b => b.d >= firstTx); const base = idx[0].c;
-      const bench = idx.map(b => ({ d: b.d, v: s.startCash * b.c / base }));
+      const tracked = s.startCash > 0;
+      const bench = tracked ? idx.map(b => ({ d: b.d, v: s.startCash * b.c / base })) : [];
       const ddS = C.drawdownSeries(acct.map(a => a.v));
-      vs = { mine: acct[acct.length - 1].v / s.startCash - 1, bench: bench[bench.length - 1].v / s.startCash - 1 };
+      vs = tracked ? { mine: acct[acct.length - 1].v / s.startCash - 1, bench: bench[bench.length - 1].v / s.startCash - 1 } : null;
       dd = C.maxDrawdown(acct.map(a => a.v));
-      chartHtml = lineChart([{ name: 'Your account', color: 'var(--s1)', points: acct }, { name: LIVE ? 'Same money in Nifty 50' : 'Same money in Nifty 50 (sample)', color: 'var(--s2)', points: bench }], { h: 240, w: 460, fmt: v => '₹' + num(v / 1e5, 1) + 'L', tipFmt: v => money(v, 0), label: 'Account value against the index' }) +
-        '<h4 style="margin:.8rem 0 .2rem">Drawdown' + tip('drawdown') + '</h4>' + lineChart([{ name: 'Drawdown', color: 'var(--s4)', points: acct.map((a, i) => ({ d: a.d, v: ddS[i] * 100 })) }], { h: 140, w: 460, zero: true, area: true, fmt: v => num(v, 0) + '%', label: 'Drawdown in percent' });
+      const ddMax = Math.max(...ddS.map(x => Math.abs(x * 100)), 0);
+      chartHtml = lineChart([{ name: 'Your account', color: 'var(--s1)', points: acct }].concat(tracked ? [{ name: LIVE ? 'Same money in Nifty 50' : 'Same money in Nifty 50 (sample)', color: 'var(--s2)', points: bench }] : []), { h: 240, w: 460, fmt: v => '₹' + num(v / 1e5, 1) + 'L', tipFmt: v => money(v, 0), label: tracked ? 'Account value against the index' : 'Holdings value (set your opening cash in Settings to compare with the index)' }) +
+        '<h4 style="margin:.8rem 0 .2rem">Drawdown' + tip('drawdown') + '</h4>' + lineChart([{ name: 'Drawdown', color: 'var(--s4)', points: acct.map((a, i) => ({ d: a.d, v: ddS[i] * 100 })) }], { h: 140, w: 460, zero: true, area: true, fmt: v => num(v, ddMax < 2 ? 2 : ddMax < 10 ? 1 : 0) + '%', label: 'Drawdown in percent' });
     }
     const vsLine = vs ? C.vsIndex(vs.mine, vs.bench, span[0], LIVE ? 'the Nifty 50' : 'the Nifty 50 (sample)') : null;
     // XIRR on the shares: every buy is money in, every sale money out, today's value of what you hold is the last flow
@@ -961,8 +967,8 @@
     const xr = I.xirr(flows);
     const dayPl = pf.holdings.reduce((a, h) => { const q = quoteOf(h.symbol); return a + (q.price != null && q.prevClose != null ? h.qty * (q.price - q.prevClose) : 0); }, 0);
     const otherWarn = pf.warnings.filter(w => !/CONCENTRATION/.test(w.code));
-    v.innerHTML = '<h2 class="view-title">Portfolio</h2><p class="view-sub">Valued at the ' + (LIVE ? 'latest delayed price (Yahoo, about 15 minutes behind)' : 'last close') + '. All money is assumed to come from your starting cash of ' + money(s.startCash, 0) + ' (change it in Settings).</p>' +
-      '<div class="kpi-row k4">' + kpi(money(pf.total, 0), 'Account value', 'shares + cash') + kpi(money(pf.invested, 0), 'In shares', pct(pf.total ? pf.invested / pf.total : 0, 0, false) + ' of the account') + kpi(money(pf.cash, 0), 'Cash', pct(pf.total ? pf.cash / pf.total : 0, 0, false) + ' of the account') +
+    v.innerHTML = '<h2 class="view-title">Portfolio</h2><p class="view-sub">Valued at the ' + (LIVE ? 'latest delayed price (Yahoo, about 15 minutes behind)' : 'last close') + '. ' + (s.startCash > 0 ? 'All money is assumed to come from your opening cash of ' + money(s.startCash, 0) + ' (change it in Settings).' : 'Account value is your holdings only: no cash is assumed. Set your opening cash in Settings to track cash too.') + '</p>' +
+      '<div class="kpi-row k4">' + kpi(money(pf.total, 0), 'Account value', pf.cashTracked ? 'shares + cash' : 'shares only (no cash set)') + kpi(money(pf.invested, 0), 'In shares', pct(pf.total ? pf.invested / pf.total : 0, 0, false) + ' of the account') + kpi(money(pf.cash, 0), 'Cash', pct(pf.total ? pf.cash / pf.total : 0, 0, false) + ' of the account') +
       kpi(sigMoney(pf.unrealized, 0), 'Unrealised', 'shares you still hold') + '</div><div class="kpi-row k4">' + kpi(sigMoney(dayPl, 0), 'Today', 'change since the previous close') + kpi(sigMoney(pf.realized, 0), 'Realised', 'from sales, after fees') +
       kpi(xr == null ? '-' : sigPct(xr, 1), 'XIRR (yearly)', 'your dated buys and sales ' + tip('xirr')) + kpi(dd ? '<span class="down">' + pct(dd.maxDd, 1) + '</span>' : '-', 'Worst drop', (vs ? 'since first buy ' + pct(vs.mine) + ' vs index ' + pct(vs.bench) + ' · ' : '') + 'max drawdown ' + tip('max drawdown')) + '</div>' +
       (s.profile && s.profile.sample ? '<div class="note demo-note"><b>Demo portfolio:</b> made-up trades' + (LIVE ? ' at real NSE closes' : '') + '. <button class="link" data-cmd-empty>Start my own (empty)</button> or import your broker’s CSV from Data ▾.</div>' : '') +
@@ -1029,7 +1035,7 @@
     const cols = [...new Set(scr.filters.map(f => f.field).concat(['chg1m']))].slice(0, 4);
     v.innerHTML = '<h2 class="view-title">Screener</h2><p class="view-sub">Filter stocks by rules you can read. Every result shows the number it was judged on.</p>' +
       '<div class="card"><div class="row"><b>Start from:</b>' + C.PRESET_SCREENS.map(p => '<button data-preset="' + p.id + '" class="' + (scr.preset === p.id ? 'primary' : '') + '">' + E(p.name) + '</button>').join('') + s.screens.map(p => '<button data-saved="' + p.id + '">' + E(p.name) + '</button>').join('') + '</div>' +
-      '<div id="filters" style="margin-top:.6rem">' + scr.filters.map((f, i) => '<div class="row" style="margin-bottom:.35rem"><select data-ff="' + i + '" style="flex:2;min-width:180px">' + fieldOpts(f.field) + '</select><select data-fo="' + i + '" style="width:auto">' + ['>=', '<=', '>', '<'].map(o => '<option' + (o === f.op ? ' selected' : '') + '>' + o + '</option>').join('') + '</select><input data-fv="' + i + '" type="number" step="any" value="' + E(f.value) + '" style="width:7rem"><button class="ghost" data-fdel="' + i + '" aria-label="Remove filter">✕</button></div>').join('') + '</div>' +
+      '<div id="filters" style="margin-top:.6rem">' + scr.filters.map((f, i) => '<div class="row" style="margin-bottom:.35rem"><select data-ff="' + i + '" aria-label="Filter ' + (i + 1) + ' measure" style="flex:2;min-width:180px">' + fieldOpts(f.field) + '</select><select data-fo="' + i + '" aria-label="Filter ' + (i + 1) + ' comparison" style="width:auto">' + ['>=', '<=', '>', '<'].map(o => '<option' + (o === f.op ? ' selected' : '') + '>' + o + '</option>').join('') + '</select><input data-fv="' + i + '" aria-label="Filter ' + (i + 1) + ' value" type="number" step="any" value="' + E(f.value) + '" style="width:7rem"><button class="ghost" data-fdel="' + i + '" aria-label="Remove filter">✕</button></div>').join('') + '</div>' +
       '<div class="row"><button id="f-add">Add a filter</button><label class="small" style="display:inline-flex;margin:0">Sort by <select id="f-sort" style="width:auto;margin-left:.4rem">' + fieldOpts(scr.sortBy) + '</select></label><span class="spacer"></span><button id="f-save" class="ghost">Save this screen</button></div>' +
       '<p class="small muted" style="margin:.5rem 0 0">Percent values are written as numbers: 15 means 15%. Fundamentals are <span class="tag-sample">SAMPLE</span> results for the latest quarter.</p></div>' +
       '<div class="card"><div class="row"><h3 style="margin:0">' + passed.length + ' of ' + res.length + ' stocks pass</h3><span class="spacer"></span>' + (newPass.length ? '<button id="s-watch-all">Watch the ' + newPass.length + ' passing stock' + (newPass.length > 1 ? 's' : '') + ' you do not follow yet</button>' : passed.length ? '<small class="muted">You already watch every stock that passes.</small>' : '') + '</div>' + (sum ? '<p class="insight" id="s-summary">' + E(sum.text) + '</p>' : '') + '<div class="table-wrap"><table class="tbl"><thead><tr><th>Stock</th><th>Result</th>' + cols.map(c => '<th class="num hide-m">' + E(C.SCREEN_FIELDS[c].label) + '</th>').join('') + '<th>Why</th><th></th></tr></thead><tbody>' +
@@ -1400,7 +1406,7 @@
     for (const k of Object.keys(C.GLOSSARY)) if (t.includes(k) && /what|explain|mean|define/.test(t)) return C.GLOSSARY[k];
     if (/why did|why is|why has|fell|fall|drop|jump|rise/.test(t) && sym) {
       const f = facts(sym), b = barsOf(sym), avgV = b.slice(-21, -1).reduce((a, x) => a + x.v, 0) / 20;
-      return 'What the data shows for ' + sym + ' on the close of ' + niceDate(f.date) + ':\n- 1 day: ' + pct(f.chg1d, 2) + ', 1 month: ' + pct(f.chg1m) + '\n- Volume ' + num(f.volume, 0) + ' vs a 20-day average of ' + num(avgV, 0) + (avgV ? ' (' + num(f.volume / avgV, 1) + '×)' : '') + '\n- RSI(14) ' + num(f.rsi14, 0) + ', ' + pct(f.aboveSma200) + ' vs its 200-day average' + '\n\nWhy it moved: not known. This app has no news or announcements feed, so it cannot confirm a cause. Check the company\'s exchange filings and reputable news for the date. Possible explanations to check: results, a sector-wide move (see Today), or a broad market move.' + sampleNote([sym]);
+      return 'What the data shows for ' + sym + ' on the close of ' + niceDate(f.date) + ':\n- 1 day: ' + pct(f.chg1d, 2) + ', 1 month: ' + pct(f.chg1m) + '\n- Volume ' + num(f.volume, 0) + ' vs a 20-day average of ' + num(avgV, 0) + (avgV ? ' (' + num(f.volume / avgV, 1) + '×)' : '') + '\n- RSI(14) ' + num(f.rsi14, 0) + ', ' + pct(f.aboveSma200) + ' vs its 200-day average' + '\n\nWhy it moved: not known from prices alone, so no cause is confirmed here. ' + (LIVE ? 'See this stock\'s News & filings screen (NSE announcements and headlines) and the company\'s exchange filings for the date.' : 'Real headlines and NSE announcements need live data; check the company\'s exchange filings for the date.') + ' Possible explanations to check: results, a sector-wide move (see Today), or a broad market move.' + sampleNote([sym]);
     }
     if (/portfolio|account|holding|how am i|p&l|profit|loss/.test(t) && !/concentrat|diversif|sector/.test(t)) {
       const pf = portfolio(); if (pf.error) return 'Your transactions do not add up: ' + pf.error;
@@ -1423,7 +1429,7 @@
   $('ask-form').onsubmit = e => { e.preventDefault(); askQ(); };
   function snapshot() {
     const pf = portfolio();
-    return { dataNote: LIVE ? 'Prices are real NSE prices from Yahoo Finance (unofficial), delayed about 15 minutes. Company results, when present, are NSE XBRL filings. Paper trades are SIMULATED.' : 'Prices and fundamentals marked SAMPLE are generated, not real. Daily closes only. No news feed.', lastClose: lastDay(),
+    return { dataNote: LIVE ? 'Prices are real NSE prices from Yahoo Finance (unofficial), delayed about 15 minutes. Company results, when present, are NSE XBRL filings. Headlines (Google News) and NSE announcements are on each stock\'s News & filings screen; recentNews lists the ones already loaded. Paper trades are SIMULATED.' : 'Prices and fundamentals marked SAMPLE are generated, not real. Daily closes only. Announcements in SAMPLE mode are made up; real headlines need live data.', recentNews: LIVE && window.MLDay && window.MLDay.recentNews ? window.MLDay.recentNews() : [], lastClose: lastDay(),
       portfolio: pf.error ? { error: pf.error } : { total: C.round(pf.total, 0), cash: C.round(pf.cash, 0), unrealized: C.round(pf.unrealized, 0), realized: C.round(pf.realized, 0), holdings: pf.holdings.map(h => ({ symbol: h.symbol, qty: h.qty, avgCost: C.round(h.avgCost), close: h.price, weight: C.round(h.weight, 3), sample: isSample(h.symbol) })), sectors: pf.sectors.map(x => ({ sector: x.sector, weight: C.round(x.weight, 3) })) },
       watchlist: s.watchlist.map(x => { const f = facts(x); return { symbol: x, close: f.price, chg1d: C.round(f.chg1d, 4), chg1m: C.round(f.chg1m, 4), rsi14: C.round(f.rsi14, 1), pe: f.ff ? C.round(f.ff.pe, 1) : null, sample: isSample(x) }; }),
       signals: signalsAll().map(g => ({ symbol: g.symbol, rule: g.ruleId + ' v' + g.ruleVersion, name: g.name, contrary: g.contrary.map(c => c.text) })),
@@ -1436,7 +1442,7 @@
     else if (AI.enabled) {
       const a = { q, text: 'Thinking...', src: 'Asking ' + AI.providerLabel }; answers.push(a); render();
       try {
-        a.text = await AI.chat({ system: 'You are a research assistant inside a personal investing app. Answer ONLY from the JSON snapshot. Quote the numbers you used. Say plainly when data is SAMPLE (generated, not real) or older than a few days. Never promise or predict returns, never tell the user to buy or sell, and say that you cannot know why a price moved because there is no news feed. Be brief. You cannot change anything.', prompt: 'Snapshot:\n' + JSON.stringify(snapshot()) + '\n\nQuestion: ' + q, temperature: 0.2, maxTokens: 700 });
+        a.text = await AI.chat({ system: 'You are a research assistant inside a personal investing app. Answer ONLY from the JSON snapshot. Quote the numbers you used. Say plainly when data is SAMPLE (generated, not real) or older than a few days. Never promise or predict returns, never tell the user to buy or sell, and do not claim to know why a price moved: if recentNews has a relevant headline or announcement, mention it as a possible reason (not a confirmed cause); otherwise point to the stock\'s News & filings screen. Be brief. You cannot change anything.', prompt: 'Snapshot:\n' + JSON.stringify(snapshot()) + '\n\nQuestion: ' + q, temperature: 0.2, maxTokens: 700 });
         a.src = AI.providerLabel + ', from a snapshot of this app\'s data taken just now. Check the figures before acting. Not investment advice.';
       } catch (e) { a.text = 'AI did not answer: ' + e.message; a.src = ''; }
     } else answers.push({ q, text: 'I can answer: how your portfolio is doing, what moved, why a stock moved (facts only), concentration, signals, theses, the facts for a stock, and what a word like drawdown or Sharpe means. Turn on AI (the AI button) for other questions.', src: 'Rules only: AI is off.' });
@@ -1453,7 +1459,7 @@
       used.concat(Object.keys(s.csvBars).filter(x => !used.includes(x))).map(x => { const f = C.freshness(seriesOf(x), C.today()); return '<tr><td><b>' + E(x) + '</b></td><td>' + (isSample(x) ? '<span class="tag-sample">SAMPLE</span> generated' : LIVE && !s.csvBars[x] ? E(L.label(x)) : 'your CSV (' + (s.csvBars[x] ? s.csvBars[x].bars.length : 0) + ' days)') + '</td><td class="' + (f.stale ? 'warn' : '') + '">' + E(niceDate(f.last)) + (f.stale ? ' · ' + f.age + ' days old' : '') + '</td><td class="nowrap"><button data-imp="' + E(x) + '">Import CSV</button>' + (s.csvBars[x] ? ' <button class="ghost" data-unimp="' + E(x) + '">' + (LIVE ? 'Use live' : 'Use sample') + '</button>' : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="small muted">CSV columns: date, open, high, low, close, volume. Dates like 2026-12-01 or 01-12-2026 (day first). Rows that do not make sense are listed, never guessed.</p></div>' +
       '<div class="grid two-col"><div class="card"><h3>Money</h3><div class="form-grid">' +
-      '<div><label for="se-cash">Starting cash for your portfolio ₹</label><input id="se-cash" type="number" step="any" value="' + s.startCash + '"></div>' +
+      '<div><label for="se-cash">Opening cash for your portfolio ₹ (0 = holdings only, no cash assumed)</label><input id="se-cash" type="number" step="any" value="' + s.startCash + '"></div>' +
       '<div><label for="se-cap">Capital for trade plans ₹</label><input id="se-cap" type="number" step="any" value="' + s.settings.capital + '"></div>' +
       '<div><label for="se-risk">Default risk per trade %</label><input id="se-risk" type="number" step="0.1" value="' + s.settings.riskPct + '"></div>' +
       '<div><label for="se-stock">Warn above this % in one stock</label><input id="se-stock" type="number" step="1" value="' + s.settings.limits.stockPct + '"></div>' +
@@ -1524,13 +1530,15 @@
   };
   $('in-tx').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; $('data-menu').open = false; if (!f) return;
-    const parsed = C.parseTransactionsCsv(await readFile(f));
-    if (!parsed.rows.length) { FP.toast('No usable rows: ' + (parsed.errors[0] || 'empty file'), 7000); return; }
-    const unknown = [...new Set(parsed.rows.map(r => r.symbol))].filter(x => !symbols().includes(x));
-    const mode = await ask('Import ' + parsed.rows.length + ' transactions', [{ id: 'mode', label: 'What to do', type: 'select', value: 'add', options: [['add', 'Add to my transactions'], ['replace', 'Replace all my transactions']] }],
-      { ok: 'Import', intro: (parsed.errors.length ? '<span class="warn">' + parsed.errors.length + ' rows skipped: ' + E(parsed.errors.slice(0, 3).join('; ')) + '</span><br>' : '') + (unknown.length ? 'No prices yet for ' + E(unknown.join(', ')) + ': import their daily prices to value them.' : '') });
+    const text = await readFile(f);
+    const parsed = C.parseTransactionsCsv(text, { existing: s.transactions }), fresh0 = C.parseTransactionsCsv(text);
+    if (!fresh0.rows.length) { FP.toast('No usable rows: ' + (fresh0.errors[0] || 'empty file'), 7000); return; }
+    const unknown = [...new Set(fresh0.rows.map(r => r.symbol))].filter(x => !symbols().includes(x));
+    const mode = await ask('Import transactions', [{ id: 'mode', label: 'What to do', type: 'select', value: 'add', options: [['add', 'Add ' + parsed.rows.length + ' new rows to my transactions'], ['replace', 'Replace all my transactions with these ' + fresh0.rows.length]] }],
+      { ok: 'Import', intro: (parsed.duplicates ? '<span class="warn">' + parsed.duplicates + ' rows already in your transactions: skipped when adding.</span><br>' : '') + (parsed.errors.length ? '<span class="warn">' + parsed.errors.length + ' rows skipped: ' + E(parsed.errors.slice(0, 3).join('; ')) + '</span><br>' : '') + (unknown.length ? 'No prices yet for ' + E(unknown.join(', ')) + ': import their daily prices to value them.' : '') });
     if (!mode) return;
-    act(() => { const next = (mode.mode === 'replace' ? [] : s.transactions).concat(parsed.rows); C.positionsFrom(next); s.transactions = next; log('tx.import', parsed.rows.length + ' rows ' + mode.mode); }, 'Transactions imported');
+    const use = mode.mode === 'replace' ? fresh0 : parsed;
+    act(() => { const next = (mode.mode === 'replace' ? [] : s.transactions).concat(use.rows); C.positionsFrom(next); s.transactions = next; log('tx.import', use.rows.length + ' rows ' + mode.mode + (use.duplicates ? ', ' + use.duplicates + ' duplicates skipped' : '') + (use.errors.length ? ', ' + use.errors.length + ' bad rows skipped' : '')); }, use.rows.length + ' transactions imported' + (use.duplicates ? ', ' + use.duplicates + ' duplicates skipped' : '') + (use.errors.length ? ', ' + use.errors.length + ' bad rows skipped' : ''));
   };
   document.querySelector('#data-menu .menu-list').addEventListener('click', async e => {
     const b = e.target.closest('button[data-cmd]'); if (!b) return; $('data-menu').open = false;
@@ -1540,7 +1548,7 @@
     if (cmd === 'csv-journal') FP.download(name('journal'), C.toCsv(s.journal.map(j => ({ date: j.date, symbol: j.symbol, side: j.side, simulated: j.simulated, reason: j.reason, followed_plan: j.followedPlan, feeling: j.feeling, lesson: j.lesson }))), 'text/csv');
     if (cmd === 'sample' && await FP.confirm('Replace everything in this browser with the sample investor?', { ok: 'Reload sample', danger: true })) { fresh(); labSel = null; labDraft = null; labRun = null; answers.length = 0; go('today'); FP.toast('Sample investor reloaded'); }
     if (cmd === 'empty' && await FP.confirm('Start with an empty portfolio, watchlist and journal? Sample prices stay available until you import your own.', { ok: 'Start fresh', danger: true })) {
-      const b0 = SEED.build(); s = Object.assign(b0, { profile: { name: 'You', sample: false }, watchlist: [], alerts: [], notifications: [], transactions: [], theses: [], plans: [], journal: [], strategies: [], paper: C.newPaper(1000000), audit: [] });
+      const b0 = SEED.build(); s = Object.assign(b0, { profile: { name: 'You', sample: false }, startCash: 0, watchlist: [], alerts: [], notifications: [], transactions: [], theses: [], plans: [], journal: [], strategies: [], paper: C.newPaper(1000000), audit: [] });
       upgrade(); log('workspace.fresh', ''); save(); labSel = null; labDraft = null; labRun = null; go('portfolio'); FP.toast('Empty. Add transactions or import your broker CSV (Data menu).', 6000);
     }
   });
@@ -1559,7 +1567,7 @@
     'Today is your briefing after each close: what needs you, how the market moved, and what is coming up.',
     'Research a stock, write down why you own it (a thesis), and MarketLens flags when new numbers disagree.',
     'Practise before you risk money: Plan a trade sizes it so a wrong call stays small, the Strategy lab tests rules on past prices, and Paper trading uses pretend money.'],
-    note: 'Prices marked SAMPLE are generated, not real. This is a research and practice tool, not investment advice.' });
+    note: 'Prices marked SAMPLE are generated, not real. This is a research and practice tool, not investment advice.', inline: 'main.main' });
   $('mode-switch').textContent = LIVE ? 'Use SAMPLE data instead' : L.forced ? 'Use live data' : 'Try live data again';
   $('mode-switch').href = LIVE ? '?data=sample' + location.hash : location.pathname + location.hash;
   window.__ml = { get state() { return s; }, answer, go, openSymbol, get mode() { return L.mode; }, live: L };

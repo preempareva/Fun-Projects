@@ -48,12 +48,13 @@ export default function OrderPage() {
   const move = (to: string) => a.run(async () => {
     if ((to === "Cancelled" || to === "On Hold") && !note.trim()) throw new Error("Write a short reason in the note box first");
     if (to === "Cancelled" && !window.confirm(`Cancel ${o.number}? Reserved stock goes back to available. This cannot be undone.`)) return;
+    if (to === "Dispatched" && !window.confirm(`Dispatch ${o.number} to ${o.customer}? Its reserved stock leaves the books. This cannot be undone.`)) return;
     const r = await api.post<{ result: string; short?: { code: string; need: string; available: string }[]; order: OrderDetail }>(`/orders/${o.id}/move`, { to, note, version: o.version });
     setO(r.order); setNote(""); refresh();
     setMsg(r.result === "needs_approval" ? "Above the approval limit: sent to a manager or the owner." :
       r.result === "backordered" ? "Not enough stock, so the order is backordered: " + (r.short ?? []).map((s) => `${s.code} need ${s.need}, available ${s.available}`).join("; ") : "");
   });
-  const approve = () => a.run(async () => { const r = await api.post<{ order: OrderDetail }>(`/orders/${o.id}/approve`); setO(r.order); setMsg(""); refresh(); });
+  const approve = () => a.run(async () => { const r = await api.post<{ order: OrderDetail }>(`/orders/${o.id}/approve`, { reason: note }); setO(r.order); setNote(""); setMsg(""); refresh(); });
   const saveLines = () => a.run(async () => { setO(await api.put<OrderDetail>(`/orders/${o.id}/lines`, { lines: toApi(editing!), version: o.version })); setEditing(null); refresh(); });
   const editable = ["Draft", "Needs Review"].includes(o.status) && can("order.create");
 
@@ -91,7 +92,7 @@ export default function OrderPage() {
               </tbody>
             </table></div>
           )}
-          {o.over_limit && !o.approved && <p className="small warn">Above the approval limit: needs a manager or the owner to confirm.</p>}
+          {o.over_limit && !o.approved && <p className="small warn">Above the approval limit (order value before GST): needs a manager or the owner to confirm, and not the person who entered it. If you are the only approver, write a reason in the note box.</p>}
         </section>
         <section className="card">
           <h2>Next step</h2>

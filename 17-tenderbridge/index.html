@@ -14,8 +14,9 @@
   <h1 class="brand"><span class="logo" aria-hidden="true">⬡</span> TenderBridge</h1>
   <span class="pill" id="company"></span>
   <span class="spacer"></span>
-  <label class="who" for="as-user">Acting as</label>
-  <select id="as-user" title="Switch person to see what each role may do"></select>
+  <label class="who" for="as-user" title="Demo only: anyone can switch here. Not real security; the real app uses separate logins.">Acting as (demo)</label>
+  <select id="as-user" title="Demo switch, not a login: try what each role may do. The real app uses separate sign-ins." aria-describedby="as-user-note"></select>
+  <span id="as-user-note" class="who small muted">demo switch, not a login</span>
   <input type="file" id="in-backup" accept=".json,application/json" class="hidden" aria-label="Choose a backup file">
   <span class="theme-slot" data-theme-toggle></span>
 </header>

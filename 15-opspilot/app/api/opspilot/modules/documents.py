@@ -18,6 +18,31 @@ TEXT_TYPES = {"text/plain", "text/csv", "message/rfc822"}
 PDF = "application/pdf"
 IMAGES = {"image/jpeg", "image/png", "image/webp"}
 KINDS = {"text", "email", "whatsapp", "pdf", "photo"}
+EXT = {"text/plain": "txt", "text/csv": "csv", "message/rfc822": "eml", PDF: "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+
+
+def content_matches(data: bytes, content_type: str) -> bool:
+    """The browser's declared type is only a claim: check the first bytes."""
+    if content_type == PDF:
+        return data[:1024].lstrip().startswith(b"%PDF-")
+    if content_type == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if content_type == "image/jpeg":
+        return data.startswith(b"\xff\xd8\xff")
+    if content_type == "image/webp":
+        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if content_type in TEXT_TYPES:
+        # text, CSV and saved emails: no NUL bytes, and it must decode as UTF-8 (or plain Latin-1 text)
+        head = data[:65536]
+        if b"\x00" in head:
+            return False
+        try:
+            head.decode("utf-8")
+        except UnicodeDecodeError as e:
+            if e.start < len(head) - 4:  # a cut multi-byte character at the very end is fine
+                return all(b >= 0x20 or b in b"\t\r\n\f" for b in head)
+        return True
+    return False
 
 
 def _masters(ctx: Ctx) -> tuple[list[dict], list[dict]]:
@@ -47,7 +72,10 @@ def upload(ctx: Ctx, name: str, kind: str = "text", text: str = "", data: bytes 
     if data is not None:
         if content_type not in TEXT_TYPES | {PDF} | IMAGES:
             raise invalid("Upload a PDF, a photo (JPG, PNG, WebP) or a text file")
-        key, size = storage.put(ctx.company_id, data, (name or "").rsplit(".", 1)[-1] if "." in (name or "") else content_type.split("/")[-1]), len(data)
+        if not content_matches(data, content_type):
+            raise invalid("The file's contents do not match its type. Upload a real PDF, photo or text file.")
+        # the stored extension comes from the checked type, never from the uploaded name
+        key, size = storage.put(ctx.company_id, data, EXT[content_type]), len(data)
         if content_type in TEXT_TYPES:
             text = data.decode("utf-8", errors="replace")
         kind = "pdf" if content_type == PDF else "photo" if content_type in IMAGES else kind
@@ -118,6 +146,8 @@ def extract(ctx: Ctx, doc_id: int, today: date, ai: tuple[dict | None, str] | No
     answer, note = ai if ai is not None else ask_ai((M.SYSTEM, M.prompt(text, customers, products)))
     if answer is not None:
         ex = M.merge(ex, answer, customers, products, auto)
+        if M.truncated(text):
+            note = (note + "; " if note else "") + f"AI read only the first {M.TEXT_LIMIT:,} characters; check lines after that by hand"
     ex["ai_note"] = note
     d.extraction, d.status = ex, "needs_review"
     X.resolve_key(ctx, f"EXTRACT:{d.id}", "Read")

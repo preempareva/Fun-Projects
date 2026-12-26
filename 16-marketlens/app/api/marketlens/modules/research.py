@@ -141,8 +141,22 @@ def check_alerts(ctx: Ctx) -> list[dict]:
 
 # ---------- research ----------
 
+LIVE_FUNDAMENTALS_NOTE = ("Company results, P/E and results-based checks are not available in live mode: the only results here are SAMPLE "
+                          "(generated), and mixing them with real prices would give made-up ratios. Switch to SAMPLE mode in Settings to explore them.")
+
+
+def live_mode(ctx: Ctx) -> bool:
+    return ctx.settings.get("data_mode") == "live"
+
+
+def results_of(ctx: Ctx, symbol: str) -> dict | None:
+    """SAMPLE quarterly results, or None in live mode (never shown next to real prices)."""
+    return None if live_mode(ctx) else sample_fundamentals(symbol)
+
+
 def facts(ctx: Ctx, symbol: str) -> dict | None:
-    return fundamental_facts(sample_fundamentals(symbol), M.last_close(ctx, symbol))
+    f = results_of(ctx, symbol)
+    return fundamental_facts(f, M.last_close(ctx, symbol)) if f else None
 
 
 def signals(ctx: Ctx, symbol: str) -> list[dict]:
@@ -163,12 +177,13 @@ def company(ctx: Ctx, symbol: str, days: int = 260) -> dict:
     tail = max(0, len(closes) - days)
     chart = [{"d": b["d"].isoformat(), "c": b["c"], "sma50": s50[i] if ind.finite(s50[i]) else None, "sma200": s200[i] if ind.finite(s200[i]) else None}
              for i, b in enumerate(s["bars"]) if i >= tail]
-    f = sample_fundamentals(s["symbol"])
+    f = results_of(ctx, s["symbol"])
+    note = FUNDAMENTALS_NOTE if f else (LIVE_FUNDAMENTALS_NOTE if live_mode(ctx) and sample_fundamentals(s["symbol"]) else "")
     th = [thesis_view(ctx, t) for t in ctx.db.scalars(select(Thesis).where(Thesis.symbol == s["symbol"])).all()]
     b = s["bars"]
     rng = A.range_position(b)
     snap = snapshot(ctx, s, rng)
-    return {**_quote_of(s), "kind": M.instrument(ctx, s["symbol"]).kind, "chart": chart, "risk": risk(ctx, s), "read": plain_read(ctx, s, closes, s50, s200), "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": FUNDAMENTALS_NOTE if f else "",
+    return {**_quote_of(s), "kind": M.instrument(ctx, s["symbol"]).kind, "chart": chart, "risk": risk(ctx, s), "read": plain_read(ctx, s, closes, s50, s200), "fundamentals": f, "facts": facts(ctx, symbol), "fundamentals_note": note,
             "high_52w": max(x["h"] for x in b[-252:]) if b else None, "low_52w": min(x["l"] for x in b[-252:]) if b else None, "range": rng, **snap,
             "signals": signals(ctx, symbol), "theses": th, "watching": ctx.db.get(WatchItem, (ctx.user_id, s["symbol"])) is not None,
             "watchlist": sorted(w.symbol for w in ctx.db.scalars(select(WatchItem)).all())}
@@ -208,7 +223,7 @@ def snapshot(ctx: Ctx, s: dict, rng: dict | None) -> dict:
     idx = M.series(ctx, "NIFTY50")
     perf = A.relative_performance(s["bars"], idx["bars"], s["symbol"], "the Nifty 50" + (" (SAMPLE)" if idx["sample"] else ""))
     perf["index_data"] = M.meta_of(idx)
-    f, fu = facts(ctx, s["symbol"]), sample_fundamentals(s["symbol"])
+    f, fu = facts(ctx, s["symbol"]), results_of(ctx, s["symbol"])
     if not f or not fu:
         return {"perf": perf, "peers": None, "checklist": None}
     pc = A.peer_compare(s["symbol"], peer_rows(ctx))
@@ -250,6 +265,10 @@ def plain_read(ctx: Ctx, s: dict, closes: list[float], s50: list[float], s200: l
 def thesis_view(ctx: Ctx, t: Thesis) -> dict:
     s = M.series(ctx, t.symbol)
     chk = A.check_thesis(t.assumptions, t.review_date, facts(ctx, t.symbol), above_sma200(s["bars"]), today_ist())
+    if live_mode(ctx):  # results-based assumptions: say why there is no number, never a SAMPLE one
+        for r in chk.get("results", []):
+            if r.get("status") == "no data" and str(r.get("detail", "")).startswith("No data for"):
+                r["detail"] = r["detail"].replace("No data for", "Not available in live mode:", 1) + " (results are SAMPLE only)"
     return {"id": t.id, "symbol": t.symbol, "title": t.title, "bull": t.bull, "bear": t.bear, "assumptions": t.assumptions, "evidence": t.evidence,
             "review_date": t.review_date.isoformat() if t.review_date else None, "state": t.status, "check": chk, "data": M.meta_of(s)}
 
@@ -330,7 +349,9 @@ def screen(ctx: Ctx, filters: list[dict], sort_by: str | None = None) -> dict:
     except ValueError as e:
         raise invalid(str(e))
     return {"rows": out, "passed": sum(1 for r in out if r["passed"]), "summary": A.screen_summary(out, filters), "fields": A.SCREEN_FIELDS, "presets": A.PRESET_SCREENS,
-            "note": "Price fields use each stock's own data source (shown per row). Results fields (P/E, growth, margin, ROE, debt) are SAMPLE."}
+            "note": "Price fields use each stock's own data source (shown per row). " + (
+                "Results fields (P/E, growth, margin, ROE, debt) are not available in live mode: the only results here are SAMPLE." if live_mode(ctx)
+                else "Results fields (P/E, growth, margin, ROE, debt) are SAMPLE.")}
 
 
 # ---------- today ----------

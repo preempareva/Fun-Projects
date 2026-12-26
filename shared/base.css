@@ -119,6 +119,7 @@ details.fold > * + * { margin-top: .6rem; }
 
 /* first-visit "How it works" card (FP.help) and its "?" button */
 .fp-help { position: fixed; right: 1rem; bottom: 4.2rem; z-index: 70; width: min(360px, calc(100vw - 2rem)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem; box-shadow: var(--shadow-2); animation: toastIn .2s var(--ease); font-size: .92rem; }
+.fp-help.inline { position: static; width: auto; margin: 0 0 1rem; box-shadow: none; animation: none; z-index: auto; }
 .fp-help-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; }
 .fp-help-head strong { flex: 1; font-size: 1rem; }
 .fp-help-x { padding: .1em .5em; font-size: 1.1rem; line-height: 1; }

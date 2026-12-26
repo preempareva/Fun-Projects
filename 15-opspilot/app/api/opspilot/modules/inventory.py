@@ -48,6 +48,9 @@ def move(ctx: Ctx, product_id: int, qty: object, type_: str, ref: str = "", note
         raise invalid("Unknown movement type")
     if q == 0:
         raise invalid("Quantity must not be 0")
+    # receipts and returns only add stock; taking stock out needs an adjustment (stock.adjust + a reason)
+    if type_ in ("receipt", "return") and q < 0:
+        raise invalid("Goods received and customer returns must be more than 0. To remove stock, use an adjustment.")
     if type_ == "adjustment":
         ctx.require("stock.adjust")
         if not note.strip():

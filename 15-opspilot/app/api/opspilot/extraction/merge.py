@@ -40,14 +40,42 @@ SCHEMA = {
 }
 
 
+TEXT_LIMIT = 12000
+TOP_CUSTOMERS, TOP_PRODUCTS = 8, 40
+
+
+def candidates(text: str, items: list[dict], fields: tuple[str, ...], top: int) -> list[dict]:
+    """Only the masters that look like they are in this document go to the AI, not the whole customer and price list.
+    Score = words of the item (name, code, GSTIN, aliases) that appear in the document; ties keep the master order."""
+    doc_words, doc_norm = set(words(text)), norm(text)
+    def score(it: dict) -> float:
+        vals = [v for f in fields for v in (it.get(f) if isinstance(it.get(f), list) else [it.get(f)]) if v]
+        s = 0.0
+        for v in vals:
+            ws = [w for w in words(v) if len(w) > 1]
+            s = max(s, sum(w in doc_words for w in ws) / (len(ws) or 1))
+            if len(norm(v)) >= 4 and norm(v) in doc_norm:  # a code or GSTIN written exactly
+                s = max(s, 2.0)
+        return s
+    ranked = sorted(((score(it), i, it) for i, it in enumerate(items)), key=lambda t: (-t[0], t[1]))
+    return [it for s, _, it in ranked[:top] if s > 0]
+
+
+def truncated(text: str) -> bool:
+    return len(str(text)) > TEXT_LIMIT
+
+
 def prompt(text: str, customers: list[dict], products: list[dict]) -> str:
-    cust = "\n".join(f"{c['id']} | {c['name']} | {c.get('gstin') or '-'}" for c in customers)
-    prod = "\n".join(f"{p['code']} | {p['name']} | {p['unit']} | {p['price']}" for p in products)
-    return (f"Customers on file (id | name | GSTIN):\n{cust}\n\nProducts on file (code | name | unit | list price):\n{prod}\n\n"
+    customers = candidates(text, customers, ("name", "gstin", "aliases"), TOP_CUSTOMERS)
+    products = candidates(text, products, ("code", "name"), TOP_PRODUCTS)
+    cust = "\n".join(f"{c['id']} | {c['name']} | {c.get('gstin') or '-'}" for c in customers) or "(none look like this document)"
+    prod = "\n".join(f"{p['code']} | {p['name']} | {p['unit']} | {p['price']}" for p in products) or "(none look like this document)"
+    cut = (f"\n[The document was cut after {TEXT_LIMIT} characters; lines after that were not sent.]" if truncated(text) else "")
+    return (f"Customers on file that may match (id | name | GSTIN):\n{cust}\n\nProducts on file that may match (code | name | unit | list price):\n{prod}\n\n"
             "Fill every field of the JSON schema. Dates in the document are day-month-year; return them as YYYY-MM-DD or \"\". "
             "Only use customer ids and product codes from the lists; use null when nothing on the list matches. "
             "confidence values are between 0 and 1.\n\n"
-            f"<document>\n{str(text)[:12000]}\n</document>")
+            f"<document>\n{str(text)[:TEXT_LIMIT]}\n</document>{cut}")
 
 
 def _conf(v: object) -> float:

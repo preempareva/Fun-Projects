@@ -209,3 +209,19 @@ def test_reject_resolves_document_exceptions(sample):
     sample.run(lambda c: D.reject(c, d.id, "Spam, customer did not send it"))
     assert sample.run(lambda c: X.open_for(c, "document", d.id)) == []
     assert sample.run(lambda c: D.get(c, d.id).status) == "rejected"
+
+
+def test_ai_prompt_sends_only_candidate_masters_and_marks_truncation():
+    from opspilot.extraction import merge as M
+
+    customers = [{"id": i, "name": f"Filler Traders {i}", "gstin": None, "aliases": []} for i in range(200)]
+    customers.append({"id": 999, "name": "Deccan Pumps Works", "gstin": "27AADCD4821K1Z3", "aliases": []})
+    products = [{"code": f"XX-{i}", "name": f"Widget {i}", "unit": "pcs", "price": 1.0} for i in range(500)]
+    products.append({"code": "HN-M10", "name": "Hex Nut M10", "unit": "pcs", "price": 1.6})
+    text = "From Deccan Pumps Works\nGSTIN: 27AADCD4821K1Z3\nHN-M10 Hex Nut M10 1500 pcs"
+    p = M.prompt(text, customers, products)
+    assert "999 | Deccan Pumps Works" in p and "HN-M10 | Hex Nut M10" in p
+    assert "Filler Traders 150" not in p and "XX-400" not in p and len(p) < 3000
+    assert "was cut" not in p
+    long = M.prompt(text + "\n" + "x" * 13000, customers, products)
+    assert "was cut after 12000 characters" in long and M.truncated(text + "x" * 13000)

@@ -22,7 +22,7 @@ export default function AskPage() {
       <h1>Ask</h1>
       <p className="lead">Questions answered only from your own data in MarketLens. It never tells you to buy or sell.</p>
       <Help id="ask" title="What Ask can do">
-        Built-in answers cover your portfolio, sectors, signals, theses, why a stock moved (price facts only: there is no news feed) and terms like RSI or CAGR.
+        Built-in answers cover your portfolio, sectors, signals, theses, why a stock moved (price facts only: for news, announcements and results open the stock's page) and terms like RSI or CAGR.
         {me.ai ? " Other questions go to the optional AI analyst, which sees only a summary of your data." : " The optional AI analyst is switched off on this server, so free-form questions get a short note instead."}
       </Help>
       <section className="card">
