@@ -98,7 +98,7 @@
     const lastIdx = ranked.length ? sorted.indexOf(ranked[ranked.length - 1]) : sorted.length, top = sorted.slice(0, Math.max(8, T.picks * 2));
     const shown = sorted.filter(r => top.includes(r) || ranked.includes(r));
     const considered = shown.map(r => ({ symbol: r.sym, move: r2(r.ret * 100), above: r.above, price: r.x.c,
-      reason: ranked.includes(r) ? why(r) : cant(r) && sorted.indexOf(r) <= lastIdx ? 'one share costs ' + r.x.c.toFixed(2) + ', more than the ' + Math.round(budget) + ' for one trade' : (why(r) || 'breaking out, but not in the top ' + T.picks + ' by move') }));
+      reason: ranked.includes(r) ? why(r) : cant(r) && sorted.indexOf(r) <= lastIdx ? 'one share costs ' + r.x.c.toFixed(2) + ', more than the ' + Math.round(budget) + ' for one trade' : (why(r) || (long ? 'breaking out' : 'breaking down') + ', but not in the top ' + T.picks + ' by move') }));
     const reject = (sym, text) => { const c = considered.find(x => x.symbol === sym); if (c) c.reason = text; };
     const picks = [];
     ranked.forEach(r => {
