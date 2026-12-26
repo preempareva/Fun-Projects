@@ -15,3 +15,4 @@ tools/skills/
 
 # research data (refetch with 16-marketlens/research/fetch-data.mjs)
 16-marketlens/research/data/
+16-marketlens/research/results/ml-model-*.json

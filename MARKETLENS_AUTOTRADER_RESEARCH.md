@@ -312,3 +312,59 @@ Long vs short at the new default:
 - **Adaptive risk off by default.** It made no difference on NIFTY 50 and cost money on Next 50 at both sizes.
 - **"Take the next mover" stays an option, off by default.** At ₹5,000 it added ₹9 on NIFTY 50 but lost more on Next 50, and its last third was negative. At ₹50,000 it does nothing on NIFTY 50.
 - The last third (December) is negative at ₹50,000 (−₹350 over 8 trades). This is the main reason the status stays "Under validation".
+
+## 11. Two-year check and machine learning (26 Dec)
+
+### Why
+
+The 60 sessions of 5-minute bars are too few to trust any rule or to train a model. Yahoo serves two years of 60-minute bars, which gives 469 usable sessions (Dec 2024 to Dec 2026) for 499 of the NIFTY 500 stocks. Scripts: `research/fetch-hourly.mjs` (download) and `research/ml.mjs` (everything below). Results: `research/results/ml-*.json`.
+
+Caveats:
+- The stock lists are today's index members, so stocks that left the indices are missing (survivorship bias).
+- Hourly bars only approximate the 5-minute engine. A decision "at 10:15" uses the 09:15-10:15 bar, entry is the 10:15 bar's open, the exit is the 15:15 bar's open, and stops are checked on hourly highs and lows. Costs are a flat 11 bps a round trip.
+
+### What the literature says (checked before testing)
+
+- Candlestick patterns: Duvingage, Mazza and Petitjean (2013) tested 83 candlestick rules on 5-minute data for the 30 DJIA stocks. After costs and a data-snooping correction, none beat buy-and-hold. Most other intraday studies agree; the positive results are mostly on daily data in single markets.
+- Market intraday momentum (Gao, Han, Li and Zhou, 2018): on the S&P 500 ETF, the first half-hour return predicts the last half-hour. This is the idea behind the trend rider. I found no India-specific study.
+- Machine learning on intraday bars: the published work I found is mostly on volume or execution, and public gradient-boosting examples on technical indicators show no edge after costs.
+
+### The trend rider over two years (rule fixed in advance, nothing tuned)
+
+| Decision time | Universe | Trades | Won | Net bps a trade | Halves (bps) | Account | Worst drop |
+|---|---|---|---|---|---|---|---|
+| 10:15 (as in the app) | NIFTY 50 | 462 | 52% | +8 (t 1.4) | +4 / +12 | +12.5% | 9.0% |
+| 10:15 | NIFTY Next 50 | 459 | 47% | −6 | −3 / −10 | −9.8% | 19.3% |
+| 11:15 | NIFTY 50 | 124* | 45% | −16 | −16 / −15 | −6.4% | 9.2% |
+
+\* 11:15 figures cover the 319 walk-forward test sessions only.
+
+Over the 319 sessions used to test the models (Sep 2025 to Dec 2026), the 10:15 rider on NIFTY 50 made +14 bps a trade over 279 trades (t 2.0; halves +16 and +12; shorts +17, longs +9). Random stocks traded on the same trend-day side made −2 bps. So the edge comes from picking the strongest movers, not from the day's direction alone.
+
+Market timing on its own is weak. The correlation between the NIFTY 50 move at 10:15 and the rest of the day is +0.03 over 469 days. The opening gap is negatively related to the rest of the day (−0.08 to −0.12, in both halves). A filter that skipped trend days whose gap pointed the same way did not help over two years (+7 bps against +8), so it was not adopted.
+
+### Machine learning
+
+- **Setup:** one row per stock per day: 28 features known at the decision time, covering gap, move since the open, last bar's move, VWAP distance, position in the day's range, range against its 20-day average, relative volume, last candle's body and wicks, the previous day's candle and last hour, 1/5/20-day returns, 20-day volatility, distance to the 20-day high and low, the NIFTY 50 move, breadth and gap, the stock's move relative to the market, and day of week.
+- **Target:** the return from entry to 15:15, either raw or relative to the NIFTY 50 average.
+- **Models:** gradient-boosted regression trees (250 trees, depth 3, learning rate 0.03, at least 300 rows per leaf, 50% row sampling, targets clipped at ±4%), written in plain JavaScript, plus a ridge regression baseline.
+- **Validation:** walk-forward. Each model is trained on all earlier days (NIFTY 50 + Next 50 rows) and scored on the next 20 sessions, then retrained. Training started with 150 days of data, which leaves 319 test sessions.
+
+| Model | Rank correlation with the outcome (NIFTY 50 / Next 50) | Best trading use, NIFTY 50 |
+|---|---|---|
+| Trees, raw target, 11:15 | 0.004 / 0.009 (not significant) | Top 3 longs and shorts: −8 bps a trade |
+| Trees, relative target, 11:15 | 0.019 (t 2.2) / 0.021 (t 2.1) | Top 3 longs and shorts: −6 bps |
+| Trees, relative target, 10:15 | 0.004 / 0.021 (t 2.3) | Re-ranking the rider's top 5: +7 bps (the rider alone: +14) |
+| Rider filtered by the trees' sign, 10:15 | | +13 bps on 189 trades (the rider alone: +14 on 279) |
+
+Findings:
+- The relative-return model has a real but small ranking skill, a rank correlation of about 0.02. That is typical of published stock-return models and well below what it takes to beat 11 bps of costs on 3 trades a day.
+- With a raw target, the trees learned mostly the market-level features (gap, breadth, market move, day of week: about 75% of the gain). With only a few hundred days, that is overfitting to day-to-day market noise.
+- Candle-shape features (body and wicks) had small weight in every model.
+- Neither as a stand-alone picker nor as a filter or re-ranker did the model beat the plain rider on NIFTY 50.
+
+### Decision
+
+- Keep the trend rider as the only algo, on NIFTY 50, decided at 10:20. The two-year check supports a small positive edge (+8 bps a trade over 462 trades, +14 bps on the most recent 319 sessions). It is not yet statistically conclusive over the full period (t 1.4).
+- Do not use the ML model for trades. The code and results stay in `research/` so it can be re-run when more data exists.
+- The screen now labels short trades as "short-sold (profits if it falls)". On a falling day the rider short-sells the biggest fallers; it never buys them.

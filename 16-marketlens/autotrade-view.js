@@ -89,7 +89,7 @@
   function tradeRows(ctx, rows) {
     const E = ctx.E;
     return '<div class="table-wrap"><table class="tbl at-trades"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">Exit / now</th><th>How</th><th class="num">Before charges ₹</th><th class="num">Charges ₹</th><th class="num">Net ₹</th><th class="num">R</th></tr></thead><tbody>' +
-      rows.map(t => '<tr title="' + E((t.why || '') + '\n' + (t.events || []).join('\n')) + '"><td><b>' + E(t.symbol) + '</b> <small class="muted">' + (t.side === 'SELL' ? 'short' : 'long') + '</small></td><td class="num">' + t.qty + '</td>' +
+      rows.map(t => '<tr title="' + E((t.why || '') + '\n' + (t.events || []).join('\n')) + '"><td><b>' + E(t.symbol) + '</b> <small class="muted">' + (t.side === 'SELL' ? 'short-sold' : 'bought') + '</small></td><td class="num">' + t.qty + '</td>' +
         '<td class="num">' + (t.entry != null ? t.entry.toFixed(2) : '-') + '</td><td class="num"><small>' + t.stop.toFixed(2) + (t.target != null ? ' / ' + t.target.toFixed(2) : '') + '</small></td><td class="num">' + (t.exit != null ? t.exit.toFixed(2) : t.mark != null ? t.mark.toFixed(2) : '-') + '</td>' +
         '<td><small>' + E(t.exitType || (t.state === 'open' ? 'open' : t.state)) + '</small></td><td class="num">' + (t.entry != null && t.gross != null ? sign(ctx, t.gross) : '-') + '</td><td class="num">' + (t.entry != null && t.charges != null ? t.charges.toFixed(2) : '-') + '</td><td class="num">' + (t.entry != null ? sign(ctx, t.net) : '-') + '</td><td class="num">' + (t.rMultiple != null ? t.rMultiple.toFixed(2) : '-') + '</td></tr>').join('') + '</tbody></table></div>';
   }
@@ -254,13 +254,14 @@
         '</tbody></table></div>' +
         '<p class="small">' + (m.side ? '<b>Eligible: trend day ' + (m.side === 'BUY' ? 'up' : 'down') + '.</b>' : '<b>Not eligible:</b> ' + E((m.failed || []).join('; ') || 'a condition failed')) + '</p>';
       if (d && d.considered && d.considered.length) h += '<h4>Stocks the rider looked at</h4><div class="table-wrap"><table class="tbl" id="at-considered"><thead><tr><th>Stock</th><th class="num">Move at 10:15</th><th>VWAP</th><th>Decision</th></tr></thead><tbody>' +
-        d.considered.map(c => '<tr><td><b>' + E(c.symbol) + '</b></td><td class="num">' + (c.move >= 0 ? '+' : '') + c.move + '%</td><td><small>' + (c.above ? 'above' : 'below') + '</small></td><td>' + (c.taken ? '<span class="pill live">taken</span>' : '<small>' + E(c.reason || 'not taken') + '</small>') + '</td></tr>').join('') + '</tbody></table></div>';
+        d.considered.map(c => '<tr><td><b>' + E(c.symbol) + '</b></td><td class="num">' + (c.move >= 0 ? '+' : '') + c.move + '%</td><td><small>' + (c.above ? 'above' : 'below') + '</small></td><td>' + (c.taken ? '<span class="pill live">' + (d.market && d.market.side === 'SELL' ? 'short-sold' : 'bought') + '</span>' : '<small>' + E(c.reason || 'not taken') + '</small>') + '</td></tr>').join('') + '</tbody></table></div>' +
+        (d.market && d.market.side === 'SELL' ? '<p class="small"><b>Falling day: the rider does not buy these stocks, it short-sells them.</b> It sells first at the entry price and buys back by 15:10, so it makes money if they keep falling and loses if they bounce back above the stop.</p>' : '');
     }
     if (byS) h += marketSvg(ctx, byS, m);
     const trades = (row.trades || []).filter(t => t.entry != null);
     if (byS && trades.length) h += '<h4>Each trade, candle by candle</h4>' + trades.map(t => {
       const bars = byS[t.symbol]; if (!bars) return '';
-      return '<div class="at-trade-chart"><p class="small"><b>' + E(t.symbol) + '</b> ' + (t.side === 'SELL' ? 'short' : 'long') + ' x' + t.qty + ': entry ' + t.entry.toFixed(2) + (t.exit != null ? ', exit ' + t.exit.toFixed(2) + ' (' + E(t.exitType || '') + ')' : '') +
+      return '<div class="at-trade-chart"><p class="small"><b>' + E(t.symbol) + '</b> ' + (t.side === 'SELL' ? 'short-sold (profits if it falls)' : 'bought (profits if it rises)') + ' x' + t.qty + ': entry ' + t.entry.toFixed(2) + (t.exit != null ? ', exit ' + t.exit.toFixed(2) + ' (' + E(t.exitType || '') + ')' : '') +
         ' · before charges ' + (t.gross >= 0 ? '+' : '') + (t.gross || 0).toFixed(2) + ' · charges ' + (t.charges || 0).toFixed(2) + ' · <b>net ' + (t.net >= 0 ? '+' : '') + t.net.toFixed(2) + '</b></p>' + candleSvg(ctx, bars, t) + '</div>'; }).join('') +
       '<p class="small muted">Shaded band: the 09:15-09:45 range. Purple: VWAP. Red dashes: the stop. Blue dot: entry, gold dot: exit. Hover a candle for its prices.</p>';
     else if (!byS && m) h += '<p class="small muted">Charts need this session\'s bars, which are kept for the last 5 sessions only.</p>';
@@ -281,8 +282,10 @@
       '<tr><td><small>NIFTY 50 long vs short</small></td><td class="num">24 / 19</td><td class="num">67% / 63%</td><td class="num">₹1,696 / ₹802</td><td></td><td></td></tr>' +
       '<tr><td>Same history, NIFTY Next 50, ₹50,000</td><td class="num">29</td><td class="num">66%</td><td class="num">+18 bps (CI -42 to +73)</td><td class="num">1.31</td><td class="num">2.0%</td></tr>' +
       '<tr><td><small>NIFTY Next 50 long vs short</small></td><td class="num">14 / 15</td><td class="num">71% / 60%</td><td class="num">₹864 / -₹145</td><td></td><td></td></tr>' +
+      '<tr><td>Two years, hourly bars, NIFTY 50 (rule fixed in advance)</td><td class="num">462</td><td class="num">52%</td><td class="num">+8 bps (halves +4 / +12)</td><td></td><td class="num">9.0%</td></tr>' +
+      '<tr><td>Two years, hourly bars, NIFTY Next 50</td><td class="num">459</td><td class="num">47%</td><td class="num">-6 bps</td><td></td><td class="num">19.3%</td></tr>' +
       '<tr><td>This paper account (forward)</td><td class="num">' + (sc ? sc.n : 0) + '</td><td class="num">' + (sc && sc.winRate != null ? sc.winRate + '%' : '-') + '</td><td class="num">' + (sc && sc.n ? '₹' + sc.expectancy : '-') + '</td><td class="num">' + (sc && sc.pf != null ? (sc.pf === Infinity ? '∞' : sc.pf) : '-') + '</td><td class="num">' + (sc ? sc.maxDDPct + '%' : '-') + '</td></tr>' +
-      '</tbody></table></div><p class="small muted">' + E(X.promote) + ' A positive history does not promise future profits.</p></div>';
+      '</tbody></table></div><p class="small">' + E(X.twoYear) + '</p><p class="small">' + E(X.ml) + '</p><p class="small muted">' + E(X.promote) + ' A positive history does not promise future profits.</p></div>';
   }
   /* ---------------- Rocket radar: the whole market (NIFTY 500), NSE news since the last close + the 10:15 setup ---------------- */
   async function runRadar(ctx) {

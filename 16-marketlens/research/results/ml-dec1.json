@@ -1,0 +1,894 @@
+{
+ "decisionAfterBars": 1,
+ "trainUniverse": "nifty100",
+ "costBps": 11,
+ "days": {
+  "all": 469,
+  "test": 319,
+  "from": "2025-09-04",
+  "to": "2026-12-24"
+ },
+ "rows": 221314,
+ "strategies": {
+  "nifty50": {
+   "riderHourly": {
+    "trades": 279,
+    "winRate": 53,
+    "netBpsPerTrade": 14,
+    "t": 2.03,
+    "firstHalfBps": 16,
+    "secondHalfBps": 12,
+    "firstHalfN": 147,
+    "secondHalfN": 132,
+    "accountRetPct": 13.77,
+    "maxDDPct": 4.54,
+    "longs": 102,
+    "shorts": 177,
+    "longBps": 9,
+    "shortBps": 17
+   },
+   "riderNoStop": {
+    "trades": 279,
+    "winRate": 53,
+    "netBpsPerTrade": 16,
+    "t": 2.23,
+    "firstHalfBps": 18,
+    "secondHalfBps": 13,
+    "firstHalfN": 147,
+    "secondHalfN": 132,
+    "accountRetPct": 15.17,
+    "maxDDPct": 4.53,
+    "longs": 102,
+    "shorts": 177,
+    "longBps": 10,
+    "shortBps": 19
+   },
+   "gbm_h0": {
+    "trades": 957,
+    "winRate": 33,
+    "netBpsPerTrade": -6,
+    "t": -2.01,
+    "firstHalfBps": -5,
+    "secondHalfBps": -6,
+    "firstHalfN": 477,
+    "secondHalfN": 480,
+    "accountRetPct": -17.54,
+    "maxDDPct": 17.54,
+    "longs": 543,
+    "shorts": 414,
+    "longBps": -6,
+    "shortBps": -6
+   },
+   "gbm_h0_long": {
+    "trades": 708,
+    "winRate": 29,
+    "netBpsPerTrade": -7,
+    "t": -2.03,
+    "firstHalfBps": -9,
+    "secondHalfBps": -5,
+    "firstHalfN": 367,
+    "secondHalfN": 341,
+    "accountRetPct": -15.73,
+    "maxDDPct": 15.73,
+    "longs": 708,
+    "shorts": 0,
+    "longBps": -7,
+    "shortBps": null
+   },
+   "gbm_h11": {
+    "trades": 863,
+    "winRate": 33,
+    "netBpsPerTrade": -5,
+    "t": -1.68,
+    "firstHalfBps": -6,
+    "secondHalfBps": -5,
+    "firstHalfN": 466,
+    "secondHalfN": 397,
+    "accountRetPct": -14.39,
+    "maxDDPct": 14.39,
+    "longs": 498,
+    "shorts": 365,
+    "longBps": -6,
+    "shortBps": -4
+   },
+   "gbm_h11_long": {
+    "trades": 520,
+    "winRate": 30,
+    "netBpsPerTrade": -6,
+    "t": -1.4,
+    "firstHalfBps": -8,
+    "secondHalfBps": -2,
+    "firstHalfN": 308,
+    "secondHalfN": 212,
+    "accountRetPct": -9.64,
+    "maxDDPct": 10.6,
+    "longs": 520,
+    "shorts": 0,
+    "longBps": -6,
+    "shortBps": null
+   },
+   "gbm_h20": {
+    "trades": 517,
+    "winRate": 33,
+    "netBpsPerTrade": -5,
+    "t": -1.19,
+    "firstHalfBps": -4,
+    "secondHalfBps": -6,
+    "firstHalfN": 325,
+    "secondHalfN": 192,
+    "accountRetPct": -8.87,
+    "maxDDPct": 9.03,
+    "longs": 328,
+    "shorts": 189,
+    "longBps": -6,
+    "shortBps": -4
+   },
+   "gbm_h20_long": {
+    "trades": 330,
+    "winRate": 30,
+    "netBpsPerTrade": -6,
+    "t": -1.11,
+    "firstHalfBps": -3,
+    "secondHalfBps": -11,
+    "firstHalfN": 217,
+    "secondHalfN": 113,
+    "accountRetPct": -6.45,
+    "maxDDPct": 8.34,
+    "longs": 330,
+    "shorts": 0,
+    "longBps": -6,
+    "shortBps": null
+   },
+   "gbm_h30": {
+    "trades": 307,
+    "winRate": 30,
+    "netBpsPerTrade": -13,
+    "t": -2.23,
+    "firstHalfBps": -8,
+    "secondHalfBps": -25,
+    "firstHalfN": 222,
+    "secondHalfN": 85,
+    "accountRetPct": -12.31,
+    "maxDDPct": 12.47,
+    "longs": 219,
+    "shorts": 88,
+    "longBps": -4,
+    "shortBps": -33
+   },
+   "gbm_h30_long": {
+    "trades": 219,
+    "winRate": 30,
+    "netBpsPerTrade": -4,
+    "t": -0.65,
+    "firstHalfBps": -1,
+    "secondHalfBps": -13,
+    "firstHalfN": 155,
+    "secondHalfN": 64,
+    "accountRetPct": -3.42,
+    "maxDDPct": 5.25,
+    "longs": 219,
+    "shorts": 0,
+    "longBps": -4,
+    "shortBps": null
+   },
+   "ridge_h0": {
+    "trades": 957,
+    "winRate": 30,
+    "netBpsPerTrade": -13,
+    "t": -4.64,
+    "firstHalfBps": -15,
+    "secondHalfBps": -12,
+    "firstHalfN": 477,
+    "secondHalfN": 480,
+    "accountRetPct": -34.77,
+    "maxDDPct": 36.09,
+    "longs": 628,
+    "shorts": 329,
+    "longBps": -13,
+    "shortBps": -14
+   },
+   "ridge_h0_long": {
+    "trades": 932,
+    "winRate": 30,
+    "netBpsPerTrade": -14,
+    "t": -4.65,
+    "firstHalfBps": -17,
+    "secondHalfBps": -11,
+    "firstHalfN": 466,
+    "secondHalfN": 466,
+    "accountRetPct": -35.31,
+    "maxDDPct": 35.54,
+    "longs": 932,
+    "shorts": 0,
+    "longBps": -14,
+    "shortBps": null
+   },
+   "ridge_h11": {
+    "trades": 917,
+    "winRate": 30,
+    "netBpsPerTrade": -13,
+    "t": -4.45,
+    "firstHalfBps": -15,
+    "secondHalfBps": -11,
+    "firstHalfN": 477,
+    "secondHalfN": 440,
+    "accountRetPct": -33.3,
+    "maxDDPct": 34.66,
+    "longs": 608,
+    "shorts": 309,
+    "longBps": -13,
+    "shortBps": -13
+   },
+   "ridge_h11_long": {
+    "trades": 691,
+    "winRate": 31,
+    "netBpsPerTrade": -13,
+    "t": -3.49,
+    "firstHalfBps": -17,
+    "secondHalfBps": -7,
+    "firstHalfN": 388,
+    "secondHalfN": 303,
+    "accountRetPct": -25.84,
+    "maxDDPct": 26.33,
+    "longs": 691,
+    "shorts": 0,
+    "longBps": -13,
+    "shortBps": null
+   },
+   "ridge_h20": {
+    "trades": 528,
+    "winRate": 28,
+    "netBpsPerTrade": -15,
+    "t": -3.63,
+    "firstHalfBps": -14,
+    "secondHalfBps": -17,
+    "firstHalfN": 360,
+    "secondHalfN": 168,
+    "accountRetPct": -23.3,
+    "maxDDPct": 24.33,
+    "longs": 397,
+    "shorts": 131,
+    "longBps": -14,
+    "shortBps": -18
+   },
+   "ridge_h20_long": {
+    "trades": 405,
+    "winRate": 29,
+    "netBpsPerTrade": -15,
+    "t": -2.9,
+    "firstHalfBps": -15,
+    "secondHalfBps": -14,
+    "firstHalfN": 270,
+    "secondHalfN": 135,
+    "accountRetPct": -18.08,
+    "maxDDPct": 18.64,
+    "longs": 405,
+    "shorts": 0,
+    "longBps": -15,
+    "shortBps": null
+   },
+   "ridge_h30": {
+    "trades": 176,
+    "winRate": 31,
+    "netBpsPerTrade": -8,
+    "t": -0.92,
+    "firstHalfBps": -1,
+    "secondHalfBps": -46,
+    "firstHalfN": 146,
+    "secondHalfN": 30,
+    "accountRetPct": -5.05,
+    "maxDDPct": 5.76,
+    "longs": 155,
+    "shorts": 21,
+    "longBps": -6,
+    "shortBps": -25
+   },
+   "ridge_h30_long": {
+    "trades": 155,
+    "winRate": 33,
+    "netBpsPerTrade": -6,
+    "t": -0.61,
+    "firstHalfBps": 0,
+    "secondHalfBps": -36,
+    "firstHalfN": 129,
+    "secondHalfN": 26,
+    "accountRetPct": -3.36,
+    "maxDDPct": 5.51,
+    "longs": 155,
+    "shorts": 0,
+    "longBps": -6,
+    "shortBps": null
+   },
+   "riderPlusGbm": {
+    "trades": 187,
+    "winRate": 47,
+    "netBpsPerTrade": 2,
+    "t": 0.2,
+    "firstHalfBps": -3,
+    "secondHalfBps": 6,
+    "firstHalfN": 95,
+    "secondHalfN": 92,
+    "accountRetPct": 0.84,
+    "maxDDPct": 6.5,
+    "longs": 91,
+    "shorts": 96,
+    "longBps": 15,
+    "shortBps": -11
+   },
+   "riderPlusGbm11": {
+    "trades": 123,
+    "winRate": 46,
+    "netBpsPerTrade": -5,
+    "t": -0.48,
+    "firstHalfBps": -16,
+    "secondHalfBps": 11,
+    "firstHalfN": 71,
+    "secondHalfN": 52,
+    "accountRetPct": -2,
+    "maxDDPct": 5.71,
+    "longs": 59,
+    "shorts": 64,
+    "longBps": 7,
+    "shortBps": -15
+   },
+   "randomTrendSide": {
+    "trades": 279,
+    "winRate": 43,
+    "netBpsPerTrade": -2,
+    "t": -0.28,
+    "firstHalfBps": 1,
+    "secondHalfBps": -5,
+    "firstHalfN": 147,
+    "secondHalfN": 132,
+    "accountRetPct": -1.57,
+    "maxDDPct": 6.93,
+    "longs": 102,
+    "shorts": 177,
+    "longBps": -12,
+    "shortBps": 5
+   },
+   "riderLast60": {
+    "trades": 72,
+    "winRate": 54,
+    "netBpsPerTrade": 15,
+    "t": 1.15,
+    "firstHalfBps": null,
+    "secondHalfBps": 15,
+    "firstHalfN": 0,
+    "secondHalfN": 72,
+    "accountRetPct": 3.6,
+    "maxDDPct": 2.07,
+    "longs": 36,
+    "shorts": 36,
+    "longBps": 23,
+    "shortBps": 8
+   }
+  },
+  "next50": {
+   "riderHourly": {
+    "trades": 277,
+    "winRate": 47,
+    "netBpsPerTrade": -3,
+    "t": -0.27,
+    "firstHalfBps": -9,
+    "secondHalfBps": 4,
+    "firstHalfN": 145,
+    "secondHalfN": 132,
+    "accountRetPct": -2.91,
+    "maxDDPct": 19.19,
+    "longs": 102,
+    "shorts": 175,
+    "longBps": -13,
+    "shortBps": 4
+   },
+   "riderNoStop": {
+    "trades": 277,
+    "winRate": 48,
+    "netBpsPerTrade": -3,
+    "t": -0.35,
+    "firstHalfBps": -13,
+    "secondHalfBps": 7,
+    "firstHalfN": 145,
+    "secondHalfN": 132,
+    "accountRetPct": -3.85,
+    "maxDDPct": 19.36,
+    "longs": 102,
+    "shorts": 175,
+    "longBps": -7,
+    "shortBps": -2
+   },
+   "gbm_h0": {
+    "trades": 957,
+    "winRate": 33,
+    "netBpsPerTrade": -9,
+    "t": -2.51,
+    "firstHalfBps": -11,
+    "secondHalfBps": -6,
+    "firstHalfN": 477,
+    "secondHalfN": 480,
+    "accountRetPct": -25.09,
+    "maxDDPct": 28.48,
+    "longs": 574,
+    "shorts": 383,
+    "longBps": -12,
+    "shortBps": -4
+   },
+   "gbm_h0_long": {
+    "trades": 744,
+    "winRate": 30,
+    "netBpsPerTrade": -9,
+    "t": -2.11,
+    "firstHalfBps": -12,
+    "secondHalfBps": -6,
+    "firstHalfN": 374,
+    "secondHalfN": 370,
+    "accountRetPct": -20.52,
+    "maxDDPct": 23.91,
+    "longs": 744,
+    "shorts": 0,
+    "longBps": -9,
+    "shortBps": null
+   },
+   "gbm_h11": {
+    "trades": 889,
+    "winRate": 33,
+    "netBpsPerTrade": -10,
+    "t": -2.66,
+    "firstHalfBps": -13,
+    "secondHalfBps": -6,
+    "firstHalfN": 469,
+    "secondHalfN": 420,
+    "accountRetPct": -25.3,
+    "maxDDPct": 28.61,
+    "longs": 539,
+    "shorts": 350,
+    "longBps": -12,
+    "shortBps": -6
+   },
+   "gbm_h11_long": {
+    "trades": 576,
+    "winRate": 30,
+    "netBpsPerTrade": -11,
+    "t": -2.16,
+    "firstHalfBps": -16,
+    "secondHalfBps": -3,
+    "firstHalfN": 322,
+    "secondHalfN": 254,
+    "accountRetPct": -18.85,
+    "maxDDPct": 21.45,
+    "longs": 576,
+    "shorts": 0,
+    "longBps": -11,
+    "shortBps": null
+   },
+   "gbm_h20": {
+    "trades": 600,
+    "winRate": 32,
+    "netBpsPerTrade": -12,
+    "t": -2.56,
+    "firstHalfBps": -13,
+    "secondHalfBps": -10,
+    "firstHalfN": 371,
+    "secondHalfN": 229,
+    "accountRetPct": -21.29,
+    "maxDDPct": 22.91,
+    "longs": 390,
+    "shorts": 210,
+    "longBps": -15,
+    "shortBps": -5
+   },
+   "gbm_h20_long": {
+    "trades": 393,
+    "winRate": 30,
+    "netBpsPerTrade": -15,
+    "t": -2.6,
+    "firstHalfBps": -18,
+    "secondHalfBps": -11,
+    "firstHalfN": 243,
+    "secondHalfN": 150,
+    "accountRetPct": -18.11,
+    "maxDDPct": 18.16,
+    "longs": 393,
+    "shorts": 0,
+    "longBps": -15,
+    "shortBps": null
+   },
+   "gbm_h30": {
+    "trades": 364,
+    "winRate": 31,
+    "netBpsPerTrade": -12,
+    "t": -1.98,
+    "firstHalfBps": -13,
+    "secondHalfBps": -9,
+    "firstHalfN": 255,
+    "secondHalfN": 109,
+    "accountRetPct": -13.72,
+    "maxDDPct": 15.75,
+    "longs": 254,
+    "shorts": 110,
+    "longBps": -11,
+    "shortBps": -13
+   },
+   "gbm_h30_long": {
+    "trades": 254,
+    "winRate": 31,
+    "netBpsPerTrade": -11,
+    "t": -1.57,
+    "firstHalfBps": -12,
+    "secondHalfBps": -9,
+    "firstHalfN": 175,
+    "secondHalfN": 79,
+    "accountRetPct": -9.25,
+    "maxDDPct": 10.03,
+    "longs": 254,
+    "shorts": 0,
+    "longBps": -11,
+    "shortBps": null
+   },
+   "ridge_h0": {
+    "trades": 957,
+    "winRate": 31,
+    "netBpsPerTrade": -11,
+    "t": -2.67,
+    "firstHalfBps": -15,
+    "secondHalfBps": -6,
+    "firstHalfN": 477,
+    "secondHalfN": 480,
+    "accountRetPct": -29.22,
+    "maxDDPct": 32.07,
+    "longs": 703,
+    "shorts": 254,
+    "longBps": -9,
+    "shortBps": -16
+   },
+   "ridge_h0_long": {
+    "trades": 947,
+    "winRate": 31,
+    "netBpsPerTrade": -6,
+    "t": -1.52,
+    "firstHalfBps": -5,
+    "secondHalfBps": -8,
+    "firstHalfN": 471,
+    "secondHalfN": 476,
+    "accountRetPct": -19.27,
+    "maxDDPct": 21.93,
+    "longs": 947,
+    "shorts": 0,
+    "longBps": -6,
+    "shortBps": null
+   },
+   "ridge_h11": {
+    "trades": 941,
+    "winRate": 31,
+    "netBpsPerTrade": -11,
+    "t": -2.75,
+    "firstHalfBps": -15,
+    "secondHalfBps": -7,
+    "firstHalfN": 477,
+    "secondHalfN": 464,
+    "accountRetPct": -29.75,
+    "maxDDPct": 32.57,
+    "longs": 692,
+    "shorts": 249,
+    "longBps": -9,
+    "shortBps": -15
+   },
+   "ridge_h11_long": {
+    "trades": 798,
+    "winRate": 31,
+    "netBpsPerTrade": -9,
+    "t": -2.03,
+    "firstHalfBps": -10,
+    "secondHalfBps": -8,
+    "firstHalfN": 426,
+    "secondHalfN": 372,
+    "accountRetPct": -22.49,
+    "maxDDPct": 24.35,
+    "longs": 798,
+    "shorts": 0,
+    "longBps": -9,
+    "shortBps": null
+   },
+   "ridge_h20": {
+    "trades": 652,
+    "winRate": 31,
+    "netBpsPerTrade": -11,
+    "t": -2.18,
+    "firstHalfBps": -13,
+    "secondHalfBps": -8,
+    "firstHalfN": 410,
+    "secondHalfN": 242,
+    "accountRetPct": -22.1,
+    "maxDDPct": 25.49,
+    "longs": 525,
+    "shorts": 127,
+    "longBps": -10,
+    "shortBps": -17
+   },
+   "ridge_h20_long": {
+    "trades": 546,
+    "winRate": 31,
+    "netBpsPerTrade": -10,
+    "t": -1.76,
+    "firstHalfBps": -11,
+    "secondHalfBps": -9,
+    "firstHalfN": 324,
+    "secondHalfN": 222,
+    "accountRetPct": -17.35,
+    "maxDDPct": 19.53,
+    "longs": 546,
+    "shorts": 0,
+    "longBps": -10,
+    "shortBps": null
+   },
+   "ridge_h30": {
+    "trades": 291,
+    "winRate": 33,
+    "netBpsPerTrade": -1,
+    "t": -0.11,
+    "firstHalfBps": -8,
+    "secondHalfBps": 15,
+    "firstHalfN": 204,
+    "secondHalfN": 87,
+    "accountRetPct": -1.54,
+    "maxDDPct": 8.24,
+    "longs": 255,
+    "shorts": 36,
+    "longBps": 4,
+    "shortBps": -35
+   },
+   "ridge_h30_long": {
+    "trades": 256,
+    "winRate": 34,
+    "netBpsPerTrade": 4,
+    "t": 0.38,
+    "firstHalfBps": -1,
+    "secondHalfBps": 15,
+    "firstHalfN": 175,
+    "secondHalfN": 81,
+    "accountRetPct": 2.71,
+    "maxDDPct": 7.05,
+    "longs": 256,
+    "shorts": 0,
+    "longBps": 4,
+    "shortBps": null
+   },
+   "riderPlusGbm": {
+    "trades": 189,
+    "winRate": 43,
+    "netBpsPerTrade": -16,
+    "t": -1.46,
+    "firstHalfBps": -21,
+    "secondHalfBps": -10,
+    "firstHalfN": 102,
+    "secondHalfN": 87,
+    "accountRetPct": -9.83,
+    "maxDDPct": 18.84,
+    "longs": 94,
+    "shorts": 95,
+    "longBps": -19,
+    "shortBps": -13
+   },
+   "riderPlusGbm11": {
+    "trades": 121,
+    "winRate": 42,
+    "netBpsPerTrade": -33,
+    "t": -2.5,
+    "firstHalfBps": -52,
+    "secondHalfBps": -9,
+    "firstHalfN": 69,
+    "secondHalfN": 52,
+    "accountRetPct": -12.82,
+    "maxDDPct": 16.09,
+    "longs": 63,
+    "shorts": 58,
+    "longBps": -28,
+    "shortBps": -39
+   },
+   "randomTrendSide": {
+    "trades": 279,
+    "winRate": 43,
+    "netBpsPerTrade": 0,
+    "t": -0.04,
+    "firstHalfBps": -10,
+    "secondHalfBps": 10,
+    "firstHalfN": 147,
+    "secondHalfN": 132,
+    "accountRetPct": -0.47,
+    "maxDDPct": 11.44,
+    "longs": 102,
+    "shorts": 177,
+    "longBps": -8,
+    "shortBps": 4
+   },
+   "riderLast60": {
+    "trades": 72,
+    "winRate": 57,
+    "netBpsPerTrade": 28,
+    "t": 1.73,
+    "firstHalfBps": null,
+    "secondHalfBps": 28,
+    "firstHalfN": 0,
+    "secondHalfN": 72,
+    "accountRetPct": 6.78,
+    "maxDDPct": 2.12,
+    "longs": 36,
+    "shorts": 36,
+    "longBps": 31,
+    "shortBps": 24
+   }
+  }
+ },
+ "nifty50": {
+  "ic": {
+   "gbm": {
+    "meanIC": -0.0081,
+    "t": -0.77,
+    "days": 319
+   },
+   "ridge": {
+    "meanIC": -0.0004,
+    "t": -0.04,
+    "days": 319
+   }
+  }
+ },
+ "next50": {
+  "ic": {
+   "gbm": {
+    "meanIC": -0.0032,
+    "t": -0.34,
+    "days": 319
+   },
+   "ridge": {
+    "meanIC": -0.0044,
+    "t": -0.44,
+    "days": 319
+   }
+  }
+ },
+ "marketTiming": {
+  "all": {
+   "n": 469,
+   "corrMoveToRest": 0.0315,
+   "corrGapToRest": -0.0839,
+   "trendDays": 154,
+   "trendDayFollowBps": 6
+  },
+  "firstHalf": {
+   "n": 234,
+   "corrMoveToRest": 0.0098,
+   "corrGapToRest": -0.1133,
+   "trendDays": 78,
+   "trendDayFollowBps": 1
+  },
+  "secondHalf": {
+   "n": 235,
+   "corrMoveToRest": 0.0498,
+   "corrGapToRest": -0.0679,
+   "trendDays": 76,
+   "trendDayFollowBps": 10
+  },
+  "last60": {
+   "n": 60,
+   "corrMoveToRest": 0.2434,
+   "corrGapToRest": -0.0228,
+   "trendDays": 24,
+   "trendDayFollowBps": 27
+  }
+ },
+ "importance": [
+  {
+   "feature": "mkt",
+   "pct": 25.15
+  },
+  {
+   "feature": "mktGap",
+   "pct": 21.88
+  },
+  {
+   "feature": "breadth",
+   "pct": 20.65
+  },
+  {
+   "feature": "dow",
+   "pct": 10.45
+  },
+  {
+   "feature": "ret5",
+   "pct": 3.77
+  },
+  {
+   "feature": "vol20",
+   "pct": 2.92
+  },
+  {
+   "feature": "dist20High",
+   "pct": 2.67
+  },
+  {
+   "feature": "prevRet",
+   "pct": 2.09
+  },
+  {
+   "feature": "dist20Low",
+   "pct": 1.36
+  },
+  {
+   "feature": "rangeRatio",
+   "pct": 1.14
+  },
+  {
+   "feature": "prevLastHour",
+   "pct": 1.1
+  },
+  {
+   "feature": "gap",
+   "pct": 1.04
+  },
+  {
+   "feature": "ret20",
+   "pct": 0.94
+  },
+  {
+   "feature": "vwapDist",
+   "pct": 0.73
+  },
+  {
+   "feature": "retOpen",
+   "pct": 0.72
+  },
+  {
+   "feature": "prevClosePos",
+   "pct": 0.6
+  },
+  {
+   "feature": "loWick",
+   "pct": 0.57
+  },
+  {
+   "feature": "rel",
+   "pct": 0.49
+  },
+  {
+   "feature": "prevBody",
+   "pct": 0.45
+  },
+  {
+   "feature": "rvol",
+   "pct": 0.32
+  },
+  {
+   "feature": "posInRange",
+   "pct": 0.24
+  },
+  {
+   "feature": "upWick",
+   "pct": 0.22
+  },
+  {
+   "feature": "body",
+   "pct": 0.19
+  },
+  {
+   "feature": "retOpenZ",
+   "pct": 0.17
+  },
+  {
+   "feature": "relZ",
+   "pct": 0.15
+  },
+  {
+   "feature": "retLastBar",
+   "pct": 0
+  },
+  {
+   "feature": "brkHigh",
+   "pct": 0
+  },
+  {
+   "feature": "brkLow",
+   "pct": 0
+  }
+ ]
+}
