@@ -450,3 +450,14 @@ test('api routes are not an open proxy: own site, localhost or allow-listed orig
   const res = fakeRes(); await search(remote({ origin: 'https://evil.example' }), res);
   assert.equal(res.statusCode, 403);
 });
+
+test('on Vercel a request with no Origin, Referer or same-origin signal is refused (no loopback pass)', async () => {
+  const lib = await load('_lib');
+  const old = process.env.VERCEL; process.env.VERCEL = '1';
+  try {
+    const req = h => ({ headers: Object.assign({ host: 'preem-projects.vercel.app' }, h), socket: { remoteAddress: '127.0.0.1' } });
+    assert.equal(lib.allowedCaller(req({})), false);
+    assert.equal(lib.allowedCaller(req({ referer: 'https://preem-projects.vercel.app/16-marketlens/' })), true);
+    assert.equal(lib.allowedCaller(req({ origin: 'https://evil.example' })), false);
+  } finally { if (old === undefined) delete process.env.VERCEL; else process.env.VERCEL = old; }
+});

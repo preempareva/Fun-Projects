@@ -84,6 +84,7 @@ function header(req, name) {
 }
 function originHost(url) { try { return new URL(url).host.toLowerCase(); } catch { return null; } }
 function isLoopback(req) {
+  if (process.env.VERCEL) return false; // behind Vercel's proxy the socket address says nothing about the caller
   const ra = req.socket && req.socket.remoteAddress;
   return !ra || LOOPBACK.test(ra); // no socket: called in-process (unit tests)
 }
