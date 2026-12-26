@@ -436,3 +436,24 @@ dialog.cmdk { width: min(640px, 94vw); max-width: none; padding: .6rem; margin-t
 .err-box { display: flex; align-items: center; justify-content: center; gap: .4rem; flex-wrap: wrap; }
 /* the live pill already says SAMPLE; the older pill stays for scripts and screen readers only */
 .live-pill.st-sample ~ .sample-pill { display: none; }
+/* Auto trader: the one chart, buy/sell labels, phone layout */
+.at-chart-tabs { margin: 0; border: 0; }
+.at-chips { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .5rem 0; }
+.at-chips button { padding: .25em .7em; border-radius: 99px; font-size: .82rem; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); box-shadow: none; }
+.at-chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.at-chips button[aria-pressed="true"] .up, .at-chips button[aria-pressed="true"] .down { color: inherit; }
+.at-chips select { font-size: .82rem; padding: .2em .4em; width: auto; max-width: 14rem; }
+.at-chart-tabs { margin: 0; }
+.at-chart-tabs button { font-weight: 600; }
+.at-chart { display: block; touch-action: pan-y; }
+.at-act { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .03em; padding: .08em .5em; border-radius: 4px; background: var(--panel-2); color: var(--text); white-space: nowrap; }
+.at-act.buy { background: color-mix(in srgb, var(--up) 18%, var(--panel)); color: var(--up); }
+.at-act.sell { background: color-mix(in srgb, var(--down) 18%, var(--panel)); color: var(--down); }
+.at-act.stop { background: color-mix(in srgb, var(--down) 8%, var(--panel)); color: var(--down); }
+.at-actions { margin: .4rem 0 .8rem; }
+.at-actions li { margin: .25rem 0; }
+tr.at-row { cursor: pointer; }
+tr.at-row:hover, tr.at-row:focus { background: var(--panel-2); outline: none; }
+.insight.row { display: flex; align-items: center; gap: .5rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 640px) { .hide-m { display: none; } .at-chart-tabs button { font-size: .8rem; padding: .3em .5em; } }

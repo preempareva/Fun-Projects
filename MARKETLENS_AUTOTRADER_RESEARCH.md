@@ -368,3 +368,27 @@ Findings:
 - Keep the trend rider as the only algo, on NIFTY 50, decided at 10:20. The two-year check supports a small positive edge (+8 bps a trade over 462 trades, +14 bps on the most recent 319 sessions). It is not yet statistically conclusive over the full period (t 1.4).
 - Do not use the ML model for trades. The code and results stay in `research/` so it can be re-run when more data exists.
 - The screen now labels short trades as "short-sold (profits if it falls)". On a falling day the rider short-sells the biggest fallers; it never buys them.
+
+## 12. Engine fixes and the new screen (26 Dec)
+
+An independent audit of `autotrader.js` and `livesim.js` found two real defects, both reproduced and fixed with regression tests:
+
+- **Stop fills in replays were too pessimistic.** When a stop was crossed inside a 5-minute bar, the replay filled it at the bar's low (or high for a short) instead of at the stop. Now a stop crossed inside a bar fills at the stop plus one tick of slippage. Only a bar that opens past the stop fills at the gapped open.
+- **Capped stops could reject good picks.** When the 30-minute range was wider than 2.5%, the capped stop was rounded one tick further away. For prices with a ₹0.05 tick (₹250 to ₹1,000) that broke the 2.5% check, and the pick was dropped as "stop too close". The capped stop now rounds toward the price, and the reject message names the bound that failed.
+
+Smaller fixes:
+- The price-skip count no longer counts expensive stocks that would never have been picked.
+- The decision list always includes every stock that was traded.
+
+Re-run with the fixes (60 sessions, ₹50,000, adaptive off):
+
+| Universe | Trades | Won | Net | Per trade | Profit factor | Worst drop |
+|---|---|---|---|---|---|---|
+| NIFTY 50 | 44 | 64% | +₹2,490 (+5.0%) | +37 bps (95% interval +4 to +69) | 2.26 | 1.3% |
+| NIFTY Next 50 | 31 | 65% | +₹1,005 (+2.0%) | +23 bps (−24 to +70) | 1.48 | 1.9% |
+
+Screen changes, following a UX review written for a beginner trader:
+- **One chart card** with three views. "Price & trades" shows 5-minute candles, volume, VWAP, the 09:15-09:45 range, the 10:20 decision line, stops, and a labelled ▲ BUY / ▼ SELL marker for every entry and exit, with a hover readout. "Account value" shows the equity line, and "Market" shows the average move and breadth. Day and stock pickers sit above the chart. Clicking a trade row opens that stock on the chart.
+- **Plain-words trade steps** under the chart, for example "SELL 55 × ITC at ₹299.00 (a short sale: you sell first and buy back later, so it pays if the price falls)", followed by the stop, the buy-back and the result after charges.
+- **Clearer layout.** Trades are labelled BUY ↑ or SELL FIRST ↓. Exit types are written as words. The card order is chart, trades, why, sessions, rules. The scorecard, algo table, backtest, research and radar sit in one "Under the hood" fold.
+- **Plainer labels.** "₹ won per ₹1 lost" replaces profit factor, and "no losing trade yet" replaces ∞. "Gain vs risk" replaces R. The status is shown as a stepper. Session money is formatted in rupees, with the reason a day had no trade. The update note can be dismissed. Reset is renamed "Start fresh", with a warning on the ₹5,000 option. Columns are hidden on phones. Market chart colours follow the theme.

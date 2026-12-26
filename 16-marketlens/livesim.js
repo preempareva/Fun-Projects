@@ -149,7 +149,7 @@
     const out = [], span = intervalMin * 60;
     for (const b of bars) {
       const path = b.c >= b.o ? [b.o, b.l, b.h, b.c] : [b.o, b.h, b.l, b.c];
-      path.forEach((p, i) => out.push({ t: b.t + Math.floor(i * (span - 1) / 3), ltp: p, replay: true }));
+      path.forEach((p, i) => out.push({ t: b.t + Math.floor(i * (span - 1) / 3), ltp: p, replay: true, open: i === 0 }));
     }
     return out;
   }
@@ -224,6 +224,7 @@
     const z = ist(tk.t), hasPx = tk.ltp != null && isFinite(tk.ltp);
     const flatM = hm(p.flatBy), sqM = hm(p.squareOff), noEntryM = hm(p.noEntryAfter);
     const exitAt = Math.min(flatM == null ? 9999 : flatM, sqM == null ? 9999 : sqM);
+    const prevLtp = tr.lastTick && tr.lastTick.ltp;               // for a replay: the price just before this tick
     if (hasPx) tr.lastTick = { t: tk.t, ltp: tk.ltp, bid: tk.bid, ask: tk.ask, depth: tk.depth };
     else tr.lastTick = Object.assign({}, tr.lastTick || {}, { t: tk.t });
     const px = tr.lastTick;
@@ -271,7 +272,13 @@
       }
       if (!hasPx) return out;
       if (p.stop != null && (long ? tk.ltp <= p.stop : tk.ltp >= p.stop)) {
-        const f = marketFill(long ? 'SELL' : 'BUY', p.qty, tk, p);
+        let f = marketFill(long ? 'SELL' : 'BUY', p.qty, tk, p);
+        // In a replay the price walks through the bar, so a stop crossed inside the bar fills at the stop (plus slippage),
+        // not at the bar's low or high. Only a bar that opens past the stop fills at the gapped price.
+        if (tk.replay && !tk.open && prevLtp != null && (long ? prevLtp > p.stop : prevLtp < p.stop)) {
+          const tick = p.tick || tickSize(p.stop), slip = (p.slipTicks != null ? p.slipTicks : 1) * tick;
+          f = { price: onGrid(long ? p.stop - slip : p.stop + slip, tick, long ? 'down' : 'up'), how: 'stop price' + (slip ? ' with ' + (p.slipTicks != null ? p.slipTicks : 1) + ' tick slippage' : '') };
+        }
         out.push(...leave(tr, tk, 'stop', f.price, 'SL-M at ' + money(p.stop) + ', filled at the ' + f.how + (Math.abs(f.price - p.stop) >= (p.tick || tickSize(p.stop)) * 2 ? ': slipped past the stop' : '')));
         return out;
       }

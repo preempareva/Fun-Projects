@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-26T15:26:04.113Z",
- "engineVersion": 3,
+ "generated": "2026-12-26T16:34:04.876Z",
+ "engineVersion": 4,
  "days": {
   "from": "2026-09-28",
   "to": "2026-12-24",
@@ -25,25 +25,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 72,
-   "gross": 209.24,
-   "charges": 35.48,
-   "net": 173.76,
-   "retPct": 3.48,
-   "pf": 2.86,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 210.14,
+   "charges": 37.15,
+   "net": 172.99,
+   "retPct": 3.46,
+   "pf": 2.83,
    "avgWin": 14.85,
-   "avgLoss": -13.37,
-   "avgNetBps": 51,
+   "avgLoss": -11.8,
+   "avgNetBps": 49,
    "maxDDPct": 1.1,
-   "sharpe": 2.97,
-   "sortino": 5.82,
+   "sharpe": 2.96,
+   "sortino": 5.79,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 119.3
+     "trades": 16,
+     "net": 118.53
     },
     {
      "from": "2026-10-28",
@@ -67,20 +67,20 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 64,
-     "net": 63.85
+     "trades": 15,
+     "winRate": 60,
+     "net": 63.08
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 51.25,
-    "lo": 5.3,
-    "hi": 97.32,
-    "pPositive": 0.99
+    "mean": 49.09,
+    "lo": 5.01,
+    "hi": 93.71,
+    "pPositive": 0.98
    },
    "ciTotal": {
-    "lo": -17.39,
-    "hi": 391.72,
+    "lo": -17.6,
+    "hi": 390.8,
     "pPositive": 0.96
    }
   },
@@ -103,31 +103,31 @@
    "startCash": 5000,
    "eligibleDays": 20,
    "days": 60,
-   "trades": 26,
-   "winRate": 69.23,
-   "gross": 189.04,
-   "charges": 36.56,
-   "net": 152.48,
+   "trades": 27,
+   "winRate": 66.67,
+   "gross": 190.84,
+   "charges": 38.23,
+   "net": 152.61,
    "retPct": 3.05,
    "pf": 2.33,
    "avgWin": 14.85,
-   "avgLoss": -14.36,
-   "avgNetBps": 41,
+   "avgLoss": -12.75,
+   "avgNetBps": 40,
    "maxDDPct": 1.1,
-   "sharpe": 2.56,
-   "sortino": 4.84,
+   "sharpe": 2.57,
+   "sortino": 4.87,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 119.3
+     "trades": 16,
+     "net": 118.53
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
      "trades": 8,
-     "net": 28.88
+     "net": 29.78
     },
     {
      "from": "2026-11-27",
@@ -145,20 +145,20 @@
     },
     {
      "side": "SELL",
-     "trades": 15,
-     "winRate": 60,
-     "net": 42.57
+     "trades": 16,
+     "winRate": 56,
+     "net": 42.7
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 41.16,
-    "lo": -6.13,
-    "hi": 88.02,
-    "pPositive": 0.96
+    "mean": 39.78,
+    "lo": -6.19,
+    "hi": 85.43,
+    "pPositive": 0.95
    },
    "ciTotal": {
-    "lo": -52.55,
-    "hi": 379.29,
+    "lo": -51.96,
+    "hi": 378.52,
     "pPositive": 0.92
    }
   },
@@ -181,25 +181,25 @@
    "startCash": 5000,
    "eligibleDays": 19,
    "days": 60,
-   "trades": 25,
-   "winRate": 72,
-   "gross": 209.24,
-   "charges": 35.48,
-   "net": 173.76,
-   "retPct": 3.48,
-   "pf": 2.86,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 210.14,
+   "charges": 37.15,
+   "net": 172.99,
+   "retPct": 3.46,
+   "pf": 2.83,
    "avgWin": 14.85,
-   "avgLoss": -13.37,
-   "avgNetBps": 51,
+   "avgLoss": -11.8,
+   "avgNetBps": 49,
    "maxDDPct": 1.1,
-   "sharpe": 2.97,
-   "sortino": 5.82,
+   "sharpe": 2.96,
+   "sortino": 5.79,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 119.3
+     "trades": 16,
+     "net": 118.53
     },
     {
      "from": "2026-10-28",
@@ -223,20 +223,20 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 64,
-     "net": 63.85
+     "trades": 15,
+     "winRate": 60,
+     "net": 63.08
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 51.25,
-    "lo": 5.3,
-    "hi": 97.32,
-    "pPositive": 0.99
+    "mean": 49.09,
+    "lo": 5.01,
+    "hi": 93.71,
+    "pPositive": 0.98
    },
    "ciTotal": {
-    "lo": -17.39,
-    "hi": 391.72,
+    "lo": -17.6,
+    "hi": 390.8,
     "pPositive": 0.96
    }
   },
@@ -259,25 +259,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 72,
-   "gross": 209.24,
-   "charges": 35.48,
-   "net": 173.76,
-   "retPct": 3.48,
-   "pf": 2.86,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 210.14,
+   "charges": 37.15,
+   "net": 172.99,
+   "retPct": 3.46,
+   "pf": 2.83,
    "avgWin": 14.85,
-   "avgLoss": -13.37,
-   "avgNetBps": 51,
+   "avgLoss": -11.8,
+   "avgNetBps": 49,
    "maxDDPct": 1.1,
-   "sharpe": 2.97,
-   "sortino": 5.82,
+   "sharpe": 2.96,
+   "sortino": 5.79,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 119.3
+     "trades": 16,
+     "net": 118.53
     },
     {
      "from": "2026-10-28",
@@ -301,20 +301,20 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 64,
-     "net": 63.85
+     "trades": 15,
+     "winRate": 60,
+     "net": 63.08
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 51.25,
-    "lo": 5.3,
-    "hi": 97.32,
-    "pPositive": 0.99
+    "mean": 49.09,
+    "lo": 5.01,
+    "hi": 93.71,
+    "pPositive": 0.98
    },
    "ciTotal": {
-    "lo": -17.39,
-    "hi": 391.72,
+    "lo": -17.6,
+    "hi": 390.8,
     "pPositive": 0.96
    }
   },
@@ -337,31 +337,31 @@
    "startCash": 5000,
    "eligibleDays": 25,
    "days": 60,
-   "trades": 32,
-   "winRate": 62.5,
-   "gross": 175.92,
-   "charges": 44.9,
-   "net": 131.02,
-   "retPct": 2.62,
-   "pf": 1.86,
+   "trades": 33,
+   "winRate": 60.61,
+   "gross": 180.42,
+   "charges": 46.57,
+   "net": 133.85,
+   "retPct": 2.68,
+   "pf": 1.89,
    "avgWin": 14.17,
-   "avgLoss": -12.7,
+   "avgLoss": -11.51,
    "avgNetBps": 28,
    "maxDDPct": 1.1,
-   "sharpe": 2.16,
-   "sortino": 3.93,
+   "sharpe": 2.22,
+   "sortino": 4.09,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 16,
-     "net": 127.51
+     "trades": 17,
+     "net": 126.74
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
      "trades": 11,
-     "net": 8.02
+     "net": 11.62
     },
     {
      "from": "2026-11-27",
@@ -375,24 +375,24 @@
      "side": "BUY",
      "trades": 15,
      "winRate": 67,
-     "net": 67.77
+     "net": 71.37
     },
     {
      "side": "SELL",
-     "trades": 17,
-     "winRate": 59,
-     "net": 63.25
+     "trades": 18,
+     "winRate": 56,
+     "net": 62.48
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 28.02,
-    "lo": -14.83,
-    "hi": 70.49,
-    "pPositive": 0.9
+    "mean": 27.92,
+    "lo": -12.54,
+    "hi": 68.1,
+    "pPositive": 0.91
    },
    "ciTotal": {
-    "lo": -54.25,
-    "hi": 328.22,
+    "lo": -52.47,
+    "hi": 332.39,
     "pPositive": 0.91
    }
   },
@@ -415,31 +415,31 @@
    "startCash": 5000,
    "eligibleDays": 24,
    "days": 60,
-   "trades": 32,
-   "winRate": 62.5,
-   "gross": 175.92,
-   "charges": 44.9,
-   "net": 131.02,
-   "retPct": 2.62,
-   "pf": 1.86,
+   "trades": 33,
+   "winRate": 60.61,
+   "gross": 180.42,
+   "charges": 46.57,
+   "net": 133.85,
+   "retPct": 2.68,
+   "pf": 1.89,
    "avgWin": 14.17,
-   "avgLoss": -12.7,
+   "avgLoss": -11.51,
    "avgNetBps": 28,
    "maxDDPct": 1.1,
-   "sharpe": 2.16,
-   "sortino": 3.93,
+   "sharpe": 2.22,
+   "sortino": 4.09,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 16,
-     "net": 127.51
+     "trades": 17,
+     "net": 126.74
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
      "trades": 11,
-     "net": 8.02
+     "net": 11.62
     },
     {
      "from": "2026-11-27",
@@ -453,24 +453,24 @@
      "side": "BUY",
      "trades": 15,
      "winRate": 67,
-     "net": 67.77
+     "net": 71.37
     },
     {
      "side": "SELL",
-     "trades": 17,
-     "winRate": 59,
-     "net": 63.25
+     "trades": 18,
+     "winRate": 56,
+     "net": 62.48
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 28.02,
-    "lo": -14.83,
-    "hi": 70.49,
-    "pPositive": 0.9
+    "mean": 27.92,
+    "lo": -12.54,
+    "hi": 68.1,
+    "pPositive": 0.91
    },
    "ciTotal": {
-    "lo": -54.25,
-    "hi": 328.22,
+    "lo": -52.47,
+    "hi": 332.39,
     "pPositive": 0.91
    }
   },
@@ -493,25 +493,25 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 19,
-   "winRate": 63.16,
-   "gross": 62.59,
-   "charges": 26.41,
-   "net": 36.18,
-   "retPct": 0.72,
-   "pf": 1.39,
+   "trades": 20,
+   "winRate": 60,
+   "gross": 63.49,
+   "charges": 28.08,
+   "net": 35.41,
+   "retPct": 0.71,
+   "pf": 1.38,
    "avgWin": 10.82,
-   "avgLoss": -13.37,
-   "avgNetBps": 19,
+   "avgLoss": -11.8,
+   "avgNetBps": 18,
    "maxDDPct": 1.12,
-   "sharpe": 0.91,
-   "sortino": 1.23,
+   "sharpe": 0.89,
+   "sortino": 1.2,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 11,
-     "net": 57.8
+     "trades": 12,
+     "net": 57.03
     },
     {
      "from": "2026-10-28",
@@ -535,20 +535,20 @@
     },
     {
      "side": "SELL",
-     "trades": 10,
-     "winRate": 50,
-     "net": -31.15
+     "trades": 11,
+     "winRate": 45,
+     "net": -31.92
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 19.27,
-    "lo": -29.64,
-    "hi": 65.82,
+    "mean": 18.06,
+    "lo": -27.43,
+    "hi": 63.81,
     "pPositive": 0.79
    },
    "ciTotal": {
-    "lo": -74.95,
-    "hi": 191.21,
+    "lo": -75.56,
+    "hi": 189.8,
     "pPositive": 0.71
    }
   },
@@ -572,25 +572,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 14,
-   "winRate": 64.29,
-   "gross": 132.79,
-   "charges": 19.93,
-   "net": 112.86,
-   "retPct": 2.26,
-   "pf": 2.86,
+   "trades": 15,
+   "winRate": 60,
+   "gross": 133.69,
+   "charges": 21.6,
+   "net": 112.09,
+   "retPct": 2.24,
+   "pf": 2.83,
    "avgWin": 19.27,
-   "avgLoss": -12.11,
-   "avgNetBps": 56,
+   "avgLoss": -10.22,
+   "avgNetBps": 52,
    "maxDDPct": 0.48,
-   "sharpe": 2.9,
-   "sortino": 6.58,
+   "sharpe": 2.88,
+   "sortino": 6.53,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 10,
-     "net": 84.13
+     "trades": 11,
+     "net": 83.36
     },
     {
      "from": "2026-10-28",
@@ -614,20 +614,20 @@
     },
     {
      "side": "SELL",
-     "trades": 7,
-     "winRate": 43,
-     "net": 40.76
+     "trades": 8,
+     "winRate": 38,
+     "net": 39.99
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 55.93,
-    "lo": -12.68,
-    "hi": 123.85,
+    "mean": 51.88,
+    "lo": -13.41,
+    "hi": 115.88,
     "pPositive": 0.94
    },
    "ciTotal": {
-    "lo": -14.56,
-    "hi": 279.6,
+    "lo": -14.89,
+    "hi": 278.83,
     "pPositive": 0.96
    }
   },
@@ -651,25 +651,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 30,
-   "winRate": 66.67,
-   "gross": 139.79,
-   "charges": 33.47,
-   "net": 106.32,
-   "retPct": 2.13,
-   "pf": 2.32,
+   "trades": 31,
+   "winRate": 64.52,
+   "gross": 140.39,
+   "charges": 34.59,
+   "net": 105.8,
+   "retPct": 2.12,
+   "pf": 2.3,
    "avgWin": 9.35,
-   "avgLoss": -8.06,
-   "avgNetBps": 35,
+   "avgLoss": -7.38,
+   "avgNetBps": 34,
    "maxDDPct": 0.48,
-   "sharpe": 2.95,
-   "sortino": 7.03,
+   "sharpe": 2.93,
+   "sortino": 6.97,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 57.52
+     "trades": 16,
+     "net": 57
     },
     {
      "from": "2026-10-28",
@@ -693,20 +693,20 @@
     },
     {
      "side": "SELL",
-     "trades": 18,
-     "winRate": 56,
-     "net": 29.85
+     "trades": 19,
+     "winRate": 53,
+     "net": 29.33
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 35.32,
-    "lo": -2.88,
-    "hi": 73.65,
+    "mean": 34.02,
+    "lo": -3.26,
+    "hi": 71.8,
     "pPositive": 0.96
    },
    "ciTotal": {
-    "lo": 0.58,
-    "hi": 236.85,
+    "lo": 0.39,
+    "hi": 236.33,
     "pPositive": 0.98
    }
   },
@@ -730,25 +730,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 32,
-   "winRate": 62.5,
-   "gross": 106.66,
-   "charges": 28.61,
-   "net": 78.05,
-   "retPct": 1.56,
-   "pf": 1.97,
+   "trades": 33,
+   "winRate": 60.61,
+   "gross": 107.11,
+   "charges": 29.45,
+   "net": 77.66,
+   "retPct": 1.55,
+   "pf": 1.96,
    "avgWin": 7.94,
-   "avgLoss": -6.72,
-   "avgNetBps": 28,
+   "avgLoss": -6.23,
+   "avgNetBps": 27,
    "maxDDPct": 0.47,
-   "sharpe": 2.35,
-   "sortino": 5.49,
+   "sharpe": 2.34,
+   "sortino": 5.46,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 29.35
+     "trades": 16,
+     "net": 28.96
     },
     {
      "from": "2026-10-28",
@@ -772,20 +772,20 @@
     },
     {
      "side": "SELL",
-     "trades": 18,
-     "winRate": 50,
-     "net": 28.27
+     "trades": 19,
+     "winRate": 47,
+     "net": 27.88
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 27.82,
-    "lo": -9.66,
-    "hi": 64.91,
-    "pPositive": 0.92
+    "mean": 26.82,
+    "lo": -9.62,
+    "hi": 63.85,
+    "pPositive": 0.93
    },
    "ciTotal": {
-    "lo": -10.22,
-    "hi": 192.33,
+    "lo": -10.5,
+    "hi": 191.83,
     "pPositive": 0.95
    }
   },
@@ -808,25 +808,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 30,
-   "winRate": 63.33,
-   "gross": 201.51,
-   "charges": 43.4,
-   "net": 158.11,
-   "retPct": 3.16,
-   "pf": 2.33,
+   "trades": 31,
+   "winRate": 61.29,
+   "gross": 202.41,
+   "charges": 45.07,
+   "net": 157.34,
+   "retPct": 3.15,
+   "pf": 2.31,
    "avgWin": 14.59,
-   "avgLoss": -10.82,
-   "avgNetBps": 39,
+   "avgLoss": -9.98,
+   "avgNetBps": 37,
    "maxDDPct": 1.25,
-   "sharpe": 2.5,
-   "sortino": 4.75,
+   "sharpe": 2.49,
+   "sortino": 4.72,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 16,
-     "net": 113.18
+     "trades": 17,
+     "net": 112.41
     },
     {
      "from": "2026-10-28",
@@ -850,21 +850,21 @@
     },
     {
      "side": "SELL",
-     "trades": 18,
-     "winRate": 56,
-     "net": 58.02
+     "trades": 19,
+     "winRate": 53,
+     "net": 57.25
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 38.75,
-    "lo": -1.34,
-    "hi": 78.9,
+    "mean": 37.34,
+    "lo": -1.92,
+    "hi": 76.2,
     "pPositive": 0.97
    },
    "ciTotal": {
-    "lo": -50.37,
-    "hi": 404.21,
-    "pPositive": 0.93
+    "lo": -51.23,
+    "hi": 403.34,
+    "pPositive": 0.92
    }
   },
   {
@@ -948,25 +948,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 72,
-   "gross": 209.24,
-   "charges": 35.48,
-   "net": 173.76,
-   "retPct": 3.48,
-   "pf": 2.86,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 210.14,
+   "charges": 37.15,
+   "net": 172.99,
+   "retPct": 3.46,
+   "pf": 2.83,
    "avgWin": 14.85,
-   "avgLoss": -13.37,
-   "avgNetBps": 51,
+   "avgLoss": -11.8,
+   "avgNetBps": 49,
    "maxDDPct": 1.1,
-   "sharpe": 2.97,
-   "sortino": 5.82,
+   "sharpe": 2.96,
+   "sortino": 5.79,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 119.3
+     "trades": 16,
+     "net": 118.53
     },
     {
      "from": "2026-10-28",
@@ -990,20 +990,20 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 64,
-     "net": 63.85
+     "trades": 15,
+     "winRate": 60,
+     "net": 63.08
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 51.25,
-    "lo": 5.3,
-    "hi": 97.32,
-    "pPositive": 0.99
+    "mean": 49.09,
+    "lo": 5.01,
+    "hi": 93.71,
+    "pPositive": 0.98
    },
    "ciTotal": {
-    "lo": -17.39,
-    "hi": 391.72,
+    "lo": -17.6,
+    "hi": 390.8,
     "pPositive": 0.96
    }
   },
@@ -1018,25 +1018,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 72,
-   "gross": 202.86,
-   "charges": 35.48,
-   "net": 167.38,
-   "retPct": 3.35,
-   "pf": 2.75,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 203.16,
+   "charges": 37.15,
+   "net": 166.01,
+   "retPct": 3.32,
+   "pf": 2.72,
    "avgWin": 14.6,
-   "avgLoss": -13.63,
-   "avgNetBps": 49,
+   "avgLoss": -12.1,
+   "avgNetBps": 47,
    "maxDDPct": 1.12,
-   "sharpe": 2.87,
-   "sortino": 5.54,
+   "sharpe": 2.85,
+   "sortino": 5.49,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 116.32
+     "trades": 16,
+     "net": 114.95
     },
     {
      "from": "2026-10-28",
@@ -1060,20 +1060,20 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 64,
-     "net": 60.25
+     "trades": 15,
+     "winRate": 60,
+     "net": 58.88
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 49.41,
-    "lo": 3.39,
-    "hi": 95.48,
+    "mean": 47.17,
+    "lo": 3.16,
+    "hi": 91.92,
     "pPositive": 0.98
    },
    "ciTotal": {
-    "lo": -22.23,
-    "hi": 384.79,
+    "lo": -23.38,
+    "hi": 382.77,
     "pPositive": 0.95
    }
   },
@@ -1088,25 +1088,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 72,
-   "gross": 196.48,
-   "charges": 35.48,
-   "net": 161,
-   "retPct": 3.22,
-   "pf": 2.66,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 196.18,
+   "charges": 37.15,
+   "net": 159.03,
+   "retPct": 3.18,
+   "pf": 2.6,
    "avgWin": 14.35,
-   "avgLoss": -13.89,
-   "avgNetBps": 48,
+   "avgLoss": -12.4,
+   "avgNetBps": 45,
    "maxDDPct": 1.13,
-   "sharpe": 2.78,
-   "sortino": 5.26,
+   "sharpe": 2.74,
+   "sortino": 5.2,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 113.34
+     "trades": 16,
+     "net": 111.37
     },
     {
      "from": "2026-10-28",
@@ -1130,20 +1130,20 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 64,
-     "net": 56.65
+     "trades": 15,
+     "winRate": 60,
+     "net": 54.68
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 47.57,
-    "lo": 1.54,
-    "hi": 93.59,
+    "mean": 45.26,
+    "lo": 1.22,
+    "hi": 90.16,
     "pPositive": 0.98
    },
    "ciTotal": {
-    "lo": -27.09,
-    "hi": 377.6,
+    "lo": -29.24,
+    "hi": 375.27,
     "pPositive": 0.95
    }
   },
@@ -1158,62 +1158,62 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 22,
+   "trades": 25,
    "winRate": 0,
-   "gross": 154.75,
-   "charges": 1046.58,
-   "net": -891.83,
-   "retPct": -17.84,
+   "gross": 201.6,
+   "charges": 1190.67,
+   "net": -989.07,
+   "retPct": -19.78,
    "pf": 0,
    "avgWin": null,
-   "avgLoss": -40.54,
-   "avgNetBps": -408,
-   "maxDDPct": 17.84,
-   "sharpe": -7.9,
-   "sortino": -7.12,
+   "avgLoss": -39.56,
+   "avgNetBps": -344,
+   "maxDDPct": 19.78,
+   "sharpe": -8.01,
+   "sortino": -7.19,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 14,
-     "net": -567.98
+     "trades": 16,
+     "net": -630.11
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
      "trades": 6,
-     "net": -242.12
+     "net": -221.46
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -81.73
+     "trades": 3,
+     "net": -137.5
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 10,
+     "trades": 11,
      "winRate": 0,
-     "net": -384.12
+     "net": -402.19
     },
     {
      "side": "SELL",
-     "trades": 12,
+     "trades": 14,
      "winRate": 0,
-     "net": -507.71
+     "net": -586.88
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -408.36,
-    "lo": -463.08,
-    "hi": -351.94,
+    "mean": -343.83,
+    "lo": -395.99,
+    "hi": -289.22,
     "pPositive": 0
    },
    "ciTotal": {
-    "lo": -1359.32,
-    "hi": -287.43,
+    "lo": -1531.2,
+    "hi": -350.58,
     "pPositive": 0
    }
   },
@@ -1228,25 +1228,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 64,
-   "gross": 209.24,
-   "charges": 68.81,
-   "net": 140.43,
-   "retPct": 2.81,
-   "pf": 2.35,
+   "trades": 26,
+   "winRate": 61.54,
+   "gross": 210.14,
+   "charges": 72.06,
+   "net": 138.08,
+   "retPct": 2.76,
+   "pf": 2.3,
    "avgWin": 15.28,
-   "avgLoss": -11.57,
-   "avgNetBps": 41,
+   "avgLoss": -10.64,
+   "avgNetBps": 39,
    "maxDDPct": 1.17,
-   "sharpe": 2.46,
-   "sortino": 4.41,
+   "sharpe": 2.42,
+   "sortino": 4.33,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 100.56
+     "trades": 16,
+     "net": 98.21
     },
     {
      "from": "2026-10-28",
@@ -1270,21 +1270,21 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 50,
-     "net": 44.54
+     "trades": 15,
+     "winRate": 47,
+     "net": 42.19
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 41.25,
-    "lo": -4.71,
-    "hi": 87.34,
+    "mean": 39.09,
+    "lo": -5,
+    "hi": 83.72,
     "pPositive": 0.96
    },
    "ciTotal": {
-    "lo": -42.7,
-    "hi": 351.87,
-    "pPositive": 0.93
+    "lo": -45.71,
+    "hi": 349.46,
+    "pPositive": 0.92
    }
   },
   {
@@ -1300,25 +1300,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 64,
-   "gross": 204,
-   "charges": 101.65,
-   "net": 102.35,
-   "retPct": 2.05,
-   "pf": 1.88,
+   "trades": 26,
+   "winRate": 61.54,
+   "gross": 204.9,
+   "charges": 106.47,
+   "net": 98.43,
+   "retPct": 1.97,
+   "pf": 1.82,
    "avgWin": 13.66,
-   "avgLoss": -12.92,
-   "avgNetBps": 31,
+   "avgLoss": -12.02,
+   "avgNetBps": 29,
    "maxDDPct": 1.24,
-   "sharpe": 1.88,
-   "sortino": 3.03,
+   "sharpe": 1.81,
+   "sortino": 2.91,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 81.82
+     "trades": 16,
+     "net": 77.9
     },
     {
      "from": "2026-10-28",
@@ -1342,21 +1342,21 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 50,
-     "net": 20.5
+     "trades": 15,
+     "winRate": 47,
+     "net": 16.58
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 31.24,
-    "lo": -14.72,
-    "hi": 77.36,
-    "pPositive": 0.91
+    "mean": 29.08,
+    "lo": -15.03,
+    "hi": 73.71,
+    "pPositive": 0.9
    },
    "ciTotal": {
-    "lo": -71.75,
-    "hi": 301.95,
-    "pPositive": 0.87
+    "lo": -77.82,
+    "hi": 295.7,
+    "pPositive": 0.86
    }
   },
   {
@@ -1368,25 +1368,25 @@
    "startCash": 50000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 43,
-   "winRate": 65.12,
-   "gross": 3229.46,
-   "charges": 730.83,
-   "net": 2498.63,
-   "retPct": 5,
-   "pf": 2.27,
+   "trades": 44,
+   "winRate": 63.64,
+   "gross": 3239.06,
+   "charges": 748.68,
+   "net": 2490.38,
+   "retPct": 4.98,
+   "pf": 2.26,
    "avgWin": 159.49,
-   "avgLoss": -131.14,
-   "avgNetBps": 38,
-   "maxDDPct": 1.24,
-   "sharpe": 3.04,
-   "sortino": 6.25,
+   "avgLoss": -123.46,
+   "avgNetBps": 37,
+   "maxDDPct": 1.25,
+   "sharpe": 3.03,
+   "sortino": 6.23,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 22,
-     "net": 1502.65
+     "trades": 23,
+     "net": 1494.4
     },
     {
      "from": "2026-10-28",
@@ -1410,20 +1410,20 @@
     },
     {
      "side": "SELL",
-     "trades": 19,
-     "winRate": 63,
-     "net": 802.3
+     "trades": 20,
+     "winRate": 60,
+     "net": 794.05
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 37.57,
-    "lo": 5.22,
-    "hi": 71.33,
+    "mean": 36.61,
+    "lo": 4.25,
+    "hi": 69.48,
     "pPositive": 0.99
    },
    "ciTotal": {
-    "lo": -522.87,
-    "hi": 5464.82,
+    "lo": -528.66,
+    "hi": 5451.22,
     "pPositive": 0.94
    }
   },
@@ -1446,25 +1446,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 43,
-   "winRate": 67.44,
-   "gross": 246.61,
-   "charges": 63.42,
-   "net": 183.19,
-   "retPct": 3.66,
-   "pf": 2.14,
+   "trades": 44,
+   "winRate": 65.91,
+   "gross": 247.51,
+   "charges": 65.09,
+   "net": 182.42,
+   "retPct": 3.65,
+   "pf": 2.13,
    "avgWin": 11.85,
-   "avgLoss": -11.47,
-   "avgNetBps": 29,
+   "avgLoss": -10.75,
+   "avgNetBps": 28,
    "maxDDPct": 1.25,
-   "sharpe": 2.79,
-   "sortino": 5.19,
+   "sharpe": 2.78,
+   "sortino": 5.17,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 19,
-     "net": 106.61
+     "trades": 20,
+     "net": 105.84
     },
     {
      "from": "2026-10-28",
@@ -1488,20 +1488,20 @@
     },
     {
      "side": "SELL",
-     "trades": 22,
-     "winRate": 59,
-     "net": 62.29
+     "trades": 23,
+     "winRate": 57,
+     "net": 61.52
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 28.96,
-    "lo": -2.34,
-    "hi": 61.06,
+    "mean": 28.19,
+    "lo": -2.59,
+    "hi": 59.22,
     "pPositive": 0.97
    },
    "ciTotal": {
-    "lo": -17.78,
-    "hi": 403.42,
+    "lo": -18.64,
+    "hi": 402.5,
     "pPositive": 0.96
    }
   },
@@ -1525,25 +1525,25 @@
    "startCash": 5000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 43,
-   "winRate": 67.44,
-   "gross": 246.61,
-   "charges": 63.42,
-   "net": 183.19,
-   "retPct": 3.66,
-   "pf": 2.14,
+   "trades": 44,
+   "winRate": 65.91,
+   "gross": 247.51,
+   "charges": 65.09,
+   "net": 182.42,
+   "retPct": 3.65,
+   "pf": 2.13,
    "avgWin": 11.85,
-   "avgLoss": -11.47,
-   "avgNetBps": 29,
+   "avgLoss": -10.75,
+   "avgNetBps": 28,
    "maxDDPct": 1.25,
-   "sharpe": 2.79,
-   "sortino": 5.19,
+   "sharpe": 2.78,
+   "sortino": 5.17,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 19,
-     "net": 106.61
+     "trades": 20,
+     "net": 105.84
     },
     {
      "from": "2026-10-28",
@@ -1567,20 +1567,20 @@
     },
     {
      "side": "SELL",
-     "trades": 22,
-     "winRate": 59,
-     "net": 62.29
+     "trades": 23,
+     "winRate": 57,
+     "net": 61.52
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 28.96,
-    "lo": -2.34,
-    "hi": 61.06,
+    "mean": 28.19,
+    "lo": -2.59,
+    "hi": 59.22,
     "pPositive": 0.97
    },
    "ciTotal": {
-    "lo": -17.78,
-    "hi": 403.42,
+    "lo": -18.64,
+    "hi": 402.5,
     "pPositive": 0.96
    }
   },
@@ -1595,25 +1595,25 @@
    "startCash": 50000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 43,
-   "winRate": 65.12,
-   "gross": 3229.46,
-   "charges": 730.83,
-   "net": 2498.63,
-   "retPct": 5,
-   "pf": 2.27,
+   "trades": 44,
+   "winRate": 63.64,
+   "gross": 3239.06,
+   "charges": 748.68,
+   "net": 2490.38,
+   "retPct": 4.98,
+   "pf": 2.26,
    "avgWin": 159.49,
-   "avgLoss": -131.14,
-   "avgNetBps": 38,
-   "maxDDPct": 1.24,
-   "sharpe": 3.04,
-   "sortino": 6.25,
+   "avgLoss": -123.46,
+   "avgNetBps": 37,
+   "maxDDPct": 1.25,
+   "sharpe": 3.03,
+   "sortino": 6.23,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 22,
-     "net": 1502.65
+     "trades": 23,
+     "net": 1494.4
     },
     {
      "from": "2026-10-28",
@@ -1637,20 +1637,20 @@
     },
     {
      "side": "SELL",
-     "trades": 19,
-     "winRate": 63,
-     "net": 802.3
+     "trades": 20,
+     "winRate": 60,
+     "net": 794.05
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 37.57,
-    "lo": 5.22,
-    "hi": 71.33,
+    "mean": 36.61,
+    "lo": 4.25,
+    "hi": 69.48,
     "pPositive": 0.99
    },
    "ciTotal": {
-    "lo": -522.87,
-    "hi": 5464.82,
+    "lo": -528.66,
+    "hi": 5451.22,
     "pPositive": 0.94
    }
   },
@@ -1674,25 +1674,25 @@
    "startCash": 50000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 43,
-   "winRate": 65.12,
-   "gross": 3229.46,
-   "charges": 730.83,
-   "net": 2498.63,
-   "retPct": 5,
-   "pf": 2.27,
+   "trades": 44,
+   "winRate": 63.64,
+   "gross": 3239.06,
+   "charges": 748.68,
+   "net": 2490.38,
+   "retPct": 4.98,
+   "pf": 2.26,
    "avgWin": 159.49,
-   "avgLoss": -131.14,
-   "avgNetBps": 38,
-   "maxDDPct": 1.24,
-   "sharpe": 3.04,
-   "sortino": 6.25,
+   "avgLoss": -123.46,
+   "avgNetBps": 37,
+   "maxDDPct": 1.25,
+   "sharpe": 3.03,
+   "sortino": 6.23,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 22,
-     "net": 1502.65
+     "trades": 23,
+     "net": 1494.4
     },
     {
      "from": "2026-10-28",
@@ -1716,20 +1716,20 @@
     },
     {
      "side": "SELL",
-     "trades": 19,
-     "winRate": 63,
-     "net": 802.3
+     "trades": 20,
+     "winRate": 60,
+     "net": 794.05
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 37.57,
-    "lo": 5.22,
-    "hi": 71.33,
+    "mean": 36.61,
+    "lo": 4.25,
+    "hi": 69.48,
     "pPositive": 0.99
    },
    "ciTotal": {
-    "lo": -522.87,
-    "hi": 5464.82,
+    "lo": -528.66,
+    "hi": 5451.22,
     "pPositive": 0.94
    }
   },
@@ -1742,16 +1742,16 @@
    "startCash": 500000,
    "eligibleDays": 18,
    "days": 60,
-   "trades": 43,
-   "winRate": 65.12,
-   "gross": 34967.17,
-   "charges": 4625.3,
-   "net": 30341.87,
+   "trades": 44,
+   "winRate": 63.64,
+   "gross": 35064.52,
+   "charges": 4732.94,
+   "net": 30331.58,
    "retPct": 6.07,
-   "pf": 2.57,
+   "pf": 2.56,
    "avgWin": 1776.01,
-   "avgLoss": -1292.43,
-   "avgNetBps": 42,
+   "avgLoss": -1212.3,
+   "avgNetBps": 41,
    "maxDDPct": 1.25,
    "sharpe": 3.45,
    "sortino": 7.57,
@@ -1759,8 +1759,8 @@
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 22,
-     "net": 17424.2
+     "trades": 23,
+     "net": 17413.91
     },
     {
      "from": "2026-10-28",
@@ -1784,20 +1784,20 @@
     },
     {
      "side": "SELL",
-     "trades": 19,
-     "winRate": 63,
-     "net": 9502.31
+     "trades": 20,
+     "winRate": 60,
+     "net": 9492.02
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 41.88,
-    "lo": 9.52,
-    "hi": 75.64,
+    "mean": 40.91,
+    "lo": 8.56,
+    "hi": 73.79,
     "pPositive": 0.99
    },
    "ciTotal": {
     "lo": -2386.16,
-    "hi": 62572.3,
+    "hi": 62562.01,
     "pPositive": 0.96
    }
   },
@@ -1811,25 +1811,25 @@
    },
    "eligibleDays": 18,
    "days": 60,
-   "trades": 25,
-   "winRate": 72,
-   "gross": 209.24,
-   "charges": 35.48,
-   "net": 173.76,
-   "retPct": 3.48,
-   "pf": 2.86,
+   "trades": 26,
+   "winRate": 69.23,
+   "gross": 210.14,
+   "charges": 37.15,
+   "net": 172.99,
+   "retPct": 3.46,
+   "pf": 2.83,
    "avgWin": 14.85,
-   "avgLoss": -13.37,
-   "avgNetBps": 51,
+   "avgLoss": -11.8,
+   "avgNetBps": 49,
    "maxDDPct": 1.1,
-   "sharpe": 2.97,
-   "sortino": 5.82,
+   "sharpe": 2.96,
+   "sortino": 5.79,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 119.3
+     "trades": 16,
+     "net": 118.53
     },
     {
      "from": "2026-10-28",
@@ -1853,20 +1853,20 @@
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 64,
-     "net": 63.85
+     "trades": 15,
+     "winRate": 60,
+     "net": 63.08
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 51.25,
-    "lo": 5.3,
-    "hi": 97.32,
-    "pPositive": 0.99
+    "mean": 49.09,
+    "lo": 5.01,
+    "hi": 93.71,
+    "pPositive": 0.98
    },
    "ciTotal": {
-    "lo": -17.39,
-    "hi": 391.72,
+    "lo": -17.6,
+    "hi": 390.8,
     "pPositive": 0.96
    }
   },
@@ -1880,25 +1880,25 @@
    },
    "eligibleDays": 13,
    "days": 60,
-   "trades": 20,
-   "winRate": 80,
-   "gross": 226.89,
-   "charges": 27.21,
-   "net": 199.68,
-   "retPct": 3.99,
-   "pf": 6.55,
+   "trades": 21,
+   "winRate": 76.19,
+   "gross": 227.79,
+   "charges": 28.88,
+   "net": 198.91,
+   "retPct": 3.98,
+   "pf": 6.41,
    "avgWin": 14.73,
-   "avgLoss": -9,
-   "avgNetBps": 71,
+   "avgLoss": -7.35,
+   "avgNetBps": 67,
    "maxDDPct": 0.46,
-   "sharpe": 4.08,
-   "sortino": 16.44,
+   "sharpe": 4.07,
+   "sortino": 16.38,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": 119.3
+     "trades": 16,
+     "net": 118.53
     },
     {
      "from": "2026-10-28",
@@ -1922,20 +1922,20 @@
     },
     {
      "side": "SELL",
-     "trades": 12,
-     "winRate": 75,
-     "net": 120.39
+     "trades": 13,
+     "winRate": 69,
+     "net": 119.62
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 70.63,
-    "lo": 25.09,
-    "hi": 117.61,
+    "mean": 67.04,
+    "lo": 23.11,
+    "hi": 112.04,
     "pPositive": 1
    },
    "ciTotal": {
-    "lo": 22.34,
-    "hi": 407.56,
+    "lo": 21.32,
+    "hi": 406.13,
     "pPositive": 0.99
    }
   },
@@ -1949,25 +1949,25 @@
    },
    "eligibleDays": 12,
    "days": 60,
-   "trades": 19,
-   "winRate": 78.95,
-   "gross": 190.89,
-   "charges": 25.55,
-   "net": 165.34,
-   "retPct": 3.31,
-   "pf": 5.59,
+   "trades": 20,
+   "winRate": 75,
+   "gross": 191.79,
+   "charges": 27.22,
+   "net": 164.57,
+   "retPct": 3.29,
+   "pf": 5.48,
    "avgWin": 13.42,
-   "avgLoss": -9,
-   "avgNetBps": 63,
+   "avgLoss": -7.35,
+   "avgNetBps": 59,
    "maxDDPct": 0.46,
-   "sharpe": 3.56,
-   "sortino": 13.65,
+   "sharpe": 3.54,
+   "sortino": 13.59,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 14,
-     "net": 84.96
+     "trades": 15,
+     "net": 84.19
     },
     {
      "from": "2026-10-28",
@@ -1991,20 +1991,20 @@
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 73,
-     "net": 86.05
+     "trades": 12,
+     "winRate": 67,
+     "net": 85.28
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 62.87,
-    "lo": 18.02,
-    "hi": 109.2,
+    "mean": 59.49,
+    "lo": 16.27,
+    "hi": 104.14,
     "pPositive": 1
    },
    "ciTotal": {
-    "lo": 7.19,
-    "hi": 357.64,
+    "lo": 6.46,
+    "hi": 356.1,
     "pPositive": 0.98
    }
   },
@@ -2017,63 +2017,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 19,
-   "winRate": 63.16,
-   "gross": -26.29,
-   "charges": 25.58,
-   "net": -51.87,
-   "retPct": -1.04,
-   "pf": 0.69,
-   "avgWin": 9.64,
-   "avgLoss": -23.93,
-   "avgNetBps": -8,
-   "maxDDPct": 1.6,
-   "sharpe": -0.93,
-   "sortino": -1.14,
+   "trades": 23,
+   "winRate": 65.22,
+   "gross": 85.61,
+   "charges": 36.84,
+   "net": 48.77,
+   "retPct": 0.98,
+   "pf": 1.31,
+   "avgWin": 13.59,
+   "avgLoss": -19.39,
+   "avgNetBps": 16,
+   "maxDDPct": 1,
+   "sharpe": 0.97,
+   "sortino": 1.65,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -58.65
+     "trades": 14,
+     "net": 22.66
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 17.39
+     "trades": 6,
+     "net": 13.16
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -10.61
+     "trades": 3,
+     "net": 12.95
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 75,
-     "net": -1.07
+     "trades": 10,
+     "winRate": 80,
+     "net": 48.81
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -50.8
+     "trades": 13,
+     "winRate": 54,
+     "net": -0.04
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -8.48,
-    "lo": -85.14,
-    "hi": 58.6,
-    "pPositive": 0.43
+    "mean": 15.88,
+    "lo": -37.3,
+    "hi": 69.93,
+    "pPositive": 0.72
    },
    "ciTotal": {
-    "lo": -192.99,
-    "hi": 127.83,
-    "pPositive": 0.4
+    "lo": -53.94,
+    "hi": 231.56,
+    "pPositive": 0.87
    }
   },
   {
@@ -2095,63 +2095,63 @@
    "startCash": 5000,
    "eligibleDays": 17,
    "days": 60,
-   "trades": 21,
-   "winRate": 57.14,
-   "gross": -16.44,
-   "charges": 26.77,
-   "net": -43.21,
-   "retPct": -0.86,
-   "pf": 0.73,
-   "avgWin": 9.64,
-   "avgLoss": -17.65,
-   "avgNetBps": -9,
-   "maxDDPct": 1.6,
-   "sharpe": -0.79,
-   "sortino": -0.97,
+   "trades": 25,
+   "winRate": 60,
+   "gross": 84.21,
+   "charges": 40.08,
+   "net": 44.13,
+   "retPct": 0.88,
+   "pf": 1.28,
+   "avgWin": 13.59,
+   "avgLoss": -15.97,
+   "avgNetBps": 13,
+   "maxDDPct": 1,
+   "sharpe": 0.88,
+   "sortino": 1.49,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -58.65
+     "trades": 14,
+     "net": 22.66
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 17.39
+     "trades": 6,
+     "net": 13.16
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 4,
-     "net": -1.95
+     "trades": 5,
+     "net": 8.31
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 75,
-     "net": -1.07
+     "trades": 10,
+     "winRate": 80,
+     "net": 48.81
     },
     {
      "side": "SELL",
-     "trades": 13,
-     "winRate": 46,
-     "net": -42.14
+     "trades": 15,
+     "winRate": 47,
+     "net": -4.68
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -9.12,
-    "lo": -78.26,
-    "hi": 51,
-    "pPositive": 0.4
+    "mean": 13.39,
+    "lo": -36.28,
+    "hi": 61.98,
+    "pPositive": 0.7
    },
    "ciTotal": {
-    "lo": -188.18,
-    "hi": 131.08,
-    "pPositive": 0.42
+    "lo": -60.28,
+    "hi": 227.87,
+    "pPositive": 0.85
    }
   },
   {
@@ -2173,63 +2173,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 19,
-   "winRate": 63.16,
-   "gross": -26.29,
-   "charges": 25.58,
-   "net": -51.87,
-   "retPct": -1.04,
-   "pf": 0.69,
-   "avgWin": 9.64,
-   "avgLoss": -23.93,
-   "avgNetBps": -8,
-   "maxDDPct": 1.6,
-   "sharpe": -0.93,
-   "sortino": -1.14,
+   "trades": 23,
+   "winRate": 65.22,
+   "gross": 85.61,
+   "charges": 36.84,
+   "net": 48.77,
+   "retPct": 0.98,
+   "pf": 1.31,
+   "avgWin": 13.59,
+   "avgLoss": -19.39,
+   "avgNetBps": 16,
+   "maxDDPct": 1,
+   "sharpe": 0.97,
+   "sortino": 1.65,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -58.65
+     "trades": 14,
+     "net": 22.66
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 17.39
+     "trades": 6,
+     "net": 13.16
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -10.61
+     "trades": 3,
+     "net": 12.95
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 75,
-     "net": -1.07
+     "trades": 10,
+     "winRate": 80,
+     "net": 48.81
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -50.8
+     "trades": 13,
+     "winRate": 54,
+     "net": -0.04
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -8.48,
-    "lo": -85.14,
-    "hi": 58.6,
-    "pPositive": 0.43
+    "mean": 15.88,
+    "lo": -37.3,
+    "hi": 69.93,
+    "pPositive": 0.72
    },
    "ciTotal": {
-    "lo": -192.99,
-    "hi": 127.83,
-    "pPositive": 0.4
+    "lo": -53.94,
+    "hi": 231.56,
+    "pPositive": 0.87
    }
   },
   {
@@ -2251,63 +2251,63 @@
    "startCash": 5000,
    "eligibleDays": 14,
    "days": 60,
-   "trades": 19,
-   "winRate": 63.16,
-   "gross": -26.29,
-   "charges": 25.58,
-   "net": -51.87,
-   "retPct": -1.04,
-   "pf": 0.69,
-   "avgWin": 9.64,
-   "avgLoss": -23.93,
-   "avgNetBps": -8,
-   "maxDDPct": 1.6,
-   "sharpe": -0.93,
-   "sortino": -1.14,
+   "trades": 23,
+   "winRate": 65.22,
+   "gross": 85.61,
+   "charges": 36.84,
+   "net": 48.77,
+   "retPct": 0.98,
+   "pf": 1.31,
+   "avgWin": 13.59,
+   "avgLoss": -19.39,
+   "avgNetBps": 16,
+   "maxDDPct": 1,
+   "sharpe": 0.97,
+   "sortino": 1.65,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -58.65
+     "trades": 14,
+     "net": 22.66
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 17.39
+     "trades": 6,
+     "net": 13.16
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -10.61
+     "trades": 3,
+     "net": 12.95
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 75,
-     "net": -1.07
+     "trades": 10,
+     "winRate": 80,
+     "net": 48.81
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -50.8
+     "trades": 13,
+     "winRate": 54,
+     "net": -0.04
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -8.48,
-    "lo": -85.14,
-    "hi": 58.6,
-    "pPositive": 0.43
+    "mean": 15.88,
+    "lo": -37.3,
+    "hi": 69.93,
+    "pPositive": 0.72
    },
    "ciTotal": {
-    "lo": -192.99,
-    "hi": 127.83,
-    "pPositive": 0.4
+    "lo": -53.94,
+    "hi": 231.56,
+    "pPositive": 0.87
    }
   },
   {
@@ -2329,63 +2329,63 @@
    "startCash": 5000,
    "eligibleDays": 27,
    "days": 60,
-   "trades": 31,
-   "winRate": 58.06,
-   "gross": 44.93,
-   "charges": 49.08,
-   "net": -4.15,
-   "retPct": -0.08,
-   "pf": 0.99,
-   "avgWin": 15.48,
-   "avgLoss": -21.75,
-   "avgNetBps": 6,
-   "maxDDPct": 2.57,
-   "sharpe": -0.02,
-   "sortino": -0.03,
+   "trades": 34,
+   "winRate": 58.82,
+   "gross": 103.53,
+   "charges": 54.57,
+   "net": 48.96,
+   "retPct": 0.98,
+   "pf": 1.19,
+   "avgWin": 15.5,
+   "avgLoss": -18.65,
+   "avgNetBps": 15,
+   "maxDDPct": 1.94,
+   "sharpe": 0.7,
+   "sortino": 1.2,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 20,
-     "net": 76.82
+     "trades": 21,
+     "net": 122.42
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 8,
-     "net": -56.8
+     "trades": 9,
+     "net": -72.85
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 3,
-     "net": -24.17
+     "trades": 4,
+     "net": -0.61
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 14,
-     "winRate": 57,
-     "net": -14.2
+     "trades": 15,
+     "winRate": 60,
+     "net": -6.59
     },
     {
      "side": "SELL",
-     "trades": 17,
-     "winRate": 59,
-     "net": 10.05
+     "trades": 19,
+     "winRate": 58,
+     "net": 55.55
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 6.46,
-    "lo": -53.11,
-    "hi": 65.08,
-    "pPositive": 0.6
+    "mean": 14.75,
+    "lo": -33.45,
+    "hi": 64.53,
+    "pPositive": 0.73
    },
    "ciTotal": {
-    "lo": -218.24,
-    "hi": 286.35,
-    "pPositive": 0.53
+    "lo": -167.88,
+    "hi": 345.09,
+    "pPositive": 0.69
    }
   },
   {
@@ -2407,31 +2407,31 @@
    "startCash": 5000,
    "eligibleDays": 22,
    "days": 60,
-   "trades": 27,
-   "winRate": 62.96,
-   "gross": 62.84,
-   "charges": 42.76,
-   "net": 20.08,
-   "retPct": 0.4,
-   "pf": 1.08,
-   "avgWin": 16.66,
-   "avgLoss": -26.31,
-   "avgNetBps": 13,
-   "maxDDPct": 2.11,
-   "sharpe": 0.28,
-   "sortino": 0.42,
+   "trades": 29,
+   "winRate": 62.07,
+   "gross": 95.84,
+   "charges": 46.21,
+   "net": 49.63,
+   "retPct": 0.99,
+   "pf": 1.21,
+   "avgWin": 16.17,
+   "avgLoss": -21.94,
+   "avgNetBps": 18,
+   "maxDDPct": 1.68,
+   "sharpe": 0.71,
+   "sortino": 1.23,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 16,
-     "net": 63.93
+     "trades": 17,
+     "net": 109.53
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 8,
-     "net": -56.8
+     "trades": 9,
+     "net": -72.85
     },
     {
      "from": "2026-11-27",
@@ -2443,27 +2443,27 @@
    "sides": [
     {
      "side": "BUY",
-     "trades": 11,
-     "winRate": 64,
-     "net": -2.05
+     "trades": 12,
+     "winRate": 67,
+     "net": 5.56
     },
     {
      "side": "SELL",
-     "trades": 16,
-     "winRate": 63,
-     "net": 22.13
+     "trades": 17,
+     "winRate": 59,
+     "net": 44.07
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 12.53,
-    "lo": -58,
-    "hi": 78.62,
-    "pPositive": 0.65
+    "mean": 18,
+    "lo": -37.11,
+    "hi": 73.28,
+    "pPositive": 0.74
    },
    "ciTotal": {
-    "lo": -190.58,
-    "hi": 314.98,
-    "pPositive": 0.63
+    "lo": -157.83,
+    "hi": 353.74,
+    "pPositive": 0.72
    }
   },
   {
@@ -2485,31 +2485,31 @@
    "startCash": 5000,
    "eligibleDays": 12,
    "days": 60,
-   "trades": 17,
-   "winRate": 70.59,
-   "gross": 38.39,
-   "charges": 26.46,
-   "net": 11.93,
-   "retPct": 0.24,
-   "pf": 1.09,
-   "avgWin": 11.86,
-   "avgLoss": -26.07,
-   "avgNetBps": 5,
-   "maxDDPct": 1.59,
-   "sharpe": 0.23,
-   "sortino": 0.32,
+   "trades": 20,
+   "winRate": 70,
+   "gross": 101.85,
+   "charges": 31.84,
+   "net": 70.01,
+   "retPct": 1.4,
+   "pf": 1.63,
+   "avgWin": 12.97,
+   "avgLoss": -18.59,
+   "avgNetBps": 25,
+   "maxDDPct": 0.84,
+   "sharpe": 1.44,
+   "sortino": 2.65,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 11,
-     "net": -23.57
+     "trades": 13,
+     "net": 51.52
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 3,
-     "net": 22.55
+     "trades": 4,
+     "net": 5.54
     },
     {
      "from": "2026-11-27",
@@ -2521,27 +2521,27 @@
    "sides": [
     {
      "side": "BUY",
-     "trades": 5,
+     "trades": 7,
      "winRate": 100,
-     "net": 32.95
+     "net": 70.05
     },
     {
      "side": "SELL",
-     "trades": 12,
-     "winRate": 58,
-     "net": -21.02
+     "trades": 13,
+     "winRate": 54,
+     "net": -0.04
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 4.84,
-    "lo": -77.91,
-    "hi": 75.63,
-    "pPositive": 0.57
+    "mean": 24.55,
+    "lo": -30.28,
+    "hi": 79.37,
+    "pPositive": 0.81
    },
    "ciTotal": {
-    "lo": -139.44,
-    "hi": 180.17,
-    "pPositive": 0.67
+    "lo": -17.98,
+    "hi": 235.09,
+    "pPositive": 0.94
    }
   },
   {
@@ -2564,63 +2564,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 12,
+   "trades": 16,
    "winRate": 75,
-   "gross": -36.05,
-   "charges": 16.76,
-   "net": -52.81,
-   "retPct": -1.06,
-   "pf": 0.5,
-   "avgWin": 5.98,
-   "avgLoss": -35.55,
-   "avgNetBps": -20,
-   "maxDDPct": 1.68,
-   "sharpe": -1.31,
-   "sortino": -1.38,
+   "gross": 58.17,
+   "charges": 25.93,
+   "net": 32.24,
+   "retPct": 0.64,
+   "pf": 1.34,
+   "avgWin": 10.54,
+   "avgLoss": -23.56,
+   "avgNetBps": 18,
+   "maxDDPct": 0.84,
+   "sharpe": 0.91,
+   "sortino": 1.39,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 8,
-     "net": -64.13
+     "trades": 10,
+     "net": 10.96
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 3,
-     "net": 2.82
+     "trades": 4,
+     "net": -15.03
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 1,
-     "net": 8.5
+     "trades": 2,
+     "net": 36.31
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 6,
-     "winRate": 83,
-     "net": 16.36
+     "trades": 8,
+     "winRate": 88,
+     "net": 54.8
     },
     {
      "side": "SELL",
-     "trades": 6,
-     "winRate": 67,
-     "net": -69.17
+     "trades": 8,
+     "winRate": 63,
+     "net": -22.56
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -19.76,
-    "lo": -124.21,
-    "hi": 52.3,
-    "pPositive": 0.37
+    "mean": 18.07,
+    "lo": -39.82,
+    "hi": 73.39,
+    "pPositive": 0.74
    },
    "ciTotal": {
-    "lo": -209.74,
-    "hi": 62.81,
-    "pPositive": 0.29
+    "lo": -57.15,
+    "hi": 138.63,
+    "pPositive": 0.77
    }
   },
   {
@@ -2643,63 +2643,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 23,
-   "winRate": 56.52,
-   "gross": -57.36,
-   "charges": 23.84,
-   "net": -81.2,
-   "retPct": -1.62,
-   "pf": 0.54,
-   "avgWin": 7.48,
-   "avgLoss": -17.84,
-   "avgNetBps": -19,
-   "maxDDPct": 1.85,
-   "sharpe": -1.69,
-   "sortino": -2,
+   "trades": 28,
+   "winRate": 57.14,
+   "gross": 17.45,
+   "charges": 32.4,
+   "net": -14.95,
+   "retPct": -0.3,
+   "pf": 0.92,
+   "avgWin": 10.86,
+   "avgLoss": -15.72,
+   "avgNetBps": -6,
+   "maxDDPct": 1.31,
+   "sharpe": -0.28,
+   "sortino": -0.43,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 15,
-     "net": -71.06
+     "trades": 18,
+     "net": -9.36
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 6,
-     "net": -6.96
+     "trades": 8,
+     "net": -6.66
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 2,
-     "net": -3.18
+     "net": 1.07
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 9,
-     "winRate": 67,
-     "net": -1.53
+     "trades": 13,
+     "winRate": 69,
+     "net": 15.85
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 50,
-     "net": -79.67
+     "trades": 15,
+     "winRate": 47,
+     "net": -30.8
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -18.82,
-    "lo": -89.76,
-    "hi": 48.69,
-    "pPositive": 0.3
+    "mean": -6.43,
+    "lo": -60,
+    "hi": 49.3,
+    "pPositive": 0.4
    },
    "ciTotal": {
-    "lo": -202.49,
-    "hi": 90.17,
-    "pPositive": 0.26
+    "lo": -143.67,
+    "hi": 197.5,
+    "pPositive": 0.59
    }
   },
   {
@@ -2722,31 +2722,31 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 25,
-   "winRate": 52,
-   "gross": -42.38,
-   "charges": 22.65,
-   "net": -65.03,
-   "retPct": -1.3,
-   "pf": 0.59,
-   "avgWin": 7.2,
-   "avgLoss": -13.22,
-   "avgNetBps": -25,
-   "maxDDPct": 1.39,
-   "sharpe": -1.46,
-   "sortino": -1.79,
+   "trades": 29,
+   "winRate": 51.72,
+   "gross": -43.6,
+   "charges": 26.47,
+   "net": -70.07,
+   "retPct": -1.4,
+   "pf": 0.6,
+   "avgWin": 6.88,
+   "avgLoss": -12.37,
+   "avgNetBps": -22,
+   "maxDDPct": 1.61,
+   "sharpe": -1.48,
+   "sortino": -1.8,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 16,
-     "net": -56.5
+     "trades": 18,
+     "net": -55.82
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 6,
-     "net": 1.16
+     "trades": 8,
+     "net": -4.56
     },
     {
      "from": "2026-11-27",
@@ -2758,27 +2758,27 @@
    "sides": [
     {
      "side": "BUY",
-     "trades": 10,
-     "winRate": 70,
-     "net": 4.03
+     "trades": 12,
+     "winRate": 75,
+     "net": 13.52
     },
     {
      "side": "SELL",
-     "trades": 15,
-     "winRate": 40,
-     "net": -69.06
+     "trades": 17,
+     "winRate": 35,
+     "net": -83.59
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -24.62,
-    "lo": -92.08,
-    "hi": 37.78,
-    "pPositive": 0.23
+    "mean": -21.58,
+    "lo": -71.21,
+    "hi": 29.78,
+    "pPositive": 0.2
    },
    "ciTotal": {
-    "lo": -167.39,
-    "hi": 101.83,
-    "pPositive": 0.37
+    "lo": -179.5,
+    "hi": 103.19,
+    "pPositive": 0.33
    }
   },
   {
@@ -2800,63 +2800,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 23,
-   "winRate": 56.52,
-   "gross": -64.51,
-   "charges": 26.1,
-   "net": -90.61,
-   "retPct": -1.81,
-   "pf": 0.48,
-   "avgWin": 6.39,
-   "avgLoss": -17.37,
-   "avgNetBps": -21,
-   "maxDDPct": 2.12,
-   "sharpe": -1.99,
-   "sortino": -2.16,
+   "trades": 30,
+   "winRate": 56.67,
+   "gross": 20.98,
+   "charges": 46.09,
+   "net": -25.11,
+   "retPct": -0.5,
+   "pf": 0.89,
+   "avgWin": 12.43,
+   "avgLoss": -18.18,
+   "avgNetBps": -5,
+   "maxDDPct": 1.92,
+   "sharpe": -0.43,
+   "sortino": -0.58,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 16,
-     "net": -104.82
+     "trades": 20,
+     "net": -51.27
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 17.39
+     "trades": 6,
+     "net": 13.97
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -3.18
+     "trades": 4,
+     "net": 12.19
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 12,
+     "trades": 15,
      "winRate": 67,
-     "net": -8.87
+     "net": 16.28
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 45,
-     "net": -81.74
+     "trades": 15,
+     "winRate": 47,
+     "net": -41.39
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -20.7,
-    "lo": -85.96,
-    "hi": 38.55,
-    "pPositive": 0.27
+    "mean": -4.78,
+    "lo": -51.75,
+    "hi": 41.63,
+    "pPositive": 0.43
    },
    "ciTotal": {
-    "lo": -228.43,
-    "hi": 83.55,
-    "pPositive": 0.34
+    "lo": -171.38,
+    "hi": 190.39,
+    "pPositive": 0.63
    }
   },
   {
@@ -2870,25 +2870,25 @@
    "startCash": 5000,
    "eligibleDays": 8,
    "days": 60,
-   "trades": 9,
-   "winRate": 77.78,
-   "gross": 55.91,
-   "charges": 14.71,
-   "net": 41.2,
-   "retPct": 0.82,
-   "pf": 1.95,
-   "avgWin": 12.11,
+   "trades": 10,
+   "winRate": 80,
+   "gross": 65.96,
+   "charges": 16.59,
+   "net": 49.37,
+   "retPct": 0.99,
+   "pf": 2.13,
+   "avgWin": 11.62,
    "avgLoss": -21.77,
-   "avgNetBps": 36,
+   "avgNetBps": 37,
    "maxDDPct": 0.57,
-   "sharpe": 1.79,
-   "sortino": 2.98,
+   "sharpe": 2.12,
+   "sortino": 3.56,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 5,
-     "net": 14.17
+     "trades": 6,
+     "net": 22.34
     },
     {
      "from": "2026-10-28",
@@ -2906,9 +2906,9 @@
    "sides": [
     {
      "side": "BUY",
-     "trades": 9,
-     "winRate": 78,
-     "net": 41.2
+     "trades": 10,
+     "winRate": 80,
+     "net": 49.37
     },
     {
      "side": "SELL",
@@ -2918,15 +2918,15 @@
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 35.82,
-    "lo": -42.74,
-    "hi": 112.97,
-    "pPositive": 0.82
+    "mean": 37.04,
+    "lo": -31.53,
+    "hi": 105.1,
+    "pPositive": 0.85
    },
    "ciTotal": {
-    "lo": -27.9,
-    "hi": 136.92,
-    "pPositive": 0.91
+    "lo": -13.49,
+    "hi": 144.18,
+    "pPositive": 0.95
    }
   },
   {
@@ -2940,31 +2940,31 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 21,
-   "winRate": 66.67,
-   "gross": 49.44,
-   "charges": 32.49,
-   "net": 16.95,
-   "retPct": 0.34,
-   "pf": 1.1,
-   "avgWin": 13.58,
-   "avgLoss": -24.73,
-   "avgNetBps": 10,
-   "maxDDPct": 1.6,
-   "sharpe": 0.31,
-   "sortino": 0.41,
+   "trades": 23,
+   "winRate": 65.22,
+   "gross": 85.61,
+   "charges": 36.84,
+   "net": 48.77,
+   "retPct": 0.98,
+   "pf": 1.31,
+   "avgWin": 13.59,
+   "avgLoss": -19.39,
+   "avgNetBps": 16,
+   "maxDDPct": 1,
+   "sharpe": 0.97,
+   "sortino": 1.65,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 13,
-     "net": -29.16
+     "trades": 14,
+     "net": 22.66
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 33.16
+     "trades": 6,
+     "net": 13.16
     },
     {
      "from": "2026-11-27",
@@ -2976,27 +2976,27 @@
    "sides": [
     {
      "side": "BUY",
-     "trades": 9,
-     "winRate": 78,
-     "net": 42.01
+     "trades": 10,
+     "winRate": 80,
+     "net": 48.81
     },
     {
      "side": "SELL",
-     "trades": 12,
-     "winRate": 58,
-     "net": -25.06
+     "trades": 13,
+     "winRate": 54,
+     "net": -0.04
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 9.51,
-    "lo": -64.4,
-    "hi": 74.33,
-    "pPositive": 0.62
+    "mean": 15.88,
+    "lo": -37.3,
+    "hi": 69.93,
+    "pPositive": 0.72
    },
    "ciTotal": {
-    "lo": -98.65,
-    "hi": 186.81,
-    "pPositive": 0.74
+    "lo": -53.94,
+    "hi": 231.56,
+    "pPositive": 0.87
    }
   },
   {
@@ -3010,63 +3010,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 19,
-   "winRate": 63.16,
-   "gross": -20.4,
-   "charges": 24.75,
-   "net": -45.15,
-   "retPct": -0.9,
-   "pf": 0.71,
-   "avgWin": 9.36,
-   "avgLoss": -22.5,
-   "avgNetBps": -11,
-   "maxDDPct": 1.62,
-   "sharpe": -0.82,
-   "sortino": -1.01,
+   "trades": 23,
+   "winRate": 65.22,
+   "gross": 77.95,
+   "charges": 36.84,
+   "net": 41.11,
+   "retPct": 0.82,
+   "pf": 1.26,
+   "avgWin": 13.25,
+   "avgLoss": -19.7,
+   "avgNetBps": 14,
+   "maxDDPct": 1.02,
+   "sharpe": 0.82,
+   "sortino": 1.37,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -62.19
+     "trades": 14,
+     "net": 18.22
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 16.37
+     "trades": 6,
+     "net": 10.84
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": 0.67
+     "trades": 3,
+     "net": 12.05
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 75,
-     "net": -3.19
+     "trades": 10,
+     "winRate": 80,
+     "net": 45.27
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -41.96
+     "trades": 13,
+     "winRate": 54,
+     "net": -4.16
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -10.57,
-    "lo": -87,
-    "hi": 56.46,
-    "pPositive": 0.41
+    "mean": 13.71,
+    "lo": -39.55,
+    "hi": 67.79,
+    "pPositive": 0.69
    },
    "ciTotal": {
-    "lo": -191.08,
-    "hi": 128.47,
-    "pPositive": 0.42
+    "lo": -60.89,
+    "hi": 222.19,
+    "pPositive": 0.85
    }
   },
   {
@@ -3080,63 +3080,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 19,
-   "winRate": 63.16,
-   "gross": -29.76,
-   "charges": 24.4,
-   "net": -54.16,
-   "retPct": -1.08,
-   "pf": 0.66,
-   "avgWin": 8.75,
-   "avgLoss": -22.74,
-   "avgNetBps": -13,
-   "maxDDPct": 1.64,
-   "sharpe": -0.99,
-   "sortino": -1.2,
+   "trades": 23,
+   "winRate": 65.22,
+   "gross": 63.39,
+   "charges": 35.96,
+   "net": 27.43,
+   "retPct": 0.55,
+   "pf": 1.17,
+   "avgWin": 12.5,
+   "avgLoss": -20,
+   "avgNetBps": 12,
+   "maxDDPct": 1.04,
+   "sharpe": 0.57,
+   "sortino": 0.9,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -65.73
+     "trades": 14,
+     "net": 7.76
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 15.35
+     "trades": 6,
+     "net": 8.52
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -3.78
+     "trades": 3,
+     "net": 11.15
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 75,
-     "net": -5.31
+     "trades": 10,
+     "winRate": 80,
+     "net": 41.73
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -48.85
+     "trades": 13,
+     "winRate": 54,
+     "net": -14.3
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -12.67,
-    "lo": -88.96,
-    "hi": 54.29,
-    "pPositive": 0.39
+    "mean": 11.53,
+    "lo": -41.52,
+    "hi": 65.66,
+    "pPositive": 0.66
    },
    "ciTotal": {
-    "lo": -199.27,
-    "hi": 119.23,
-    "pPositive": 0.37
+    "lo": -68.64,
+    "hi": 196.1,
+    "pPositive": 0.81
    }
   },
   {
@@ -3150,62 +3150,62 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 18,
+   "trades": 23,
    "winRate": 0,
-   "gross": -8.46,
-   "charges": 856.42,
-   "net": -864.88,
-   "retPct": -17.3,
+   "gross": 68.98,
+   "charges": 1096.22,
+   "net": -1027.24,
+   "retPct": -20.54,
    "pf": 0,
    "avgWin": null,
-   "avgLoss": -48.05,
-   "avgNetBps": -488,
-   "maxDDPct": 17.3,
-   "sharpe": -6.86,
-   "sortino": -6.34,
+   "avgLoss": -44.66,
+   "avgNetBps": -355,
+   "maxDDPct": 20.54,
+   "sharpe": -7.25,
+   "sortino": -6.64,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 11,
-     "net": -551.28
+     "trades": 14,
+     "net": -641.82
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": -217.04
+     "trades": 6,
+     "net": -266.57
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -96.56
+     "trades": 3,
+     "net": -118.85
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
+     "trades": 10,
      "winRate": 0,
-     "net": -373.15
+     "net": -418.39
     },
     {
      "side": "SELL",
-     "trades": 10,
+     "trades": 13,
      "winRate": 0,
-     "net": -491.73
+     "net": -608.85
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -488.47,
-    "lo": -585.36,
-    "hi": -396.38,
+    "mean": -355.3,
+    "lo": -420.72,
+    "hi": -295.35,
     "pPositive": 0
    },
    "ciTotal": {
-    "lo": -1323.35,
-    "hi": -350.5,
+    "lo": -1564.33,
+    "hi": -452.07,
     "pPositive": 0
    }
   },
@@ -3220,63 +3220,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 19,
-   "winRate": 57.89,
-   "gross": -20.04,
-   "charges": 47.32,
-   "net": -67.36,
-   "retPct": -1.35,
-   "pf": 0.59,
-   "avgWin": 8.87,
-   "avgLoss": -20.62,
-   "avgNetBps": -18,
-   "maxDDPct": 1.7,
-   "sharpe": -1.23,
-   "sortino": -1.45,
+   "trades": 23,
+   "winRate": 60.87,
+   "gross": 79.22,
+   "charges": 69.6,
+   "net": 9.62,
+   "retPct": 0.19,
+   "pf": 1.06,
+   "avgWin": 12.58,
+   "avgLoss": -18.5,
+   "avgNetBps": 6,
+   "maxDDPct": 1.09,
+   "sharpe": 0.21,
+   "sortino": 0.32,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -75.52
+     "trades": 14,
+     "net": -3.22
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 12.77
+     "trades": 6,
+     "net": 4.37
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -4.61
+     "trades": 3,
+     "net": 8.47
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 63,
-     "net": -10.87
+     "trades": 10,
+     "winRate": 70,
+     "net": 34.28
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -56.49
+     "trades": 13,
+     "winRate": 54,
+     "net": -24.66
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -18.47,
-    "lo": -95.15,
-    "hi": 48.65,
-    "pPositive": 0.33
+    "mean": 5.88,
+    "lo": -47.31,
+    "hi": 59.94,
+    "pPositive": 0.58
    },
    "ciTotal": {
-    "lo": -217.01,
-    "hi": 103.93,
-    "pPositive": 0.32
+    "lo": -85.05,
+    "hi": 172.63,
+    "pPositive": 0.74
    }
   },
   {
@@ -3292,63 +3292,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 19,
-   "winRate": 52.63,
-   "gross": -20.04,
-   "charges": 70.3,
-   "net": -90.34,
-   "retPct": -1.81,
-   "pf": 0.49,
-   "avgWin": 8.57,
-   "avgLoss": -19.56,
-   "avgNetBps": -28,
-   "maxDDPct": 1.85,
-   "sharpe": -1.62,
-   "sortino": -1.84,
+   "trades": 23,
+   "winRate": 56.52,
+   "gross": 79.22,
+   "charges": 103.35,
+   "net": -24.13,
+   "retPct": -0.48,
+   "pf": 0.87,
+   "avgWin": 12.08,
+   "avgLoss": -18.12,
+   "avgNetBps": -4,
+   "maxDDPct": 1.17,
+   "sharpe": -0.47,
+   "sortino": -0.64,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 12,
-     "net": -92.39
+     "trades": 14,
+     "net": -22.9
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 8.1
+     "trades": 6,
+     "net": -5.23
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -6.05
+     "trades": 3,
+     "net": 4
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 8,
-     "winRate": 50,
-     "net": -20.72
+     "trades": 10,
+     "winRate": 60,
+     "net": 18.92
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -69.62
+     "trades": 13,
+     "winRate": 54,
+     "net": -43.05
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -28.49,
-    "lo": -105.18,
-    "hi": 38.64,
-    "pPositive": 0.23
+    "mean": -4.13,
+    "lo": -57.34,
+    "hi": 49.95,
+    "pPositive": 0.44
    },
    "ciTotal": {
-    "lo": -247.16,
-    "hi": 78.92,
-    "pPositive": 0.23
+    "lo": -116.76,
+    "hi": 133.38,
+    "pPositive": 0.56
    }
   },
   {
@@ -3360,63 +3360,63 @@
    "startCash": 50000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 29,
-   "winRate": 65.52,
-   "gross": 927.5,
-   "charges": 405.05,
-   "net": 522.45,
-   "retPct": 1.04,
-   "pf": 1.28,
-   "avgWin": 125.92,
-   "avgLoss": -187,
-   "avgNetBps": 18,
-   "maxDDPct": 1.96,
-   "sharpe": 0.82,
-   "sortino": 1.18,
+   "trades": 31,
+   "winRate": 64.52,
+   "gross": 1530.87,
+   "charges": 525.66,
+   "net": 1005.21,
+   "retPct": 2.01,
+   "pf": 1.48,
+   "avgWin": 155.63,
+   "avgLoss": -191.58,
+   "avgNetBps": 23,
+   "maxDDPct": 1.94,
+   "sharpe": 1.39,
+   "sortino": 2.27,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 17,
-     "net": -406.23
+     "trades": 18,
+     "net": 235.69
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 7,
-     "net": 644.52
+     "trades": 8,
+     "net": 481.11
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 5,
-     "net": 284.16
+     "net": 288.41
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 14,
-     "winRate": 71,
-     "net": 594.89
+     "trades": 15,
+     "winRate": 73,
+     "net": 948.47
     },
     {
      "side": "SELL",
-     "trades": 15,
-     "winRate": 60,
-     "net": -72.44
+     "trades": 16,
+     "winRate": 56,
+     "net": 56.74
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 18.45,
-    "lo": -42.05,
-    "hi": 72.9,
-    "pPositive": 0.73
+    "mean": 22.77,
+    "lo": -24.26,
+    "hi": 69.95,
+    "pPositive": 0.82
    },
    "ciTotal": {
-    "lo": -1274.01,
-    "hi": 2986.13,
-    "pPositive": 0.83
+    "lo": -906.75,
+    "hi": 3898.33,
+    "pPositive": 0.89
    }
   },
   {
@@ -3438,63 +3438,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 24,
-   "winRate": 50,
-   "gross": -60.71,
-   "charges": 27.64,
-   "net": -88.35,
-   "retPct": -1.77,
-   "pf": 0.49,
-   "avgWin": 6.97,
-   "avgLoss": -14.33,
-   "avgNetBps": -23,
-   "maxDDPct": 2,
-   "sharpe": -2.31,
-   "sortino": -2.53,
+   "trades": 31,
+   "winRate": 54.84,
+   "gross": 22.81,
+   "charges": 48.35,
+   "net": -25.54,
+   "retPct": -0.51,
+   "pf": 0.9,
+   "avgWin": 13.04,
+   "avgLoss": -17.66,
+   "avgNetBps": -6,
+   "maxDDPct": 1.74,
+   "sharpe": -0.43,
+   "sortino": -0.59,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 13,
-     "net": -78.7
+     "trades": 17,
+     "net": -30.52
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 6,
-     "net": -6.96
+     "trades": 8,
+     "net": -8.81
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 5,
-     "net": -2.69
+     "trades": 6,
+     "net": 13.79
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 10,
-     "winRate": 60,
-     "net": -19.92
+     "trades": 14,
+     "winRate": 64,
+     "net": 12.15
     },
     {
      "side": "SELL",
-     "trades": 14,
-     "winRate": 43,
-     "net": -68.43
+     "trades": 17,
+     "winRate": 47,
+     "net": -37.69
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -23.46,
-    "lo": -87.85,
-    "hi": 34.07,
-    "pPositive": 0.22
+    "mean": -5.58,
+    "lo": -51.52,
+    "hi": 40.5,
+    "pPositive": 0.4
    },
    "ciTotal": {
-    "lo": -204.53,
-    "hi": 61.51,
-    "pPositive": 0.19
+    "lo": -175.27,
+    "hi": 182.69,
+    "pPositive": 0.55
    }
   },
   {
@@ -3517,63 +3517,63 @@
    "startCash": 5000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 28,
-   "winRate": 53.57,
-   "gross": -24.65,
-   "charges": 43.1,
-   "net": -67.75,
-   "retPct": -1.36,
-   "pf": 0.75,
-   "avgWin": 13.36,
-   "avgLoss": -20.62,
-   "avgNetBps": -15,
-   "maxDDPct": 2.16,
-   "sharpe": -1.07,
-   "sortino": -1.33,
+   "trades": 31,
+   "winRate": 54.84,
+   "gross": 22.81,
+   "charges": 48.35,
+   "net": -25.54,
+   "retPct": -0.51,
+   "pf": 0.9,
+   "avgWin": 13.04,
+   "avgLoss": -17.66,
+   "avgNetBps": -6,
+   "maxDDPct": 1.74,
+   "sharpe": -0.43,
+   "sortino": -0.59,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 16,
-     "net": -78.12
+     "trades": 17,
+     "net": -30.52
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 6,
-     "net": 0.69
+     "trades": 8,
+     "net": -8.81
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 6,
-     "net": 9.68
+     "net": 13.79
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 12,
-     "winRate": 58,
-     "net": -6.95
+     "trades": 14,
+     "winRate": 64,
+     "net": 12.15
     },
     {
      "side": "SELL",
-     "trades": 16,
-     "winRate": 50,
-     "net": -60.8
+     "trades": 17,
+     "winRate": 47,
+     "net": -37.69
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -15.17,
-    "lo": -76.32,
-    "hi": 40.06,
-    "pPositive": 0.31
+    "mean": -5.58,
+    "lo": -51.52,
+    "hi": 40.5,
+    "pPositive": 0.4
    },
    "ciTotal": {
-    "lo": -232.94,
-    "hi": 136.31,
-    "pPositive": 0.36
+    "lo": -175.27,
+    "hi": 182.69,
+    "pPositive": 0.55
    }
   },
   {
@@ -3587,63 +3587,63 @@
    "startCash": 50000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 29,
-   "winRate": 65.52,
-   "gross": 1208.81,
-   "charges": 490.29,
-   "net": 718.52,
-   "retPct": 1.44,
-   "pf": 1.31,
-   "avgWin": 159.49,
-   "avgLoss": -231.18,
-   "avgNetBps": 18,
-   "maxDDPct": 1.96,
-   "sharpe": 0.92,
-   "sortino": 1.32,
+   "trades": 31,
+   "winRate": 64.52,
+   "gross": 1530.87,
+   "charges": 525.66,
+   "net": 1005.21,
+   "retPct": 2.01,
+   "pf": 1.48,
+   "avgWin": 155.63,
+   "avgLoss": -191.58,
+   "avgNetBps": 23,
+   "maxDDPct": 1.94,
+   "sharpe": 1.39,
+   "sortino": 2.27,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 17,
-     "net": -246.5
+     "trades": 18,
+     "net": 235.69
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 7,
-     "net": 680.86
+     "trades": 8,
+     "net": 481.11
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 5,
-     "net": 284.16
+     "net": 288.41
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 14,
-     "winRate": 71,
-     "net": 863.79
+     "trades": 15,
+     "winRate": 73,
+     "net": 948.47
     },
     {
      "side": "SELL",
-     "trades": 15,
-     "winRate": 60,
-     "net": -145.27
+     "trades": 16,
+     "winRate": 56,
+     "net": 56.74
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 18.45,
-    "lo": -42.05,
-    "hi": 72.9,
-    "pPositive": 0.73
+    "mean": 22.77,
+    "lo": -24.26,
+    "hi": 69.95,
+    "pPositive": 0.82
    },
    "ciTotal": {
-    "lo": -1181.71,
-    "hi": 3466.85,
-    "pPositive": 0.85
+    "lo": -906.75,
+    "hi": 3898.33,
+    "pPositive": 0.89
    }
   },
   {
@@ -3666,63 +3666,63 @@
    "startCash": 50000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 31,
-   "winRate": 64.52,
-   "gross": 1237.61,
-   "charges": 519.62,
-   "net": 717.99,
-   "retPct": 1.44,
-   "pf": 1.29,
-   "avgWin": 159.4,
-   "avgLoss": -224.55,
-   "avgNetBps": 17,
-   "maxDDPct": 1.96,
-   "sharpe": 0.92,
-   "sortino": 1.33,
+   "trades": 33,
+   "winRate": 63.64,
+   "gross": 1602.67,
+   "charges": 558.58,
+   "net": 1044.09,
+   "retPct": 2.09,
+   "pf": 1.46,
+   "avgWin": 157.6,
+   "avgLoss": -188.79,
+   "avgNetBps": 22,
+   "maxDDPct": 1.94,
+   "sharpe": 1.46,
+   "sortino": 2.4,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 17,
-     "net": -246.5
+     "trades": 18,
+     "net": 235.69
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 7,
-     "net": 680.86
+     "trades": 8,
+     "net": 481.11
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 7,
-     "net": 283.63
+     "net": 327.29
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 14,
-     "winRate": 71,
-     "net": 863.79
+     "trades": 15,
+     "winRate": 73,
+     "net": 948.47
     },
     {
      "side": "SELL",
-     "trades": 17,
-     "winRate": 59,
-     "net": -145.8
+     "trades": 18,
+     "winRate": 56,
+     "net": 95.62
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 17.39,
-    "lo": -40.35,
-    "hi": 68.57,
-    "pPositive": 0.74
+    "mean": 21.5,
+    "lo": -24.99,
+    "hi": 66.09,
+    "pPositive": 0.82
    },
    "ciTotal": {
-    "lo": -1299.45,
-    "hi": 3499.44,
-    "pPositive": 0.83
+    "lo": -1040.97,
+    "hi": 3940.46,
+    "pPositive": 0.88
    }
   },
   {
@@ -3734,63 +3734,63 @@
    "startCash": 500000,
    "eligibleDays": 15,
    "days": 60,
-   "trades": 31,
-   "winRate": 70.97,
-   "gross": 10097.84,
-   "charges": 3059.16,
-   "net": 7038.68,
-   "retPct": 1.41,
-   "pf": 1.32,
-   "avgWin": 1316.33,
-   "avgLoss": -2435.61,
-   "avgNetBps": 25,
-   "maxDDPct": 1.91,
-   "sharpe": 0.95,
-   "sortino": 1.33,
+   "trades": 33,
+   "winRate": 69.7,
+   "gross": 19433.99,
+   "charges": 3496.72,
+   "net": 15937.27,
+   "retPct": 3.19,
+   "pf": 1.77,
+   "avgWin": 1591.6,
+   "avgLoss": -2066.94,
+   "avgNetBps": 30,
+   "maxDDPct": 1.89,
+   "sharpe": 2.08,
+   "sortino": 3.69,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 17,
-     "net": -5716.6
+     "trades": 18,
+     "net": 4470.99
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 7,
-     "net": 7077.29
+     "trades": 8,
+     "net": 5750.1
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 7,
-     "net": 5677.99
+     "net": 5716.18
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 14,
-     "winRate": 79,
-     "net": 7757.14
+     "trades": 15,
+     "winRate": 80,
+     "net": 11738.98
     },
     {
      "side": "SELL",
-     "trades": 17,
-     "winRate": 65,
-     "net": -718.46
+     "trades": 18,
+     "winRate": 61,
+     "net": 4198.29
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": 25.2,
-    "lo": -32.27,
-    "hi": 77.37,
-    "pPositive": 0.82
+    "mean": 29.65,
+    "lo": -16.06,
+    "hi": 74.05,
+    "pPositive": 0.9
    },
    "ciTotal": {
-    "lo": -13035.86,
-    "hi": 33864.81,
-    "pPositive": 0.84
+    "lo": -4952.21,
+    "hi": 46486.84,
+    "pPositive": 0.95
    }
   },
   {
@@ -3803,63 +3803,63 @@
    },
    "eligibleDays": 12,
    "days": 60,
-   "trades": 16,
-   "winRate": 56.25,
-   "gross": -37.84,
-   "charges": 19.58,
-   "net": -57.42,
-   "retPct": -1.15,
-   "pf": 0.63,
-   "avgWin": 10.93,
-   "avgLoss": -22.26,
-   "avgNetBps": -15,
-   "maxDDPct": 1.61,
-   "sharpe": -1.06,
-   "sortino": -1.3,
+   "trades": 20,
+   "winRate": 60,
+   "gross": 60.71,
+   "charges": 31.14,
+   "net": 29.57,
+   "retPct": 0.59,
+   "pf": 1.19,
+   "avgWin": 15.39,
+   "avgLoss": -19.39,
+   "avgNetBps": 14,
+   "maxDDPct": 1,
+   "sharpe": 0.62,
+   "sortino": 1.01,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 9,
-     "net": -71.63
+     "trades": 11,
+     "net": 3.46
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 5,
-     "net": 17.39
+     "trades": 6,
+     "net": 13.16
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -3.18
+     "trades": 3,
+     "net": 12.95
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 5,
-     "winRate": 60,
-     "net": -14.05
+     "trades": 7,
+     "winRate": 71,
+     "net": 35.83
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -43.37
+     "trades": 13,
+     "winRate": 54,
+     "net": -6.26
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -15.39,
-    "lo": -106.57,
-    "hi": 62.89,
-    "pPositive": 0.37
+    "mean": 14.01,
+    "lo": -46.56,
+    "hi": 75.1,
+    "pPositive": 0.67
    },
    "ciTotal": {
-    "lo": -198.75,
-    "hi": 107.74,
-    "pPositive": 0.34
+    "lo": -65.71,
+    "hi": 194.58,
+    "pPositive": 0.82
    }
   },
   {
@@ -3872,63 +3872,63 @@
    },
    "eligibleDays": 10,
    "days": 60,
-   "trades": 14,
-   "winRate": 57.14,
-   "gross": -42.33,
-   "charges": 17.69,
-   "net": -60.02,
-   "retPct": -1.2,
-   "pf": 0.59,
-   "avgWin": 10.87,
-   "avgLoss": -24.5,
-   "avgNetBps": -21,
-   "maxDDPct": 1.61,
-   "sharpe": -1.11,
-   "sortino": -1.36,
+   "trades": 18,
+   "winRate": 61.11,
+   "gross": 49.6,
+   "charges": 27.65,
+   "net": 21.95,
+   "retPct": 0.44,
+   "pf": 1.16,
+   "avgWin": 14.71,
+   "avgLoss": -19.98,
+   "avgNetBps": 13,
+   "maxDDPct": 1,
+   "sharpe": 0.46,
+   "sortino": 0.76,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 9,
-     "net": -71.63
+     "trades": 11,
+     "net": 3.46
     },
     {
      "from": "2026-10-28",
      "to": "2026-11-26",
-     "trades": 3,
-     "net": 14.79
+     "trades": 4,
+     "net": 5.54
     },
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -3.18
+     "trades": 3,
+     "net": 12.95
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 3,
-     "winRate": 67,
-     "net": -16.65
+     "trades": 5,
+     "winRate": 80,
+     "net": 28.21
     },
     {
      "side": "SELL",
-     "trades": 11,
-     "winRate": 55,
-     "net": -43.37
+     "trades": 13,
+     "winRate": 54,
+     "net": -6.26
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -21.12,
-    "lo": -120.13,
-    "hi": 66.11,
-    "pPositive": 0.34
+    "mean": 12.81,
+    "lo": -52.46,
+    "hi": 79.03,
+    "pPositive": 0.65
    },
    "ciTotal": {
-    "lo": -200.78,
-    "hi": 105.17,
-    "pPositive": 0.32
+    "lo": -70.39,
+    "hi": 187.43,
+    "pPositive": 0.78
    }
   },
   {
@@ -3941,25 +3941,25 @@
    },
    "eligibleDays": 8,
    "days": 60,
-   "trades": 11,
-   "winRate": 45.45,
-   "gross": -60.17,
-   "charges": 14.64,
-   "net": -74.81,
-   "retPct": -1.5,
-   "pf": 0.49,
-   "avgWin": 14.43,
-   "avgLoss": -24.5,
-   "avgNetBps": -41,
-   "maxDDPct": 1.67,
-   "sharpe": -1.41,
-   "sortino": -1.71,
+   "trades": 14,
+   "winRate": 57.14,
+   "gross": 37.26,
+   "charges": 20.85,
+   "net": 16.41,
+   "retPct": 0.33,
+   "pf": 1.14,
+   "avgWin": 17.13,
+   "avgLoss": -20.11,
+   "avgNetBps": 14,
+   "maxDDPct": 1,
+   "sharpe": 0.36,
+   "sortino": 0.59,
    "windows": [
     {
      "from": "2026-09-28",
      "to": "2026-10-27",
-     "trades": 9,
-     "net": -71.63
+     "trades": 11,
+     "net": 3.46
     },
     {
      "from": "2026-10-28",
@@ -3970,34 +3970,34 @@
     {
      "from": "2026-11-27",
      "to": "2026-12-24",
-     "trades": 2,
-     "net": -3.18
+     "trades": 3,
+     "net": 12.95
     }
    ],
    "sides": [
     {
      "side": "BUY",
-     "trades": 1,
-     "winRate": 0,
-     "net": -28.3
+     "trades": 3,
+     "winRate": 67,
+     "net": 8.8
     },
     {
      "side": "SELL",
-     "trades": 10,
-     "winRate": 50,
-     "net": -46.51
+     "trades": 11,
+     "winRate": 55,
+     "net": 7.61
     }
    ],
    "ciNetBpsPerTrade": {
-    "mean": -40.76,
-    "lo": -162.24,
-    "hi": 70.74,
-    "pPositive": 0.25
+    "mean": 14.23,
+    "lo": -64.21,
+    "hi": 97.53,
+    "pPositive": 0.64
    },
    "ciTotal": {
-    "lo": -211.2,
-    "hi": 93.49,
-    "pPositive": 0.21
+    "lo": -72.19,
+    "hi": 177.18,
+    "pPositive": 0.76
    }
   }
  ],
@@ -4016,7 +4016,7 @@
       "train": "2026-09-28..2026-10-27",
       "test": "2026-10-28..2026-11-11",
       "chosen": 0.2,
-      "testNet": -46.13,
+      "testNet": -45.23,
       "baselineTestNet": -24.85
      },
      {
@@ -4041,7 +4041,7 @@
       "baselineTestNet": 13.5
      }
     ],
-    "chosenTotal": 33.18,
+    "chosenTotal": 34.08,
     "baselineTotal": 54.46
    },
    {
@@ -4064,7 +4064,7 @@
       "train": "2026-10-13..2026-11-11",
       "test": "2026-11-12..2026-11-26",
       "chosen": 55,
-      "testNet": 32.87,
+      "testNet": 36.47,
       "baselineTestNet": 75.01
      },
      {
@@ -4082,7 +4082,7 @@
       "baselineTestNet": 13.5
      }
     ],
-    "chosenTotal": 12.32,
+    "chosenTotal": 15.92,
     "baselineTotal": 54.46
    },
    {
@@ -4104,7 +4104,7 @@
      {
       "train": "2026-10-13..2026-11-11",
       "test": "2026-11-12..2026-11-26",
-      "chosen": 3,
+      "chosen": 4,
       "testNet": 75.01,
       "baselineTestNet": 75.01
      },
@@ -4170,9 +4170,9 @@
    },
    {
     "group": "taken",
-    "n": 43,
+    "n": 44,
     "avgNetBps": 37,
-    "positive": 67
+    "positive": 66
    },
    {
     "group": "not above its 30-minute high",
@@ -4185,12 +4185,6 @@
     "n": 15,
     "avgNetBps": -29,
     "positive": 40
-   },
-   {
-    "group": "stop too close to the price (under 0.15%)",
-    "n": 1,
-    "avgNetBps": -2,
-    "positive": 0
    }
   ],
   "ineligibleDaysTopPicks": [

@@ -95,8 +95,10 @@
     const cant = r => T.affordable && budget > 0 && r.x.c * 1.002 > budget;
     const pool = sorted.filter(r => !cant(r));
     const ranked = T.rank === 'breakouts' ? pool.filter(r => !why(r)).slice(0, T.picks) : pool.slice(0, T.picks);
-    const considered = sorted.slice(0, Math.max(8, T.picks * 2)).map(r => ({ symbol: r.sym, move: r2(r.ret * 100), above: r.above, price: r.x.c,
-      reason: ranked.includes(r) ? why(r) : cant(r) ? 'one share costs ' + r.x.c.toFixed(2) + ', more than the ' + Math.round(budget) + ' for one trade' : (why(r) || 'breaking out, but not in the top ' + T.picks + ' by move') }));
+    const lastIdx = ranked.length ? sorted.indexOf(ranked[ranked.length - 1]) : sorted.length, top = sorted.slice(0, Math.max(8, T.picks * 2));
+    const shown = sorted.filter(r => top.includes(r) || ranked.includes(r));
+    const considered = shown.map(r => ({ symbol: r.sym, move: r2(r.ret * 100), above: r.above, price: r.x.c,
+      reason: ranked.includes(r) ? why(r) : cant(r) && sorted.indexOf(r) <= lastIdx ? 'one share costs ' + r.x.c.toFixed(2) + ', more than the ' + Math.round(budget) + ' for one trade' : (why(r) || 'breaking out, but not in the top ' + T.picks + ' by move') }));
     const reject = (sym, text) => { const c = considered.find(x => x.symbol === sym); if (c) c.reason = text; };
     const picks = [];
     ranked.forEach(r => {
@@ -104,9 +106,10 @@
       const tick = S.tickSize(r.x.c);
       let stop = long ? o.low : o.high;
       const cap = r.x.c * T.maxRiskPct / 100;
-      if (Math.abs(r.x.c - stop) > cap) stop = long ? r.x.c - cap : r.x.c + cap;   // a very wide range: the stop is held at maxRiskPct
-      stop = S.onGrid(stop, tick, long ? 'down' : 'up');
-      if (!okRisk(r.x.c, stop, 0.15, T.maxRiskPct + 0.01)) { reject(r.sym, 'stop too close to the price (under 0.15%)'); return; }
+      const capped = Math.abs(r.x.c - stop) > cap;
+      if (capped) stop = long ? r.x.c - cap : r.x.c + cap;   // a very wide range: the stop is held at maxRiskPct
+      stop = S.onGrid(stop, tick, capped ? (long ? 'up' : 'down') : (long ? 'down' : 'up'));
+      if (!okRisk(r.x.c, stop, 0.15, T.maxRiskPct + 0.01)) { const pct = Math.abs(r.x.c - stop) / r.x.c * 100; reject(r.sym, pct < 0.15 ? 'stop too close to the price (under 0.15%)' : 'stop too far from the price (over ' + T.maxRiskPct + '%)'); return; }
       picks.push({ symbol: r.sym, P: r.p, algo: 'trend', side, ref: r.x.c, stop, target: null, score: 10 + Math.abs(r.ret) * 100,
         why: (long ? 'trend day up: ' : 'trend day down: ') + 'stocks ' + (move >= 0 ? '+' : '') + move.toFixed(2) + '% on average with ' + Math.round(breadth) + '% above VWAP; ' + r.sym + ' ' + (r.ret >= 0 ? '+' : '') + (r.ret * 100).toFixed(2) + '% since the open, ' + (long ? 'above its 30-minute high ' + o.high.toFixed(2) : 'below its 30-minute low ' + o.low.toFixed(2)) + '. No target: rides to the flat-by time' });
     });
@@ -367,7 +370,7 @@
       ['Results news', 7.6, 354, 9],
       ['Order-win news', 4.6, 65, -24],
     ],
-    engine: 'Full engine with ₹50,000, real charges and the risk rules, NIFTY 50, 60 sessions: +5.0%, 43 trades, 65% won, profit factor 2.27, worst drop 1.2% (thirds +₹1,503 / +₹1,346 / -₹350). NIFTY Next 50 as a holdout: +1.4% on 29 trades. With ₹5,000 one trade gets only ₹1,667, so expensive picks are skipped: +3.5% on 25 trades.',
+    engine: 'Full engine with ₹50,000, real charges and the risk rules, NIFTY 50, 60 sessions: +5.0%, 44 trades, 64% won, profit factor 2.26, worst drop 1.3% (thirds +₹1,494 / +₹1,346 / -₹350). NIFTY Next 50 as a holdout: +2.0% on 31 trades. (Stops now fill at the stop price inside a bar, not at the extreme of the bar.) With ₹5,000 one trade gets only ₹1,667, so expensive picks are skipped: +3.5% on 26 trades.',
     status: 'The rules were chosen on the same 60 days they are scored on, so the history cannot prove them. Status moves to Forward paper-tested after at least 30 paper trades over 8 or more weeks with positive net per trade, and to Validated for NIFTY 50 if a fresh 60-day window (fetched after 24 Dec 2026, never used to tune) is also positive after stress costs.',
     twoYear: 'Two-year check on 60-minute bars (469 sessions, Dec 2024 to Dec 2026; decided on the 09:15-10:15 bar, out at 15:15, 11 bps costs): NIFTY 50 +8 bps a trade over 462 trades, 52% won, both halves positive (+4 and +12 bps), worst drop 9%. NIFTY Next 50: -6 bps. Decided an hour later (11:15) it lost 16 bps a trade, so the early decision matters.',
     ml: 'Machine learning: gradient-boosted trees and a ridge model on 28 features (gap, moves, VWAP, range position, relative volume, candle body and wicks, 5- and 20-day returns, volatility, market move and breadth), trained walk-forward on NIFTY 100 and scored on 319 unseen sessions. Ranking skill was tiny (rank correlation about 0.02 at best) and below the 11 bps cost; as a filter or re-ranker it did not beat the plain rider on NIFTY 50. Candle-shape features carried little weight, in line with studies finding candlestick patterns do not pay after costs. The model is kept as research, not used for trades.',

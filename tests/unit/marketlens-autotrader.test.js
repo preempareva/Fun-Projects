@@ -165,3 +165,12 @@ test('trend.affordable: a pick whose one share costs more than the cash for one 
   const big = A.backtest({ [D]: bars }, A.DEFAULTS, 50000);
   assert.equal(big.priceSkips, 0); assert.equal(big.bySide.BUY.n, 3);
 });
+test('trend rider: a stop capped at 2.5% is accepted (it rounds toward the price), and the decision lists every picked stock', () => {
+  // a 30-minute range wider than 2.5% at a price with a 0.05 tick used to round the capped stop past the cap and reject the pick
+  const bars = market(D, 0.06), sc = 2.6;           // prices about 260-290: a 0.05 tick
+  Object.keys(bars).forEach(k => { bars[k] = bars[k].map((b, i) => Object.assign({}, b, { o: b.o * sc, h: b.h * sc, l: (i === 1 ? b.l - 8 : b.l) * sc, c: b.c * sc })); });
+  const r = A.runDay({ day: D, barsBySym: bars, startCash: 50000 });
+  assert.equal(r.trades.length, 3, JSON.stringify(r.decision.considered.map(c => c.reason)));
+  assert.ok(r.trades.every(t => (t.entry - t.stop) / t.entry <= 0.0255), 'stop held near 2.5%');
+  assert.ok(r.trades.every(t => r.decision.considered.some(c => c.symbol === t.symbol && c.taken)));
+});

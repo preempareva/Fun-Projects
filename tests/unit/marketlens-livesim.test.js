@@ -209,3 +209,15 @@ test('cost schedules: ETF intraday pays the same STT as shares, only delivery di
   assert.equal(S.dhanCharges(Object.assign({ schedule: { brokerageMax: 0 } }, v)).brokerage, 0);
   assert.equal(S.dhanCharges({ buyValue: 1667, sellValue: 1680 }).brokerage, 1, 'small orders pay 0.03%, not the ₹20 cap');
 });
+test('sim replay: a stop crossed inside a bar fills at the stop plus slippage, a bar that opens past it fills at the open', () => {
+  const bar = (hm, o, h, l, c) => ({ t: at(hm), o, h, l, c, v: 1000 });
+  const long = S.createTrade({ symbol: 'X', qty: 10, entry: { type: 'market' }, stop: 99, target: null, slipTicks: 1 });
+  S.ticksFromBars([bar('10:00', 100, 100.5, 99.8, 100.2), bar('10:05', 100, 100.5, 97, 99.5)], 5).forEach(tk => S.step(long, tk));
+  assert.equal(long.exit.type, 'stop'); assert.equal(long.exit.price, 98.99, 'the stop 99 less one tick, not the bar low 97');
+  const short = S.createTrade({ symbol: 'X', side: 'SELL', qty: 10, entry: { type: 'market' }, stop: 101, target: null, slipTicks: 1 });
+  S.ticksFromBars([bar('10:00', 100, 100.4, 99.6, 100), bar('10:05', 100, 103, 99.9, 102)], 5).forEach(tk => S.step(short, tk));
+  assert.equal(short.exit.price, 101.01, 'the stop 101 plus one tick, not the bar high 103');
+  const gap = S.createTrade({ symbol: 'X', qty: 10, entry: { type: 'market' }, stop: 99, target: null, slipTicks: 0 });
+  S.ticksFromBars([bar('10:00', 100, 100.5, 99.8, 100.2), bar('10:05', 97.5, 98, 97, 97.8)], 5).forEach(tk => S.step(gap, tk));
+  assert.equal(gap.exit.price, 97.5, 'opened below the stop: fills at the gapped open');
+});
