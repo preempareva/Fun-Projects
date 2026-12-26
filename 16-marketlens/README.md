@@ -2,7 +2,7 @@
 
 A place to research Indian shares, keep track of why you bought them, and practise trades without real money. It shows what the data says and where it came from. It never tells you to buy or sell.
 
-> **Not investment advice. It never trades.** MarketLens is a personal learning tool. On the website it shows real NSE prices (Yahoo Finance, unofficial, delayed about 15 minutes) and real NSE filings; when those cannot be reached it switches the whole page to SAMPLE data made up by a seeded generator and says so in a banner. Paper trades are SIMULATED. Nothing connects to a broker and no real order is ever placed.
+> **Not investment advice. It never trades.** MarketLens is a personal learning tool. On the website it shows real NSE prices (Yahoo Finance, unofficial, delayed about 15 minutes) and real NSE filings; when those cannot be reached it switches the whole page to SAMPLE data made up by a seeded generator and says so in a banner. Paper trades and Live sim trades are SIMULATED. Live sim can read real-time prices from your own Dhan account through a bridge on your computer, but nothing ever places a real order: there is no order code in MarketLens.
 
 This folder is the browser app. It runs in the browser with no login; prices, filings and headlines come through the site's own serverless functions in [`/api/`](../api/) (Vercel in production, `shared/run.mjs` locally). It opens on a sample investor with seven holdings, a watchlist, two investment theses and two strategies, so every screen has something in it. With live data the sample investor's made-up trades are priced at real closes. Add `?data=sample` to the address to force SAMPLE data.
 
@@ -11,7 +11,7 @@ This folder is the browser app. It runs in the browser with no login; prices, fi
 The real application (FastAPI and Postgres with row-level security per user, a Next.js web app, a job worker, delayed prices from Yahoo Finance, 64 tests) is in [`app/`](app/). See [`app/README.md`](app/README.md) to run it and [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) for the design decisions.
 
 ## Try this
-The page has eight sections: **Today**, **Markets** (watchlist, movers and sectors, screener), **Stock** (overview and chart, news and filings, insiders and deals), **Day trade** (four numbered steps), **Portfolio** (holdings, paper trades, plan a trade), **Alerts**, **Journal** and **More** (strategy lab, Ask, settings). On a phone the first five sit in a bottom bar and the pages of a section are tabs at the top.
+The page has eight sections: **Today**, **Markets** (watchlist, movers and sectors, screener), **Stock** (overview and chart, news and filings, insiders and deals), **Day trade** (five numbered steps, the last is Live sim), **Portfolio** (holdings, paper trades, plan a trade), **Alerts**, **Journal** and **More** (strategy lab, Ask, settings). On a phone the first five sit in a bottom bar and the pages of a section are tabs at the top.
 
 1. **Look at the status bar under the header.** It says whether NSE is open, the time of the price you see (not the time of your screen) and when the next update comes. While NSE is open, prices refresh every 30 seconds; on a holiday or weekend it says so and shows the last close. The pill on the right reads LIVE, CLOSED, DELAYED (the last update failed; it retries) or SAMPLE.
 2. **Press Ctrl+K (or /) and type a company, for example "irctc", "tata power" or "zomato".** Any NSE stock works on every screen: the one you pick becomes the current stock for the chart, news, insiders, the day-trade steps and alerts. Renamed companies are found under their old name (Zomato is ETERNAL now).
@@ -21,9 +21,10 @@ The page has eight sections: **Today**, **Markets** (watchlist, movers and secto
 6. **Step 2: Time the entry.** The opening range and the first completed bar that CLOSES above its high. When NSE is closed it replays the last session. Then "Plan the exit, size and risk".
 7. **Step 3: Exit, size & risk.** Stop and 2R target rounded to the NSE tick, shares inside the four india-budget limits with Zerodha MIS charges, every india-risk rule, and a SIMULATED ticket in the india-broker format. "Add stop, target and flat-by alerts" makes the three india-alerts in one go (flat by 15:00 for F&O stocks, 15:10 for others). A strip at the top carries the stock, entry, stop, target and shares from step to step.
 8. **Step 4: Test the odds.** 10,000 replays of the rest of the session from the stock's last 60 sessions of 5-minute bars (same seed, same numbers), and every past session the rule fired.
-9. **Alerts.** Price at or above / below, stop, target, % move from the previous close, near a circuit limit, a time of day, pre-open, opening bell and the MIS square-off reminder, each ringing once. Turn on browser notifications to be told even in another tab.
-10. **Portfolio.** XIRR and today's P&L next to value and gains. Paper trades lists open day trades with a Flatten button (a SIMULATED sell). The demo investor's holdings are made up and labelled so; Data, then Start fresh, gives an empty account.
-11. **Ask** "Should I buy TCS?": the answer explains that MarketLens does not tell you to buy or sell, then shows what the data says.
+9. **Step 5: Live sim.** Real-time prices from your own Dhan account through a small bridge on your computer (see "Live sim with Dhan" below), or a replay of a real past session tick by tick. For each stock you watch, the coach runs the opening-range breakout rules on the live bars and says what to do right now (WAIT, GET READY with the trigger, GO with the exact orders to type into Dhan, LATE, SKIP, DONE). Each plan is then played on every tick the way those orders would fill in Dhan: market orders at the ask (walking the five depth levels), SL-M triggers that fill past the trigger on a gap, limit targets that need the price to trade through, flat-by and the broker's auto square-off, Dhan's charges. You see the P&L you would have made if you did it yourself. "Shadow every setup" simulates every plan the rules make. Nothing is ever sent to Dhan.
+10. **Alerts.** Price at or above / below, stop, target, % move from the previous close, near a circuit limit, a time of day, pre-open, opening bell and the MIS square-off reminder, each ringing once. Turn on browser notifications to be told even in another tab.
+11. **Portfolio.** XIRR and today's P&L next to value and gains. Paper trades lists open day trades with a Flatten button (a SIMULATED sell). The demo investor's holdings are made up and labelled so; Data, then Start fresh, gives an empty account.
+12. **Ask** "Should I buy TCS?": the answer explains that MarketLens does not tell you to buy or sell, then shows what the data says.
 
 ## Status
 | Feature | Status | Notes |
@@ -64,6 +65,7 @@ The page has eight sections: **Today**, **Markets** (watchlist, movers and secto
 | Key levels and chart overlays: pivots and CPR, ATR, SuperTrend (10, 3), VWAP, relative volume | BUILT+TESTED | Unit tests (`marketlens-markets.test.js`). Levels describe where traders look; they are not predictions. |
 | XIRR and today's P&L on the portfolio | BUILT+TESTED | XIRR from the dated transactions and today's value (unit test against a known answer). |
 | Day-trade hand-off between steps, SIMULATED ticket, plan alerts, Flatten | BUILT+TESTED | Scanner hit to entry to exit/size/risk to time machine, with a strip that shows what each step passed on. The time machine prices charges for the share count step 3 sized. The current stock, the plan and your stop and target choices survive a reload of the tab (not a new tab). Opening step 3 directly fills the opening range from the session's 5-minute bars. F&O (closing-auction) status from NSE's fo_mktlots.csv sets flat-by 15:00 or 15:10. |
+| Live sim (Dhan real-time prices, coach, tick-by-tick simulation) | BUILT+TESTED | `dhan-bridge.mjs` reads Dhan's Live Market Feed (binary packets parsed per Dhan's documented byte layout in `dhan-feed.js`) on your computer and passes prices to the page on 127.0.0.1; `livesim.js` holds the fill rules, Dhan charges and the coach. 17 unit tests (packet layouts, the instrument list, charges, every fill rule, the coach, and a guard that no order or account API appears in the code) and a smoke test that replays a SAMPLE session. Checked end to end in headless Edge against the bridge's `--mock` mode. Not yet checked against a real Dhan account. |
 | Live broker orders | NOT BUILT, on purpose | MarketLens never connects to a broker and never places a real order, and the app says why. The kill switch still stops new practice orders. |
 
 ## Honest limits
@@ -73,9 +75,29 @@ The page has eight sections: **Today**, **Markets** (watchlist, movers and secto
 - The NSE holiday calendar is built in for 2026 and read live from NSE when it answers; NSE has not published 2027, so 2027 holidays are not known yet.
 - When the first price calls fail, everything is SAMPLE. Sample prices skip weekends but not exchange holidays. A stock you add in SAMPLE mode gets generated prices and an "Unknown" sector.
 - Peers and breadth use only the stocks loaded in this page (the NIFTY 50 by default), not the whole market.
-- Day-trade screens are long-only and follow the skills' Zerodha MIS rules. A replay is for practice; paper fills from the risk check happen only at a live price while NSE is open.
+- Day-trade steps 1 to 4 are long-only and follow the skills' Zerodha MIS rules; Live sim uses Dhan's charges and can also simulate a short. Live sim's real-time mode needs the bridge running on your computer and a Dhan Data API plan; on the website alone it can only replay. A replay is for practice; paper fills from the risk check happen only at a live price while NSE is open.
 - Headlines are whatever Google News returns for the company name; tags describe a headline, they do not predict anything.
 - Data is stored in this browser (localStorage), separately for live and SAMPLE mode. Use Data (top right), then Save a backup, to keep it.
+
+## Live sim with Dhan
+The Live sim screen shows what WOULD happen if you placed the orders yourself. It never places one: the bridge has no order, position or funds call at all, it only accepts GET requests, it listens on 127.0.0.1 only, and it keeps your token to itself (the page only ever receives prices).
+
+1. Dhan's live prices need its Data API plan. On web.dhan.co open Profile, then Trading & Data APIs, and make an access token. It lasts 24 hours, so you make a new one each trading day.
+2. Create `16-marketlens/.dhan.local.json` with `{ "clientId": "your Dhan client id", "accessToken": "the token" }`. Git and Vercel both ignore this file. Environment variables `DHAN_CLIENT_ID` and `DHAN_ACCESS_TOKEN` work too.
+3. Run `run.cmd live` in this folder. It starts the bridge and this browser app together. On its own: `node 16-marketlens/dhan-bridge.mjs` (add `--port 8790` to change the port).
+4. In MarketLens open Day trade, then 5 · Live sim, choose Live, and press Connect. The website (preem-projects.vercel.app) can connect to the bridge on your computer too: the bridge allows that origin and localhost only.
+
+No Dhan account yet? `node 16-marketlens/dhan-bridge.mjs --mock` sends made-up prices (labelled MOCK) so you can try the screen. Replay works with no bridge at all: it uses Dhan's 1-minute bars when the bridge is running, otherwise Yahoo's 1-minute bars on the website, otherwise SAMPLE bars.
+
+How the simulator fills, so you know how far to trust it:
+- A market buy fills at the ask; with Dhan's full packets it walks the five depth levels, so a big order pays more. Without depth it fills at LTP plus the slippage you set (1 tick by default).
+- An SL-M entry or stop fires when LTP crosses it and then fills like a market order, so a gap fills past your price.
+- The "bar closes above" entry (the india-entry rule) waits for the 5-minute bar to close above the level and buys on the next price.
+- A limit target fills only when the bid reaches it, or the LTP trades through it without depth. A touch is not a fill, because other orders may be ahead of yours in the queue.
+- At your flat-by time an open position is sold at market. If your flat-by is later than Dhan's auto square-off, the square-off happens at Dhan's time and costs ₹20 + GST per order. Sources differ on that time (3:15 or 3:20 PM), so it is a setting.
+- Charges are Dhan's list (dhan.co/pricing, read Dec 2026): intraday brokerage ₹20 or 0.03% per executed order, whichever is lower, plus STT, exchange, SEBI, stamp duty and GST.
+- A replay feeds each bar as open, low or high, high or low, close: a cautious estimate of the path, not the real tick order. Live mode uses the real ticks.
+- Partial fills, order rejections, freezes and circuit halts are not simulated.
 
 ## Files
 - `core.js`: indicators, rule language, backtester, costs, portfolio, risk engine, signals, theses, screener (no DOM). Used by the page and by `tests/unit/marketlens.test.js`.
@@ -86,6 +108,10 @@ The page has eight sections: **Today**, **Markets** (watchlist, movers and secto
 - `indicators.js`: VWAP, SuperTrend, ATR, pivots and CPR, relative volume, 52-week position, breadth, sector heat, movers, XIRR and the symbol search (no DOM). Tested by `tests/unit/marketlens-markets.test.js`.
 - `alerts.js`: the india-alerts rules and the india-broker paper and flatten tickets (no DOM, never places an order). Tested by `tests/unit/marketlens-markets.test.js`.
 - `../api/`: `chart`, `search` (with renamed-company lookup), `news` and `nse` (announcements, deals, PIT, results, holidays, bands, F&O list, index constituents, the equity list) serverless functions (Node, no dependencies) with input checks, timeouts, JSON errors and CDN cache headers that are short while NSE is open. Tested by `tests/unit/marketlens-api.test.js`.
+- `dhan-feed.js`: Dhan Live Market Feed packet parser and encoder, subscribe messages, and the instrument list reader (no DOM, no network). Tested by `tests/unit/marketlens-livesim.test.js`.
+- `dhan-bridge.mjs`: the local bridge to Dhan (prices only; no order code). `--mock` for made-up prices.
+- `livesim.js`: bars from ticks, the fill rules, Dhan charges, the orders to type into Dhan, and the coach (no DOM). Tested by `tests/unit/marketlens-livesim.test.js`.
+- `livesim-view.js`: the Live sim screen.
 - `app.js`, `index.html`, `style.css`: the screens.
 - `SMOKE_SNIPPET.js`: the browser smoke test entry to add to `tests/smoke.html` (see `INTEGRATION.md`).
 

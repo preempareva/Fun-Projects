@@ -18,3 +18,6 @@ shared/run.mjs
 /tools/
 # taken off the live site on 25 Dec 2026; the code stays in the repo
 06-puff-tracker/
+# local only: the Dhan bridge's credentials and cache
+16-marketlens/.dhan.local.json
+16-marketlens/.dhan-cache/

@@ -44,7 +44,7 @@
     <div class="nav-sec" data-sec="stock"><button data-v="research" data-primary data-sec-btn><span class="ni" aria-hidden="true">▤</span><span>Stock</span></button>
       <div class="nav-sub"><button data-v="research">Overview &amp; chart</button><button data-v="news">News &amp; filings</button><button data-v="insiders">Insiders &amp; deals</button></div></div>
     <div class="nav-sec" data-sec="day"><button data-v="scan" data-primary data-sec-btn><span class="ni" aria-hidden="true">⚡</span><span>Day trade</span></button>
-      <div class="nav-sub"><button data-v="scan">1 · Find a setup</button><button data-v="entry">2 · Time the entry</button><button data-v="trade">3 · Exit, size &amp; risk</button><button data-v="timemachine">4 · Test the odds</button></div></div>
+      <div class="nav-sub"><button data-v="scan">1 · Find a setup</button><button data-v="entry">2 · Time the entry</button><button data-v="trade">3 · Exit, size &amp; risk</button><button data-v="timemachine">4 · Test the odds</button><button data-v="livesim">5 · Live sim</button></div></div>
     <div class="nav-sec" data-sec="portfolio"><button data-v="portfolio" data-primary data-sec-btn><span class="ni" aria-hidden="true">◫</span><span>Portfolio</span> <b data-count="portfolio"></b></button>
       <div class="nav-sub"><button data-v="portfolio">Holdings</button><button data-v="paper">Paper trades <b data-count="paper"></b></button><button data-v="plan">Plan a trade</button></div></div>
     <div class="nav-sec" data-sec="alerts"><button data-v="alerts"><span class="ni" aria-hidden="true">◔</span><span>Alerts</span> <b data-count="alerts"></b></button></div>
@@ -67,6 +67,7 @@
     <section id="v-entry" class="view hidden"></section>
     <section id="v-trade" class="view hidden"></section>
     <section id="v-timemachine" class="view hidden"></section>
+    <section id="v-livesim" class="view hidden"></section>
     <section id="v-news" class="view hidden"></section>
     <section id="v-insiders" class="view hidden"></section>
     <section id="v-alerts" class="view hidden"></section>
@@ -84,7 +85,7 @@
       <div id="answers"></div>
     </section>
     <section id="v-settings" class="view hidden"></section>
-    <p class="disclaimer" role="note"><b>Research and practice tool, never advice.</b> MarketLens shows evidence and rules; it never says buy or sell. Practice trades are SIMULATED: it never connects to a broker or places a real order. <span id="data-line"></span></p>
+    <p class="disclaimer" role="note"><b>Research and practice tool, never advice.</b> MarketLens shows evidence and rules; it never says buy or sell. Practice trades are SIMULATED: it never places a real order (Live sim only reads prices from your own Dhan account, through a bridge on your computer). <span id="data-line"></span></p>
   </main>
 </div>
 
@@ -106,6 +107,8 @@
 <script src="seed.js"></script>
 <script src="live.js"></script>
 <script src="daytrade.js"></script>
+<script src="livesim.js"></script>
+<script src="livesim-view.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

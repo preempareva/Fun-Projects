@@ -269,6 +269,14 @@ if (folder === '03-notch-prompter' && modeArg === 'desktop') {
     } else mode = 'demo';
   }
   if (mode === 'app') await runApp(folder);
+  else if (mode === 'live' && folder === '16-marketlens') {
+    // the browser prototype plus the Dhan bridge (real-time prices for Live sim; reads prices only, never orders)
+    const bridge = spawn(process.execPath, [path.join(ROOT, folder, 'dhan-bridge.mjs'), ...process.argv.slice(4)], { stdio: 'inherit' });
+    const stop = () => { try { bridge.kill(); } catch (e) { /* already gone */ } };
+    process.on('exit', stop); process.on('SIGINT', () => { stop(); process.exit(0); });
+    bridge.on('exit', code => { if (code) console.log('The Dhan bridge stopped (code ' + code + '). The page still works with Replay.'); });
+    await serveStatic();
+  }
   else await serveStatic();
 } else {
   await serveStatic();

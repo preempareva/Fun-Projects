@@ -789,6 +789,18 @@ async function run() {
       w.__ml.go('alerts'); await sleep(200);
       const alertsOk = planAlerts === 'stop,target,time' && /IRCTC/.test(text('#al-table'));
       log('marketlens-anystock', mktOk && cmdkOk && anyOk && enOk && ticketOk && alertsOk, `markets ${mktOk}; Ctrl+K zomato -> ETERNAL ${cmdkOk}; IRCTC (not in SAMPLE) stock page + levels ${anyOk}; entry carries IRCTC ${enOk}; paper ticket ${ticketOk}; plan alerts ${planAlerts} shown ${alertsOk}`);
+      // Live sim: replay a SAMPLE session tick by tick (no bridge running), the coach reads it, shadow trades fill and close
+      w.__ml.go('livesim'); await sleep(300);
+      const lsTitle = /Live sim/.test(text('#v-livesim .view-title')) && /never places an order/.test(text('#v-livesim .view-sub'));
+      const ls = w.MLLiveSim.state; const syms = q('#ls-syms'); syms.value = 'TCS, INFY, RELIANCE'; syms.dispatchEvent(new w.Event('change'));
+      click(q('#ls-load')); await until(() => ls.replay.ticks.length && !ls.replay.loading, 8000);
+      for (let i = 0; i < 28; i++) { click(q('#ls-jump')); await sleep(20); }
+      await sleep(500);
+      const lsTrades = ls.trades.filter(t => t.fill).length, lsClosed = ls.trades.filter(t => t.state === 'closed').length;
+      const lsRows = d.querySelectorAll('#ls-trades tbody tr').length, lsWatch = d.querySelectorAll('#ls-watch tbody tr').length;
+      const lsHist = (st.liveSim && st.liveSim.history.length) || 0, lsSample = /SAMPLE/.test(text('#ls-live .src'));
+      log('marketlens-livesim', lsTitle && lsWatch === 3 && lsTrades >= 1 && lsClosed === lsTrades && lsRows >= 2 && lsHist === 1 && lsSample,
+        `title ${lsTitle}; watch rows ${lsWatch}; filled ${lsTrades}, closed ${lsClosed}; table rows ${lsRows}; history ${lsHist}; SAMPLE label ${lsSample}`);
       const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && snap && /\d+ shares/.test(shares) &&
         st.paper.orders.length === before + 2 && placed.status === 'filled' && placed.simulated === true && blocked.status === 'rejected' && /Kill switch/.test(blocked.reason) &&
         tested && /does not tell you to buy or sell/.test(ans);
