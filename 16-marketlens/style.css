@@ -119,6 +119,8 @@ button.kpi { display: block; text-align: left; width: 100%; font: inherit; color
 /* fixed rows so tiles never leave an orphan: 4 then 3 on wide screens, 2 + 2 and 3 on phones */
 .kpi-row.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: .75rem; }
 .kpi-row.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi-row.k5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) { .kpi-row.k5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-row.k5 .kpi:first-child { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } .kpi-row.k4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-row.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; } .kpi-row.k3 .kpi { padding: .6rem .55rem; } .kpi-row.k3 .kpi b { font-size: 1rem; } .kpi b { font-size: 1.15rem; } }
 
 /* insight lines: one sentence computed from the data, above the table it describes */

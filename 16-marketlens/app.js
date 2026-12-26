@@ -186,7 +186,7 @@
     { id: 'today', views: [['today', 'Today']] },
     { id: 'markets', views: [['watchlist', 'Watchlist'], ['markets', 'Movers & sectors'], ['screener', 'Screener']] },
     { id: 'stock', views: [['research', 'Overview & chart'], ['news', 'News & filings'], ['insiders', 'Insiders & deals']], sym: true },
-    { id: 'day', views: [['scan', '1 · Find a setup'], ['entry', '2 · Time the entry'], ['trade', '3 · Exit, size & risk'], ['timemachine', '4 · Test the odds'], ['livesim', '5 · Live sim']], steps: true },
+    { id: 'day', views: [['autotrade', 'Auto trader'], ['scan', 'Scanner'], ['entry', 'Entry timer'], ['trade', 'Exit, size & risk'], ['timemachine', 'Odds'], ['livesim', 'Live sim']] },
     { id: 'portfolio', views: [['portfolio', 'Holdings'], ['paper', 'Paper trades'], ['plan', 'Plan a trade']] },
     { id: 'alerts', views: [['alerts', 'Alerts']] },
     { id: 'journal', views: [['journal', 'Journal']] },

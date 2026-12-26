@@ -43,8 +43,8 @@
       <div class="nav-sub"><button data-v="watchlist">Watchlist</button><button data-v="markets">Movers &amp; sectors</button><button data-v="screener">Screener</button></div></div>
     <div class="nav-sec" data-sec="stock"><button data-v="research" data-primary data-sec-btn><span class="ni" aria-hidden="true">▤</span><span>Stock</span></button>
       <div class="nav-sub"><button data-v="research">Overview &amp; chart</button><button data-v="news">News &amp; filings</button><button data-v="insiders">Insiders &amp; deals</button></div></div>
-    <div class="nav-sec" data-sec="day"><button data-v="scan" data-primary data-sec-btn><span class="ni" aria-hidden="true">⚡</span><span>Day trade</span></button>
-      <div class="nav-sub"><button data-v="scan">1 · Find a setup</button><button data-v="entry">2 · Time the entry</button><button data-v="trade">3 · Exit, size &amp; risk</button><button data-v="timemachine">4 · Test the odds</button><button data-v="livesim">5 · Live sim</button></div></div>
+    <div class="nav-sec" data-sec="day"><button data-v="autotrade" data-primary data-sec-btn><span class="ni" aria-hidden="true">⚡</span><span>Day trade</span></button>
+      <div class="nav-sub"><button data-v="autotrade">Auto trader</button><button data-v="scan">Scanner</button><button data-v="entry">Entry timer</button><button data-v="trade">Exit, size &amp; risk</button><button data-v="timemachine">Odds</button><button data-v="livesim">Live sim</button></div></div>
     <div class="nav-sec" data-sec="portfolio"><button data-v="portfolio" data-primary data-sec-btn><span class="ni" aria-hidden="true">◫</span><span>Portfolio</span> <b data-count="portfolio"></b></button>
       <div class="nav-sub"><button data-v="portfolio">Holdings</button><button data-v="paper">Paper trades <b data-count="paper"></b></button><button data-v="plan">Plan a trade</button></div></div>
     <div class="nav-sec" data-sec="alerts"><button data-v="alerts"><span class="ni" aria-hidden="true">◔</span><span>Alerts</span> <b data-count="alerts"></b></button></div>
@@ -63,6 +63,7 @@
     <section id="v-research" class="view hidden"></section>
     <section id="v-portfolio" class="view hidden"></section>
     <section id="v-screener" class="view hidden"></section>
+    <section id="v-autotrade" class="view hidden"></section>
     <section id="v-scan" class="view hidden"></section>
     <section id="v-entry" class="view hidden"></section>
     <section id="v-trade" class="view hidden"></section>
@@ -109,6 +110,8 @@
 <script src="daytrade.js"></script>
 <script src="livesim.js"></script>
 <script src="livesim-view.js"></script>
+<script src="autotrader.js"></script>
+<script src="autotrade-view.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
