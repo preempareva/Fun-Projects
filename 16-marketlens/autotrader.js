@@ -21,13 +21,16 @@
   const mm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
   const ALGOS = {
-    orb: { name: 'Opening-range breakout', short: 'ORB', about: 'The first 5-minute bar that closes beyond the 09:15-09:30 range, on the same side of VWAP, on at least 1.2x the usual volume. Stop at the range middle, target 2R.' },
-    vwap: { name: 'VWAP trend pullback', short: 'VWAP', about: 'After 10:00, in a trend (EMA 9 over EMA 21), price dips to VWAP and the bar closes back on the trend side. Stop under the last 3 lows, target 2R.' },
-    burst: { name: 'Momentum burst', short: 'Burst', about: 'A bar twice the usual size on twice the usual volume that closes near its extreme. Stop at the other end of the bar, target 1.5R.' },
+    trend: { name: 'Trend-day rider', short: 'Trend', about: 'Trades only on days the whole market is moving one way. At 10:20 (when the 10:15 bar closes), if the stocks watched are up on average more than 0.3% since the open and at least 65% of them are above VWAP, it buys up to 3 of the strongest that have broken their 30-minute high and stay above VWAP (mirror for a falling market). Stop at the 30-minute low, no target: it rides to the flat-by time. On other days it does nothing.' },
+    orb: { name: 'Opening-range breakout', short: 'ORB', about: 'The first 5-minute bar that closes beyond the 09:15-09:30 range, on the same side of VWAP, on at least 1.2x the usual volume. Stop at the range middle, target 2R. Off by default: lost money after charges on 60 days of real bars.' },
+    vwap: { name: 'VWAP trend pullback', short: 'VWAP', about: 'After 10:00, in a trend (EMA 9 over EMA 21), price dips to VWAP and the bar closes back on the trend side. Stop under the last 3 lows, target 2R. Off by default: lost money after charges on 60 days of real bars.' },
+    burst: { name: 'Momentum burst', short: 'Burst', about: 'A bar twice the usual size on twice the usual volume that closes near its extreme. Stop at the other end of the bar, target 1.5R. Off by default: lost money after charges on 60 days of real bars.' },
   };
+  const VERSION = 2;                              // 2: trend-day rider on, the three older algos off
   const DEFAULTS = {
     startCash: 5000, riskPct: 1, maxOpen: 3, maxTradesDay: 6, dailyLossPct: 3, leverage: 1, flatBy: '15:10', noEntryAfter: '14:45',
-    firstEntry: '09:30', slipTicks: 1, shorts: true, adaptive: true, algos: { orb: true, vwap: true, burst: true },
+    firstEntry: '09:30', slipTicks: 1, shorts: true, adaptive: true, splitCash: true, algos: { trend: true, orb: false, vwap: false, burst: false },
+    trend: { slot: 12, minMove: 0.3, minBreadth: 65, picks: 3, maxRiskPct: 2.5 },
   };
 
   /* ---------------- indicators, each value uses only bars up to its index ---------------- */
@@ -50,7 +53,9 @@
     const orBars = b.filter((x, i) => slot[i] >= 0 && slot[i] < 3);
     const or = orBars.length ? { high: Math.max(...orBars.map(x => x.h)), low: Math.min(...orBars.map(x => x.l)) } : null;
     if (or) or.mid = (or.high + or.low) / 2;
-    return { bars: b, slot, ema9, ema21, vwap, atr, volAvg, or, fired: {} };
+    const r30 = b.filter((x, i) => slot[i] >= 0 && slot[i] < 6);
+    const or30 = r30.length === 6 ? { high: Math.max(...r30.map(x => x.h)), low: Math.min(...r30.map(x => x.l)) } : null;
+    return { bars: b, slot, ema9, ema21, vwap, atr, volAvg, or, or30, fired: {} };
   }
 
   /* ---------------- the algos: signals on a CLOSED bar ---------------- */
@@ -93,6 +98,43 @@
     return out;
   }
 
+  /**
+   * Trend-day rider, decided across all the stocks at once on the bar of slot cfg.trend.slot (10:15): the market's move
+   * since the open (equal weight) and breadth (share above VWAP) qualify the day, then the strongest breakouts are picked.
+   * Returns { market: { move, breadth, side } | null, picks: [signal + symbol + P] }.
+   */
+  function trendSignals(PS, s, cfg) {
+    const T = Object.assign({}, DEFAULTS.trend, cfg.trend || {});
+    if (!cfg.algos.trend || s !== T.slot) return { market: null, picks: [] };
+    const rows = [];
+    Object.entries(PS).forEach(([sym, p]) => {
+      const i = p.slot.indexOf(s); if (i < 0 || p.slot[0] !== 0) return;
+      const x = p.bars[i]; rows.push({ sym, p, i, x, ret: x.c / p.bars[0].o - 1, above: x.c > p.vwap[i] });
+    });
+    if (rows.length < 10) return { market: null, picks: [] };
+    const move = rows.reduce((a, r) => a + r.ret, 0) / rows.length * 100, breadth = rows.filter(r => r.above).length / rows.length * 100;
+    const side = move > T.minMove && breadth >= T.minBreadth ? 'BUY' : (move < -T.minMove && breadth <= 100 - T.minBreadth && cfg.shorts ? 'SELL' : null);
+    const market = { move: r2(move), breadth: Math.round(breadth), side, stocks: rows.length };
+    if (!side) return { market, picks: [] };
+    const long = side === 'BUY';
+    const ranked = rows.slice().sort((a, z) => long ? z.ret - a.ret : a.ret - z.ret).slice(0, T.picks);
+    const picks = [];
+    ranked.forEach(r => {
+      const o = r.p.or30; if (!o) return;
+      const brk = long ? r.x.c > o.high && r.above : r.x.c < o.low && !r.above;
+      if (!brk) return;
+      const tick = S.tickSize(r.x.c);
+      let stop = long ? o.low : o.high;
+      const cap = r.x.c * T.maxRiskPct / 100;
+      if (Math.abs(r.x.c - stop) > cap) stop = long ? r.x.c - cap : r.x.c + cap;   // a very wide range: the stop is held at maxRiskPct
+      stop = S.onGrid(stop, tick, long ? 'down' : 'up');
+      if (!okRisk(r.x.c, stop, 0.15, T.maxRiskPct + 0.01)) return;
+      picks.push({ symbol: r.sym, P: r.p, algo: 'trend', side, ref: r.x.c, stop, target: null, score: 10 + Math.abs(r.ret) * 100,
+        why: (long ? 'trend day up: ' : 'trend day down: ') + 'stocks ' + (move >= 0 ? '+' : '') + move.toFixed(2) + '% on average with ' + Math.round(breadth) + '% above VWAP; ' + r.sym + ' ' + (r.ret >= 0 ? '+' : '') + (r.ret * 100).toFixed(2) + '% since the open, ' + (long ? 'above its 30-minute high ' + o.high.toFixed(2) : 'below its 30-minute low ' + o.low.toFixed(2)) + '. No target: rides to the flat-by time' });
+    });
+    return { market, picks };
+  }
+
   /* ---------------- results ---------------- */
   function stats(trades) {
     const t = (trades || []).filter(x => x.entry != null);
@@ -129,7 +171,7 @@
     const say = (s, text, kind) => log.push({ time: mm(OPEN + s * STEP + STEP), text, kind: kind || 'info' });
     const mult = {}; Object.keys(ALGOS).forEach(a => { mult[a] = riskMult(a, o.prior, cfg); });
     Object.entries(mult).forEach(([a, m]) => { if (m !== 1) log.push({ time: '09:15', text: ALGOS[a].short + ' risk x' + m + ' (adaptive: ' + (m < 1 ? 'losing' : 'winning') + ' over its recent trades)', kind: 'info' }); });
-    let cash = startCash, dayLossHit = false, entriesToday = 0;
+    let cash = startCash, dayLossHit = false, entriesToday = 0, market = null;
     const trades = [];                                               // { tr, algo, why }
     const openOnes = () => trades.filter(x => x.tr.state === 'open' || x.tr.state === 'waiting');
     const realised = () => trades.filter(x => x.tr.state === 'closed' && !x.booked);
@@ -154,6 +196,9 @@
       if (!dayLossHit && closeM >= firstM && closeM <= lastM) {
         const cands = [];
         Object.entries(P).forEach(([sym, p]) => { const i = p.slot.indexOf(s); if (i >= 0) signals(p, i, cfg).forEach(sg => cands.push(Object.assign({ symbol: sym, P: p }, sg))); });
+        const td = trendSignals(P, s, cfg);
+        if (td.market) { market = td.market; say(s, td.market.side ? 'Trend day ' + (td.market.side === 'BUY' ? 'UP' : 'DOWN') + ': stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average since the open, ' + td.market.breadth + '% above VWAP. ' + (td.picks.length ? 'Taking the strongest breakouts.' : 'No stock among the strongest has broken its 30-minute range.') : 'Not a trend day (stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average, ' + td.market.breadth + '% above VWAP): the trend rider sits out today.', 'info'); }
+        td.picks.forEach(c => cands.push(c));
         cands.sort((a, b) => b.score - a.score || (a.symbol < b.symbol ? -1 : 1));
         for (const c of cands) {
           c.P.fired[c.algo + c.side] = true;                         // one try per algo, side and stock a day
@@ -166,14 +211,15 @@
           const power = Math.max(0, cash * cfg.leverage - inUse);
           const riskInr = startCash * cfg.riskPct / 100 * mult[c.algo];
           const perShare = Math.abs(c.ref - c.stop);
-          const byRisk = Math.floor(riskInr / perShare), byCash = Math.floor(power / (c.ref * 1.002));
+          const share = cfg.splitCash ? Math.min(power, cash * cfg.leverage / cfg.maxOpen) : power;   // leave room for the other slots
+          const byRisk = Math.floor(riskInr / perShare), byCash = Math.floor(share / (c.ref * 1.002));
           const qty = Math.min(byRisk, byCash);
-          if (qty < 1) { say(s, label + ' skipped: ' + (byCash < 1 ? 'one share costs ' + c.ref.toFixed(2) + ', more than the ' + power.toFixed(0) + ' free' : 'the stop is ' + perShare.toFixed(2) + ' a share, more than the ' + riskInr.toFixed(0) + ' risk allowed per trade'), 'skip'); continue; }
+          if (qty < 1) { say(s, label + ' skipped: ' + (byCash < 1 ? 'one share costs ' + c.ref.toFixed(2) + ', more than the ' + share.toFixed(0) + ' free for one trade' : 'the stop is ' + perShare.toFixed(2) + ' a share, more than the ' + riskInr.toFixed(0) + ' risk allowed per trade'), 'skip'); continue; }
           const tr = S.createTrade({ id: day + '-' + c.symbol + '-' + c.algo + '-' + s, symbol: c.symbol, side: c.side, qty, entry: { type: 'market' }, stop: c.stop, target: c.target,
             flatBy: cfg.flatBy, squareOff: '15:20', noEntryAfter: mm(Math.min(hm(cfg.flatBy), lastM + 15)), slipTicks: cfg.slipTicks, note: c.why });
           trades.push({ tr, algo: c.algo, why: c.why, ref: c.ref, signalAt: mm(closeM) });
           entriesToday++;
-          say(s, 'SIGNAL ' + label + ' x' + qty + ': ' + c.why + '. Stop ' + c.stop.toFixed(2) + ', target ' + c.target.toFixed(2) + ', buying' + (c.side === 'SELL' ? ' (selling short)' : '') + ' at the next bar\'s open', 'signal');
+          say(s, 'SIGNAL ' + label + ' x' + qty + ': ' + c.why + '. Stop ' + c.stop.toFixed(2) + (c.target != null ? ', target ' + c.target.toFixed(2) : ', no target') + ', buying' + (c.side === 'SELL' ? ' (selling short)' : '') + ' at the next bar\'s open', 'signal');
         }
       }
       // 3) equity after this bar
@@ -188,7 +234,7 @@
     const rows = trades.map(x => Object.assign(S.result(x.tr), { id: x.tr.plan.id, algo: x.algo, why: x.why, signalAt: x.signalAt, stop: x.tr.plan.stop, target: x.tr.plan.target, events: x.tr.events.map(e => e.time + ' ' + e.text) }));
     const mtm = openOnes().filter(x => x.tr.fill).reduce((a, x) => a + S.result(x.tr).net, 0);
     return { day, startCash, endCash: cash, equity: r2(cash + mtm), trades: rows.filter(r => r.entry != null), pending: rows.filter(r => r.entry == null && r.state === 'waiting'),
-      open: rows.filter(r => r.state === 'open'), log, curve, complete, lastSlot, lastBarTime: lastSlot >= 0 ? mm(OPEN + lastSlot * STEP + STEP) : null, dayLossHit, symbols: Object.keys(P).length };
+      open: rows.filter(r => r.state === 'open'), log, curve, complete, lastSlot, lastBarTime: lastSlot >= 0 ? mm(OPEN + lastSlot * STEP + STEP) : null, dayLossHit, market, symbols: Object.keys(P).length };
   }
 
   /** Split many days of 5-minute bars into { day: { SYM: bars } }. */
@@ -204,7 +250,7 @@
   /** A new account: fake money, no positions. */
   function newAccount(startDay, cfg) {
     const c = Object.assign({}, DEFAULTS, cfg || {}, { algos: Object.assign({}, DEFAULTS.algos, (cfg || {}).algos) });
-    return { v: 1, createdAt: new Date().toISOString(), startDay, startCash: c.startCash, cfg: c, days: [] };
+    return { v: VERSION, createdAt: new Date().toISOString(), startDay, startCash: c.startCash, cfg: c, days: [] };
   }
   const allTrades = acc => acc.days.flatMap(d => d.trades.map(t => Object.assign({ day: d.day }, t)));
   const cashOf = acc => (acc.days.length ? acc.days[acc.days.length - 1].endCash : acc.startCash);
@@ -223,11 +269,11 @@
       const r = runDay({ day, barsBySym: dataByDay[day], startCash: cashOf(acc), cfg: acc.cfg, prior: allTrades(acc), partial: !complete });
       if (!complete) { live = r; break; }
       if (!r.symbols) continue;
-      const row = { day, startCash: r.startCash, endCash: r.endCash, trades: r.trades.map(t => Object.assign({}, t, { chargeDetail: undefined })), log: r.log.filter(x => x.kind !== 'skip').concat(r.log.some(x => x.kind === 'skip') ? [{ time: 'all day', text: r.log.filter(x => x.kind === 'skip').length + ' signals skipped by the risk rules', kind: 'skip' }] : []), curve: r.curve.filter((x, i) => i % 3 === 2 || i === r.curve.length - 1), dayLossHit: r.dayLossHit, symbols: r.symbols };
+      const row = { day, startCash: r.startCash, endCash: r.endCash, trades: r.trades.map(t => Object.assign({}, t, { chargeDetail: undefined })), log: r.log.filter(x => x.kind !== 'skip').concat(r.log.some(x => x.kind === 'skip') ? [{ time: 'all day', text: r.log.filter(x => x.kind === 'skip').length + ' signals skipped by the risk rules', kind: 'skip' }] : []), curve: r.curve.filter((x, i) => i % 3 === 2 || i === r.curve.length - 1), dayLossHit: r.dayLossHit, market: r.market, symbols: r.symbols };
       acc.days.push(row); booked.push(row);
     }
     return { booked, live };
   }
 
-  return { ALGOS, DEFAULTS, prepare, signals, runDay, stats, riskMult, byDay, newAccount, advance, allTrades, cashOf };
+  return { VERSION, ALGOS, DEFAULTS, prepare, signals, trendSignals, runDay, stats, riskMult, byDay, newAccount, advance, allTrades, cashOf };
 });

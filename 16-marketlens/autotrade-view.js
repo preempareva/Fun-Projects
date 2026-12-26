@@ -55,6 +55,11 @@
       acc = ctx.s.autoTrader = A.newAccount(days[0]);
       st.note = 'New account: ₹5,000 of pretend money, started ' + ctx.niceDate(days[0]) + ' and caught up to now from ' + (st.sample ? 'the SAMPLE' : 'Yahoo\'s') + ' 5-minute bars. Use Reset to start from the next session instead.';
     }
+    if ((acc.v || 1) < A.VERSION) {                // the algos changed: restart the account on the new defaults, keep the rest of the settings
+      const c = acc.cfg || {};
+      acc = ctx.s.autoTrader = A.newAccount(days[0], { universe: c.universe, riskPct: c.riskPct, maxOpen: c.maxOpen, maxTradesDay: c.maxTradesDay, dailyLossPct: c.dailyLossPct, leverage: c.leverage, shorts: c.shorts, adaptive: c.adaptive });
+      st.note = 'The algos were updated: the trend-day rider is now on and the three older algos are off (they lost money after charges on 60 days of real bars). The account restarted with ₹5,000 from ' + ctx.niceDate(days[0]) + '.';
+    }
     const out = A.advance(acc, byDay, isComplete(ctx));
     st.live = out.live;
     if (out.booked.length) { ctx.log('autotrade.book', out.booked.map(d => d.day + ' ' + d.endCash).join('; ')); }
@@ -85,7 +90,7 @@
     const E = ctx.E;
     return '<div class="table-wrap"><table class="tbl at-trades"><thead><tr><th>Stock</th><th>Algo</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Stop / target</th><th class="num">Exit / now</th><th>How</th><th class="num">Net ₹</th><th class="num">R</th></tr></thead><tbody>' +
       rows.map(t => '<tr title="' + E((t.why || '') + '\n' + (t.events || []).join('\n')) + '"><td><b>' + E(t.symbol) + '</b> <small class="muted">' + (t.side === 'SELL' ? 'short' : 'long') + '</small></td><td>' + E(A.ALGOS[t.algo] ? A.ALGOS[t.algo].short : t.algo) + '</td><td class="num">' + t.qty + '</td>' +
-        '<td class="num">' + (t.entry != null ? t.entry.toFixed(2) : '-') + '</td><td class="num"><small>' + t.stop.toFixed(2) + ' / ' + t.target.toFixed(2) + '</small></td><td class="num">' + (t.exit != null ? t.exit.toFixed(2) : t.mark != null ? t.mark.toFixed(2) : '-') + '</td>' +
+        '<td class="num">' + (t.entry != null ? t.entry.toFixed(2) : '-') + '</td><td class="num"><small>' + t.stop.toFixed(2) + ' / ' + (t.target != null ? t.target.toFixed(2) : 'ride') + '</small></td><td class="num">' + (t.exit != null ? t.exit.toFixed(2) : t.mark != null ? t.mark.toFixed(2) : '-') + '</td>' +
         '<td><small>' + E(t.exitType || (t.state === 'open' ? 'open' : t.state)) + '</small></td><td class="num">' + (t.entry != null ? sign(ctx, t.net) : '-') + '</td><td class="num">' + (t.rMultiple != null ? t.rMultiple.toFixed(2) : '-') + '</td></tr>').join('') + '</tbody></table></div>';
   }
 
@@ -114,7 +119,7 @@
     const num = (k, label, step, min, max) => '<div><label for="at-' + k + '">' + E(label) + '</label><input id="at-' + k + '" data-at-cfg="' + k + '" type="number" step="' + step + '" min="' + min + '" max="' + max + '" value="' + E(cfg[k]) + '"></div>';
 
     el.innerHTML = '<h2 class="view-title">Auto trader ' + ctx.SIM + '</h2>' +
-      '<p class="view-sub">A pretend day-trading account that trades by itself. It started with <b>₹' + E(startCash.toLocaleString('en-IN')) + '</b> of fake money and no positions. Three algos read 5-minute bars of ' + E(st.listNote || 'the NIFTY 50') + ', the risk rules size every trade, and each trade is played bar by bar with real fill rules and intraday charges. Yahoo\'s prices are about 15 minutes late; here they count as live. <b>No real money, no broker, no orders.</b> Past results do not promise future profits.</p>' +
+      '<p class="view-sub">A pretend day-trading account that trades by itself. It started with <b>₹' + E(startCash.toLocaleString('en-IN')) + '</b> of fake money and no positions. The algos read 5-minute bars of ' + E(st.listNote || 'the NIFTY 50') + ' (the trend-day rider is on; it trades only on days the whole market moves one way and sits out the rest), the risk rules size every trade, and each trade is played bar by bar with real fill rules and intraday charges. Yahoo\'s prices are about 15 minutes late; here they count as live. <b>No real money, no broker, no orders.</b> Past results do not promise future profits.</p>' +
       (st.note ? '<div class="insight">' + E(st.note) + '</div>' : '') +
       '<div class="kpi-row k5 at-kpis">' +
         '<div class="kpi"><span>Account value</span><b id="at-equity">' + ctx.money(equity) + '</b><small>started ' + ctx.money(startCash) + (acc ? ' on ' + E(ctx.niceDate(acc.startDay)) : '') + '</small></div>' +
