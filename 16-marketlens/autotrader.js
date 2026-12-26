@@ -296,9 +296,9 @@
       if (!fresh.length) return;
       const pos = fresh.some(x => POS_NEWS.includes(x.category)), neg = fresh.some(x => NEG_NEWS.includes(x.category));
       const posBy1015 = fresh.some(x => POS_NEWS.includes(x.category) && Date.parse(x.time) <= decide);   // the setup only counts news out by 10:15
-      const B = days[day] || [], last = Math.min(nowSlot, B.length - 1);
-      const row = { symbol: sym, news: fresh.slice(0, 3), pos, neg, move: null, rvol: null, breakout: false, aboveVwap: false, setup: false, state: 'news' };
-      if (B[0] && B[last]) {
+      const B = days[day] || [], last = Math.min(nowSlot, B.length - 1), usable = B.filter(Boolean).length >= 2;
+      const row = { symbol: sym, news: fresh.slice(0, 3), pos, neg, move: null, rvol: null, breakout: false, aboveVwap: false, setup: false, state: usable ? 'news' : 'waiting' };   // no bars yet today: waits for 10:15
+      if (usable && B[0] && B[last]) {
         const at = Math.min(last, 12);   // the setup is judged on the 10:15 bar, as in the research; the move is shown up to now
         let pv = 0, vv = 0, vol = 0, val = 0; for (let k = 0; k <= at; k++) if (B[k]) { const tp = (B[k].h + B[k].l + B[k].c) / 3; pv += tp * (B[k].v || 0); vv += B[k].v || 0; if (k >= 1) { vol += B[k].v || 0; val += (B[k].v || 0) * B[k].c; } }
         const x = B[at] || B[last], vw = vv ? pv / vv : x.c;

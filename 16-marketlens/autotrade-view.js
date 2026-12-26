@@ -199,7 +199,7 @@
         Object.assign(out, (await ctx.L.intradayMany(cands.slice(i, i + 10), { interval: '5m', range: '1mo' })).results);
       }
       const bars = {}; Object.entries(out).forEach(([k, v]) => { if (v && v.ok) bars[k] = v.bars; });
-      const day = Object.keys(A.byDay(bars)).sort().pop() || ctx.T.ist(new Date()).day;
+      const day = ctx.T.ist(new Date()).day;   // today; before the session or on a holiday, news since the last close waits for the next 10:15
       const pick = {}; cands.forEach(k => { pick[k] = news[k]; });
       st.radar = { rows: A.radar(bars, pick, day), day, at: Date.now(), announcements: items.length, stocks: cands.length, universe: in500.size, source: (annR && annR.source) || 'NSE corporate announcements' };
       ctx.log('autotrade.radar', st.radar.rows.filter(r => r.setup).length + ' setups among ' + cands.length + ' stocks with news');
