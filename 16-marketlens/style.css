@@ -455,5 +455,8 @@ dialog.cmdk { width: min(640px, 94vw); max-width: none; padding: .6rem; margin-t
 tr.at-row { cursor: pointer; }
 tr.at-row:hover, tr.at-row:focus { background: var(--panel-2); outline: none; }
 .insight.row { display: flex; align-items: center; gap: .5rem; }
+.at-why { padding: .05rem .4rem; font-size: .75rem; margin-left: .25rem; }
+tr.at-why-row td { background: var(--panel-2, rgba(127,127,127,.06)); white-space: normal; }
+tr.at-why-row ul { margin: .2rem 0 0 1.1rem; padding: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 640px) { .hide-m { display: none; } .at-chart-tabs button { font-size: .8rem; padding: .3em .5em; } }

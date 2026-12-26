@@ -89,9 +89,12 @@
   function tradeRows(ctx, rows) {
     const E = ctx.E;
     return '<div class="table-wrap"><table class="tbl at-trades"><thead><tr><th>Stock</th><th class="num">Qty</th><th class="num">Entry</th><th class="num hide-m"><abbr title="Price where it gives up (stop) / takes profit (target)">Stop / target</abbr></th><th class="num">Exit / now</th><th>How it ended</th><th class="num hide-m">Before charges ₹</th><th class="num hide-m">Charges ₹</th><th class="num">Net ₹</th><th class="num hide-m"><abbr title="Gain compared with the amount risked: 1 = made what it risked, -1 = lost it">Gain vs risk</abbr></th></tr></thead><tbody>' +
-      rows.map(t => '<tr class="at-row" tabindex="0" data-at-chart-sym="' + E(t.symbol) + '" title="' + E((t.why || '') + '\n' + (t.events || []).join('\n')) + '"><td><b>' + E(t.symbol) + '</b> ' + (t.side === 'SELL' ? '<span class="at-act sell" title="Short sale: sold first, bought back later; pays if the price falls">SELL FIRST ↓</span>' : '<span class="at-act buy" title="Bought; pays if the price rises">BUY ↑</span>') + '</td><td class="num">' + t.qty + '</td>' +
+      rows.map(t => { const key = t.symbol + '|' + (t.day || '') + '|' + (t.entryT || t.signalT || ''), open = !!(st.whyOpen && st.whyOpen[key]);
+        return '<tr class="at-row" tabindex="0" data-at-chart-sym="' + E(t.symbol) + '" title="Open this trade in the chart"><td><b>' + E(t.symbol) + '</b> ' + (t.side === 'SELL' ? '<span class="at-act sell" title="Short sale: sold first, bought back later; pays if the price falls">SELL FIRST ↓</span>' : '<span class="at-act buy" title="Bought; pays if the price rises">BUY ↑</span>') +
+        ' <button type="button" class="small-btn at-why" data-at-why="' + E(key) + '" aria-expanded="' + open + '" aria-label="Why ' + E(t.symbol) + ' was traded">Why ' + (open ? '▴' : '▾') + '</button></td><td class="num">' + t.qty + '</td>' +
         '<td class="num">' + (t.entry != null ? t.entry.toFixed(2) : '-') + '</td><td class="num hide-m"><small>' + t.stop.toFixed(2) + (t.target != null ? ' / ' + t.target.toFixed(2) : '') + '</small></td><td class="num">' + (t.exit != null ? t.exit.toFixed(2) : t.mark != null ? t.mark.toFixed(2) : '-') + '</td>' +
-        '<td><small>' + E(({ flat: 'closed at 15:10', stop: 'hit the stop', target: 'hit the target', expired: 'never filled' })[t.exitType] || (t.state === 'open' ? 'still open' : t.state === 'pending' ? 'waiting to fill' : t.exitType || t.state)) + '</small></td><td class="num hide-m">' + (t.entry != null && t.gross != null ? sign(ctx, t.gross) : '-') + '</td><td class="num hide-m">' + (t.entry != null && t.charges != null ? t.charges.toFixed(2) : '-') + '</td><td class="num">' + (t.entry != null ? sign(ctx, t.net) : '-') + '</td><td class="num hide-m">' + (t.rMultiple != null ? t.rMultiple.toFixed(2) : '-') + '</td></tr>').join('') + '</tbody></table></div>';
+        '<td><small>' + E(({ flat: 'closed at 15:10', stop: 'hit the stop', target: 'hit the target', expired: 'never filled' })[t.exitType] || (t.state === 'open' ? 'still open' : t.state === 'pending' ? 'waiting to fill' : t.exitType || t.state)) + '</small></td><td class="num hide-m">' + (t.entry != null && t.gross != null ? sign(ctx, t.gross) : '-') + '</td><td class="num hide-m">' + (t.entry != null && t.charges != null ? t.charges.toFixed(2) : '-') + '</td><td class="num">' + (t.entry != null ? sign(ctx, t.net) : '-') + '</td><td class="num hide-m">' + (t.rMultiple != null ? t.rMultiple.toFixed(2) : '-') + '</td></tr>' +
+        (open ? '<tr class="at-why-row"><td colspan="10"><p class="small">' + E(t.why || 'No reason was recorded for this trade.') + '</p>' + ((t.events || []).length ? '<ul class="small">' + t.events.map(x => '<li>' + E(x) + '</li>').join('') + '</ul>' : '') + '</td></tr>' : ''); }).join('') + '</tbody></table></div>';
   }
 
   function render(ctx, el) {
@@ -142,7 +145,7 @@
         '<div><label for="at-startcash">Starting cash (used on reset)</label><select id="at-startcash">' + [5000, 50000, 500000].map(v => '<option value="' + v + '"' + ((st.resetCash || startCash) === v ? ' selected' : '') + '>' + inr(v) + (v === 5000 ? ' (small: skips pricey stocks)' : '') + '</option>').join('') + '</select></div></div>' +
         '<p class="small muted">Changes apply to sessions not booked yet; finished days stay as they were traded. Entries from 09:30 to 14:45, flat by ' + E(cfg.flatBy) + ', one trade per stock at a time, entries fill at the next bar\'s open plus one tick.</p>' +
         '<p class="small">Starting fresh erases the current pretend account (you can undo right after).</p><div class="row"><button id="at-reset-next">Start fresh with ' + inr(st.resetCash || startCash) + ' from the next session</button><button id="at-reset-back">Start fresh and replay the last 5 sessions</button></div></details></div>' +
-      '<details class="fold card" id="at-more-fold"><summary><b>Under the hood</b> <span class="muted">(scorecard, research, backtest, news radar)</span></summary>' + statusCard(ctx, acc, all) +
+      '<details class="fold card" id="at-more-fold"' + (st.moreOpen ? ' open' : '') + '><summary><b>Under the hood</b> <span class="muted">(scorecard, research, backtest, news radar)</span></summary>' + statusCard(ctx, acc, all) +
       '<div class="card"><h3>The algo</h3><div class="table-wrap"><table class="tbl" id="at-algos"><thead><tr><th>On</th><th>Algo</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Net ₹</th><th class="num">Avg R</th><th class="num">Risk</th></tr></thead><tbody>' +
         algoStats.map(a => '<tr><td><input type="checkbox" data-at-algo="' + a.k + '"' + (cfg.algos[a.k] ? ' checked' : '') + ' aria-label="' + E(A.ALGOS[a.k].name) + '"></td><td><b>' + E(A.ALGOS[a.k].name) + '</b><br><small class="muted">' + E(A.ALGOS[a.k].about) + '</small></td><td class="num">' + a.st.n + '</td><td class="num">' + (a.st.n ? a.st.winRate + '%' : '-') + '</td><td class="num">' + (a.st.n ? sign(ctx, a.st.net) : '-') + '</td><td class="num">' + (a.st.avgR != null ? a.st.avgR.toFixed(2) : '-') + '</td><td class="num">x' + a.mult + '</td></tr>').join('') + '</tbody></table></div>' +
         '<p class="small muted">Adaptive risk ' + (cfg.adaptive ? 'on' : 'off') + ': after 8 trades, an algo losing over its last 20 gets half the risk and a clear winner 1.5x, judged only on earlier days.</p></div>' +
@@ -330,19 +333,21 @@
   const STATUS = ['Experimental', 'Under validation', 'Forward paper-tested', 'Validated for its universe'];
   function statusCard(ctx, acc, all) {
     const E = ctx.E, X = A.RESEARCH, cur = 1;   // under validation: the history was used to build it; forward paper data is still thin
+    const done = (all || []).filter(t => t.entry != null && t.exit != null && t.net != null && t.qty);
+    const fwdNet = done.reduce((a, t) => a + t.net, 0), fwdPct = done.length ? done.reduce((a, t) => a + t.net / (t.entry * t.qty) * 100, 0) / done.length : null;
     const days = acc ? acc.days : [], sc = days.length ? A.scorecard(days.map(d => ({ start: d.startCash, end: d.endCash, pnl: d.endCash - d.startCash, n: d.trades.length })), all, acc.startCash) : null;
     return '<div class="card" id="at-status-card"><h3>Strategy scorecard <small class="muted">(research figures, Dec 2026)</small></h3>' +
       '<p class="small at-steps">' + STATUS.map((x, i) => i === cur ? '<b aria-current="step">' + x + '</b>' : '<span class="muted">' + x + '</span>').join(' › ') + '</p>' +
       '<p class="small"><b>Status: ' + STATUS[cur] + '.</b> ' + E(X.status) + '</p>' +
-      '<div class="table-wrap"><table class="tbl" id="at-scorecard"><thead><tr><th></th><th class="num">Trades</th><th class="num">Won</th><th class="num">Avg per trade <small>(100 bps = 1%)</small></th><th class="num"><abbr title="Rupees won for every rupee lost">₹ won per ₹1 lost</abbr></th><th class="num"><abbr title="Biggest fall from a previous high">Biggest dip</abbr></th></tr></thead><tbody>' +
-      '<tr><td>History, NIFTY 50, ₹50,000 (used to build it)</td><td class="num">44</td><td class="num">64%</td><td class="num" title="95% range +4 to +69 bps by trade; by day the range includes a loss">+37 bps</td><td class="num">2.26</td><td class="num">1.3%</td></tr>' +
-      '<tr><td><small>NIFTY 50 by thirds: Sep-Oct, Nov, Dec</small></td><td class="num">23 / 13 / 8</td><td></td><td class="num">₹1,494 / ₹1,346 / -₹350</td><td></td><td></td></tr>' +
-      '<tr><td><small>NIFTY 50 long vs short</small></td><td class="num">24 / 20</td><td class="num">67% / 60%</td><td class="num">₹1,696 / ₹794</td><td></td><td></td></tr>' +
-      '<tr><td>Same history, NIFTY Next 50, ₹50,000</td><td class="num">31</td><td class="num">65%</td><td class="num" title="95% range -24 to +70 bps">+23 bps</td><td class="num">1.48</td><td class="num">1.9%</td></tr>' +
-      '<tr><td><small>NIFTY Next 50 long vs short</small></td><td class="num">15 / 16</td><td class="num">73% / 56%</td><td class="num">₹948 / ₹57</td><td></td><td></td></tr>' +
-      '<tr><td>Two years, hourly bars, NIFTY 50 (rule fixed in advance)</td><td class="num">462</td><td class="num">52%</td><td class="num">+8 bps (halves +4 / +12)</td><td></td><td class="num">9.0%</td></tr>' +
-      '<tr><td>Two years, hourly bars, NIFTY Next 50</td><td class="num">459</td><td class="num">47%</td><td class="num">-6 bps</td><td></td><td class="num">19.3%</td></tr>' +
-      '<tr><td>This paper account (forward)</td><td class="num">' + (sc ? sc.n : 0) + '</td><td class="num">' + (sc && sc.winRate != null ? sc.winRate + '%' : '-') + '</td><td class="num">' + (sc && sc.n ? '₹' + sc.expectancy : '-') + '</td><td class="num">' + (sc && sc.pf != null ? (sc.pf === Infinity ? 'no loss yet' : sc.pf) : '-') + '</td><td class="num">' + (sc ? sc.maxDDPct + '%' : '-') + '</td></tr>' +
+      '<div class="table-wrap"><table class="tbl" id="at-scorecard"><thead><tr><th></th><th class="num">Trades</th><th class="num">Won</th><th class="num"><abbr title="Average gain per trade after charges, as a share of the money in the trade">Avg per trade</abbr></th><th class="num">Net after charges</th><th class="num"><abbr title="Rupees won for every rupee lost">₹ won per ₹1 lost</abbr></th><th class="num"><abbr title="Biggest fall from a previous high">Biggest dip</abbr></th></tr></thead><tbody>' +
+      '<tr><td>History, NIFTY 50, ₹50,000 (used to build it)</td><td class="num">44</td><td class="num">64%</td><td class="num" title="95% range +0.04% to +0.69% by trade; by day the range includes a loss">+0.37%</td><td class="num">+₹2,490 <small>(+5.0%)</small></td><td class="num">2.26</td><td class="num">1.3%</td></tr>' +
+      '<tr><td><small>NIFTY 50 by thirds: Sep-Oct, Nov, Dec</small></td><td class="num">23 / 13 / 8</td><td></td><td></td><td class="num">₹1,494 / ₹1,346 / -₹350</td><td></td><td></td></tr>' +
+      '<tr><td><small>NIFTY 50 long vs short</small></td><td class="num">24 / 20</td><td class="num">67% / 60%</td><td></td><td class="num">₹1,696 / ₹794</td><td></td><td></td></tr>' +
+      '<tr><td>Same history, NIFTY Next 50, ₹50,000</td><td class="num">31</td><td class="num">65%</td><td class="num" title="95% range -0.24% to +0.70%">+0.23%</td><td class="num">+₹1,005 <small>(+2.0%)</small></td><td class="num">1.48</td><td class="num">1.9%</td></tr>' +
+      '<tr><td><small>NIFTY Next 50 long vs short</small></td><td class="num">15 / 16</td><td class="num">73% / 56%</td><td></td><td class="num">₹948 / ₹57</td><td></td><td></td></tr>' +
+      '<tr><td>Two years, hourly bars, NIFTY 50 (rule fixed in advance)</td><td class="num">462</td><td class="num">52%</td><td class="num">+0.08% <small>(halves +0.04% / +0.12%)</small></td><td class="num">+12.5%</td><td></td><td class="num">9.0%</td></tr>' +
+      '<tr><td>Two years, hourly bars, NIFTY Next 50</td><td class="num">459</td><td class="num">47%</td><td class="num">-0.06%</td><td class="num">-9.8%</td><td></td><td class="num">19.3%</td></tr>' +
+      '<tr><td>This paper account (forward)</td><td class="num">' + (sc ? sc.n : 0) + '</td><td class="num">' + (sc && sc.winRate != null ? sc.winRate + '%' : '-') + '</td><td class="num">' + (fwdPct != null ? (fwdPct >= 0 ? '+' : '') + fwdPct.toFixed(2) + '%' : '-') + '</td><td class="num">' + (sc && sc.n ? sign(ctx, fwdNet) : '-') + '</td><td class="num">' + (sc && sc.pf != null ? (sc.pf === Infinity ? 'no loss yet' : sc.pf) : '-') + '</td><td class="num">' + (sc ? sc.maxDDPct + '%' : '-') + '</td></tr>' +
       '</tbody></table></div><p class="small">' + E(X.twoYear) + '</p><p class="small">' + E(X.ml) + '</p><p class="small muted">' + E(X.promote) + ' A positive history does not promise future profits.</p></div>';
   }
   /* ---------------- Rocket radar: the whole market (NIFTY 500), NSE news since the last close + the 10:15 setup ---------------- */
@@ -371,21 +376,21 @@
     if (ctx.view === 'autotrade') ctx.softRender();
   }
   function radarCard(ctx) {
-    const E = ctx.E, R = st.radar || {}, rows = (R.rows || []).slice(0, 25);
+    const E = ctx.E, R = st.radar || {}, rows = (R.rows || []).slice(0, 25), setups = (R.rows || []).filter(r => r.setup).length;
     const verdict = r => r.setup ? '<span class="pill live">ROCKET SETUP</span>' : r.state === 'waiting' ? '<span class="pill">waits for 10:15</span>' : r.neg && !r.pos ? '<span class="pill">bad news</span>' : '<small class="muted">news only</small>';
     const pc = x => x == null ? '-' : (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
     return '<div class="card" id="at-radar"><h3>Rocket radar: news across the whole market</h3>' +
       '<p class="small muted">Every NIFTY 500 stock with an NSE announcement since the last close, checked on the 10:15 bar: above its 30-minute high, above VWAP, on at least 2x its usual volume. In the research that setup rose more than 3% by 15:10 in 13.2% of cases (53 cases), against 2.7% for any stock. As a trade it lost money in the second half of the test, so the account does not buy these: this is a watchlist with reasons, not a buy signal.</p>' +
       (R.error ? '<div class="empty err-box">' + E(R.error) + '</div>' : '') +
-      (R.rows ? (rows.length ? '<div class="table-wrap"><table class="tbl" id="at-radar-table"><thead><tr><th>Stock</th><th>News since the last close</th><th class="num">Move now</th><th class="num">Volume vs usual</th><th>At 10:15</th><th>Verdict</th></tr></thead><tbody>' +
-        rows.map(r => '<tr><td><b>' + E(r.symbol) + '</b></td><td><small>' + r.news.map(n => '<b>' + E(n.category) + '</b> ' + E(String(n.subject || '').slice(0, 90))).join('<br>') + '</small></td><td class="num">' + pc(r.move) + '</td><td class="num">' + (r.rvol == null ? '-' : r.rvol.toFixed(1) + 'x') + '</td><td><small>' + (r.move1015 == null ? '-' : (r.breakout ? 'breakout' : 'no breakout') + ', ' + (r.aboveVwap ? 'above' : 'below') + ' VWAP') + '</small></td><td>' + verdict(r) + '</td></tr>').join('') + '</tbody></table></div>'
+      (R.rows ? (rows.length ? (setups ? '<p class="small"><b>' + setups + ' rocket setup' + (setups > 1 ? 's' : '') + ' today.</b></p><div' : '<details class="more" id="at-radar-list"' + (st.radarListOpen ? ' open' : '') + '><summary>No rocket setup ' + (R.rows.some(r => r.state === 'waiting') ? 'yet (news waits for the 10:15 bar)' : 'today') + ': show the ' + R.rows.length + ' stocks with news</summary><div') + ' class="table-wrap"><table class="tbl" id="at-radar-table"><thead><tr><th>Stock</th><th>News since the last close</th><th class="num">Move now</th><th class="num">Volume vs usual</th><th>At 10:15</th><th>Verdict</th></tr></thead><tbody>' +
+        rows.map(r => '<tr><td><b>' + E(r.symbol) + '</b></td><td><small>' + r.news.map(n => '<b>' + E(n.category) + '</b> ' + E(String(n.subject || '').slice(0, 90))).join('<br>') + '</small></td><td class="num">' + pc(r.move) + '</td><td class="num">' + (r.rvol == null ? '-' : r.rvol.toFixed(1) + 'x') + '</td><td><small>' + (r.move1015 == null ? '-' : (r.breakout ? 'breakout' : 'no breakout') + ', ' + (r.aboveVwap ? 'above' : 'below') + ' VWAP') + '</small></td><td>' + verdict(r) + '</td></tr>').join('') + '</tbody></table></div>' + (setups ? '' : '</details>')
         : '<div class="empty">No NIFTY 500 stock has results, orders, deals, buybacks, dividends or bad news since the last close.</div>') +
         '<p class="small muted">' + R.stocks + ' stocks with news out of ' + R.universe + ' scanned, from ' + R.announcements + ' announcements · bars of ' + E(ctx.niceDate(R.day)) + ' · ' + E(R.source) + '</p>' : '') +
       '<div class="row"><button id="at-radar-run"' + (R.loading ? ' disabled' : '') + '>' + (R.loading ? 'Scanning… ' + E(R.progress || '') : R.rows ? 'Scan again' : 'Scan the market') + '</button></div></div>';
   }
   function researchCard(ctx) {
     const E = ctx.E, X = A.RESEARCH, sg = x => (x > 0 ? '+' : '') + x;
-    return '<div class="card" id="at-research"><details class="fold"><summary><b>How the one algo was chosen</b> <span class="muted">(every rule tested, both halves)</span></summary>' +
+    return '<div class="card" id="at-research"><details class="fold" id="at-research-fold"' + (st.researchOpen ? ' open' : '') + '><summary><b>How the one algo was chosen</b> <span class="muted">(every rule tested, both halves)</span></summary>' +
       '<p class="small">' + E(X.period) + '. ' + E(X.method) + '</p>' +
       '<div class="table-wrap"><table class="tbl" id="at-research-table"><thead><tr><th>Rule</th><th class="num">1st half trades</th><th class="num">Avg bps</th><th class="num">Won</th><th class="num">2nd half trades</th><th class="num">Avg bps</th><th class="num">Won</th></tr></thead><tbody>' +
       X.rules.map(r => '<tr' + (r[7] ? ' class="row-hi"' : '') + '><td>' + (r[7] ? '<b>' + E(r[0]) + '</b>' : E(r[0])) + '</td><td class="num">' + r[1] + '</td><td class="num">' + sg(r[2]) + '</td><td class="num">' + r[3] + '%</td><td class="num">' + r[4] + '</td><td class="num">' + sg(r[5]) + '</td><td class="num">' + r[6] + '%</td></tr>').join('') + '</tbody></table></div>' +
@@ -400,7 +405,11 @@
     const rt = $('#at-retry'); if (rt) rt.onclick = () => load(ctx, '5d');
     const nx = $('#at-note-x'); if (nx) nx.onclick = () => { st.note = ''; ctx.softRender(); };
     wireChart(ctx, el);
-    el.querySelectorAll('tr.at-row').forEach(tr => tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.click(); } });
+    el.querySelectorAll('tr.at-row').forEach(tr => tr.onkeydown = e => { if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tr.click(); } });
+    el.querySelectorAll('[data-at-why]').forEach(b => b.onclick = e => { e.stopPropagation(); const w = st.whyOpen || (st.whyOpen = {}); w[b.dataset.atWhy] = !w[b.dataset.atWhy]; ctx.softRender(); });
+    const mf = $('#at-more-fold'); if (mf) mf.ontoggle = () => { st.moreOpen = mf.open; if (mf.open && ctx.LIVE && !st.radar) runRadar(ctx); };
+    const rf = $('#at-research-fold'); if (rf) rf.ontoggle = () => { st.researchOpen = rf.open; };
+    const rl = $('#at-radar-list'); if (rl) rl.ontoggle = () => { st.radarListOpen = rl.open; };
     if (!acc) { el.querySelectorAll('[data-at-cfg], #at-shorts, #at-adaptive, #at-affordable, #at-startcash, #at-reset-next, #at-reset-back').forEach(i => { i.disabled = true; i.title = 'Available once the first bars load'; }); return; }
     // a setting change re-runs only the days not booked yet
     el.querySelectorAll('[data-at-cfg]').forEach(i => i.onchange = () => {
@@ -429,7 +438,7 @@
     $('#at-reset-back').onclick = () => reset(true);
     const bt = $('#at-bt-run'); if (bt) bt.onclick = () => runBacktest(ctx);
     const rr = $('#at-radar-run'); if (rr) rr.onclick = () => runRadar(ctx);
-    if (ctx.LIVE && !st.radar) runRadar(ctx);                       // scan once when the screen first opens
+    // the radar scans the first time "Under the hood" is opened (ontoggle above), not on every visit
   }
 
   window.MLViews = window.MLViews || {};
