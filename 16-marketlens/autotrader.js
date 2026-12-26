@@ -23,11 +23,11 @@
   const ALGOS = {
     trend: { name: 'Trend-day rider', short: 'Trend', about: 'Trades only on days the whole market is moving one way. At 10:20 (when the 10:15 bar closes), if the stocks watched are up on average more than 0.3% since the open and at least 65% of them are above VWAP, it buys up to 3 of the strongest that have broken their 30-minute high and stay above VWAP (mirror for a falling market). Stop at the 30-minute low, no target: it rides to the flat-by time. On other days it does nothing.' },
   };
-  const VERSION = 3;                              // 2: trend-day rider on, older algos off; 3: the older algos removed
+  const VERSION = 4;                              // 2: trend-day rider on, older algos off; 3: the older algos removed; 4: ₹50,000 account, adaptive risk off
   const DEFAULTS = {
-    startCash: 5000, riskPct: 1, maxOpen: 3, maxTradesDay: 6, dailyLossPct: 3, leverage: 1, flatBy: '15:10', noEntryAfter: '14:45',
-    firstEntry: '09:30', slipTicks: 1, shorts: true, adaptive: true, splitCash: true, algos: { trend: true },
-    trend: { slot: 12, minMove: 0.3, minBreadth: 65, picks: 3, maxRiskPct: 2.5, rank: 'movers' },
+    startCash: 50000, riskPct: 1, maxOpen: 3, maxTradesDay: 6, dailyLossPct: 3, leverage: 1, flatBy: '15:10', noEntryAfter: '14:45',
+    firstEntry: '09:30', slipTicks: 1, shorts: true, adaptive: false, splitCash: true, algos: { trend: true },
+    trend: { slot: 12, minMove: 0.3, minBreadth: 65, picks: 3, maxRiskPct: 2.5, rank: 'movers', affordable: false },
     costs: 'dhan',                                 // a livesim cost schedule name or object (see LiveSim.SCHEDULES)
   };
 
@@ -67,7 +67,7 @@
    * since the open (equal weight) and breadth (share above VWAP) qualify the day, then the strongest breakouts are picked.
    * Returns { market: { move, breadth, side } | null, picks: [signal + symbol + P] }.
    */
-  function trendSignals(PS, s, cfg) {
+  function trendSignals(PS, s, cfg, budget) {   // budget: cash available for one trade (for trend.affordable)
     const T = Object.assign({}, DEFAULTS.trend, cfg.trend || {});
     if (!cfg.algos.trend || s !== T.slot) return { market: null, picks: [] };
     const rows = [];
@@ -91,9 +91,12 @@
       if (long ? !r.above : r.above) return long ? 'below VWAP' : 'above VWAP'; return null; };
     const sorted = rows.slice().sort((a, z) => long ? z.ret - a.ret : a.ret - z.ret);
     // rank 'movers' (default, as researched): the top picks by move, then only those breaking out; 'breakouts': the top picks among the breakouts
-    const ranked = T.rank === 'breakouts' ? sorted.filter(r => !why(r)).slice(0, T.picks) : sorted.slice(0, T.picks);
+    // affordable: stocks whose one share costs more than the cash for one trade are left out before ranking, so the next ones get a turn
+    const cant = r => T.affordable && budget > 0 && r.x.c * 1.002 > budget;
+    const pool = sorted.filter(r => !cant(r));
+    const ranked = T.rank === 'breakouts' ? pool.filter(r => !why(r)).slice(0, T.picks) : pool.slice(0, T.picks);
     const considered = sorted.slice(0, Math.max(8, T.picks * 2)).map(r => ({ symbol: r.sym, move: r2(r.ret * 100), above: r.above, price: r.x.c,
-      reason: ranked.includes(r) ? why(r) : (why(r) || 'breaking out, but not in the top ' + T.picks + ' by move') }));
+      reason: ranked.includes(r) ? why(r) : cant(r) ? 'one share costs ' + r.x.c.toFixed(2) + ', more than the ' + Math.round(budget) + ' for one trade' : (why(r) || 'breaking out, but not in the top ' + T.picks + ' by move') }));
     const reject = (sym, text) => { const c = considered.find(x => x.symbol === sym); if (c) c.reason = text; };
     const picks = [];
     ranked.forEach(r => {
@@ -171,7 +174,8 @@
       if (!dayLossHit && closeM >= firstM && closeM <= lastM) {
         const cands = [];
         Object.entries(P).forEach(([sym, p]) => { const i = p.slot.indexOf(s); if (i >= 0) signals(p, i, cfg).forEach(sg => cands.push(Object.assign({ symbol: sym, P: p }, sg))); });
-        const td = trendSignals(P, s, cfg);
+        const inUse = openOnes().reduce((a, x) => a + x.tr.plan.qty * (x.tr.fill ? x.tr.fill.price : x.ref), 0);
+        const td = trendSignals(P, s, cfg, cfg.splitCash ? cash * cfg.leverage / cfg.maxOpen : Math.max(0, cash * cfg.leverage - inUse));
         if (td.market) { market = td.market; decision = { market: td.market, considered: td.considered || [] }; say(s, td.market.side ? 'Trend day ' + (td.market.side === 'BUY' ? 'UP' : 'DOWN') + ': stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average since the open, ' + td.market.breadth + '% above VWAP. ' + (td.picks.length ? 'Taking the strongest breakouts.' : 'No stock among the strongest has broken its 30-minute range.') : 'Not a trend day (stocks ' + (td.market.move >= 0 ? '+' : '') + td.market.move + '% on average, ' + td.market.breadth + '% above VWAP): the trend rider sits out today.', 'info'); }
         td.picks.forEach(c => cands.push(c));
         cands.sort((a, b) => b.score - a.score || (a.symbol < b.symbol ? -1 : 1));
@@ -230,7 +234,7 @@
 
   /** A new account: fake money, no positions. */
   function newAccount(startDay, cfg) {
-    const c = Object.assign({}, DEFAULTS, cfg || {}, { algos: Object.assign({}, DEFAULTS.algos, (cfg || {}).algos) });
+    const c = Object.assign({}, DEFAULTS, cfg || {}, { algos: Object.assign({}, DEFAULTS.algos, (cfg || {}).algos), trend: Object.assign({}, DEFAULTS.trend, (cfg || {}).trend) });
     return { v: VERSION, createdAt: new Date().toISOString(), startDay, startCash: c.startCash, cfg: c, days: [] };
   }
   const allTrades = acc => acc.days.flatMap(d => d.trades.map(t => Object.assign({ day: d.day }, t)));
@@ -281,17 +285,19 @@
   function backtest(dataByDay, cfg, startCash) {
     startCash = startCash || (cfg && cfg.startCash) || DEFAULTS.startCash;
     const days = Object.keys(dataByDay || {}).sort(), trades = [], daily = [];
-    let cash = startCash;
+    let cash = startCash, priceSkips = 0;
     for (const day of days) {
       const r = runDay({ day, barsBySym: dataByDay[day], startCash: cash, cfg, prior: trades });
       if (!r.symbols) continue;
+      priceSkips += ((r.decision && r.decision.considered) || []).filter(c => !c.taken && /one share costs/.test(c.reason || '')).length;
       r.trades.forEach(t => trades.push(Object.assign({ day }, t)));
       daily.push({ day, start: cash, end: r.endCash, pnl: r2(r.endCash - cash), n: r.trades.length, market: r.market });
       cash = r.endCash;
     }
     const half = Math.floor(daily.length / 2);
     const part = rows => { const ds = new Set(rows.map(d => d.day)); return rows.length ? Object.assign(scorecard(rows, trades.filter(t => ds.has(t.day)), rows[0].start), { from: rows[0].day, to: rows[rows.length - 1].day }) : null; };
-    return { score: scorecard(daily, trades, startCash), first: part(daily.slice(0, half)), second: part(daily.slice(half)), daily, trades,
+    return { score: scorecard(daily, trades, startCash), first: part(daily.slice(0, half)), second: part(daily.slice(half)), daily, trades, priceSkips,
+      bySide: { BUY: stats(trades.filter(t => t.side === 'BUY')), SELL: stats(trades.filter(t => t.side === 'SELL')) },
       byAlgo: Object.fromEntries(Object.keys(ALGOS).map(a => [a, stats(trades.filter(t => t.algo === a))])) };
   }
 
@@ -361,7 +367,7 @@
       ['Results news', 7.6, 354, 9],
       ['Order-win news', 4.6, 65, -24],
     ],
-    engine: 'Full engine with ₹5,000, real charges and the risk rules, NIFTY 50, 60 sessions: +3.48%, 25 trades, 72% won, profit factor 2.86, worst drop 1.1% (first half +1.89%, second half +1.56%). NIFTY Next 50 as a holdout: -1.0% on 19 trades.',
+    engine: 'Full engine with ₹50,000, real charges and the risk rules, NIFTY 50, 60 sessions: +5.0%, 43 trades, 65% won, profit factor 2.27, worst drop 1.2% (thirds +₹1,503 / +₹1,346 / -₹350). NIFTY Next 50 as a holdout: +1.4% on 29 trades. With ₹5,000 one trade gets only ₹1,667, so expensive picks are skipped: +3.5% on 25 trades.',
     status: 'The rules were chosen on the same 60 days they are scored on, so the history cannot prove them. Status moves to Forward paper-tested after at least 30 paper trades over 8 or more weeks with positive net per trade, and to Validated for NIFTY 50 if a fresh 60-day window (fetched after 24 Dec 2026, never used to tune) is also positive after stress costs.',
     promote: 'Research report: MARKETLENS_AUTOTRADER_RESEARCH.md in the repo (every experiment, costs, walk-forward and bootstrap intervals).',
     verdict: 'Only the trend rider made money in both halves. Whole-market picks and news-first ranking swung between halves on few trades. News + breakout + volume is a real signal for big moves (about 5x the usual odds of a +3% afternoon) but as a trade it lost money in the second half, so the radar shows those stocks and the account does not buy them.',

@@ -24,7 +24,7 @@ test('one algo: only the trend-day rider is left, and the per-bar signals are go
   assert.deepEqual(Object.keys(A.ALGOS), ['trend']);
   assert.deepEqual(A.DEFAULTS.algos, { trend: true });
   assert.deepEqual(A.signals(), []);
-  assert.equal(A.VERSION, 3);
+  assert.equal(A.VERSION, 4);
 });
 test('fills: decided on the 10:15 bar, filled at the 10:20 open plus one tick, closed at 15:10, cash goes up by the net', () => {
   const m = market(D, 0.06), r = A.runDay({ day: D, barsBySym: m, startCash: 5000 });
@@ -62,11 +62,12 @@ test('daily loss limit: a crash after the entries stops the day out and logs it'
 test('account: books finished days in order, carries the cash, leaves today live, and does not double-book', () => {
   const D2 = '2026-12-28';
   const acc = A.newAccount('2026-12-24', {});
-  assert.equal(acc.startCash, 5000); assert.equal(acc.v, 3);
+  assert.equal(acc.startCash, 50000); assert.equal(acc.v, 4);
+  assert.notEqual(acc.cfg.trend, A.DEFAULTS.trend, 'each account gets its own trend settings object');
   const data = { [D]: market(D, 0.06), '2026-12-23': shift(market(D, 0.06), -86400), [D2]: cut(shift(market(D, 0.06), 4 * 86400), 9) };
   const out = A.advance(acc, data, d => d < D2);
   assert.deepEqual(out.booked.map(d => d.day), [D], 'the day before the start is ignored');
-  assert.equal(acc.days[0].startCash, 5000);
+  assert.equal(acc.days[0].startCash, 50000);
   assert.ok(out.live && out.live.day === D2 && !out.live.complete);
   assert.equal(out.live.startCash, acc.days[0].endCash, 'today starts from yesterday\'s closing cash');
   const again = A.advance(acc, data, d => d < D2);
@@ -79,10 +80,12 @@ test('stats and adaptive risk: a losing algo gets half the risk, a winner 1.5x, 
   assert.deepEqual([st.n, st.wins, st.winRate, st.net, st.pf, st.avgR, st.charges], [2, 1, 50, 20, 3, 0.25, 4]);
   const lose = Array.from({ length: 10 }, (_, i) => ({ algo: 'trend', entry: 1, net: i < 3 ? 10 : -10 }));
   const win = Array.from({ length: 10 }, (_, i) => ({ algo: 'trend', entry: 1, net: i < 7 ? 10 : -10 }));
-  assert.equal(A.riskMult('trend', lose, A.DEFAULTS), 0.5);
-  assert.equal(A.riskMult('trend', win, A.DEFAULTS), 1.5);
-  assert.equal(A.riskMult('trend', [], A.DEFAULTS), 1, 'no history, normal risk');
-  assert.equal(A.riskMult('trend', lose, Object.assign({}, A.DEFAULTS, { adaptive: false })), 1);
+  const on = Object.assign({}, A.DEFAULTS, { adaptive: true });
+  assert.equal(A.DEFAULTS.adaptive, false, 'adaptive risk is off by default (it hurt the NIFTY Next 50 test)');
+  assert.equal(A.riskMult('trend', lose, on), 0.5);
+  assert.equal(A.riskMult('trend', win, on), 1.5);
+  assert.equal(A.riskMult('trend', [], on), 1, 'no history, normal risk');
+  assert.equal(A.riskMult('trend', lose, A.DEFAULTS), 1);
 });
 test('rocket radar: news by 10:15 + breakout above the 30-minute high + volume 2x on the 10:15 bar is a setup; news alone is not', () => {
   const prevDays = ['2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23'];   // RVOL needs 10 days
@@ -148,4 +151,17 @@ test('backtest and scorecard: chains cash over days, scores both halves, matches
   assert.ok(b.score.maxDDPct >= 0 && b.score.sharpe != null);
   const sc = A.scorecard([{ start: 100, end: 110, pnl: 10, n: 1 }, { start: 110, end: 99, pnl: -11, n: 1 }], [], 100);
   assert.equal(sc.maxDDPct, 10); assert.equal(sc.retPct, -1); assert.equal(sc.worstDay, -11);
+});
+test('trend.affordable: a pick whose one share costs more than the cash for one trade gives way to the next mover', () => {
+  const bars = market(D, 0.06);                       // 110 a trade: S9-S11 (about 110-112 a share) are too dear
+  const off = A.runDay({ day: D, barsBySym: bars, startCash: 330 });
+  assert.equal(off.trades.length, 0, 'default: the top three are skipped by price, nothing traded');
+  assert.ok(off.decision.considered.filter(c => /one share costs/.test(c.reason)).length === 3, JSON.stringify(off.decision.considered));
+  const on = A.runDay({ day: D, barsBySym: bars, startCash: 330, cfg: { trend: Object.assign({}, A.DEFAULTS.trend, { affordable: true }) } });
+  assert.deepEqual(on.trades.map(t => t.symbol).sort(), ['S6', 'S7', 'S8'], 'the next three movers that fit');
+  assert.ok(on.decision.considered.some(c => c.symbol === 'S11' && /more than the 110 for one trade/.test(c.reason)));
+  const bt = A.backtest({ [D]: bars }, A.DEFAULTS, 330);
+  assert.equal(bt.priceSkips, 3); assert.equal(bt.bySide.BUY.n, 0); assert.equal(bt.bySide.SELL.n, 0);
+  const big = A.backtest({ [D]: bars }, A.DEFAULTS, 50000);
+  assert.equal(big.priceSkips, 0); assert.equal(big.bySide.BUY.n, 3);
 });

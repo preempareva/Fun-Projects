@@ -1,5 +1,5 @@
 /*
- * MarketLens "Auto trader" screen: a SIMULATED ₹5,000 day-trading account that trades by itself on Yahoo's 5-minute
+ * MarketLens "Auto trader" screen: a SIMULATED day-trading account (₹50,000 by default) that trades by itself on Yahoo's 5-minute
  * bars (about 15 minutes late, treated as live). The engine is autotrader.js; this file loads the bars, keeps the
  * account in this browser, refreshes every minute while NSE is open, and draws the result.
  * No real money, no broker, no orders: it is a simulator.
@@ -51,14 +51,14 @@
     const byDay = A.byDay(st.data), days = Object.keys(byDay).sort();
     if (!days.length) { st.error = 'No 5-minute bars came back.'; return; }
     let acc = account(ctx);
-    if (!acc) {                                     // first visit: ₹5,000 from five sessions back, so there is something to see at once
+    if (!acc) {                                     // first visit: the default cash from five sessions back, so there is something to see at once
       acc = ctx.s.autoTrader = A.newAccount(days[0]);
-      st.note = 'New account: ₹5,000 of pretend money, started ' + ctx.niceDate(days[0]) + ' and caught up to now from ' + (st.sample ? 'the SAMPLE' : 'Yahoo\'s') + ' 5-minute bars. Use Reset to start from the next session instead.';
+      st.note = 'New account: ' + inr(acc.startCash) + ' of pretend money, started ' + ctx.niceDate(days[0]) + ' and caught up to now from ' + (st.sample ? 'the SAMPLE' : 'Yahoo\'s') + ' 5-minute bars. Use Reset to start from the next session instead.';
     }
     if ((acc.v || 1) < A.VERSION) {                // the algos changed: restart the account on the new defaults, keep the rest of the settings
       const c = acc.cfg || {};
-      acc = ctx.s.autoTrader = A.newAccount(days[0], { universe: c.universe, riskPct: c.riskPct, maxOpen: c.maxOpen, maxTradesDay: c.maxTradesDay, dailyLossPct: c.dailyLossPct, leverage: c.leverage, shorts: c.shorts, adaptive: c.adaptive });
-      st.note = 'The Auto trader now runs one algo, the trend-day rider: the three older algos were removed after they lost money on 60 days of real bars, and a whole-market news radar was added. The account restarted with ₹5,000 from ' + ctx.niceDate(days[0]) + '.';
+      acc = ctx.s.autoTrader = A.newAccount(days[0], { universe: c.universe, riskPct: c.riskPct, maxOpen: c.maxOpen, maxTradesDay: c.maxTradesDay, dailyLossPct: c.dailyLossPct, leverage: c.leverage, shorts: c.shorts });
+      st.note = 'The Auto trader account restarted with ' + inr(acc.startCash) + ' from ' + ctx.niceDate(days[0]) + ': with ₹5,000 one trade gets only ₹1,667, so the rider skipped expensive picks (on 24 Dec it could take only ITC of the top three). At ₹50,000 it can take every NIFTY 50 pick. Adaptive risk is now off: it hurt on the NIFTY Next 50 test. You can pick another amount under Rules and reset.';
     }
     const out = A.advance(acc, byDay, isComplete(ctx));
     st.live = out.live;
@@ -99,7 +99,7 @@
     const { E } = ctx, acc = account(ctx);
     if (!st.data && !st.loading && !st.error) load(ctx, '5d');
     const live = st.live, booked = acc ? acc.days : [];
-    const startCash = acc ? acc.startCash : 5000;
+    const startCash = acc ? acc.startCash : A.DEFAULTS.startCash;
     const equity = live ? live.equity : acc ? A.cashOf(acc) : startCash;
     const all = (acc ? A.allTrades(acc) : []).concat(live ? live.trades.filter(t => t.state === 'closed').map(t => Object.assign({ day: live.day }, t)) : []);
     const S = A.stats(all), todayRow = live || booked[booked.length - 1] || null;
@@ -144,9 +144,10 @@
         '<div class="form-grid">' + num('riskPct', 'Risk per trade (% of the day\'s start)', 0.25, 0.25, 5) + num('maxOpen', 'Most trades open at once', 1, 1, 10) + num('maxTradesDay', 'Most new trades a day', 1, 1, 30) + num('dailyLossPct', 'Daily loss limit %', 0.5, 0.5, 20) +
         '<div><label for="at-leverage">Leverage</label><select id="at-leverage" data-at-cfg="leverage"><option value="1"' + (cfg.leverage == 1 ? ' selected' : '') + '>None (1x)</option><option value="5"' + (cfg.leverage == 5 ? ' selected' : '') + '>5x intraday margin (riskier)</option></select></div>' +
         '<div><label for="at-universe">Stocks</label><select id="at-universe" data-at-cfg="universe">' + [['nifty50', 'NIFTY 50'], ['niftynext50', 'NIFTY Next 50'], ['mine', 'My watchlist and holdings']].map(o => '<option value="' + o[0] + '"' + ((cfg.universe || 'nifty50') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
-        '<div><label class="inline"><input type="checkbox" id="at-shorts"' + (cfg.shorts ? ' checked' : '') + '> Allow short trades (intraday)</label><label class="inline"><input type="checkbox" id="at-adaptive"' + (cfg.adaptive ? ' checked' : '') + '> Adaptive risk</label></div></div>' +
+        '<div><label class="inline"><input type="checkbox" id="at-shorts"' + (cfg.shorts ? ' checked' : '') + '> Allow short trades (intraday)</label><label class="inline"><input type="checkbox" id="at-adaptive"' + (cfg.adaptive ? ' checked' : '') + '> Adaptive risk</label><label class="inline"><input type="checkbox" id="at-affordable"' + (cfg.trend && cfg.trend.affordable ? ' checked' : '') + '> If a pick costs more than one trade\'s cash, take the next mover</label></div>' +
+        '<div><label for="at-startcash">Starting cash (used on reset)</label><select id="at-startcash">' + [5000, 50000, 500000].map(v => '<option value="' + v + '"' + ((st.resetCash || startCash) === v ? ' selected' : '') + '>' + inr(v) + '</option>').join('') + '</select></div></div>' +
         '<p class="small muted">Changes apply to sessions not booked yet; finished days stay as they were traded. Entries from 09:30 to 14:45, flat by ' + E(cfg.flatBy) + ', one trade per stock at a time, entries fill at the next bar\'s open plus one tick.</p>' +
-        '<div class="row"><button id="at-reset-next">Reset: ₹5,000 from the next session</button><button id="at-reset-back">Reset: ₹5,000 from 5 sessions back</button></div></details></div>';
+        '<div class="row"><button id="at-reset-next">Reset: ' + inr(st.resetCash || startCash) + ' from the next session</button><button id="at-reset-back">Reset: ' + inr(st.resetCash || startCash) + ' from 5 sessions back</button></div></details></div>';
     wire(ctx, el);
   }
 
@@ -156,10 +157,10 @@
     const pct = x => (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
     const row = (label, x) => x ? '<tr><td>' + label + '<br><small class="muted">' + E(ctx.niceDate(x.from || (r.daily[0] || {}).day)) + ' to ' + E(ctx.niceDate(x.to || (r.daily[r.daily.length - 1] || {}).day)) + '</small></td><td class="num">' + x.days + ' / ' + x.daysTraded + '</td><td class="num">' + x.n + '</td><td class="num">' + (x.n ? x.winRate + '%' : '-') + '</td><td class="num">' + (x.pf == null ? '-' : x.pf === Infinity ? '∞' : x.pf) + '</td><td class="num">' + sign(ctx, x.net) + '<br><small class="muted">' + pct(x.retPct) + '</small></td><td class="num">' + x.maxDDPct.toFixed(2) + '%</td><td class="num">' + (x.sharpe == null ? '-' : x.sharpe) + '</td></tr>' : '';
     return '<div class="card" id="at-bt"><h3>Backtest these settings</h3>' +
-      '<p class="small muted">Runs the current settings over the last ' + (st.sample ? 'SAMPLE sessions (made-up bars, so the numbers mean nothing)' :'60 sessions of Yahoo 5-minute bars (the most Yahoo serves)') + ' with the same engine, fills and charges as the account, starting from ₹5,000. The two halves are scored apart: settings that only work in one half are probably luck. A backtest describes the past; it does not promise future profits.</p>' +
+      '<p class="small muted">Runs the current settings over the last ' + (st.sample ? 'SAMPLE sessions (made-up bars, so the numbers mean nothing)' :'60 sessions of Yahoo 5-minute bars (the most Yahoo serves)') + ' with the same engine, fills and charges as the account, starting from ' + inr(account(ctx) ? account(ctx).startCash : A.DEFAULTS.startCash) + '. The two halves are scored apart: settings that only work in one half are probably luck. A backtest describes the past; it does not promise future profits.</p>' +
       (r ? '<div class="table-wrap"><table class="tbl" id="at-bt-table"><thead><tr><th>Period</th><th class="num">Days / traded</th><th class="num">Trades</th><th class="num">Won</th><th class="num">Profit factor</th><th class="num">Net</th><th class="num">Worst drop</th><th class="num">Sharpe</th></tr></thead><tbody>' +
         row('All', r.score) + row('First half', r.first) + row('Second half', r.second) + '</tbody></table></div>' +
-        '<p class="small muted">By algo: ' + Object.entries(r.byAlgo).filter(([, x]) => x.n).map(([k, x]) => E(A.ALGOS[k].short) + ' ' + x.n + ' trades, ' + x.winRate + '% won, net ₹' + x.net.toFixed(2)).join(' · ') + (Object.values(r.byAlgo).some(x => x.n) ? '' : 'no trades') + '. Charges ₹' + r.score.charges.toFixed(2) + '.' + (r.score.n < 30 ? ' <b>Fewer than 30 trades: treat this as a hint, not proof.</b>' : '') + ' ' + E(b.source || '') + '</p>' : '') +
+        '<p class="small muted">By algo: ' + Object.entries(r.byAlgo).filter(([, x]) => x.n).map(([k, x]) => E(A.ALGOS[k].short) + ' ' + x.n + ' trades, ' + x.winRate + '% won, net ₹' + x.net.toFixed(2)).join(' · ') + (Object.values(r.byAlgo).some(x => x.n) ? '' : 'no trades') + '. Long ' + r.bySide.BUY.n + ' trades, ' + (r.bySide.BUY.n ? r.bySide.BUY.winRate + '% won, ' : '') + 'net ₹' + r.bySide.BUY.net.toFixed(2) + ' · short ' + r.bySide.SELL.n + ' trades, ' + (r.bySide.SELL.n ? r.bySide.SELL.winRate + '% won, ' : '') + 'net ₹' + r.bySide.SELL.net.toFixed(2) + '. Charges ₹' + r.score.charges.toFixed(2) + '.' + (r.priceSkips ? ' <b>' + r.priceSkips + ' pick' + (r.priceSkips > 1 ? 's were' : ' was') + ' skipped because one share cost more than the cash for one trade:</b> a bigger account or the take-the-next-mover option fixes that.' : '') + (r.score.n < 30 ? ' <b>Fewer than 30 trades: treat this as a hint, not proof.</b>' : '') + ' ' + E(b.source || '') + '</p>' : '') +
       (b.error ? '<div class="empty err-box">' + E(b.error) + '</div>' : '') +
       '<div class="row"><button id="at-bt-run"' + (b.loading ? ' disabled' : '') + '>' + (b.loading ? 'Running… ' + E(b.progress || '') : r ? 'Run again' : 'Run the backtest') + '</button></div></div>';
   }
@@ -175,7 +176,7 @@
         Object.assign(out, r.results); source = r.source;
       }
       await new Promise(res => setTimeout(res, 0));
-      const result = A.backtest(A.byDay(out), acc.cfg, 5000);
+      const result = A.backtest(A.byDay(out), acc.cfg, acc.startCash);
       st.bt = { result, source, at: Date.now() };
       ctx.log('autotrade.backtest', result.score.retPct + '% over ' + result.score.days + ' days, ' + result.score.n + ' trades');
     } catch (e) { st.bt = { error: 'Backtest failed: ' + (e.message || e) }; }
@@ -266,6 +267,7 @@
     return h + '</div>';
   }
   /* ---------------- strategy status and scorecard ---------------- */
+  function inr(x) { return '₹' + Number(x).toLocaleString('en-IN'); }
   const STATUS = ['Experimental', 'Under validation', 'Forward paper-tested', 'Validated for its universe'];
   function statusCard(ctx, acc, all) {
     const E = ctx.E, X = A.RESEARCH, cur = 1;   // under validation: the history was used to build it; forward paper data is still thin
@@ -274,9 +276,11 @@
       '<div class="row">' + STATUS.map((x, i) => '<span class="pill' + (i === cur ? ' live' : '') + '"' + (i === cur ? ' aria-current="true"' : '') + '>' + x + '</span>').join(' ') + '</div>' +
       '<p class="small"><b>Status: ' + STATUS[cur] + '.</b> ' + E(X.status) + '</p>' +
       '<div class="table-wrap"><table class="tbl" id="at-scorecard"><thead><tr><th></th><th class="num">Trades</th><th class="num">Won</th><th class="num">Net per trade</th><th class="num">Profit factor</th><th class="num">Worst drop</th></tr></thead><tbody>' +
-      '<tr><td>History, NIFTY 50 (used to build it)</td><td class="num">25</td><td class="num">72%</td><td class="num">+51 bps (95% CI +5 to +97 by trade; by day the range includes a loss)</td><td class="num">2.86</td><td class="num">1.1%</td></tr>' +
-      '<tr><td><small>NIFTY 50 by thirds: Sep-Oct, Nov, Dec</small></td><td class="num">15 / 7 / 3</td><td></td><td class="num">₹119 / ₹50 / ₹4</td><td></td><td></td></tr>' +
-      '<tr><td>Same history, NIFTY Next 50</td><td class="num">19</td><td class="num">63%</td><td class="num">-8 bps (CI -85 to +59)</td><td class="num">0.69</td><td class="num">1.6%</td></tr>' +
+      '<tr><td>History, NIFTY 50, ₹50,000 (used to build it)</td><td class="num">43</td><td class="num">65%</td><td class="num">+38 bps (95% CI +5 to +71 by trade; by day the range includes a loss)</td><td class="num">2.27</td><td class="num">1.2%</td></tr>' +
+      '<tr><td><small>NIFTY 50 by thirds: Sep-Oct, Nov, Dec</small></td><td class="num">22 / 13 / 8</td><td></td><td class="num">₹1,503 / ₹1,346 / -₹350</td><td></td><td></td></tr>' +
+      '<tr><td><small>NIFTY 50 long vs short</small></td><td class="num">24 / 19</td><td class="num">67% / 63%</td><td class="num">₹1,696 / ₹802</td><td></td><td></td></tr>' +
+      '<tr><td>Same history, NIFTY Next 50, ₹50,000</td><td class="num">29</td><td class="num">66%</td><td class="num">+18 bps (CI -42 to +73)</td><td class="num">1.31</td><td class="num">2.0%</td></tr>' +
+      '<tr><td><small>NIFTY Next 50 long vs short</small></td><td class="num">14 / 15</td><td class="num">71% / 60%</td><td class="num">₹864 / -₹145</td><td></td><td></td></tr>' +
       '<tr><td>This paper account (forward)</td><td class="num">' + (sc ? sc.n : 0) + '</td><td class="num">' + (sc && sc.winRate != null ? sc.winRate + '%' : '-') + '</td><td class="num">' + (sc && sc.n ? '₹' + sc.expectancy : '-') + '</td><td class="num">' + (sc && sc.pf != null ? (sc.pf === Infinity ? '∞' : sc.pf) : '-') + '</td><td class="num">' + (sc ? sc.maxDDPct + '%' : '-') + '</td></tr>' +
       '</tbody></table></div><p class="small muted">' + E(X.promote) + ' A positive history does not promise future profits.</p></div>';
   }
@@ -344,16 +348,19 @@
     el.querySelectorAll('[data-at-algo]').forEach(i => i.onchange = () => { acc.cfg.algos[i.dataset.atAlgo] = i.checked; ctx.save(); rerun(); });
     $('#at-shorts').onchange = e => { acc.cfg.shorts = e.target.checked; ctx.save(); rerun(); };
     $('#at-adaptive').onchange = e => { acc.cfg.adaptive = e.target.checked; ctx.save(); rerun(); };
+    $('#at-affordable').onchange = e => { acc.cfg.trend = Object.assign({}, A.DEFAULTS.trend, acc.cfg.trend, { affordable: e.target.checked }); ctx.save(); rerun(); };
+    $('#at-startcash').onchange = e => { st.resetCash = Number(e.target.value); ctx.softRender(); };
     const reset = back => ctx.act(() => {
       const days = st.data ? Object.keys(A.byDay(st.data)).sort() : [];
       const T = ctx.T, today = todayIst(ctx), ms = T.marketStatus(new Date(), { extraHolidays: ctx.L.holidays });
       const next = ms.state === 'before-open' || ms.state === 'pre-open' ? today : (ms.nextOpen || '').slice(0, 10) || T.nextTradingDay(today);
-      const keep = { universe: acc.cfg.universe, riskPct: acc.cfg.riskPct, maxOpen: acc.cfg.maxOpen, maxTradesDay: acc.cfg.maxTradesDay, dailyLossPct: acc.cfg.dailyLossPct, leverage: acc.cfg.leverage, shorts: acc.cfg.shorts, adaptive: acc.cfg.adaptive, algos: acc.cfg.algos };
+      const keep = { universe: acc.cfg.universe, riskPct: acc.cfg.riskPct, maxOpen: acc.cfg.maxOpen, maxTradesDay: acc.cfg.maxTradesDay, dailyLossPct: acc.cfg.dailyLossPct, leverage: acc.cfg.leverage, shorts: acc.cfg.shorts, adaptive: acc.cfg.adaptive, algos: acc.cfg.algos, trend: acc.cfg.trend, startCash: st.resetCash || acc.startCash };
       ctx.s.autoTrader = A.newAccount(back && days.length ? days[0] : next, keep);
-      st.live = null; st.note = back ? 'Reset: ₹5,000 from ' + ctx.niceDate(days[0]) + ', caught up to now.' : 'Reset: ₹5,000 and no positions. Trading starts ' + ctx.niceDate(next) + ' at 09:15 while this page is open.';
+      st.live = null; const amt = inr(keep.startCash);
+      st.note = back ? 'Reset: ' + amt + ' from ' + ctx.niceDate(days[0]) + ', caught up to now.' : 'Reset: ' + amt + ' and no positions. Trading starts ' + ctx.niceDate(next) + ' at 09:15 while this page is open.';
       if (st.data) run(ctx);
       ctx.log('autotrade.reset', back ? 'back' : 'next');
-    }, 'Account reset to ₹5,000');
+    }, 'Account reset');
     $('#at-reset-next').onclick = () => reset(false);
     $('#at-reset-back').onclick = () => reset(true);
     const bt = $('#at-bt-run'); if (bt) bt.onclick = () => runBacktest(ctx);

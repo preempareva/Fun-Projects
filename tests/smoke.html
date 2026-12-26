@@ -801,11 +801,11 @@ async function run() {
       const lsHist = (st.liveSim && st.liveSim.history.length) || 0, lsSample = /SAMPLE/.test(text('#ls-live .src'));
       log('marketlens-livesim', lsTitle && lsWatch === 3 && lsTrades >= 1 && lsClosed === lsTrades && lsRows >= 2 && lsHist === 1 && lsSample,
         `title ${lsTitle}; watch rows ${lsWatch}; filled ${lsTrades}, closed ${lsClosed}; table rows ${lsRows}; history ${lsHist}; SAMPLE label ${lsSample}`);
-      // Auto trader: a ₹5,000 pretend account books the SAMPLE sessions by itself; algo toggle and reset work
+      // Auto trader: a ₹50,000 pretend account books the SAMPLE sessions by itself; algo toggle and reset work
       w.__ml.go('autotrade'); await until(() => w.__ml.state.autoTrader && w.__ml.state.autoTrader.days.length, 10000); await sleep(200);
       const atAcc = w.__ml.state.autoTrader || { days: [] };
       const atTitle = /Auto trader/.test(text('#v-autotrade .view-title')) && /No real money/.test(text('#v-autotrade .view-sub'));
-      const atStart = atAcc.startCash === 5000 && atAcc.days.length >= 3 && atAcc.days[0].startCash === 5000;
+      const atStart = atAcc.startCash === 50000 && atAcc.days.length >= 3 && atAcc.days[0].startCash === 50000;
       const atChain = atAcc.days.every((r, i) => !i || r.startCash === atAcc.days[i - 1].endCash);
       const atKpis = d.querySelectorAll('#v-autotrade .at-kpis .kpi').length, atAlgos = d.querySelectorAll('#at-algos [data-at-algo]').length;
       const atSample = /SAMPLE/.test(text('#v-autotrade .src'));
@@ -817,9 +817,9 @@ async function run() {
       click(q('#at-radar-run')); await sleep(200);
       const atRadar = /needs live NSE announcements/.test(text('#at-radar'));
       click(q('#at-reset-next')); await sleep(300);
-      const atReset = w.__ml.state.autoTrader.days.length === 0 && /5,000\.00/.test(text('#at-equity'));
+      const atReset = w.__ml.state.autoTrader.days.length === 0 && /50,000\.00/.test(text('#at-equity'));
       log('marketlens-autotrade', atTitle && atStart && atChain && atKpis === 5 && atAlgos === 1 && atSample && atToggle && atResearch && atRadar && atReset,
-        `title ${atTitle}; ₹5,000 start, ${atAcc.days.length} sessions ${atStart}; cash carried ${atChain}; kpis ${atKpis}; algos ${atAlgos}; SAMPLE ${atSample}; toggle ${atToggle}; research ${atResearch}; radar in SAMPLE ${atRadar}; reset ${atReset}`);
+        `title ${atTitle}; ₹50,000 start, ${atAcc.days.length} sessions ${atStart}; cash carried ${atChain}; kpis ${atKpis}; algos ${atAlgos}; SAMPLE ${atSample}; toggle ${atToggle}; research ${atResearch}; radar in SAMPLE ${atRadar}; reset ${atReset}`);
       const ok = kpis === 5 && needs >= 1 && sampleLabel && /Challenged|overdue|On track/.test(thesis) && snap && /\d+ shares/.test(shares) &&
         st.paper.orders.length === before + 2 && placed.status === 'filled' && placed.simulated === true && blocked.status === 'rejected' && /Kill switch/.test(blocked.reason) &&
         tested && /does not tell you to buy or sell/.test(ans);

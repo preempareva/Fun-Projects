@@ -1,6 +1,6 @@
 # MarketLens Auto trader: strategy research and validation
 
-26 December 2026. Engine version 3 (the trend-day rider only). Paper trading only: nothing here places orders or promises profits.
+26 December 2026. Engine version 4 (the trend-day rider only; section 10 covers the version 4 changes). Paper trading only: nothing here places orders or promises profits.
 
 **How to reproduce.**
 1. `node 16-marketlens/research/fetch-data.mjs` fetches the bars into `16-marketlens/research/data/`, which is git-ignored.
@@ -262,17 +262,18 @@ On the Auto trader screen:
 |---|---|---|
 | Rule | Trend-day rider, NIFTY 50, minMove 0.30, minBreadth 65, top 3 by move, ride to 15:10 | No variant beat it in walk-forward; changing it now would be fitting noise |
 | Shorts | Keep on for now, and track long and short results separately | The long-only advantage was found after the fact (14 short trades) |
-| Adaptive risk | Turn **off** by default (next change) | No effect on NIFTY 50; caused most of Next 50's damage |
-| Account size for paper trading | Show a warning when a pick is skipped because one share costs more than the cash per trade; offer ₹50,000 as a paper-capital option | At ₹5,000 the account cannot buy the rider's picks in expensive stocks |
+| Adaptive risk | **Off** by default (done, VERSION 4) | No effect on NIFTY 50; caused most of Next 50's damage |
+| Account size for paper trading | **₹50,000 by default** (done, VERSION 4); ₹5,000 and ₹5,00,000 selectable on reset; the backtest card warns when picks were skipped by price | At ₹5,000 the account cannot buy the rider's picks in expensive stocks (section 10) |
+| Take the next mover when a pick is too expensive | Available as an option, **off** by default | Slightly better on NIFTY 50 at ₹5,000, worse on Next 50 (section 10) |
 | Costs | `dhan` schedule; show a "stress" view | Real rates plus a margin |
 | Status | Under validation; forward paper test from 26 Dec 2026 | No untouched holdout yet |
 | Not adopted | Breadth 55/60, top 4/5, breakouts-first order, volatility-adjusted move, the trend-pullback strategy, the news radar as a trade | Either worse, unstable across windows, or found by search over the same data |
 
 ## 9. Prioritised implementation plan
 
-1. **(S) Turn adaptive risk off by default**, and add a test that a fixed-risk run is unaffected by earlier trades.
-2. **(S) Surface the sizing problem.** Count the "one share costs more than the cash for one trade" skips per day in the decision card (the data is already logged). Offer a ₹50,000 paper-capital option.
-3. **(S) Separate long and short results** in the scorecard and the backtest card.
+1. **Done (26 Dec): adaptive risk off by default**, with a test that the default risk multiplier stays 1 after losses.
+2. **Done (26 Dec): sizing problem surfaced.** The default account is ₹50,000; the decision card already lists each pick skipped by price; the backtest card counts those skips and suggests a bigger account or the take-the-next-mover option.
+3. **Done (26 Dec): long and short results shown apart** in the scorecard and the backtest card.
 4. **(M) Forward-test log.**
    - Freeze the ruleset hash and its start date in the account.
    - Add a weekly summary: trades, net, interval as forward data grows.
@@ -280,3 +281,34 @@ On the Auto trader screen:
 5. **(M) Fresh-window validation, after mid-March 2027.** Re-run `experiments.mjs` on a new 60-day download that shares no days with this one. Only the baseline and at most one pre-registered variant (long-only) are scored; nothing is re-tuned.
 6. **(M) Bid/ask data.** Only if a free source with spreads appears: add a spread filter and replace the stress schedule with measured spreads.
 7. **(L) A real second strategy.** Only from a hypothesis written down before looking at the data, tested once on a fresh window. The pullback idea failed.
+
+## 10. Follow-up (26 Dec): why only one stock was traded, account size, adaptive risk
+
+### What happened on 24 Dec
+
+On 24 Dec the market filter passed (move −0.41%, breadth 90%, a down day). The top three fallers were BHARTIARTL (−2.12%), HINDUNILVR (−1.78%) and ITC (−1.58%). At ₹5,000 with three trades allowed, each trade gets ₹1,667. One share of BHARTIARTL or HINDUNILVR costs more than that, so both were skipped, and only ITC was traded. The rider does scan all 50 stocks; the account was too small to buy most of its picks.
+
+### Experiments (60 sessions, same harness, net after Dhan charges)
+
+| Variant | NIFTY 50 trades | NIFTY 50 net | NIFTY 50 thirds | NIFTY Next 50 trades | NIFTY Next 50 net |
+|---|---|---|---|---|---|
+| Baseline, ₹5,000, adaptive on (old default) | 25 | ₹173.76 (+3.5%) | 119 / 50 / 4 | 19 | −₹51.87 (−1.0%) |
+| ₹5,000, adaptive off | 25 | ₹173.76 | 119 / 50 / 4 | 21 | +₹16.95 |
+| ₹5,000, take the next mover if a pick is too expensive | 43 | ₹183.19 (+3.7%) | 107 / 90 / −13 | 24 | −₹88.35 |
+| ₹5,000, next mover + adaptive off | 43 | ₹183.19 | 107 / 90 / −13 | 28 | −₹67.75 |
+| ₹50,000, adaptive on | 43 | ₹2,498.63 (+5.0%) | 1,503 / 1,346 / −350 | 29 | +₹522.45 |
+| **₹50,000, adaptive off (new default)** | **43** | **₹2,498.63 (+5.0%)** | **1,503 / 1,346 / −350** | **29** | **+₹718.52 (+1.4%)** |
+| ₹50,000, next mover + adaptive off | 43 | ₹2,498.63 | same | 31 | +₹717.99 |
+
+New default on NIFTY 50: 65% of trades won, profit factor 2.27, +38 bps a trade (95% interval +5 to +71 by trade), worst drop 1.2%. The 5-day block bootstrap on the total runs from −₹523 to +₹5,465 (94% of resamples positive), so by day the range still includes a loss.
+
+Long vs short at the new default:
+- NIFTY 50: long 24 trades, 67% won, ₹1,696; short 19 trades, 63% won, ₹802.
+- NIFTY Next 50: long 14 trades, 71% won, ₹864; short 15 trades, 60% won, −₹145.
+
+### Decisions
+
+- **Default account ₹50,000** (VERSION 4; older accounts restart with a note). At this size each trade gets about ₹16,700, and every NIFTY 50 pick is affordable. Costs per trade stay about 11 bps (Dhan's 0.03% brokerage is below its ₹20 cap at both sizes); the gain comes from taking the picks the small account had to skip. ₹5,000 and ₹5,00,000 remain selectable on reset.
+- **Adaptive risk off by default.** It made no difference on NIFTY 50 and cost money on Next 50 at both sizes.
+- **"Take the next mover" stays an option, off by default.** At ₹5,000 it added ₹9 on NIFTY 50 but lost more on Next 50, and its last third was negative. At ₹50,000 it does nothing on NIFTY 50.
+- The last third (December) is negative at ₹50,000 (−₹350 over 8 trades). This is the main reason the status stays "Under validation".

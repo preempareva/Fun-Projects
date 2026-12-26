@@ -46,7 +46,8 @@ function metrics(res, startCash = 5000) {
   return { eligibleDays: res.daily.filter(d => d.market && d.market.side).length, days: res.daily.length, trades: t.length, winRate: sc.winRate,
     gross: r2(t.reduce((s, x) => s + x.gross, 0)), charges: sc.charges, net: sc.net, retPct: sc.retPct, pf: sc.pf,
     avgWin: wins.length ? r2(wins.reduce((s, x) => s + x.net, 0) / wins.length) : null, avgLoss: losses.length ? r2(losses.reduce((s, x) => s + x.net, 0) / losses.length) : null,
-    avgNetBps: bps.length ? Math.round(bps.reduce((s, x) => s + x, 0) / bps.length) : null, maxDDPct: sc.maxDDPct, sharpe: sc.sharpe, sortino: sc.sortino, windows: thirds };
+    avgNetBps: bps.length ? Math.round(bps.reduce((s, x) => s + x, 0) / bps.length) : null, maxDDPct: sc.maxDDPct, sharpe: sc.sharpe, sortino: sc.sortino, windows: thirds,
+    sides: ['BUY', 'SELL'].map(side => { const tt = t.filter(x => x.side === side), w = tt.filter(x => x.net > 0).length; return { side, trades: tt.length, winRate: tt.length ? Math.round(w / tt.length * 100) : null, net: r2(tt.reduce((a, x) => a + x.net, 0)) }; }) };
 }
 
 // ---------------------------------------------------------------- statistics
@@ -80,6 +81,10 @@ const EXPERIMENTS = [
   { id: 'stress', group: 'costs', label: 'Dhan + 5 bps impact a side', cfg: { costs: 'stress' } },
   { id: 'stress10', group: 'costs', label: 'Dhan + 10 bps impact a side', cfg: { costs: { impactBps: 10 } } },
   { id: 'cash50k', group: 'order size', label: '₹50,000 account (orders about ₹16,700)', cfg: {}, startCash: 50000 },
+  { id: 'affordable', group: 'order size', label: 'skip picks one share of which costs more than the cash for one trade, take the next mover', cfg: T({ affordable: true }) },
+  { id: 'affNoAdapt', group: 'order size', label: 'affordable picks + adaptive risk off', cfg: Object.assign(T({ affordable: true }), { adaptive: false }) },
+  { id: 'cash50kNoAd', group: 'order size', label: '₹50,000 account + adaptive risk off', cfg: { adaptive: false }, startCash: 50000 },
+  { id: 'cash50kAff', group: 'order size', label: '₹50,000 account + affordable picks + adaptive risk off', cfg: Object.assign(T({ affordable: true }), { adaptive: false }), startCash: 50000 },
   { id: 'cash5L', group: 'order size', label: '₹5,00,000 account (orders about ₹1.67 lakh: brokerage capped at ₹20)', cfg: {}, startCash: 500000 },
 ];
 // volatility-adjusted movement threshold: k x the median |market move at 10:15| over the previous 15 sessions
@@ -229,7 +234,7 @@ for (const uni of ['nifty50', 'next50']) {
   console.log('\n' + uni.toUpperCase());
   console.log(pad('id', 14), pad('elig', 5), pad('n', 4), pad('win%', 6), pad('gross', 8), pad('chg', 7), pad('net', 8), pad('pf', 5), pad('avgW', 7), pad('avgL', 7), pad('bps', 5), pad('dd%', 5), pad('shp', 6), pad('srt', 6), 'windows net | bps/trade 95% CI');
   results.experiments.filter(e => e.universe === uni).forEach(e => console.log(pad(e.id, 14), pad(e.eligibleDays, 5), pad(e.trades, 4), pad(e.winRate, 6), pad(e.gross, 8), pad(e.charges, 7), pad(e.net, 8), pad(e.pf, 5), pad(e.avgWin, 7), pad(e.avgLoss, 7), pad(e.avgNetBps, 5), pad(e.maxDDPct, 5), pad(e.sharpe, 6), pad(e.sortino, 6),
-    e.windows.map(w => w.net).join(' / '), '|', e.ciNetBpsPerTrade ? e.ciNetBpsPerTrade.mean + ' [' + e.ciNetBpsPerTrade.lo + ', ' + e.ciNetBpsPerTrade.hi + '] p+ ' + e.ciNetBpsPerTrade.pPositive : '-'));
+    e.windows.map(w => w.net).join(' / '), '|', e.ciNetBpsPerTrade ? e.ciNetBpsPerTrade.mean + ' [' + e.ciNetBpsPerTrade.lo + ', ' + e.ciNetBpsPerTrade.hi + '] p+ ' + e.ciNetBpsPerTrade.pPositive : '-', '| L ' + e.sides[0].trades + '/' + e.sides[0].net + ' S ' + e.sides[1].trades + '/' + e.sides[1].net));
 }
 console.log('\nwalk-forward (nifty50):'); results.walkForward.nifty50.forEach(w => console.log(' ', w.key, 'chosen', w.folds.map(f => f.chosen).join(','), 'test net', w.chosenTotal, 'vs baseline', w.baselineTotal));
 console.log('\npullback study:', JSON.stringify(results.pullback));

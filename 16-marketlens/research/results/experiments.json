@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-26T15:08:43.596Z",
+ "generated": "2026-12-26T15:26:04.113Z",
  "engineVersion": 3,
  "days": {
   "from": "2026-09-28",
@@ -12,7 +12,8 @@
   "minBreadth": 65,
   "picks": 3,
   "maxRiskPct": 2.5,
-  "rank": "movers"
+  "rank": "movers",
+  "affordable": false
  },
  "experiments": [
   {
@@ -57,6 +58,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 109.91
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 64,
+     "net": 63.85
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 51.25,
     "lo": 5.3,
@@ -81,7 +96,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -120,6 +136,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 109.91
+    },
+    {
+     "side": "SELL",
+     "trades": 15,
+     "winRate": 60,
+     "net": 42.57
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 41.16,
     "lo": -6.13,
@@ -144,7 +174,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -183,6 +214,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 109.91
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 64,
+     "net": 63.85
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 51.25,
     "lo": 5.3,
@@ -207,7 +252,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -246,6 +292,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 109.91
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 64,
+     "net": 63.85
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 51.25,
     "lo": 5.3,
@@ -270,7 +330,8 @@
      "minBreadth": 55,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -309,6 +370,20 @@
      "net": -4.51
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 15,
+     "winRate": 67,
+     "net": 67.77
+    },
+    {
+     "side": "SELL",
+     "trades": 17,
+     "winRate": 59,
+     "net": 63.25
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 28.02,
     "lo": -14.83,
@@ -333,7 +408,8 @@
      "minBreadth": 60,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -372,6 +448,20 @@
      "net": -4.51
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 15,
+     "winRate": 67,
+     "net": 67.77
+    },
+    {
+     "side": "SELL",
+     "trades": 17,
+     "winRate": 59,
+     "net": 63.25
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 28.02,
     "lo": -14.83,
@@ -396,7 +486,8 @@
      "minBreadth": 70,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -435,6 +526,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 9,
+     "winRate": 78,
+     "net": 67.33
+    },
+    {
+     "side": "SELL",
+     "trades": 10,
+     "winRate": 50,
+     "net": -31.15
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 19.27,
     "lo": -29.64,
@@ -459,7 +564,8 @@
      "minBreadth": 65,
      "picks": 2,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     },
     "maxOpen": 3
    },
@@ -499,6 +605,20 @@
      "net": -9.2
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 7,
+     "winRate": 86,
+     "net": 72.1
+    },
+    {
+     "side": "SELL",
+     "trades": 7,
+     "winRate": 43,
+     "net": 40.76
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 55.93,
     "lo": -12.68,
@@ -523,7 +643,8 @@
      "minBreadth": 65,
      "picks": 4,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     },
     "maxOpen": 4
    },
@@ -563,6 +684,20 @@
      "net": -8.93
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 12,
+     "winRate": 83,
+     "net": 76.47
+    },
+    {
+     "side": "SELL",
+     "trades": 18,
+     "winRate": 56,
+     "net": 29.85
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 35.32,
     "lo": -2.88,
@@ -587,7 +722,8 @@
      "minBreadth": 65,
      "picks": 5,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     },
     "maxOpen": 5
    },
@@ -627,6 +763,20 @@
      "net": -8.98
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 14,
+     "winRate": 79,
+     "net": 49.78
+    },
+    {
+     "side": "SELL",
+     "trades": 18,
+     "winRate": 50,
+     "net": 28.27
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 27.82,
     "lo": -9.66,
@@ -651,7 +801,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "breakouts"
+     "rank": "breakouts",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -688,6 +839,20 @@
      "to": "2026-12-24",
      "trades": 5,
      "net": -7.83
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 12,
+     "winRate": 75,
+     "net": 100.09
+    },
+    {
+     "side": "SELL",
+     "trades": 18,
+     "winRate": 56,
+     "net": 58.02
     }
    ],
    "ciNetBpsPerTrade": {
@@ -743,6 +908,20 @@
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 0,
+     "net": 0
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 109.91
+    },
+    {
+     "side": "SELL",
+     "trades": 0,
+     "winRate": null,
      "net": 0
     }
    ],
@@ -802,6 +981,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 109.91
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 64,
+     "net": 63.85
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 51.25,
     "lo": 5.3,
@@ -856,6 +1049,20 @@
      "to": "2026-12-24",
      "trades": 3,
      "net": 3.5
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 107.13
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 64,
+     "net": 60.25
     }
    ],
    "ciNetBpsPerTrade": {
@@ -914,6 +1121,20 @@
      "net": 2.7
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 104.35
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 64,
+     "net": 56.65
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 47.57,
     "lo": 1.54,
@@ -970,6 +1191,20 @@
      "net": -81.73
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 10,
+     "winRate": 0,
+     "net": -384.12
+    },
+    {
+     "side": "SELL",
+     "trades": 12,
+     "winRate": 0,
+     "net": -507.71
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -408.36,
     "lo": -463.08,
@@ -1024,6 +1259,20 @@
      "to": "2026-12-24",
      "trades": 3,
      "net": 0.77
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 95.89
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 50,
+     "net": 44.54
     }
    ],
    "ciNetBpsPerTrade": {
@@ -1084,6 +1333,20 @@
      "net": -2.76
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 81.85
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 50,
+     "net": 20.5
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 31.24,
     "lo": -14.72,
@@ -1138,6 +1401,326 @@
      "net": -349.84
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 24,
+     "winRate": 67,
+     "net": 1696.33
+    },
+    {
+     "side": "SELL",
+     "trades": 19,
+     "winRate": 63,
+     "net": 802.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 37.57,
+    "lo": 5.22,
+    "hi": 71.33,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -522.87,
+    "hi": 5464.82,
+    "pPositive": 0.94
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "affordable",
+   "group": "order size",
+   "label": "skip picks one share of which costs more than the cash for one trade, take the next mover",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers",
+     "affordable": true
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 43,
+   "winRate": 67.44,
+   "gross": 246.61,
+   "charges": 63.42,
+   "net": 183.19,
+   "retPct": 3.66,
+   "pf": 2.14,
+   "avgWin": 11.85,
+   "avgLoss": -11.47,
+   "avgNetBps": 29,
+   "maxDDPct": 1.25,
+   "sharpe": 2.79,
+   "sortino": 5.19,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 19,
+     "net": 106.61
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 14,
+     "net": 90.04
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 10,
+     "net": -13.46
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 21,
+     "winRate": 76,
+     "net": 120.9
+    },
+    {
+     "side": "SELL",
+     "trades": 22,
+     "winRate": 59,
+     "net": 62.29
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 28.96,
+    "lo": -2.34,
+    "hi": 61.06,
+    "pPositive": 0.97
+   },
+   "ciTotal": {
+    "lo": -17.78,
+    "hi": 403.42,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "affNoAdapt",
+   "group": "order size",
+   "label": "affordable picks + adaptive risk off",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers",
+     "affordable": true
+    },
+    "adaptive": false
+   },
+   "startCash": 5000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 43,
+   "winRate": 67.44,
+   "gross": 246.61,
+   "charges": 63.42,
+   "net": 183.19,
+   "retPct": 3.66,
+   "pf": 2.14,
+   "avgWin": 11.85,
+   "avgLoss": -11.47,
+   "avgNetBps": 29,
+   "maxDDPct": 1.25,
+   "sharpe": 2.79,
+   "sortino": 5.19,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 19,
+     "net": 106.61
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 14,
+     "net": 90.04
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 10,
+     "net": -13.46
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 21,
+     "winRate": 76,
+     "net": 120.9
+    },
+    {
+     "side": "SELL",
+     "trades": 22,
+     "winRate": 59,
+     "net": 62.29
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 28.96,
+    "lo": -2.34,
+    "hi": 61.06,
+    "pPositive": 0.97
+   },
+   "ciTotal": {
+    "lo": -17.78,
+    "hi": 403.42,
+    "pPositive": 0.96
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "cash50kNoAd",
+   "group": "order size",
+   "label": "₹50,000 account + adaptive risk off",
+   "params": {
+    "adaptive": false
+   },
+   "startCash": 50000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 43,
+   "winRate": 65.12,
+   "gross": 3229.46,
+   "charges": 730.83,
+   "net": 2498.63,
+   "retPct": 5,
+   "pf": 2.27,
+   "avgWin": 159.49,
+   "avgLoss": -131.14,
+   "avgNetBps": 38,
+   "maxDDPct": 1.24,
+   "sharpe": 3.04,
+   "sortino": 6.25,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 22,
+     "net": 1502.65
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 13,
+     "net": 1345.82
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 8,
+     "net": -349.84
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 24,
+     "winRate": 67,
+     "net": 1696.33
+    },
+    {
+     "side": "SELL",
+     "trades": 19,
+     "winRate": 63,
+     "net": 802.3
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 37.57,
+    "lo": 5.22,
+    "hi": 71.33,
+    "pPositive": 0.99
+   },
+   "ciTotal": {
+    "lo": -522.87,
+    "hi": 5464.82,
+    "pPositive": 0.94
+   }
+  },
+  {
+   "universe": "nifty50",
+   "id": "cash50kAff",
+   "group": "order size",
+   "label": "₹50,000 account + affordable picks + adaptive risk off",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers",
+     "affordable": true
+    },
+    "adaptive": false
+   },
+   "startCash": 50000,
+   "eligibleDays": 18,
+   "days": 60,
+   "trades": 43,
+   "winRate": 65.12,
+   "gross": 3229.46,
+   "charges": 730.83,
+   "net": 2498.63,
+   "retPct": 5,
+   "pf": 2.27,
+   "avgWin": 159.49,
+   "avgLoss": -131.14,
+   "avgNetBps": 38,
+   "maxDDPct": 1.24,
+   "sharpe": 3.04,
+   "sortino": 6.25,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 22,
+     "net": 1502.65
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 13,
+     "net": 1345.82
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 8,
+     "net": -349.84
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 24,
+     "winRate": 67,
+     "net": 1696.33
+    },
+    {
+     "side": "SELL",
+     "trades": 19,
+     "winRate": 63,
+     "net": 802.3
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 37.57,
     "lo": 5.22,
@@ -1190,6 +1773,20 @@
      "to": "2026-12-24",
      "trades": 8,
      "net": -3219.5
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 24,
+     "winRate": 67,
+     "net": 20839.56
+    },
+    {
+     "side": "SELL",
+     "trades": 19,
+     "winRate": 63,
+     "net": 9502.31
     }
    ],
    "ciNetBpsPerTrade": {
@@ -1247,6 +1844,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 82,
+     "net": 109.91
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 64,
+     "net": 63.85
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 51.25,
     "lo": 5.3,
@@ -1300,6 +1911,20 @@
      "to": "2026-12-24",
      "trades": 3,
      "net": 4.3
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 88,
+     "net": 79.29
+    },
+    {
+     "side": "SELL",
+     "trades": 12,
+     "winRate": 75,
+     "net": 120.39
     }
    ],
    "ciNetBpsPerTrade": {
@@ -1357,6 +1982,20 @@
      "net": 4.3
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 88,
+     "net": 79.29
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 73,
+     "net": 86.05
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 62.87,
     "lo": 18.02,
@@ -1411,6 +2050,20 @@
      "net": -10.61
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 75,
+     "net": -1.07
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -50.8
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -8.48,
     "lo": -85.14,
@@ -1435,7 +2088,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -1474,6 +2128,20 @@
      "net": -1.95
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 75,
+     "net": -1.07
+    },
+    {
+     "side": "SELL",
+     "trades": 13,
+     "winRate": 46,
+     "net": -42.14
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -9.12,
     "lo": -78.26,
@@ -1498,7 +2166,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -1537,6 +2206,20 @@
      "net": -10.61
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 75,
+     "net": -1.07
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -50.8
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -8.48,
     "lo": -85.14,
@@ -1561,7 +2244,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -1600,6 +2284,20 @@
      "net": -10.61
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 75,
+     "net": -1.07
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -50.8
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -8.48,
     "lo": -85.14,
@@ -1624,7 +2322,8 @@
      "minBreadth": 55,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -1663,6 +2362,20 @@
      "net": -24.17
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 14,
+     "winRate": 57,
+     "net": -14.2
+    },
+    {
+     "side": "SELL",
+     "trades": 17,
+     "winRate": 59,
+     "net": 10.05
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 6.46,
     "lo": -53.11,
@@ -1687,7 +2400,8 @@
      "minBreadth": 60,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -1726,6 +2440,20 @@
      "net": 12.95
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 11,
+     "winRate": 64,
+     "net": -2.05
+    },
+    {
+     "side": "SELL",
+     "trades": 16,
+     "winRate": 63,
+     "net": 22.13
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 12.53,
     "lo": -58,
@@ -1750,7 +2478,8 @@
      "minBreadth": 70,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -1789,6 +2518,20 @@
      "net": 12.95
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 5,
+     "winRate": 100,
+     "net": 32.95
+    },
+    {
+     "side": "SELL",
+     "trades": 12,
+     "winRate": 58,
+     "net": -21.02
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 4.84,
     "lo": -77.91,
@@ -1813,7 +2556,8 @@
      "minBreadth": 65,
      "picks": 2,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     },
     "maxOpen": 3
    },
@@ -1853,6 +2597,20 @@
      "net": 8.5
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 6,
+     "winRate": 83,
+     "net": 16.36
+    },
+    {
+     "side": "SELL",
+     "trades": 6,
+     "winRate": 67,
+     "net": -69.17
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -19.76,
     "lo": -124.21,
@@ -1877,7 +2635,8 @@
      "minBreadth": 65,
      "picks": 4,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     },
     "maxOpen": 4
    },
@@ -1917,6 +2676,20 @@
      "net": -3.18
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 9,
+     "winRate": 67,
+     "net": -1.53
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 50,
+     "net": -79.67
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -18.82,
     "lo": -89.76,
@@ -1941,7 +2714,8 @@
      "minBreadth": 65,
      "picks": 5,
      "maxRiskPct": 2.5,
-     "rank": "movers"
+     "rank": "movers",
+     "affordable": false
     },
     "maxOpen": 5
    },
@@ -1981,6 +2755,20 @@
      "net": -9.69
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 10,
+     "winRate": 70,
+     "net": 4.03
+    },
+    {
+     "side": "SELL",
+     "trades": 15,
+     "winRate": 40,
+     "net": -69.06
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -24.62,
     "lo": -92.08,
@@ -2005,7 +2793,8 @@
      "minBreadth": 65,
      "picks": 3,
      "maxRiskPct": 2.5,
-     "rank": "breakouts"
+     "rank": "breakouts",
+     "affordable": false
     }
    },
    "startCash": 5000,
@@ -2042,6 +2831,20 @@
      "to": "2026-12-24",
      "trades": 2,
      "net": -3.18
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 12,
+     "winRate": 67,
+     "net": -8.87
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 45,
+     "net": -81.74
     }
    ],
    "ciNetBpsPerTrade": {
@@ -2097,6 +2900,20 @@
      "from": "2026-11-27",
      "to": "2026-12-24",
      "trades": 0,
+     "net": 0
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 9,
+     "winRate": 78,
+     "net": 41.2
+    },
+    {
+     "side": "SELL",
+     "trades": 0,
+     "winRate": null,
      "net": 0
     }
    ],
@@ -2156,6 +2973,20 @@
      "net": 12.95
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 9,
+     "winRate": 78,
+     "net": 42.01
+    },
+    {
+     "side": "SELL",
+     "trades": 12,
+     "winRate": 58,
+     "net": -25.06
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 9.51,
     "lo": -64.4,
@@ -2210,6 +3041,20 @@
      "to": "2026-12-24",
      "trades": 2,
      "net": 0.67
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 75,
+     "net": -3.19
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -41.96
     }
    ],
    "ciNetBpsPerTrade": {
@@ -2268,6 +3113,20 @@
      "net": -3.78
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 75,
+     "net": -5.31
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -48.85
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -12.67,
     "lo": -88.96,
@@ -2324,6 +3183,20 @@
      "net": -96.56
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 0,
+     "net": -373.15
+    },
+    {
+     "side": "SELL",
+     "trades": 10,
+     "winRate": 0,
+     "net": -491.73
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -488.47,
     "lo": -585.36,
@@ -2378,6 +3251,20 @@
      "to": "2026-12-24",
      "trades": 2,
      "net": -4.61
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 63,
+     "net": -10.87
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -56.49
     }
    ],
    "ciNetBpsPerTrade": {
@@ -2438,6 +3325,20 @@
      "net": -6.05
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 8,
+     "winRate": 50,
+     "net": -20.72
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -69.62
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -28.49,
     "lo": -105.18,
@@ -2492,6 +3393,20 @@
      "net": 284.16
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 14,
+     "winRate": 71,
+     "net": 594.89
+    },
+    {
+     "side": "SELL",
+     "trades": 15,
+     "winRate": 60,
+     "net": -72.44
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": 18.45,
     "lo": -42.05,
@@ -2501,6 +3416,312 @@
    "ciTotal": {
     "lo": -1274.01,
     "hi": 2986.13,
+    "pPositive": 0.83
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "affordable",
+   "group": "order size",
+   "label": "skip picks one share of which costs more than the cash for one trade, take the next mover",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers",
+     "affordable": true
+    }
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 24,
+   "winRate": 50,
+   "gross": -60.71,
+   "charges": 27.64,
+   "net": -88.35,
+   "retPct": -1.77,
+   "pf": 0.49,
+   "avgWin": 6.97,
+   "avgLoss": -14.33,
+   "avgNetBps": -23,
+   "maxDDPct": 2,
+   "sharpe": -2.31,
+   "sortino": -2.53,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 13,
+     "net": -78.7
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 6,
+     "net": -6.96
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 5,
+     "net": -2.69
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 10,
+     "winRate": 60,
+     "net": -19.92
+    },
+    {
+     "side": "SELL",
+     "trades": 14,
+     "winRate": 43,
+     "net": -68.43
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -23.46,
+    "lo": -87.85,
+    "hi": 34.07,
+    "pPositive": 0.22
+   },
+   "ciTotal": {
+    "lo": -204.53,
+    "hi": 61.51,
+    "pPositive": 0.19
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "affNoAdapt",
+   "group": "order size",
+   "label": "affordable picks + adaptive risk off",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers",
+     "affordable": true
+    },
+    "adaptive": false
+   },
+   "startCash": 5000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 28,
+   "winRate": 53.57,
+   "gross": -24.65,
+   "charges": 43.1,
+   "net": -67.75,
+   "retPct": -1.36,
+   "pf": 0.75,
+   "avgWin": 13.36,
+   "avgLoss": -20.62,
+   "avgNetBps": -15,
+   "maxDDPct": 2.16,
+   "sharpe": -1.07,
+   "sortino": -1.33,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 16,
+     "net": -78.12
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 6,
+     "net": 0.69
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 6,
+     "net": 9.68
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 12,
+     "winRate": 58,
+     "net": -6.95
+    },
+    {
+     "side": "SELL",
+     "trades": 16,
+     "winRate": 50,
+     "net": -60.8
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": -15.17,
+    "lo": -76.32,
+    "hi": 40.06,
+    "pPositive": 0.31
+   },
+   "ciTotal": {
+    "lo": -232.94,
+    "hi": 136.31,
+    "pPositive": 0.36
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "cash50kNoAd",
+   "group": "order size",
+   "label": "₹50,000 account + adaptive risk off",
+   "params": {
+    "adaptive": false
+   },
+   "startCash": 50000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 29,
+   "winRate": 65.52,
+   "gross": 1208.81,
+   "charges": 490.29,
+   "net": 718.52,
+   "retPct": 1.44,
+   "pf": 1.31,
+   "avgWin": 159.49,
+   "avgLoss": -231.18,
+   "avgNetBps": 18,
+   "maxDDPct": 1.96,
+   "sharpe": 0.92,
+   "sortino": 1.32,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 17,
+     "net": -246.5
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 680.86
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 5,
+     "net": 284.16
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 14,
+     "winRate": 71,
+     "net": 863.79
+    },
+    {
+     "side": "SELL",
+     "trades": 15,
+     "winRate": 60,
+     "net": -145.27
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 18.45,
+    "lo": -42.05,
+    "hi": 72.9,
+    "pPositive": 0.73
+   },
+   "ciTotal": {
+    "lo": -1181.71,
+    "hi": 3466.85,
+    "pPositive": 0.85
+   }
+  },
+  {
+   "universe": "next50",
+   "id": "cash50kAff",
+   "group": "order size",
+   "label": "₹50,000 account + affordable picks + adaptive risk off",
+   "params": {
+    "trend": {
+     "slot": 12,
+     "minMove": 0.3,
+     "minBreadth": 65,
+     "picks": 3,
+     "maxRiskPct": 2.5,
+     "rank": "movers",
+     "affordable": true
+    },
+    "adaptive": false
+   },
+   "startCash": 50000,
+   "eligibleDays": 15,
+   "days": 60,
+   "trades": 31,
+   "winRate": 64.52,
+   "gross": 1237.61,
+   "charges": 519.62,
+   "net": 717.99,
+   "retPct": 1.44,
+   "pf": 1.29,
+   "avgWin": 159.4,
+   "avgLoss": -224.55,
+   "avgNetBps": 17,
+   "maxDDPct": 1.96,
+   "sharpe": 0.92,
+   "sortino": 1.33,
+   "windows": [
+    {
+     "from": "2026-09-28",
+     "to": "2026-10-27",
+     "trades": 17,
+     "net": -246.5
+    },
+    {
+     "from": "2026-10-28",
+     "to": "2026-11-26",
+     "trades": 7,
+     "net": 680.86
+    },
+    {
+     "from": "2026-11-27",
+     "to": "2026-12-24",
+     "trades": 7,
+     "net": 283.63
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 14,
+     "winRate": 71,
+     "net": 863.79
+    },
+    {
+     "side": "SELL",
+     "trades": 17,
+     "winRate": 59,
+     "net": -145.8
+    }
+   ],
+   "ciNetBpsPerTrade": {
+    "mean": 17.39,
+    "lo": -40.35,
+    "hi": 68.57,
+    "pPositive": 0.74
+   },
+   "ciTotal": {
+    "lo": -1299.45,
+    "hi": 3499.44,
     "pPositive": 0.83
    }
   },
@@ -2544,6 +3765,20 @@
      "to": "2026-12-24",
      "trades": 7,
      "net": 5677.99
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 14,
+     "winRate": 79,
+     "net": 7757.14
+    },
+    {
+     "side": "SELL",
+     "trades": 17,
+     "winRate": 65,
+     "net": -718.46
     }
    ],
    "ciNetBpsPerTrade": {
@@ -2601,6 +3836,20 @@
      "net": -3.18
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 5,
+     "winRate": 60,
+     "net": -14.05
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -43.37
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -15.39,
     "lo": -106.57,
@@ -2656,6 +3905,20 @@
      "net": -3.18
     }
    ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 3,
+     "winRate": 67,
+     "net": -16.65
+    },
+    {
+     "side": "SELL",
+     "trades": 11,
+     "winRate": 55,
+     "net": -43.37
+    }
+   ],
    "ciNetBpsPerTrade": {
     "mean": -21.12,
     "lo": -120.13,
@@ -2709,6 +3972,20 @@
      "to": "2026-12-24",
      "trades": 2,
      "net": -3.18
+    }
+   ],
+   "sides": [
+    {
+     "side": "BUY",
+     "trades": 1,
+     "winRate": 0,
+     "net": -28.3
+    },
+    {
+     "side": "SELL",
+     "trades": 10,
+     "winRate": 50,
+     "net": -46.51
     }
    ],
    "ciNetBpsPerTrade": {
@@ -3205,5 +4482,5 @@
    }
   }
  ],
- "experimentCount": 60
+ "experimentCount": 68
 }
