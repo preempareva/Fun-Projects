@@ -4,7 +4,7 @@
 // smooth on a laptop GPU. Coordinates below are percentages of the photo (2560 x 1440).
 const PHOTO = new URL('./assets/room/blue_photo_studio_0579.jpg', import.meta.url).href;
 const SPOT = {
-  lyrics: { left: 11, top: 6, width: 52, height: 56 },    // the empty wall above the sofa
+  lyrics: { left: 10, top: 5, width: 58, height: 58 },    // the empty wall above the sofa
   // the framed cover on the right-hand wall, which turns towards the camera: corners TL, TR, BR, BL
   frame: [[76.2, 21.5], [86.5, 14.8], [86.5, 39.2], [76.2, 40.4]],
 };
@@ -120,7 +120,7 @@ export function createPhotoRoom(container, opts = {}) {
     const shiftX = vw < W ? Math.min(0, (W - vw) / 2 - W * 0.12) : 0;
     stage.style.width = W + 'px'; stage.style.height = H + 'px';
     stage.style.transform = `translate(${-W / 2 + shiftX}px, ${-H / 2}px)`;
-    track.style.fontSize = (W * (L.plain ? 0.03 : 0.037)) + 'px';
+    track.style.fontSize = (W * (L.plain ? 0.037 : 0.046)) + 'px';
     // the frame: a square box mapped onto the side-wall quad
     const box = 400, pts = SPOT.frame.map(([x, y]) => [x / 100 * W, y / 100 * H]);
     Object.assign(frame.style, { width: box + 'px', height: box + 'px', transform: quadMatrix(box, box, pts), fontSize: (W * 0.006) + 'px' });

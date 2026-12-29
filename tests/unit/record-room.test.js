@@ -108,21 +108,41 @@ test('fmtTime', () => {
 });
 
 test('smoothClock follows the freshest whole-second reading and ignores older rounded-down ones', () => {
-  // Apple Music style: the true position is 10.6 s at t=0, readings are floor(seconds) at each tick
-  let c = R.smoothClock(null, 10000, 0, true, 'a');
-  assert.equal(R.clockAt(c, 0), 10000);
-  c = R.smoothClock(c, 11000 + 50, 450, true, 'a');   // tick to 11 s arrives 50 ms late: catch up
-  assert.equal(R.clockAt(c, 450), 11050);
-  const before = R.clockAt(c, 900);
-  c = R.smoothClock(c, 11000 + 300, 900, true, 'a');  // an older reading of the same second: keep running
-  assert.equal(R.clockAt(c, 900), before);
-  assert.ok(R.clockAt(c, 1900) > R.clockAt(c, 900));
+  // Apple Music style: readings are floor(seconds) at each tick; start after the 4 s settling time
+  let c = R.smoothClock(null, 6000, 0, true, 'a');
+  c = R.smoothClock(c, 10000, 4000, true, 'a');
+  assert.equal(R.clockAt(c, 4000), 10000);
+  c = R.smoothClock(c, 11000 + 50, 4450, true, 'a');   // tick to 11 s arrives 50 ms late: catch up
+  assert.equal(R.clockAt(c, 4450), 11050);
+  const before = R.clockAt(c, 4900);
+  c = R.smoothClock(c, 11000 + 300, 4900, true, 'a');  // an older reading of the same second: keep running
+  assert.equal(R.clockAt(c, 4900), before);
+  assert.ok(R.clockAt(c, 5900) > R.clockAt(c, 4900));
+});
+
+test('smoothClock follows every reading while a song settles, and needs two readings to seek back', () => {
+  let c = R.smoothClock(null, 0, 0, true, 'a');
+  c = R.smoothClock(c, 0, 2000, true, 'a');            // settling: an older reading still counts
+  assert.equal(R.clockAt(c, 2000), 0);
+  c = R.smoothClock(c, 3000, 5000, true, 'a');         // settled
+  c = R.smoothClock(c, 6000 - 1800, 8000, true, 'a');  // one stray reading 1.8 s behind: ignored
+  assert.equal(R.clockAt(c, 8000), 6000);
+  c = R.smoothClock(c, 6500 - 1800, 8500, true, 'a');  // a second one in a row: a seek back
+  assert.equal(R.clockAt(c, 8500), 4700);
+});
+
+test('playerLag adds about a second for Apple Music only', () => {
+  assert.equal(R.playerLag('Apple Music'), 1000);
+  assert.equal(R.playerLag('Spotify'), 0);
+  assert.equal(R.playerLag(''), 0);
 });
 
 test('smoothClock snaps on a seek, a pause or a new song', () => {
   let c = R.smoothClock(null, 30000, 0, true, 'a');
   assert.equal(R.clockAt(R.smoothClock(c, 90000, 1000, true, 'a'), 1000), 90000);   // seek forward
   assert.equal(R.clockAt(R.smoothClock(c, 5000, 1000, true, 'a'), 1000), 5000);     // seek back
+  const s = R.smoothClock(R.smoothClock(c, 35000, 5000, true, 'a'), 95000, 6000, true, 'a');
+  assert.equal(R.clockAt(s, 6000), 95000);                                          // seek forward, settled
   const p = R.smoothClock(c, 31000, 1000, false, 'a');                              // paused
   assert.equal(R.clockAt(p, 5000), 31000);
   assert.equal(R.clockAt(R.smoothClock(c, 0, 1000, true, 'b'), 1000), 0);           // new song

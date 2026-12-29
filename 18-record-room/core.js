@@ -64,16 +64,24 @@
 
   // A smooth song clock. Players such as Apple Music report the position in whole seconds, rounded down,
   // about once a second, so each reading is 0-1 s behind the truth and never ahead. The clock runs on its own
-  // and only ever moves forward to a newer reading; a big jump either way is a seek and snaps.
+  // and only ever moves forward to a newer reading. For the first 4 s after a new song, a pause or a seek it
+  // follows every reading (Apple Music's first readings jump about while it settles); after that a jump back
+  // of more than 1.6 s needs two readings in a row before it counts as a seek.
+  const SETTLE_MS = 4000;
   function smoothClock(clock, sample, now, playing, key) {
-    const at = (base) => ({ base, at: now, playing: !!playing, key });
-    if (!clock || clock.key !== key || clock.playing !== !!playing) return at(sample);
+    const fresh = () => ({ base: sample, at: now, playing: !!playing, key, since: now, behind: 0 });
+    if (!clock || clock.key !== key || clock.playing !== !!playing) return fresh();
+    if (now - (clock.since ?? -Infinity) < SETTLE_MS) return { ...clock, base: sample, at: now, behind: 0 };
     const est = clock.base + (clock.playing ? now - clock.at : 0);
     const err = sample - est;
-    if (err > 1500 || err < -1600) return at(sample);   // seek
-    if (err > 0) return at(sample);                      // a fresher reading: catch up
-    return clock;                                        // an older, rounded-down reading: keep running
+    if (err > 1500) return fresh();                                              // seek forward
+    if (err < -1600) return clock.behind ? fresh() : { ...clock, behind: 1 };    // seek back, once confirmed
+    if (err > 0) return { ...clock, base: sample, at: now, behind: 0 };          // a fresher reading: catch up
+    return clock.behind ? { ...clock, behind: 0 } : clock;                       // an older, rounded-down reading
   }
+  // How far a player's reported position runs behind what you hear. Measured on this PC against the sound
+  // itself (Dec 2026): Apple Music for Windows reports about 1 s behind once a song has settled.
+  function playerLag(app) { return app === 'Apple Music' ? 1000 : 0; }
   function clockAt(clock, now) { return clock ? clock.base + (clock.playing ? now - clock.at : 0) : 0; }
 
   /* ---- song info ---- */
@@ -187,5 +195,5 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
-  return { parseLrc, plainLines, currentIndex, plainIndex, livePosition, smoothClock, clockAt, appLabel, cleanMeta, searchTitle, mainArtist, trackKey, pickLyrics, lyricsFromRecord, accentFrom, DEMO, fmtTime };
+  return { parseLrc, plainLines, currentIndex, plainIndex, livePosition, smoothClock, clockAt, playerLag, appLabel, cleanMeta, searchTitle, mainArtist, trackKey, pickLyrics, lyricsFromRecord, accentFrom, DEMO, fmtTime };
 });

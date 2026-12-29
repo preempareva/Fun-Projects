@@ -48,6 +48,7 @@ function Get-Art($props) {
 $stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
 $pending = $stdin.ReadLineAsync()
 $lastKey = ''; $lastTrack = ''; $art = ''; $lastSent = [DateTime]::MinValue
+$trackSince = [DateTime]::UtcNow; $artRead = [DateTime]::MinValue
 
 while ($true) {
   $cmd = $null
@@ -75,7 +76,12 @@ while ($true) {
       $tl = $s.GetTimelineProperties()
       $pb = $s.GetPlaybackInfo()
       $track = "$($s.SourceAppUserModelId)|$($props.Title)|$($props.Artist)|$($props.AlbumTitle)"
-      if ($track -ne $lastTrack) { $art = Get-Art $props; $lastTrack = $track }
+      # Apple Music changes the title a moment before the cover, so a cover read at the change can be the
+      # previous song's. Read it again every 1.5 s for the first 12 s of a song, then every 20 s.
+      $utc = [DateTime]::UtcNow
+      if ($track -ne $lastTrack) { $lastTrack = $track; $trackSince = $utc; $artRead = [DateTime]::MinValue }
+      $sinceArt = ($utc - $artRead).TotalSeconds
+      if ($sinceArt -ge 20 -or (($utc - $trackSince).TotalSeconds -lt 12 -and $sinceArt -ge 1.5)) { $art = Get-Art $props; $artRead = $utc }
       $out = [ordered]@{
         ok = $true
         app = "$($s.SourceAppUserModelId)"

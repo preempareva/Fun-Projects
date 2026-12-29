@@ -128,7 +128,7 @@
     }
     const np = st.np;
     if (!np || np.none) return 0;
-    if ((np.endMs || 0) > 0) { const dur = np.endMs - (np.startMs || 0); return Math.min(dur, RR.clockAt(st.clock, Date.now())); }
+    if ((np.endMs || 0) > 0) { const dur = np.endMs - (np.startMs || 0); return Math.min(dur, RR.clockAt(st.clock, Date.now()) + RR.playerLag(st.meta && st.meta.app)); }
     const c = st.ownClock;   // the player gives no position: count from when the song started
     return c ? c.base + (c.playing ? Date.now() - c.at : 0) : 0;
   }
