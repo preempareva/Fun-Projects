@@ -1,8 +1,9 @@
 // Record Room bridge: runs on this PC only (127.0.0.1). It reads what Windows says is playing
 // (Spotify, Apple Music, iTunes, a browser) through media.ps1, finds timed lyrics on LRCLIB,
-// serves the page, and can open it full screen on the second monitor.
+// serves the page, and can make it the desktop wallpaper or open it full screen on the second monitor.
 //
 //   node bridge.mjs                 start the bridge (http://127.0.0.1:4518/)
+//   node bridge.mjs --wallpaper     start it and put the room behind the desktop icons (wallpaper.ps1, tray icon)
 //   node bridge.mjs --open          start it (if needed) and open the window on the second monitor
 //   node bridge.mjs --startup on    start Record Room when Windows starts (off to remove)
 import http from 'node:http';
@@ -25,6 +26,17 @@ const DATA = path.join(process.env.LOCALAPPDATA || os.homedir(), 'RecordRoom');
 const LYRICS_DIR = path.join(DATA, 'lyrics');
 const UA = 'RecordRoom/1.0 (personal desktop lyrics display; https://github.com/preempareva/Fun-Projects)';
 const args = process.argv.slice(2);
+
+/* ---------- settings the tray icon and the page share ---------- */
+const SETTINGS_FILE = path.join(DATA, 'settings.json');
+let settings = { offset: 0, theme: '', monitor: 'second' };
+try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { /* first run */ }
+function saveSettings(patch) {
+  if (typeof patch.offset === 'number' && Number.isFinite(patch.offset)) settings.offset = Math.max(-10000, Math.min(10000, Math.round(patch.offset)));
+  if (['', 'light', 'dark'].includes(patch.theme)) settings.theme = patch.theme;
+  if (['second', 'primary'].includes(patch.monitor)) settings.monitor = patch.monitor;
+  try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings)); } catch { /* optional */ }
+}
 
 /* ---------- now playing, from media.ps1 ---------- */
 let now = { ok: false, starting: true };
@@ -134,7 +146,15 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, URL_);
   const p = decodeURIComponent(u.pathname);
   try {
-    if (p === '/api/now') return send(res, 200, { ...now, serverNow: Date.now() });
+    if (p === '/api/now') return send(res, 200, { ...now, settings, serverNow: Date.now() });
+    if (p === '/api/settings') {
+      if (req.method === 'POST') {
+        let body = ''; for await (const c of req) { body += c; if (body.length > 4096) break; }
+        try { saveSettings(JSON.parse(body || '{}')); } catch { return send(res, 400, { ok: false }); }
+      }
+      return send(res, 200, { ok: true, settings, quit: quitting });
+    }
+    if (p === '/api/quit' && req.method === 'POST') { send(res, 200, { ok: true }); setTimeout(stopAll, 100); return; }
     if (p.startsWith('/api/art/')) {
       return art.buf && p.slice(9) === art.id ? send(res, 200, art.buf, art.type, { 'Cache-Control': 'max-age=86400' }) : send(res, 404, { ok: false });
     }
@@ -182,14 +202,41 @@ async function openWindow() {
   console.log(list.length > 1 ? `Opened on the second monitor (${target.w}x${target.h}).` : 'Only one monitor found: opened on this screen. Press F11 or F to leave full screen.');
 }
 
+/* ---------- desktop wallpaper (behind the icons) ---------- */
+let wallHost = null;
+function startWallpaper() {
+  const edge = edgePath();
+  if (!edge) { console.error('Edge was not found, so the wallpaper cannot start. Opening a window instead.'); return openWindow(); }
+  wallHost = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-File', path.join(HERE, 'wallpaper.ps1'),
+    '-Url', URL_ + '?wall=1', '-Edge', edge, '-DataDir', path.join(DATA, 'wallpaper'), '-Monitor', settings.monitor, '-Api', URL_],
+    { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  wallHost.stdout.setEncoding('utf8');
+  wallHost.stdout.on('data', d => String(d).split(/\r?\n/).filter(Boolean).forEach(l => console.log('[wallpaper] ' + l)));
+  wallHost.stderr.on('data', d => { const s = String(d).trim(); if (s) console.error('[wallpaper] ' + s.slice(0, 400)); });
+  wallHost.on('exit', code => { wallHost = null; console.log(`The wallpaper host stopped (code ${code}).`); if (!quitting) stopAll(); });
+}
+
+// Stopping: the wallpaper host sees `quit` in /api/settings, closes its Edge window and puts the
+// normal wallpaper back, then exits; the bridge waits for that (at most 15 s).
+let quitting = false;
+function stopAll() {
+  if (quitting) return;
+  quitting = true;
+  try { ps && ps.kill(); } catch { /* gone */ }
+  if (!wallHost) return setTimeout(() => process.exit(0), 300);
+  wallHost.on('exit', () => process.exit(0));
+  setTimeout(() => process.exit(0), 15000);
+}
+
 /* ---------- start with Windows ---------- */
 function startup(on) {
   const lnk = path.join(process.env.APPDATA || '', 'Microsoft/Windows/Start Menu/Programs/Startup/Record Room.lnk');
   if (!on) { try { fs.unlinkSync(lnk); } catch { /* already gone */ } console.log('Record Room will no longer start with Windows.'); return; }
-  const target = path.join(HERE, 'run.cmd').replace(/'/g, "''"), l = lnk.replace(/'/g, "''"), dir = HERE.replace(/'/g, "''");
-  const cmd = `$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${l}'); $s.TargetPath = '${target}'; $s.WorkingDirectory = '${dir}'; $s.WindowStyle = 7; $s.Description = 'Record Room: lyrics on your second monitor'; $s.Save()`;
+  const vbs = path.join(HERE, 'wallpaper.vbs').replace(/'/g, "''"), l = lnk.replace(/'/g, "''"), dir = HERE.replace(/'/g, "''");
+  const wscript = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'wscript.exe').replace(/'/g, "''");
+  const cmd = `$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${l}'); $s.TargetPath = '${wscript}'; $s.Arguments = '"${vbs}"'; $s.WorkingDirectory = '${dir}'; $s.Description = 'Record Room: your desktop wallpaper plays along with your music'; $s.Save()`;
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true }, err => {
-    console.log(err ? 'Could not add Record Room to startup: ' + err.message : 'Record Room will start with Windows (shortcut in your Startup folder).');
+    console.log(err ? 'Could not add Record Room to startup: ' + err.message : 'Record Room will start with Windows as your desktop wallpaper (shortcut in your Startup folder).');
   });
 }
 
@@ -199,15 +246,15 @@ else {
   server.on('error', async e => {
     if (e.code === 'EADDRINUSE') {
       console.log(`Record Room is already running at ${URL_}`);
-      if (args.includes('--open')) await openWindow();
+      if (args.includes('--open') || args.includes('--window')) await openWindow();
       setTimeout(() => process.exit(0), 500);
     } else { console.error(e.message); process.exit(1); }
   });
   server.listen(PORT, HOST, async () => {
-    console.log(`Record Room is running at ${URL_} (this PC only). Close this window to stop it.`);
+    console.log(`Record Room is running at ${URL_} (this PC only).`);
     startReader();
-    if (args.includes('--open')) await openWindow();
+    if (args.includes('--wallpaper')) startWallpaper();
+    else if (args.includes('--open')) await openWindow();
   });
-  const stop = () => { try { ps && ps.kill(); } catch { /* gone */ } process.exit(0); };
-  process.on('SIGINT', stop); process.on('SIGTERM', stop);
+  process.on('SIGINT', stopAll); process.on('SIGTERM', stopAll);
 }

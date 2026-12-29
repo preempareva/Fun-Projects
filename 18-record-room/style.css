@@ -226,6 +226,16 @@ dialog .small { font-size: 12.5px; opacity: .8; }
 dialog form { text-align: right; margin-top: 10px; }
 dialog form button { padding: 8px 16px; border-radius: 99px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
 
+/* ---------- the 3D room replaces the flat one when it loads ---------- */
+#stage { position: fixed; inset: 0; z-index: 0; display: none; }
+#stage canvas { display: block; width: 100% !important; height: 100% !important; }
+body.three #stage { display: block; }
+body.three #room > .wall, body.three #room > .desk { visibility: hidden; }
+body.three .hud { z-index: 5; }
+
+/* ---------- desktop wallpaper: nothing but the room ---------- */
+body.wall-mode .hud, body.wall-mode .banner { display: none !important; }
+
 /* ---------- smaller screens (phones see the demo) ---------- */
 @media (max-width: 760px) {
   #room { grid-template-rows: 1fr 26vh; }

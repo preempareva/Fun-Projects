@@ -18,6 +18,8 @@ function Wait-Op($op, [Type]$type) {
 
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$asStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [Type[]]@([Windows.Storage.Streams.IInputStream]))
 $T = 'Windows.Media.Control.GlobalSystemMediaTransportControlsSession'
 $mgr = Wait-Op ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Type]"${T}Manager")
 
@@ -34,7 +36,8 @@ function Get-Art($props) {
     if (-not $props.Thumbnail) { return '' }
     $stream = Wait-Op ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
     if (-not $stream) { return '' }
-    $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+    # PowerShell will not pass the WinRT stream to AsStreamForRead directly; reflection does the interface cast.
+    $net = $asStream.Invoke($null, @($stream))
     $ms = New-Object System.IO.MemoryStream
     $net.CopyTo($ms); $net.Dispose()
     return [Convert]::ToBase64String($ms.ToArray())

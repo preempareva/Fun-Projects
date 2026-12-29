@@ -885,7 +885,7 @@ async function run() {
     },
     async recordroom() {
       // demo song (original lyrics): the current line follows the clock, the record spins only while playing
-      const w = await frame('../18-record-room/?demo'); await sleep(600);
+      const w = await frame('../18-record-room/?demo&flat'); await sleep(600);   // flat view: the 3D room needs a GPU
       const d = w.document, q = s => d.querySelector(s);
       const lines = d.querySelectorAll('#track .ln:not(.head)').length;
       w.__rr.setDemoTime(30000); await sleep(400);

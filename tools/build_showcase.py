@@ -718,13 +718,20 @@ def write_og(counts: dict[str, int]) -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         out, src = Path(profile) / "og.png", Path(profile) / "og.html"
         src.write_text(OG_HTML.replace("{stats}", stats), encoding="utf-8")
+        # Edge relaunches itself through a compatibility layer and the first process returns before the
+        # screenshot is written; the flag stops that (Chrome ignores it), and the loop below waits anyway.
         try:
-            subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", f"--user-data-dir={profile}",
+            subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--edge-skip-compat-layer-relaunch", "--hide-scrollbars", f"--user-data-dir={profile}",
                             "--window-size=1200,630", "--virtual-time-budget=8000", f"--screenshot={out}", src.as_uri()],
                            capture_output=True, timeout=90)
         except subprocess.TimeoutExpired:
             print("og.png not rendered: the browser timed out", file=sys.stderr)
             return
+        import time
+        for _ in range(60):
+            if out.exists() and out.stat().st_size > 0:
+                break
+            time.sleep(0.5)
         if not out.exists():
             print("og.png not rendered: the browser wrote no screenshot", file=sys.stderr)
             return

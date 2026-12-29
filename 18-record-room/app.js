@@ -7,6 +7,12 @@
   const qs = new URLSearchParams(location.search);
   const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
   const BRIDGE = !qs.has('demo') && (local && location.port === '4518' || qs.has('bridge'));
+  const WALL = qs.has('wall');   // desktop wallpaper: no controls, no banners
+
+  // The 3D room (scene3d.js) registers here; the flat room in the page is the fallback.
+  const views = [];
+  const tell = (fn, ...a) => { for (const v of views) try { v[fn] && v[fn](...a); } catch (e) { console.error(e); } };
+  const isDay = () => document.documentElement.getAttribute('data-theme') === 'light';
 
   const st = {
     mode: BRIDGE ? 'bridge' : 'demo',
@@ -25,7 +31,7 @@
   /* ---------- helpers ---------- */
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function banner(html) { const b = $('banner'); b.hidden = !html; b.innerHTML = html || ''; }
-  function note(text) { const n = $('wall-note'); n.hidden = !text; n.textContent = text || ''; }
+  function note(text) { const n = $('wall-note'); n.hidden = !text; n.textContent = text || ''; tell('setNote', text || ''); }
 
   function demoCover() {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><radialGradient id="g" cx="30%" cy="25%" r="90%"><stop offset="0" stop-color="#f6c27a"/><stop offset=".55" stop-color="#c0583a"/><stop offset="1" stop-color="#2b1a2e"/></radialGradient></defs><rect width="400" height="400" fill="url(#g)"/><g fill="none" stroke="#fff3df" stroke-opacity=".75" stroke-width="3"><rect x="150" y="110" width="100" height="140" rx="40"/><path d="M200 60v50M170 250l-10 40h80l-10-40"/></g><text x="28" y="368" font-family="Georgia,serif" font-size="34" fill="#fff3df">Paper Lanterns</text></svg>`;
@@ -33,6 +39,8 @@
   }
 
   function setCover(src) {
+    st.cover = src;
+    tell('setCover', src);
     for (const img of [$('cover'), $('label-art')]) { if (img.getAttribute('src') !== src) img.src = src; }
     const img = new Image();
     img.onload = () => {
@@ -41,6 +49,7 @@
         const g = c.getContext('2d'); g.drawImage(img, 0, 0, 48, 48);
         const [r, gg, b] = RR.accentFrom(g.getImageData(0, 0, 48, 48).data);
         document.documentElement.style.setProperty('--accent', `${r} ${gg} ${b}`);
+        st.accent = [r, gg, b]; tell('setAccent', r, gg, b);
       } catch { /* a cover we may not read: keep the warm default */ }
     };
     img.src = src;
@@ -57,6 +66,7 @@
       ? `<p class="ln" data-i="${i}">${esc(l.text)}</p>`
       : `<p class="ln rest" data-i="${i}">♪</p>`).join('');
     st.idx = -2;
+    tell('setLyrics', L.lines, { title: m.title || 'Nothing playing', artist: m.artist || '' }, L.kind === 'plain');
     $('print-title').textContent = m.title || 'Record Room';
     $('print-artist').textContent = m.artist || '';
   }
@@ -65,6 +75,7 @@
     const els = trackEl.children;
     if (idx === st.idx || !els.length) return;
     st.idx = idx;
+    tell('setIndex', idx);
     let target = null;
     for (const el of els) {
       const i = +el.dataset.i;
@@ -131,6 +142,7 @@
     else if (L.kind === 'plain') idx = RR.plainIndex(L.lines.length, t, dur);
     placeLyrics(idx);
     room.classList.toggle('paused', !playing());
+    if (views.length && st.lastPlaying !== playing()) { st.lastPlaying = playing(); tell('setPlaying', st.lastPlaying); }
     $('t-now').textContent = RR.fmtTime(Math.min(position(), dur || Infinity));
     $('t-dur').textContent = dur ? RR.fmtTime(dur) : '—';
     $('bar').style.width = dur ? Math.min(100, (position() / dur) * 100).toFixed(2) + '%' : '0';
@@ -143,6 +155,11 @@
       const res = await fetch('/api/now', { cache: 'no-store' });
       const np = await res.json();
       st.bridgeDown = false;
+      if (np.settings) {   // set from the tray icon (wallpaper mode has no on-screen controls)
+        if (typeof np.settings.offset === 'number' && np.settings.offset !== st.serverOffset) { st.serverOffset = np.settings.offset; st.offset = np.settings.offset; nudge(0); }
+        const th = np.settings.theme;
+        if ((th === 'light' || th === 'dark') && document.documentElement.getAttribute('data-theme') !== th) document.documentElement.setAttribute('data-theme', th);
+      }
       if (!np.ok) {
         banner(np.starting ? 'Starting…' : esc(np.error || 'The bridge could not read what is playing.'));
       } else if (np.none) {
@@ -162,10 +179,10 @@
         }
         if (key !== st.key) onSong(meta, np.artId ? '/api/art/' + np.artId : '');
         else if (np.artId && (!prev || prev.artId !== np.artId)) setCover('/api/art/' + np.artId);
-        banner(np.endMs > 0 ? '' : esc(meta.app) + ' does not share the song position, so the lyrics are timed from when the song started. Use [ and ] to nudge them.');
+        banner(np.endMs > 0 || WALL ? '' : esc(meta.app) + ' does not share the song position, so the lyrics are timed from when the song started. Use [ and ] to nudge them.');
       }
     } catch {
-      if (!st.bridgeDown) banner('Record Room’s bridge is not running. Double-click <b>run.cmd</b> in the 18-record-room folder.');
+      if (!st.bridgeDown && !WALL) banner('Record Room’s bridge is not running. Double-click <b>run.cmd</b> in the 18-record-room folder.');
       st.bridgeDown = true;
     }
     setTimeout(poll, 700);
@@ -184,6 +201,7 @@
   function nudge(ms) {
     st.offset = Math.max(-10000, Math.min(10000, st.offset + ms));
     try { localStorage.setItem('recordroom.offset', String(st.offset)); } catch { /* fine */ }
+    if (ms && st.mode === 'bridge') fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offset: st.offset }) }).then(() => { st.serverOffset = st.offset; }).catch(() => {});
     $('offset').textContent = (st.offset >= 0 ? '+' : '') + (st.offset / 1000).toFixed(2).replace(/0$/, '') + 's';
     st.idx = -2;
   }
@@ -217,7 +235,28 @@
   ['mousemove', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
   window.addEventListener('resize', () => { st.idx = -2; });
 
+  /* ---------- the 3D room joins in ---------- */
+  window.RecordRoomViews = {
+    add(v) {
+      views.push(v);
+      document.body.classList.add('three');
+      if (st.cover) v.setCover(st.cover);
+      if (st.accent) v.setAccent(...st.accent);
+      const m = st.meta || {};
+      v.setLyrics(st.lyrics.lines, { title: m.title || 'Nothing playing', artist: m.artist || '' }, st.lyrics.kind === 'plain');
+      v.setIndex(st.idx < -1 ? -1 : st.idx);
+      v.setPlaying(playing()); st.lastPlaying = playing();
+      v.setDay(isDay());
+      v.setNote($('wall-note').hidden ? '' : $('wall-note').textContent);
+      st.idx = -2;   // re-send the current line on the next frame
+    },
+  };
+  window.addEventListener('themechange', () => tell('setDay', isDay()));
+  new MutationObserver(() => tell('setDay', isDay())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts) document.fonts.ready.then(() => tell('relayout'));
+
   /* ---------- start ---------- */
+  if (WALL) document.body.classList.add('wall-mode');
   nudge(0);
   if (st.mode === 'demo') {
     const D = RR.DEMO;
