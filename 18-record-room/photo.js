@@ -26,7 +26,7 @@ const STYLE = `
 .rrp-drift { position: absolute; inset: 0; animation: rrp-drift 48s ease-in-out infinite alternate; transform-origin: 46% 42%; will-change: transform; }
 @keyframes rrp-drift { from { transform: scale(1.035) translate(0.4%, 0.2%); } to { transform: scale(1.06) translate(-0.6%, -0.3%); } }
 .rrp-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 1.5s ease; }
-.rrp.night .rrp-photo { filter: brightness(0.25) contrast(1.08) saturate(0.85); }
+.rrp.night .rrp-photo { filter: brightness(0.2) contrast(1.08) saturate(0.85); }
 .rrp.day .rrp-photo { filter: brightness(0.98) contrast(1.02); }
 .rrp-layer { position: absolute; inset: 0; pointer-events: none; }
 /* the cover's colours: hue/saturation of the main colour over the photo's own light and shade */
@@ -51,9 +51,9 @@ const STYLE = `
           mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 78%, transparent 100%); }
 .rrp.day .rrp-lyrics { mix-blend-mode: multiply; }
 .rrp-track { position: absolute; left: 0; right: 0; top: 0; will-change: transform;
-  transition: transform 0.55s cubic-bezier(0.2, 0.75, 0.2, 1); }
+  transition: transform 0.4s cubic-bezier(0.2, 0.75, 0.2, 1); }
 .rrp-line { font-family: "Instrument Serif", Georgia, serif; line-height: 1.04; color: #f3ebe0; margin: 0 0 0.28em;
-  opacity: 0.2; filter: blur(2.2px); transition: opacity 0.45s ease, filter 0.45s ease, transform 0.45s ease;
+  opacity: 0.2; filter: blur(2.2px); transition: opacity 0.22s ease-out, filter 0.22s ease-out, transform 0.3s ease-out;
   transform-origin: 0 50%; transform: scale(0.94); text-shadow: 0 0 0.5em color-mix(in srgb, var(--rr-glow) 40%, transparent); }
 .rrp-line.near { opacity: 0.42; filter: blur(1.2px); }
 .rrp-line.now { opacity: 1; filter: none; transform: none; }
