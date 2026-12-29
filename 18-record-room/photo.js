@@ -26,7 +26,7 @@ const STYLE = `
 .rrp-drift { position: absolute; inset: 0; animation: rrp-drift 48s ease-in-out infinite alternate; transform-origin: 46% 42%; will-change: transform; }
 @keyframes rrp-drift { from { transform: scale(1.035) translate(0.4%, 0.2%); } to { transform: scale(1.06) translate(-0.6%, -0.3%); } }
 .rrp-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 1.5s ease; }
-.rrp.night .rrp-photo { filter: brightness(0.36) contrast(1.08) saturate(0.85); }
+.rrp.night .rrp-photo { filter: brightness(0.25) contrast(1.08) saturate(0.85); }
 .rrp.day .rrp-photo { filter: brightness(0.98) contrast(1.02); }
 .rrp-layer { position: absolute; inset: 0; pointer-events: none; }
 /* the cover's colours: hue/saturation of the main colour over the photo's own light and shade */
