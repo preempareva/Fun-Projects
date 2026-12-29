@@ -1,4 +1,4 @@
-// Record Room 3D: a real room, rendered with physically based light. A painted wall with the lyrics on it,
+// Music Room 3D: a real room, rendered with physically based light. A painted wall with the lyrics on it,
 // a walnut desk, an arm lamp throwing a pool of light, the album cover framed on the wall with a backlight in its own colour, a turntable
 // whose record turns while the song plays, a row of old books and a plant. The wall, desk, lamp, books,
 // plant and vase are photo-scanned CC0 assets from Poly Haven (polyhaven.com), kept in ./assets.
@@ -237,7 +237,7 @@ export function createScene(container, opts = {}) {
       setup(root);
       scene.add(root);
       shadowsDirty = true;
-    }, undefined, (e) => console.warn('Record Room: could not load', name, e && e.message));
+    }, undefined, (e) => console.warn('Music Room: could not load', name, e && e.message));
   }
   place('desk_lamp_arm_01', (o) => {
     o.position.set(LAMP.x, DESK_Y, LAMP.z); o.rotation.y = LAMP.turn;

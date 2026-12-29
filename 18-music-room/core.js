@@ -1,7 +1,7 @@
-/* Record Room core: no DOM, no network. Used by the page (window.RecordRoom), the bridge and the unit tests. */
+/* Music Room core: no DOM, no network. Used by the page (window.MusicRoom), the bridge and the unit tests. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.RecordRoom = factory();
+  else root.MusicRoom = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
@@ -79,9 +79,24 @@
     if (err > 0) return { ...clock, base: sample, at: now, behind: 0 };          // a fresher reading: catch up
     return clock.behind ? { ...clock, behind: 0 } : clock;                       // an older, rounded-down reading
   }
-  // How far a player's reported position runs behind what you hear. Measured on this PC against the sound
-  // itself (Dec 2026): Apple Music for Windows reports about 1 s behind once a song has settled.
-  function playerLag(app) { return app === 'Apple Music' ? 1000 : 0; }
+  // The song clock for one reading. Apple Music and iTunes report whole seconds, rounded down, so they go
+  // through smoothClock. Every other player (Spotify, browsers) reports the exact position with the time it
+  // was taken, only when something changes (a new song, play/pause, a seek): each new report is the truth,
+  // in either direction, so a seek back or forward lines up at once.
+  const ROUNDED = /^(Apple Music|iTunes)$/;
+  function syncClock(clock, np, now, key, app) {
+    const playing = np.status === 'Playing', sample = livePosition(np, now);
+    if (ROUNDED.test(app || '')) return smoothClock(clock, sample, now, playing, key);
+    const stamp = np.posMs + '|' + np.updatedAt;
+    if (clock && clock.key === key && clock.playing === playing && clock.stamp === stamp) return clock;   // the same report again
+    return { base: sample, at: now, playing, key, since: now, behind: 0, stamp };
+  }
+  // How far a player's reported position runs behind what you hear (+) or ahead of it (-).
+  // Apple Music for Windows reports about 1 s behind once a song has settled (measured Dec 2026).
+  // Browsers report a position that runs about 0.5 s behind the sound: by ear in Brave on this PC the lyrics
+  // were half a second late, fixed by moving them 0.5 s earlier (Dec 30 2026).
+  const BROWSERS = /^(Brave|Chrome|Edge|Firefox)$/;
+  function playerLag(app) { return app === 'Apple Music' ? 1000 : BROWSERS.test(app || '') ? 500 : 0; }
   function clockAt(clock, now) { return clock ? clock.base + (clock.playing ? now - clock.at : 0) : 0; }
 
   /* ---- song info ---- */
@@ -195,5 +210,5 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
-  return { parseLrc, plainLines, currentIndex, plainIndex, livePosition, smoothClock, clockAt, playerLag, appLabel, cleanMeta, searchTitle, mainArtist, trackKey, pickLyrics, lyricsFromRecord, accentFrom, DEMO, fmtTime };
+  return { parseLrc, plainLines, currentIndex, plainIndex, livePosition, smoothClock, syncClock, clockAt, playerLag, appLabel, cleanMeta, searchTitle, mainArtist, trackKey, pickLyrics, lyricsFromRecord, accentFrom, DEMO, fmtTime };
 });

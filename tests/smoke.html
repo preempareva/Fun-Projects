@@ -883,9 +883,9 @@ async function run() {
       const ok = welcome && leads >= 5 && strong >= 2 && boq && l1 && dataTools && needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
       log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}; welcome ${welcome}; leads ${leads} (strong ${strong}); BOQ ${boq}; L1 history ${l1}; data tools ${dataTools}`); errs(w, 'tenderbridge');
     },
-    async recordroom() {
+    async musicroom() {
       // demo song (original lyrics): the current line follows the clock, the record spins only while playing
-      const w = await frame('../18-record-room/?demo&flat'); await sleep(600);   // flat view: the 3D room needs a GPU
+      const w = await frame('../18-music-room/?demo&flat'); await sleep(600);   // flat view: the 3D room needs a GPU
       const d = w.document, q = s => d.querySelector(s);
       const lines = d.querySelectorAll('#track .ln:not(.head)').length;
       w.__rr.setDemoTime(30000); await sleep(400);
@@ -901,7 +901,7 @@ async function run() {
       const toggle = !!q('[data-theme-toggle] #theme-toggle');
       q('#b-help').click(); await sleep(100); const help = q('#help').open && /Apple Music/.test(q('#help').textContent); q('#help').close();
       const ok = lines === 14 && nowLine === 'the night is not in a hurry' && spinning && paused && held && offset === '+0.5s' && cover && banner && toggle && help;
-      log('recordroom', ok, `lines ${lines}; at 0:30 "${nowLine}"; spinning ${spinning}; paused ${paused} clock held ${held}; offset ${offset}; cover ${cover}; demo banner ${banner}; theme toggle ${toggle}; help ${help}`); errs(w, 'recordroom');
+      log('musicroom', ok, `lines ${lines}; at 0:30 "${nowLine}"; spinning ${spinning}; paused ${paused} clock held ${held}; offset ${offset}; cover ${cover}; demo banner ${banner}; theme toggle ${toggle}; help ${help}`); errs(w, 'musicroom');
     },
     async seeds() {
       // first run with empty storage: each app shows its sample data, marked as sample; deleted samples stay deleted

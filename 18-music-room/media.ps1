@@ -1,4 +1,4 @@
-# Record Room: reads what Windows says is playing (the same info as the volume pop-up)
+# Music Room: reads what Windows says is playing (the same info as the volume pop-up)
 # from Spotify, Apple Music, iTunes or a browser, and prints one JSON line whenever it changes.
 # Commands on stdin (one per line): play, pause, toggle, next, prev.
 # It only reads the now-playing info and presses media keys for the app; it has no network access.

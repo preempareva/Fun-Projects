@@ -1,7 +1,7 @@
-/* Record Room page: polls the local bridge for what is playing, or plays a made-up demo song. */
+/* Music Room page: polls the local bridge for what is playing, or plays a made-up demo song. */
 (function () {
   'use strict';
-  const RR = window.RecordRoom;
+  const RR = window.MusicRoom;
   const $ = id => document.getElementById(id);
   const room = $('room'), trackEl = $('track'), lyricsEl = $('lyrics');
   const qs = new URLSearchParams(location.search);
@@ -27,7 +27,7 @@
     clock: null,         // smoothed position for players that report one (RR.smoothClock)
     demo: { t: 0, at: performance.now(), playing: true },
   };
-  try { st.offset = +localStorage.getItem('recordroom.offset') || 0; } catch { /* private mode */ }
+  try { st.offset = +localStorage.getItem('musicroom.offset') || 0; } catch { /* private mode */ }
 
   /* ---------- helpers ---------- */
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -68,7 +68,7 @@
       : `<p class="ln rest" data-i="${i}">♪</p>`).join('');
     st.idx = -2;
     tell('setLyrics', L.lines, { title: m.title || 'Nothing playing', artist: m.artist || '' }, L.kind === 'plain');
-    $('print-title').textContent = m.title || 'Record Room';
+    $('print-title').textContent = m.title || 'Music Room';
     $('print-artist').textContent = m.artist || '';
   }
 
@@ -96,7 +96,7 @@
     $('np-title').textContent = meta.title || '—';
     $('np-artist').textContent = meta.artist || '';
     $('src').textContent = meta.app || 'Music';
-    document.title = meta.title ? `${meta.title} · Record Room` : 'Record Room';
+    document.title = meta.title ? `${meta.title} · Music Room` : 'Music Room';
     setCover(artSrc || demoCover());
     renderLyrics();
     note('');
@@ -137,7 +137,7 @@
 
   const LEAD = 150;   // start the line a touch early: the eye needs the glide to finish as the word is sung
   function frame() {
-    const t = position() + st.offset + (st.mode === 'demo' ? 0 : LEAD);
+    const t = position() - st.offset + (st.mode === 'demo' ? 0 : LEAD);   // a later offset (+) shows each line later
     const L = st.lyrics, dur = duration();
     let idx = -1;
     if (L.kind === 'synced') idx = RR.currentIndex(L.lines, t);
@@ -173,7 +173,7 @@
         const key = RR.trackKey(meta);
         const prev = st.np;
         st.np = np;
-        if (np.endMs > 0) { const now = Date.now(); st.clock = RR.smoothClock(st.clock, RR.livePosition(np, now), now, np.status === 'Playing', key); }
+        if (np.endMs > 0) st.clock = RR.syncClock(st.clock, np, Date.now(), key, meta.app);
         if (!(np.endMs > 0)) {   // own clock for players without a timeline
           if (key !== st.key || !st.ownClock) st.ownClock = { base: 0, at: Date.now(), playing: np.status === 'Playing' };
           else if ((np.status === 'Playing') !== st.ownClock.playing) {
@@ -185,7 +185,7 @@
         banner(np.endMs > 0 || WALL ? '' : esc(meta.app) + ' does not share the song position, so the lyrics are timed from when the song started. Use [ and ] to nudge them.');
       }
     } catch {
-      if (!st.bridgeDown && !WALL) banner('Record Room’s bridge is not running. Double-click <b>run.cmd</b> in the 18-record-room folder.');
+      if (!st.bridgeDown && !WALL) banner('Music Room’s bridge is not running. Double-click <b>run.cmd</b> in the 18-music-room folder.');
       st.bridgeDown = true;
     }
     setTimeout(poll, 700);
@@ -203,7 +203,7 @@
   }
   function nudge(ms) {
     st.offset = Math.max(-10000, Math.min(10000, st.offset + ms));
-    try { localStorage.setItem('recordroom.offset', String(st.offset)); } catch { /* fine */ }
+    try { localStorage.setItem('musicroom.offset', String(st.offset)); } catch { /* fine */ }
     if (ms && st.mode === 'bridge') fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offset: st.offset }) }).then(() => { st.serverOffset = st.offset; }).catch(() => {});
     $('offset').textContent = (st.offset >= 0 ? '+' : '') + (st.offset / 1000).toFixed(2).replace(/0$/, '') + 's';
     st.idx = -2;
@@ -239,7 +239,7 @@
   window.addEventListener('resize', () => { st.idx = -2; });
 
   /* ---------- the 3D room joins in ---------- */
-  window.RecordRoomViews = {
+  window.MusicRoomViews = {
     add(v) {
       views.push(v);
       document.body.classList.add('three');
@@ -264,8 +264,8 @@
   if (st.mode === 'demo') {
     const D = RR.DEMO;
     onSong({ title: D.title, artist: D.artist, album: D.album, app: 'Demo', durMs: D.durMs }, demoCover());
-    banner(local ? 'Demo song. To show your own music, run <b>run.cmd</b> in the 18-record-room folder.'
-      : 'Demo song (made up). On your Windows PC, Record Room shows what Spotify or Apple Music is playing: download the folder and run <b>run.cmd</b>. <a href="#" id="how">How</a>');
+    banner(local ? 'Demo song. To show your own music, run <b>run.cmd</b> in the 18-music-room folder.'
+      : 'Demo song (made up). On your Windows PC, Music Room shows what Spotify or Apple Music is playing: download the folder and run <b>run.cmd</b>. <a href="#" id="how">How</a>');
     const how = $('how'); if (how) how.onclick = e => { e.preventDefault(); $('help').showModal(); };
     $('b-prev').title = $('b-next').title = 'Back to the start of the demo';
   } else {

@@ -6,6 +6,9 @@
   "outputDirectory": ".",
   "trailingSlash": true,
   "regions": ["bom1"],
+  "redirects": [
+    { "source": "/18-record-room/:path*", "destination": "/18-music-room/:path*", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/(.*)",

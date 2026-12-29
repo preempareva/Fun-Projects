@@ -1,11 +1,11 @@
-// Record Room bridge: runs on this PC only (127.0.0.1). It reads what Windows says is playing
+// Music Room bridge: runs on this PC only (127.0.0.1). It reads what Windows says is playing
 // (Spotify, Apple Music, iTunes, a browser) through media.ps1, finds timed lyrics on LRCLIB,
 // serves the page, and can make it the desktop wallpaper or open it full screen on the second monitor.
 //
 //   node bridge.mjs                 start the bridge (http://127.0.0.1:4518/)
 //   node bridge.mjs --wallpaper     start it and put the room behind the desktop icons (wallpaper.ps1, tray icon)
 //   node bridge.mjs --open          start it (if needed) and open the window on the second monitor
-//   node bridge.mjs --startup on    start Record Room when Windows starts (off to remove)
+//   node bridge.mjs --startup on    start Music Room when Windows starts (off to remove)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,18 +19,22 @@ const require = createRequire(import.meta.url);
 const RR = require('./core.js');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHARED = path.resolve(HERE, '../shared');
-const PORT = +(process.env.RECORD_ROOM_PORT || 4518);
+const PORT = +(process.env.MUSIC_ROOM_PORT || 4518);
 const HOST = '127.0.0.1';
 const URL_ = `http://${HOST}:${PORT}/`;
-const DATA = path.join(process.env.LOCALAPPDATA || os.homedir(), 'RecordRoom');
+const DATA = path.join(process.env.LOCALAPPDATA || os.homedir(), 'MusicRoom');
 const LYRICS_DIR = path.join(DATA, 'lyrics');
-const UA = 'RecordRoom/1.0 (personal desktop lyrics display; https://github.com/preempareva/Fun-Projects)';
+const UA = 'MusicRoom/1.0 (personal desktop lyrics display; https://github.com/preempareva/Fun-Projects)';
 const args = process.argv.slice(2);
 
 /* ---------- settings the tray icon and the page share ---------- */
 const SETTINGS_FILE = path.join(DATA, 'settings.json');
 let settings = { offset: 0, theme: '', monitor: 'second' };
-try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { /* first run */ }
+try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch {
+  // first run since the rename from Record Room: keep the theme and monitor, but not the lyrics offset,
+  // which was a hand fix for the browser timing the clock now corrects by itself
+  try { const old = JSON.parse(fs.readFileSync(path.join(path.dirname(DATA), 'RecordRoom', 'settings.json'), 'utf8')); settings = { ...settings, theme: old.theme || '', monitor: old.monitor || 'second' }; } catch { /* first run */ }
+}
 function saveSettings(patch) {
   if (typeof patch.offset === 'number' && Number.isFinite(patch.offset)) settings.offset = Math.max(-10000, Math.min(10000, Math.round(patch.offset)));
   if (['', 'light', 'dark'].includes(patch.theme)) settings.theme = patch.theme;
@@ -230,13 +234,14 @@ function stopAll() {
 
 /* ---------- start with Windows ---------- */
 function startup(on) {
-  const lnk = path.join(process.env.APPDATA || '', 'Microsoft/Windows/Start Menu/Programs/Startup/Record Room.lnk');
-  if (!on) { try { fs.unlinkSync(lnk); } catch { /* already gone */ } console.log('Record Room will no longer start with Windows.'); return; }
+  const lnk = path.join(process.env.APPDATA || '', 'Microsoft/Windows/Start Menu/Programs/Startup/Music Room.lnk');
+  try { fs.unlinkSync(lnk.replace('Music Room.lnk', 'Record Room.lnk')); } catch { /* the shortcut from before the rename, if any */ }
+  if (!on) { try { fs.unlinkSync(lnk); } catch { /* already gone */ } console.log('Music Room will no longer start with Windows.'); return; }
   const vbs = path.join(HERE, 'wallpaper.vbs').replace(/'/g, "''"), l = lnk.replace(/'/g, "''"), dir = HERE.replace(/'/g, "''");
   const wscript = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'wscript.exe').replace(/'/g, "''");
-  const cmd = `$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${l}'); $s.TargetPath = '${wscript}'; $s.Arguments = '"${vbs}"'; $s.WorkingDirectory = '${dir}'; $s.Description = 'Record Room: your desktop wallpaper plays along with your music'; $s.Save()`;
+  const cmd = `$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${l}'); $s.TargetPath = '${wscript}'; $s.Arguments = '"${vbs}"'; $s.WorkingDirectory = '${dir}'; $s.Description = 'Music Room: your desktop wallpaper plays along with your music'; $s.Save()`;
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true }, err => {
-    console.log(err ? 'Could not add Record Room to startup: ' + err.message : 'Record Room will start with Windows as your desktop wallpaper (shortcut in your Startup folder).');
+    console.log(err ? 'Could not add Music Room to startup: ' + err.message : 'Music Room will start with Windows as your desktop wallpaper (shortcut in your Startup folder).');
   });
 }
 
@@ -245,13 +250,13 @@ if (args[0] === '--startup') { startup(args[1] !== 'off'); }
 else {
   server.on('error', async e => {
     if (e.code === 'EADDRINUSE') {
-      console.log(`Record Room is already running at ${URL_}`);
+      console.log(`Music Room is already running at ${URL_}`);
       if (args.includes('--open') || args.includes('--window')) await openWindow();
       setTimeout(() => process.exit(0), 500);
     } else { console.error(e.message); process.exit(1); }
   });
   server.listen(PORT, HOST, async () => {
-    console.log(`Record Room is running at ${URL_} (this PC only).`);
+    console.log(`Music Room is running at ${URL_} (this PC only).`);
     startReader();
     if (args.includes('--wallpaper')) startWallpaper();
     else if (args.includes('--open')) await openWindow();

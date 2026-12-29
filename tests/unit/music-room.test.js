@@ -1,7 +1,7 @@
-// Record Room: timed-lyrics parsing, the playback clock, Apple Music's song info and lyrics matching.
+// Music Room: timed-lyrics parsing, the playback clock, Apple Music's song info and lyrics matching.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const R = require('../../18-record-room/core.js');
+const R = require('../../18-music-room/core.js');
 
 test('parseLrc: stamps, several stamps on a line, offset, metadata and word stamps', () => {
   const lines = R.parseLrc([
@@ -131,10 +131,36 @@ test('smoothClock follows every reading while a song settles, and needs two read
   assert.equal(R.clockAt(c, 8500), 4700);
 });
 
-test('playerLag adds about a second for Apple Music only', () => {
+test('playerLag: Apple Music about a second behind, browsers half a second', () => {
   assert.equal(R.playerLag('Apple Music'), 1000);
+  assert.equal(R.playerLag('Brave'), 500);
+  assert.equal(R.playerLag('Chrome'), 500);
   assert.equal(R.playerLag('Spotify'), 0);
   assert.equal(R.playerLag(''), 0);
+});
+
+test('syncClock: exact players line up on every new report, in either direction', () => {
+  const np = (posMs, updatedAt, status = 'Playing') => ({ posMs, updatedAt, status, startMs: 0, endMs: 200000 });
+  let c = R.syncClock(null, np(60000, 1000), 1000, 'a', 'Brave');
+  assert.equal(R.clockAt(c, 5000), 64000);
+  const same = R.syncClock(c, np(60000, 1000), 5000, 'a', 'Brave');   // the same report again: keep running
+  assert.equal(same, c);
+  c = R.syncClock(c, np(20000, 6000), 6000, 'a', 'Brave');             // seek back 44 s: at once
+  assert.equal(R.clockAt(c, 6000), 20000);
+  c = R.syncClock(c, np(19000, 7000), 7000, 'a', 'Brave');             // a small seek back (1 s): at once too
+  assert.equal(R.clockAt(c, 8000), 20000);
+  c = R.syncClock(c, np(120000, 9000), 9000, 'a', 'Spotify');          // seek forward
+  assert.equal(R.clockAt(c, 9500), 120500);
+  const p = R.syncClock(c, np(121000, 10000, 'Paused'), 10000, 'a', 'Spotify');
+  assert.equal(R.clockAt(p, 20000), 121000);                           // paused: holds
+});
+
+test('syncClock keeps the rounding filter for Apple Music', () => {
+  const np = (posMs, updatedAt) => ({ posMs, updatedAt, status: 'Playing', startMs: 0, endMs: 200000 });
+  let c = R.syncClock(null, np(3000, 0), 0, 'a', 'Apple Music');
+  c = R.syncClock(c, np(9000, 6000), 6000, 'a', 'Apple Music');        // settled at 9 s
+  c = R.syncClock(c, np(8000, 7000), 7000, 'a', 'Apple Music');        // one older rounded reading: ignored
+  assert.equal(R.clockAt(c, 7000), 10000);
 });
 
 test('smoothClock snaps on a seek, a pause or a new song', () => {

@@ -1,4 +1,4 @@
-// Record Room, photo version: a real photograph of a room (Poly Haven backplate "blue_photo_studio", CC0)
+// Music Room, photo version: a real photograph of a room (Poly Haven backplate "blue_photo_studio", CC0)
 // with the lyrics laid on the wall as light, the album cover framed on the side wall in true perspective,
 // and the whole room graded to the cover's colours. Everything is page layers on the compositor, so it is
 // smooth on a laptop GPU. Coordinates below are percentages of the photo (2560 x 1440).

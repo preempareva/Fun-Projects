@@ -1,4 +1,4 @@
-# Record Room wallpaper host. Started by bridge.mjs --wallpaper; do not run it by hand.
+# Music Room wallpaper host. Started by bridge.mjs --wallpaper; do not run it by hand.
 # It opens the room in its own Edge window, puts that window behind the desktop icons
 # (the same layer Windows draws the wallpaper on) and adds a tray icon with the controls.
 # Quitting from the tray closes the window and puts your normal wallpaper back.
@@ -80,6 +80,7 @@ public static class RRWall {
     return found != IntPtr.Zero ? found : progman;
   }
 
+  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
   public static void Attach(IntPtr win, IntPtr host, int x, int y, int w, int h) {
     long style = GetWindowLongPtr(win, -16).ToInt64();
     style &= ~(0x00C00000L | 0x00040000L | 0x00020000L | 0x00010000L | 0x80000000L); // caption, sizing frame, min/max, popup
@@ -90,6 +91,8 @@ public static class RRWall {
     ex |= 0x00000080L | 0x08000000L;                                                   // tool window, no activate
     SetWindowLongPtr(win, -20, new IntPtr(ex));
     if (GetParent(win) != host) SetParent(win, host);
+    int none = unchecked((int)0xFFFFFFFE);                                             // DWMWA_COLOR_NONE: no Windows 11 border line
+    try { DwmSetWindowAttribute(win, 34, ref none, 4); } catch { }
     Place(win, host, x, y, w, h);
   }
 
@@ -107,8 +110,11 @@ public static class RRWall {
     IntPtr view = FindWindowEx(win, IntPtr.Zero, "Chrome_RenderWidgetHostHWND", null);
     if (view == IntPtr.Zero) return false;
     RECT a, b; GetWindowRect(win, out a); GetWindowRect(view, out b);
-    int dl = b.L - x, dt = b.T - y, dr = (x + w) - b.R, db = (y + h) - b.B;
-    if (dl <= 0 && dt <= 0 && dr <= 0 && db <= 0) return false;   // covers the screen (any overhang is clipped)
+    // overscan: the page reaches a few pixels past every screen edge, so the 1 px window border that
+    // Windows 11 and Edge draw (a thin white line at the top and right) falls outside the screen
+    const int m = 4;
+    int dl = b.L - (x - m), dt = b.T - (y - m), dr = (x + w + m) - b.R, db = (y + h + m) - b.B;
+    if (dl <= 0 && dt <= 0 && dr <= 0 && db <= 0) return false;   // covers the screen with the margin (the overhang is clipped)
     if (Math.Abs(dl) > 200 || Math.Abs(dt) > 200 || Math.Abs(dr) > 200 || Math.Abs(db) > 200) return false;
     POINT p = new POINT { X = a.L - dl, Y = a.T - dt };
     ScreenToClient(host, ref p);
@@ -133,9 +139,9 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 # The bridge reads this output; if the bridge is gone the pipe is closed, which must not stop the cleanup.
-# Everything it says also goes to %LOCALAPPDATA%\RecordRoom\wallpaper.log (new file each start).
+# Everything it says also goes to %LOCALAPPDATA%\MusicRoom\wallpaper.log (new file each start).
 $LogFile = Join-Path (Split-Path $DataDir -Parent) 'wallpaper.log'
-try { Set-Content -Path $LogFile -Value ("Record Room wallpaper " + (Get-Date -Format s)) -Encoding UTF8 } catch { }
+try { Set-Content -Path $LogFile -Value ("Music Room wallpaper " + (Get-Date -Format s)) -Encoding UTF8 } catch { }
 function Say($msg) {
   try { Add-Content -Path $LogFile -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $msg) -Encoding UTF8 } catch { }
   try { [Console]::Out.WriteLine($msg); [Console]::Out.Flush() } catch { }
@@ -244,7 +250,7 @@ $icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
 
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $tray.Icon = $icon
-$tray.Text = 'Record Room'
+$tray.Text = 'Music Room'
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 
 function Add-Item([string]$text, [scriptblock]$onClick) {
@@ -259,7 +265,7 @@ function Set-Offset([int]$delta, [bool]$reset = $false) {
   $cur = 0; if ($s -and $s.settings) { $cur = [int]$s.settings.offset }
   $next = if ($reset) { 0 } else { $cur + $delta }
   [void](Call-Api 'POST' '/api/settings' (@{ offset = $next } | ConvertTo-Json -Compress))
-  $tray.ShowBalloonTip(1200, 'Record Room', ('Lyrics timing: {0:+0.0;-0.0;0} s' -f ($next / 1000)), 'None')
+  $tray.ShowBalloonTip(1200, 'Music Room', ('Lyrics timing: {0:+0.0;-0.0;0} s' -f ($next / 1000)), 'None')
 }
 function Set-Theme([string]$theme) {
   [void](Call-Api 'POST' '/api/settings' (@{ theme = $theme } | ConvertTo-Json -Compress))
@@ -272,7 +278,7 @@ function Set-Monitor([string]$pref) {
   [void](Attach-Now)
 }
 
-$miHead = Add-Item 'Record Room · on your desktop' $null
+$miHead = Add-Item 'Music Room · on your desktop' $null
 Add-Line
 [void](Add-Item 'Play / pause' { [void](Call-Api 'POST' '/api/control/toggle') })
 [void](Add-Item 'Next song' { [void](Call-Api 'POST' '/api/control/next') })
@@ -306,7 +312,7 @@ function Pin-Tray {
   try {
     Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction Stop | ForEach-Object {
       $p = Get-ItemProperty $_.PSPath
-      if ($p.InitialTooltip -eq 'Record Room' -and $null -eq $p.IsPromoted) {
+      if ($p.InitialTooltip -eq 'Music Room' -and $null -eq $p.IsPromoted) {
         Set-ItemProperty $_.PSPath -Name IsPromoted -Value 1 -Type DWord
         Say 'Pinned the tray icon to the taskbar.'
       }
