@@ -24,6 +24,7 @@
     offset: 0,           // ms, + shows lyrics later
     bridgeDown: false,
     ownClock: null,      // for players that give no position: { base, at, playing }
+    clock: null,         // smoothed position for players that report one (RR.smoothClock)
     demo: { t: 0, at: performance.now(), playing: true },
   };
   try { st.offset = +localStorage.getItem('recordroom.offset') || 0; } catch { /* private mode */ }
@@ -127,15 +128,16 @@
     }
     const np = st.np;
     if (!np || np.none) return 0;
-    if ((np.endMs || 0) > 0) return RR.livePosition(np, Date.now());
+    if ((np.endMs || 0) > 0) { const dur = np.endMs - (np.startMs || 0); return Math.min(dur, RR.clockAt(st.clock, Date.now())); }
     const c = st.ownClock;   // the player gives no position: count from when the song started
     return c ? c.base + (c.playing ? Date.now() - c.at : 0) : 0;
   }
   function playing() { return st.mode === 'demo' ? st.demo.playing : !!(st.np && st.np.status === 'Playing'); }
   function duration() { return st.mode === 'demo' ? RR.DEMO.durMs : st.meta ? st.meta.durMs : 0; }
 
+  const LEAD = 150;   // start the line a touch early: the eye needs the glide to finish as the word is sung
   function frame() {
-    const t = position() + st.offset;
+    const t = position() + st.offset + (st.mode === 'demo' ? 0 : LEAD);
     const L = st.lyrics, dur = duration();
     let idx = -1;
     if (L.kind === 'synced') idx = RR.currentIndex(L.lines, t);
@@ -171,6 +173,7 @@
         const key = RR.trackKey(meta);
         const prev = st.np;
         st.np = np;
+        if (np.endMs > 0) { const now = Date.now(); st.clock = RR.smoothClock(st.clock, RR.livePosition(np, now), now, np.status === 'Playing', key); }
         if (!(np.endMs > 0)) {   // own clock for players without a timeline
           if (key !== st.key || !st.ownClock) st.ownClock = { base: 0, at: Date.now(), playing: np.status === 'Playing' };
           else if ((np.status === 'Playing') !== st.ownClock.playing) {

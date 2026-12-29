@@ -62,12 +62,27 @@
     return dur > 0 ? Math.min(pos, dur) : pos;
   }
 
+  // A smooth song clock. Players such as Apple Music report the position in whole seconds, rounded down,
+  // about once a second, so each reading is 0-1 s behind the truth and never ahead. The clock runs on its own
+  // and only ever moves forward to a newer reading; a big jump either way is a seek and snaps.
+  function smoothClock(clock, sample, now, playing, key) {
+    const at = (base) => ({ base, at: now, playing: !!playing, key });
+    if (!clock || clock.key !== key || clock.playing !== !!playing) return at(sample);
+    const est = clock.base + (clock.playing ? now - clock.at : 0);
+    const err = sample - est;
+    if (err > 1500 || err < -1600) return at(sample);   // seek
+    if (err > 0) return at(sample);                      // a fresher reading: catch up
+    return clock;                                        // an older, rounded-down reading: keep running
+  }
+  function clockAt(clock, now) { return clock ? clock.base + (clock.playing ? now - clock.at : 0) : 0; }
+
   /* ---- song info ---- */
   const APPS = [
     [/spotify/i, 'Spotify'],
     [/applemusic/i, 'Apple Music'],
     [/itunes/i, 'iTunes'],
     [/msedge/i, 'Edge'],
+    [/brave/i, 'Brave'],
     [/chrome/i, 'Chrome'],
     [/firefox/i, 'Firefox'],
     [/zune|media ?player/i, 'Media Player'],
@@ -172,5 +187,5 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
-  return { parseLrc, plainLines, currentIndex, plainIndex, livePosition, appLabel, cleanMeta, searchTitle, mainArtist, trackKey, pickLyrics, lyricsFromRecord, accentFrom, DEMO, fmtTime };
+  return { parseLrc, plainLines, currentIndex, plainIndex, livePosition, smoothClock, clockAt, appLabel, cleanMeta, searchTitle, mainArtist, trackKey, pickLyrics, lyricsFromRecord, accentFrom, DEMO, fmtTime };
 });

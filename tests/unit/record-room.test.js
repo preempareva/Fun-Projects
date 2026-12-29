@@ -59,6 +59,9 @@ test('appLabel: names the player', () => {
   assert.equal(R.appLabel('AppleInc.AppleMusicWin_nzyj5cx40ttqa!App'), 'Apple Music');
   assert.equal(R.appLabel('C:\\Program Files\\iTunes\\iTunes.exe'), 'iTunes');
   assert.equal(R.appLabel('MSEdge.127.0.0.1_x'), 'Edge');
+  assert.equal(R.appLabel('Brave.exe'), 'Brave');
+  assert.equal(R.appLabel('BraveSoftware.Brave-Browser.chrome'), 'Brave');
+  assert.equal(R.appLabel('Chrome'), 'Chrome');
   assert.equal(R.appLabel('Foobar2000.exe'), 'Foobar2000');
   assert.equal(R.appLabel(''), '');
 });
@@ -102,4 +105,25 @@ test('fmtTime', () => {
   assert.equal(R.fmtTime(0), '0:00');
   assert.equal(R.fmtTime(65400), '1:05');
   assert.equal(R.fmtTime(-5), '0:00');
+});
+
+test('smoothClock follows the freshest whole-second reading and ignores older rounded-down ones', () => {
+  // Apple Music style: the true position is 10.6 s at t=0, readings are floor(seconds) at each tick
+  let c = R.smoothClock(null, 10000, 0, true, 'a');
+  assert.equal(R.clockAt(c, 0), 10000);
+  c = R.smoothClock(c, 11000 + 50, 450, true, 'a');   // tick to 11 s arrives 50 ms late: catch up
+  assert.equal(R.clockAt(c, 450), 11050);
+  const before = R.clockAt(c, 900);
+  c = R.smoothClock(c, 11000 + 300, 900, true, 'a');  // an older reading of the same second: keep running
+  assert.equal(R.clockAt(c, 900), before);
+  assert.ok(R.clockAt(c, 1900) > R.clockAt(c, 900));
+});
+
+test('smoothClock snaps on a seek, a pause or a new song', () => {
+  let c = R.smoothClock(null, 30000, 0, true, 'a');
+  assert.equal(R.clockAt(R.smoothClock(c, 90000, 1000, true, 'a'), 1000), 90000);   // seek forward
+  assert.equal(R.clockAt(R.smoothClock(c, 5000, 1000, true, 'a'), 1000), 5000);     // seek back
+  const p = R.smoothClock(c, 31000, 1000, false, 'a');                              // paused
+  assert.equal(R.clockAt(p, 5000), 31000);
+  assert.equal(R.clockAt(R.smoothClock(c, 0, 1000, true, 'b'), 1000), 0);           // new song
 });

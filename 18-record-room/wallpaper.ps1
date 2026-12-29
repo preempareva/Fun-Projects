@@ -300,11 +300,27 @@ if ($s0 -and $s0.settings) {
 $miSecond.Checked = ($script:monitorPref -eq 'second'); $miMain.Checked = ($script:monitorPref -eq 'primary')
 
 # ---------- watchdog: attach, re-attach after Explorer restarts, follow screen changes, stop with the bridge ----------
+# Windows 11 hides a new tray icon in the ^ overflow. Show ours on the taskbar the first time, but keep a
+# choice the person made later in Settings (IsPromoted 0).
+function Pin-Tray {
+  try {
+    Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction Stop | ForEach-Object {
+      $p = Get-ItemProperty $_.PSPath
+      if ($p.InitialTooltip -eq 'Record Room' -and $null -eq $p.IsPromoted) {
+        Set-ItemProperty $_.PSPath -Name IsPromoted -Value 1 -Type DWord
+        Say 'Pinned the tray icon to the taskbar.'
+      }
+    }
+  } catch { }
+}
+$script:pinTicks = 0
+
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 1500
 $timer.add_Tick({
   try {
     if ($script:quitting) { return }
+    if ($script:pinTicks -lt 4) { $script:pinTicks++; Pin-Tray }
     $answer = Call-Api 'GET' '/api/settings'
     if ($null -eq $answer) { $script:misses++; Say "The bridge did not answer ($($script:misses))." } else { $script:misses = 0 }
     if ($answer -and $answer.quit) { Say 'The bridge is stopping; closing the wallpaper.'; Stop-All; return }
