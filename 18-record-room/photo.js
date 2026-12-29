@@ -52,7 +52,7 @@ const STYLE = `
 .rrp.day .rrp-lyrics { mix-blend-mode: multiply; }
 .rrp-track { position: absolute; left: 0; right: 0; top: 0; will-change: transform;
   transition: transform 0.4s cubic-bezier(0.2, 0.75, 0.2, 1); }
-.rrp-line { font-family: "Instrument Serif", Georgia, serif; line-height: 1.04; color: #f3ebe0; margin: 0 0 0.28em;
+.rrp-line { font-family: "Instrument Serif", Georgia, serif; line-height: 1.04; white-space: normal; overflow-wrap: break-word; text-wrap: balance; color: #f3ebe0; margin: 0 0 0.28em;
   opacity: 0.2; filter: blur(2.2px); transition: opacity 0.22s ease-out, filter 0.22s ease-out, transform 0.3s ease-out;
   transform-origin: 0 50%; transform: scale(0.94); text-shadow: 0 0 0.5em color-mix(in srgb, var(--rr-glow) 40%, transparent); }
 .rrp-line.near { opacity: 0.42; filter: blur(1.2px); }
@@ -107,22 +107,41 @@ export function createPhotoRoom(container, opts = {}) {
   const $ = (s) => root.querySelector(s);
   const stage = $('.rrp-stage'), track = $('.rrp-track'), lyr = $('.rrp-lyrics'), frame = $('.rrp-frame'), halo = $('.rrp-halo'), note = $('.rrp-note');
   $('.rrp-photo').src = PHOTO;
-  Object.assign(lyr.style, { left: SPOT.lyrics.left + '%', top: SPOT.lyrics.top + '%', width: SPOT.lyrics.width + '%', height: SPOT.lyrics.height + '%' });
+  // the lyrics box position and size are set in layout(), fitted to the screen
 
   let W = 0, H = 0;
   const L = { lines: [], head: { title: '', artist: '' }, plain: false, idx: -1, els: [] };
 
   function layout() {
     const vw = container.clientWidth || innerWidth, vh = container.clientHeight || innerHeight;
-    // cover the screen with the 16:9 photo; on tall screens keep the wall (left two-thirds) in view
+    // cover the screen with the 16:9 photo. When the screen is narrower than the photo, aim at the whole
+    // scene (wall + frame) while it fits, otherwise at the lyrics wall, never leaving a gap at an edge.
     const s = Math.max(vw / 2560, vh / 1440);
     W = 2560 * s; H = 1440 * s;
-    const shiftX = vw < W ? Math.min(0, (W - vw) / 2 - W * 0.12) : 0;
+    const seen = vw / W, aim = seen >= 0.8 ? 0.48 : 0.39;
+    const ox = Math.min(0, Math.max(vw - W, vw / 2 - W * aim));   // stage left edge on screen (px, <= 0)
+    const oy = Math.min(0, Math.max(vh - H, vh / 2 - H * 0.42));  // on very wide screens keep the lyrics, not the floor
     stage.style.width = W + 'px'; stage.style.height = H + 'px';
-    stage.style.transform = `translate(${-W / 2 + shiftX}px, ${-H / 2}px)`;
-    track.style.fontSize = (W * (L.plain ? 0.037 : 0.046)) + 'px';
+    stage.style.transform = `translate(${ox - vw / 2}px, ${oy - vh / 2}px)`;
+    // the lyrics box: the wall spot, trimmed to what is on screen (with room for the slow drift's zoom)
+    const pad = vw * 0.06, sl = SPOT.lyrics;
+    const lx = Math.max(sl.left / 100 * W, -ox + pad), rx = Math.min((sl.left + sl.width) / 100 * W, -ox + vw - pad);
+    const boxW = Math.max(rx - lx, vw * 0.5);
+    const ty = Math.max(sl.top / 100 * H, -oy + vh * 0.05), by = Math.min((sl.top + sl.height) / 100 * H, -oy + vh * 0.9);
+    Object.assign(lyr.style, { left: lx + 'px', width: boxW + 'px', top: ty + 'px', height: Math.max(by - ty, vh * 0.4) + 'px' });
+    note.style.left = lx + 'px'; note.style.fontSize = Math.max(11, Math.min(vw * 0.009, 18)) + 'px';
+    // text size follows the box and the screen height, not just the photo, so lines fit on any screen
+    const fs = Math.min(W * 0.046, boxW * 0.085, vh * 0.08);
+    track.style.fontSize = (L.plain ? fs * 0.8 : fs) + 'px';
     // the frame: a square box mapped onto the side-wall quad
-    const box = 400, pts = SPOT.frame.map(([x, y]) => [x / 100 * W, y / 100 * H]);
+    const box = 400;
+    let pts = SPOT.frame.map(([x, y]) => [x / 100 * W, y / 100 * H]);
+    if (pts[0][0] + ox > vw - pad * 0.5) {   // tall screens crop the side wall away: hang the cover flat in the top-right corner instead
+      const sz = Math.min(vw * 0.3, vh * 0.17), x1 = -ox + vw - pad * 0.6, y0 = Math.max(-oy + vh * 0.04, ty - sz - vh * 0.02);
+      pts = [[x1 - sz, y0], [x1, y0], [x1, y0 + sz], [x1 - sz, y0 + sz]];
+      const top2 = y0 + sz + vh * 0.03;   // lyrics start under the cover so the two never overlap
+      if (top2 > ty) Object.assign(lyr.style, { top: top2 + 'px', height: Math.max(by - top2, vh * 0.4) + 'px' });
+    }
     Object.assign(frame.style, { width: box + 'px', height: box + 'px', transform: quadMatrix(box, box, pts), fontSize: (W * 0.006) + 'px' });
     const cx = (pts[0][0] + pts[2][0]) / 2, cy = (pts[0][1] + pts[2][1]) / 2, hs = (pts[2][1] - pts[1][1]) * 1.9;
     Object.assign(halo.style, { width: hs + 'px', height: hs + 'px', transform: `translate(${cx - hs / 2}px, ${cy - hs / 2}px)` });
