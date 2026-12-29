@@ -1,6 +1,6 @@
 # Record Room
 
-Your desktop wallpaper becomes a quiet, lamp-lit room, built on a real photograph. Whatever is playing on this PC (Spotify, Apple Music, iTunes or a browser) shows up there: the album cover framed on the wall, a record turning on a turntable, an arm lamp, and the song's lyrics on the wall, line by line in time with the music. The room's light takes on the colours of the cover. It sits behind your desktop icons, like any wallpaper; it is not a window.
+Your desktop wallpaper becomes a quiet room built on a real photograph, lit in the colours of the album cover. Whatever is playing on this PC (Spotify, Apple Music, iTunes or a browser) shows up there: the album cover framed on the wall, a record turning on a turntable, an arm lamp, and the song's lyrics on the wall, line by line in time with the music. The room's light takes on the colours of the cover. It sits behind your desktop icons, like any wallpaper; it is not a window.
 
 It runs on Windows. The website shows a demo with a made-up song.
 
@@ -16,7 +16,7 @@ Start it with Windows as your wallpaper: `node bridge.mjs --startup on` in this 
 Keys (window mode): `Space` play/pause, `←` `→` previous/next song, `[` `]` lyrics 0.25 s earlier/later, `F` full screen, `?` help. Moving the mouse shows the controls; they hide again after 3 seconds.
 
 ## How it works
-- **The room:** a real photograph of a dark room with a sofa, a plant and a floor lamp (`photo.js`; Poly Haven CC0 backplate, see `assets/CREDITS.md`). The cover's colours tint the whole photo through CSS blend layers, the lamp glows in the main colour, the album cover hangs in perspective on the side wall, and the lyrics are projected on the back wall: the current line bright, the others faded and blurred. The room drifts slowly so it feels alive.
+- **The room:** a real photograph of a dark room with a sofa and a plant (`photo.js`; Poly Haven CC0 backplate, see `assets/CREDITS.md`). The cover's colours tint and light the whole photo evenly through CSS blend layers (there is no lamp: the room itself takes on the colour), the album cover hangs in perspective on the side wall, and the lyrics are projected on the back wall: the current line bright, the others faded and blurred. The room drifts slowly so it feels alive.
 - **The 3D room** (`?room=3d`): a realistic real-time 3D room (`scene3d.js`, three.js) seen at an angle: a photo-scanned walnut desk and plaster wall, an arm lamp, books, a plant and a vase (from [Poly Haven](https://polyhaven.com), CC0; see `assets/CREDITS.md`), a turntable with a glossy record that spins up to 33⅓ rpm while the song plays and a tonearm that swings in, and the album cover framed on the wall with a backlight in the cover's colour. Physically based materials and soft shadows. The lyrics are painted on the wall in the lamp light; the current line is bright and the others fade and blur. Without WebGL (or with `?flat`) the page falls back to a flat CSS room.
 - **Lighting mood:** the lamp, the wall light, the frame's backlight and the shadows take their colours from the album cover, and ease to the new song's colours over a couple of seconds when the song changes.
 - **Performance:** shadows only redraw when something moves; it draws at 60 frames a second while playing and 24 when paused, and lowers its resolution automatically if the graphics card falls behind.

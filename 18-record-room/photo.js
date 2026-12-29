@@ -4,30 +4,29 @@
 // smooth on a laptop GPU. Coordinates below are percentages of the photo (2560 x 1440).
 const PHOTO = new URL('./assets/room/blue_photo_studio_0579.jpg', import.meta.url).href;
 const SPOT = {
-  bulb: [69.7, 45.3],                                     // the floor lamp's bulb
   lyrics: { left: 11, top: 6, width: 52, height: 56 },    // the empty wall above the sofa
   // the framed cover on the right-hand wall, which turns towards the camera: corners TL, TR, BR, BL
   frame: [[76.2, 21.5], [86.5, 14.8], [86.5, 39.2], [76.2, 40.4]],
 };
 
 // Colours that can be animated in CSS gradients
-const PROPS = ['--rr-main', '--rr-second', '--rr-lamp'];
+const PROPS = ['--rr-main', '--rr-second', '--rr-glow'];
 let registered = false;
 function registerProps() {
   if (registered || !window.CSS || !CSS.registerProperty) return;
   registered = true;
-  const init = { '--rr-main': '#c98a4e', '--rr-second': '#6d7fa8', '--rr-lamp': '#ffb46e' };
+  const init = { '--rr-main': '#c98a4e', '--rr-second': '#6d7fa8', '--rr-glow': '#ffb46e' };
   for (const name of PROPS) { try { CSS.registerProperty({ name, syntax: '<color>', inherits: true, initialValue: init[name] }); } catch { /* already registered */ } }
 }
 
 const STYLE = `
 .rrp { position: absolute; inset: 0; overflow: hidden; background: #05070c; contain: strict;
-  transition: --rr-main 2.5s ease, --rr-second 2.5s ease, --rr-lamp 2.5s ease; }
+  transition: --rr-main 2.5s ease, --rr-second 2.5s ease, --rr-glow 2.5s ease; }
 .rrp-stage { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; will-change: transform; }
 .rrp-drift { position: absolute; inset: 0; animation: rrp-drift 48s ease-in-out infinite alternate; transform-origin: 46% 42%; will-change: transform; }
 @keyframes rrp-drift { from { transform: scale(1.035) translate(0.4%, 0.2%); } to { transform: scale(1.06) translate(-0.6%, -0.3%); } }
 .rrp-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 1.5s ease; }
-.rrp.night .rrp-photo { filter: brightness(0.5) contrast(1.08) saturate(0.85); }
+.rrp.night .rrp-photo { filter: brightness(0.58) contrast(1.08) saturate(0.85); }
 .rrp.day .rrp-photo { filter: brightness(0.98) contrast(1.02); }
 .rrp-layer { position: absolute; inset: 0; pointer-events: none; }
 /* the cover's colours: hue/saturation of the main colour over the photo's own light and shade */
@@ -36,13 +35,13 @@ const STYLE = `
 .rrp-wash { mix-blend-mode: soft-light; opacity: 0.9;
   background: radial-gradient(ellipse 45% 55% at 36% 34%, var(--rr-second), transparent 70%),
               radial-gradient(ellipse 60% 60% at 10% 90%, var(--rr-main), transparent 70%); }
-/* the floor lamp: a pool of its light on the wall and the floor, in the cover's key */
-.rrp-lamp { mix-blend-mode: screen; transition: opacity 1.2s ease;
-  background: radial-gradient(circle at ${SPOT.bulb[0]}% ${SPOT.bulb[1]}%, var(--rr-lamp) 0, color-mix(in srgb, var(--rr-lamp) 45%, transparent) 4%, color-mix(in srgb, var(--rr-lamp) 14%, transparent) 18%, transparent 42%),
-              radial-gradient(ellipse 22% 8% at 70% 86%, color-mix(in srgb, var(--rr-lamp) 30%, transparent), transparent 70%); }
-.rrp.night .rrp-lamp { opacity: 0.85; }
-.rrp.night.playing .rrp-lamp { opacity: 1; }
-.rrp.day .rrp-lamp { opacity: 0.25; }
+/* the room's light, in the cover's colour: no lamp, the whole room glows evenly, a little more on the wall */
+.rrp-light { mix-blend-mode: screen; transition: opacity 1.2s ease;
+  background: radial-gradient(ellipse 85% 75% at 42% 38%, color-mix(in srgb, var(--rr-glow) 30%, transparent), color-mix(in srgb, var(--rr-glow) 12%, transparent) 65%, transparent 100%),
+              linear-gradient(to bottom, transparent 70%, color-mix(in srgb, var(--rr-main) 10%, transparent)); }
+.rrp.night .rrp-light { opacity: 0.85; }
+.rrp.night.playing .rrp-light { opacity: 1; }
+.rrp.day .rrp-light { opacity: 0.25; }
 .rrp-vignette { background: radial-gradient(ellipse 80% 75% at 45% 45%, transparent 50%, rgba(0,0,0,0.55) 100%); }
 .rrp.day .rrp-vignette { opacity: 0.4; }
 
@@ -55,7 +54,7 @@ const STYLE = `
   transition: transform 0.55s cubic-bezier(0.2, 0.75, 0.2, 1); }
 .rrp-line { font-family: "Instrument Serif", Georgia, serif; line-height: 1.04; color: #f3ebe0; margin: 0 0 0.28em;
   opacity: 0.2; filter: blur(2.2px); transition: opacity 0.45s ease, filter 0.45s ease, transform 0.45s ease;
-  transform-origin: 0 50%; transform: scale(0.94); text-shadow: 0 0 0.5em color-mix(in srgb, var(--rr-lamp) 40%, transparent); }
+  transform-origin: 0 50%; transform: scale(0.94); text-shadow: 0 0 0.5em color-mix(in srgb, var(--rr-glow) 40%, transparent); }
 .rrp-line.near { opacity: 0.42; filter: blur(1.2px); }
 .rrp-line.now { opacity: 1; filter: none; transform: none; }
 .rrp-line.rest { font-style: italic; }
@@ -68,8 +67,8 @@ const STYLE = `
 .rrp-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #121214; padding: 16px; box-sizing: border-box;
   box-shadow: 1.2em 0.9em 2.2em rgba(0,0,0,0.55), 0.2em 0.15em 0.35em rgba(0,0,0,0.6); }
 .rrp-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.rrp-frame::after { content: ""; position: absolute; inset: 0;   /* the lamp lights the frame from its left */
-  background: linear-gradient(100deg, color-mix(in srgb, var(--rr-lamp) 22%, transparent), transparent 45%, rgba(0,0,0,0.35)); mix-blend-mode: screen; }
+.rrp-frame::after { content: ""; position: absolute; inset: 0;   /* the room's light on the frame */
+  background: linear-gradient(100deg, color-mix(in srgb, var(--rr-glow) 22%, transparent), transparent 45%, rgba(0,0,0,0.35)); mix-blend-mode: screen; }
 .rrp.night .rrp-frame img { filter: brightness(0.82); }
 .rrp-halo { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; mix-blend-mode: screen; opacity: 0.55;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--rr-main) 70%, transparent), transparent); }
@@ -97,7 +96,7 @@ export function createPhotoRoom(container, opts = {}) {
   const root = document.createElement('div'); root.className = 'rrp night';
   root.innerHTML = `<div class="rrp-stage"><div class="rrp-drift">
       <img class="rrp-photo" alt="" decoding="async">
-      <div class="rrp-layer rrp-tint"></div><div class="rrp-layer rrp-wash"></div><div class="rrp-layer rrp-lamp"></div>
+      <div class="rrp-layer rrp-tint"></div><div class="rrp-layer rrp-wash"></div><div class="rrp-layer rrp-light"></div>
       <div class="rrp-halo"></div>
       <div class="rrp-frame"><img alt=""></div>
       <div class="rrp-lyrics"><div class="rrp-track"></div></div>
@@ -178,7 +177,7 @@ export function createPhotoRoom(container, opts = {}) {
     }
     const order = bins.map((b, i) => ({ ...b, i })).filter(b => b.w > 0).sort((x, y) => y.w - x.w);
     const total = order.reduce((s, b) => s + b.w, 0) / (n * n);
-    if (!order.length || total < 0.03) return null;   // black and white: keep the warm lamp
+    if (!order.length || total < 0.03) return null;   // black and white: keep a warm light
     const pick = (b) => [b.r / b.w, b.g / b.w, b.b / b.w];
     const first = order[0];
     const second = order.find(b => Math.min(Math.abs(b.i - first.i), 12 - Math.abs(b.i - first.i)) >= 2 && b.w > first.w * 0.15) || first;
@@ -198,10 +197,10 @@ export function createPhotoRoom(container, opts = {}) {
   }
   function setMood(p) {
     const st = root.style;
-    if (!p) { st.setProperty('--rr-main', '#c98a4e'); st.setProperty('--rr-second', '#6d7fa8'); st.setProperty('--rr-lamp', '#ffb46e'); return; }
+    if (!p) { st.setProperty('--rr-main', '#c98a4e'); st.setProperty('--rr-second', '#6d7fa8'); st.setProperty('--rr-glow', '#ffb46e'); return; }
     st.setProperty('--rr-main', vivid(p.main, 0.5));
     st.setProperty('--rr-second', vivid(p.second, 0.55));
-    st.setProperty('--rr-lamp', `color-mix(in srgb, #ffb46e 35%, ${vivid(p.main, 0.68)})`);
+    st.setProperty('--rr-glow', `color-mix(in srgb, #ffb46e 35%, ${vivid(p.main, 0.68)})`);
   }
 
   /* ---------- the view API that app.js drives ---------- */
