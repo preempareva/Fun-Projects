@@ -26,23 +26,23 @@ const STYLE = `
 .rrp-drift { position: absolute; inset: 0; animation: rrp-drift 48s ease-in-out infinite alternate; transform-origin: 46% 42%; will-change: transform; }
 @keyframes rrp-drift { from { transform: scale(1.035) translate(0.4%, 0.2%); } to { transform: scale(1.06) translate(-0.6%, -0.3%); } }
 .rrp-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 1.5s ease; }
-.rrp.night .rrp-photo { filter: brightness(0.58) contrast(1.08) saturate(0.85); }
+.rrp.night .rrp-photo { filter: brightness(0.36) contrast(1.08) saturate(0.85); }
 .rrp.day .rrp-photo { filter: brightness(0.98) contrast(1.02); }
 .rrp-layer { position: absolute; inset: 0; pointer-events: none; }
 /* the cover's colours: hue/saturation of the main colour over the photo's own light and shade */
 .rrp-tint { background: var(--rr-main); mix-blend-mode: color; opacity: 0.38; transition: opacity 1.5s ease; }
 .rrp.day .rrp-tint { opacity: 0.16; }
-.rrp-wash { mix-blend-mode: soft-light; opacity: 0.9;
+.rrp-wash { mix-blend-mode: soft-light; opacity: 0.75;
   background: radial-gradient(ellipse 45% 55% at 36% 34%, var(--rr-second), transparent 70%),
               radial-gradient(ellipse 60% 60% at 10% 90%, var(--rr-main), transparent 70%); }
 /* the room's light, in the cover's colour: no lamp, the whole room glows evenly, a little more on the wall */
 .rrp-light { mix-blend-mode: screen; transition: opacity 1.2s ease;
   background: radial-gradient(ellipse 85% 75% at 42% 38%, color-mix(in srgb, var(--rr-glow) 30%, transparent), color-mix(in srgb, var(--rr-glow) 12%, transparent) 65%, transparent 100%),
               linear-gradient(to bottom, transparent 70%, color-mix(in srgb, var(--rr-main) 10%, transparent)); }
-.rrp.night .rrp-light { opacity: 0.85; }
-.rrp.night.playing .rrp-light { opacity: 1; }
+.rrp.night .rrp-light { opacity: 0.45; }
+.rrp.night.playing .rrp-light { opacity: 0.55; }
 .rrp.day .rrp-light { opacity: 0.25; }
-.rrp-vignette { background: radial-gradient(ellipse 80% 75% at 45% 45%, transparent 50%, rgba(0,0,0,0.55) 100%); }
+.rrp-vignette { background: radial-gradient(ellipse 80% 75% at 45% 45%, transparent 40%, rgba(0,0,0,0.7) 100%); }
 .rrp.day .rrp-vignette { opacity: 0.4; }
 
 /* lyrics, as light on the wall: screen blending lets the plaster show through the letters */
