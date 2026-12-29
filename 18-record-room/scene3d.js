@@ -55,11 +55,61 @@ export function createScene(container, opts = {}) {
 
   /* ---------- the room ---------- */
   const wallMat = new THREE.MeshStandardMaterial({
-    map: tex('beige_wall_001_diff_1k.jpg', 5, 2.4, true), normalMap: tex('beige_wall_001_nor_gl_1k.jpg', 5, 2.4), normalScale: new THREE.Vector2(0.8, 0.8),
-    roughnessMap: tex('beige_wall_001_rough_1k.jpg', 5, 2.4), color: 0xd8cbbb, envMapIntensity: 0.12,
+    map: tex('beige_wall_001_diff_1k.jpg', 1, 1, true), normalMap: tex('beige_wall_001_nor_gl_1k.jpg', 1, 1), normalScale: new THREE.Vector2(0.35, 0.35),
+    roughnessMap: tex('beige_wall_001_rough_1k.jpg', 1, 1), color: 0xd8cbbb, envMapIntensity: 0.12,
   });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 4.8), wallMat);
-  wall.position.set(-0.5, 2.0, 0); wall.receiveShadow = true; scene.add(wall);
+  // The back wall is built around a window opening on the left. UVs come from world position, so the plaster
+  // runs on across the pieces without seams.
+  const WIN = { x0: -1.42, x1: -0.96, y0: 1.12, y1: 1.84, depth: 0.15 };
+  const TILE = 2.2;
+  function wallPiece(x0, x1, y0, y1) {
+    const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0), p = g.attributes.position, uv = g.attributes.uv, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + cx) / TILE, (p.getY(i) + cy) / TILE);
+    const m = new THREE.Mesh(g, wallMat); m.position.set(cx, cy, 0); m.receiveShadow = true; scene.add(m); return m;
+  }
+  wallPiece(-5.5, WIN.x0, -0.4, 4.4); wallPiece(WIN.x1, 4.5, -0.4, 4.4);
+  wallPiece(WIN.x0, WIN.x1, -0.4, WIN.y0); wallPiece(WIN.x0, WIN.x1, WIN.y1, 4.4);
+
+  /* ---------- the window: a recessed opening, a dark frame, a sill, glass, and the city at night outside.
+     The view sits two metres behind the wall, so it shifts against the frame as the camera drifts. ---------- */
+  const winW = WIN.x1 - WIN.x0, winH = WIN.y1 - WIN.y0, winX = (WIN.x0 + WIN.x1) / 2, winY = (WIN.y0 + WIN.y1) / 2;
+  const reveal = new THREE.MeshStandardMaterial({ color: 0xcfc2b2, roughness: 0.9 });
+  for (const [w, h, x, y, ry, rx] of [[WIN.depth, winH, WIN.x0, winY, Math.PI / 2, 0], [WIN.depth, winH, WIN.x1, winY, -Math.PI / 2, 0], [winW, WIN.depth, winX, WIN.y1, 0, Math.PI / 2], [winW, WIN.depth, winX, WIN.y0, 0, -Math.PI / 2]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), reveal);
+    m.position.set(x, y, -WIN.depth / 2); m.rotation.set(rx, ry, 0); m.receiveShadow = true; scene.add(m);
+  }
+  const winFrame = new THREE.MeshStandardMaterial({ color: 0x1b1917, roughness: 0.45, metalness: 0.3 });
+  const fz = -WIN.depth + 0.03;
+  for (const [w, h, x, y] of [[winW, 0.035, winX, WIN.y1 - 0.0175], [winW, 0.035, winX, WIN.y0 + 0.0175], [0.035, winH, WIN.x0 + 0.0175, winY], [0.035, winH, WIN.x1 - 0.0175, winY], [0.022, winH, winX, winY], [winW, 0.022, winX, winY + 0.08]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), winFrame); m.position.set(x, y, fz); m.castShadow = true; scene.add(m);
+  }
+  const sill = new THREE.Mesh(new RoundedBoxGeometry(winW + 0.1, 0.03, WIN.depth + 0.06, 2, 0.006), reveal);
+  sill.position.set(winX, WIN.y0 - 0.015, -WIN.depth / 2 + 0.03); sill.castShadow = sill.receiveShadow = true; scene.add(sill);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, envMapIntensity: 1.4, depthWrite: false }));
+  pane.position.set(winX, winY, fz - 0.005); scene.add(pane);
+  const night = canvasTex(1024, 768, (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#060912'); sky.addColorStop(0.55, '#141a33'); sky.addColorStop(1, '#2a1f33');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) {   // buildings with lit windows
+      const bw = 40 + rand() * 90, bh = 120 + rand() * 380, bx = rand() * w, by = h - bh;
+      g.fillStyle = `rgb(${8 + rand() * 10},${9 + rand() * 10},${16 + rand() * 12})`; g.fillRect(bx, by, bw, bh);
+      for (let yy = by + 8; yy < h - 6; yy += 14) for (let xx = bx + 6; xx < bx + bw - 6; xx += 12) if (rand() < 0.22) {
+        g.fillStyle = rand() < 0.75 ? `rgba(255,${190 + rand() * 50},${120 + rand() * 60},0.85)` : 'rgba(170,200,255,0.8)'; g.fillRect(xx, yy, 5, 7);
+      }
+    }
+    g.filter = 'blur(7px)';   // out of focus, like a photo focused on the room
+    for (let i = 0; i < 70; i++) {
+      const r = 6 + rand() * 18; g.globalAlpha = 0.25 + rand() * 0.5;
+      g.fillStyle = ['#ffb35c', '#ff6a4d', '#fff1c9', '#8fb7ff', '#ff4fa3'][Math.floor(rand() * 5)];
+      g.beginPath(); g.arc(rand() * w, h * 0.45 + rand() * h * 0.55, r, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1; g.filter = 'blur(2px)'; g.drawImage(g.canvas, 0, 0); g.filter = 'none';
+  });
+  const outsideMat = new THREE.MeshBasicMaterial({ map: night, color: 0xb0b0b0 });
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.4), outsideMat);
+  outside.position.set(winX - 0.3, winY + 0.1, -2.2); scene.add(outside);
+  const moon = new THREE.SpotLight(0x8fb0ff, 2.2, 5, 0.5, 1, 2);   // cool light from the window onto the desk
+  moon.position.set(winX, WIN.y1 + 0.3, -1.2); moon.target.position.set(winX + 0.4, DESK_Y, 0.5); scene.add(moon, moon.target);
   // the side wall on the left, where the room turns a corner
   const side = new THREE.Mesh(new THREE.PlaneGeometry(4, 4.8), wallMat.clone());
   side.rotation.y = Math.PI / 2; side.position.set(-3.2, 2.0, 2); side.receiveShadow = true; scene.add(side);
@@ -79,7 +129,7 @@ export function createScene(container, opts = {}) {
 
   /* ---------- the album cover, framed on the wall: a thin black frame standing off the wall on hidden
      posts, with a soft LED backlight in the cover's own colour spilling onto the plaster behind it ---------- */
-  const ART = { x: 0.84, y: 1.6, size: 0.34 };
+  const ART = { x: 0.85, y: 1.62, size: 0.3 };
   const coverMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, envMapIntensity: 0.35 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x111112, roughness: 0.35, metalness: 0.6, envMapIntensity: 0.6 });
   const art = new THREE.Group(); art.position.set(ART.x, ART.y, 0.035); scene.add(art);
@@ -163,6 +213,9 @@ export function createScene(container, opts = {}) {
   // a coloured side light from the upper left, like a neon sign or a screen out of shot: the main mood light
   const side2 = new THREE.SpotLight(0xffb27a, 7, 8, 0.85, 1, 2);
   side2.position.set(-2.2, 2.7, 1.7); side2.target.position.set(-0.2, 1.2, 0.2); scene.add(side2, side2.target);
+  // a second coloured light from the upper right, the cover's other colour, catching the objects on the desk
+  const rim = new THREE.SpotLight(0xffc690, 0, 7, 0.75, 1, 2);
+  rim.position.set(2.0, 2.4, 1.7); rim.target.position.set(0.2, 0.95, 0.3); scene.add(rim, rim.target);
   const fill = new THREE.DirectionalLight(0x8aa0c8, 0.16); fill.position.set(-3, 2, 3); scene.add(fill);   // faint cool light from a window
   const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-3.5, 3.2, 2.2); sun.castShadow = false;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2, bottom: -1 }); sun.shadow.bias = -0.0004;
@@ -234,8 +287,8 @@ export function createScene(container, opts = {}) {
   const lg = lyrCanvas.getContext('2d');
   const lyrTex = new THREE.CanvasTexture(lyrCanvas); lyrTex.colorSpace = THREE.SRGBColorSpace; lyrTex.anisotropy = maxAniso;
   const lyrMat = new THREE.MeshStandardMaterial({ map: lyrTex, transparent: true, roughness: 1, emissive: 0xffffff, emissiveMap: lyrTex, emissiveIntensity: 0.18, depthWrite: false });
-  const lyrPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.65 * LH / LW), lyrMat);
-  lyrPlane.position.set(-0.17, 1.38, 0.003); lyrPlane.receiveShadow = true; scene.add(lyrPlane);
+  const lyrPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55 * LH / LW), lyrMat);
+  lyrPlane.position.set(-0.08, 1.38, 0.003); lyrPlane.receiveShadow = true; scene.add(lyrPlane);
 
   const L = { lines: [], head: { title: '', artist: '' }, idx: -1, scroll: 0, target: 0, dirty: true, layout: null, ink: '#f4e9da', plain: false, note: '' };
   const FONT = '"Instrument Serif", Georgia, serif';
@@ -309,6 +362,19 @@ export function createScene(container, opts = {}) {
   const vignette = document.createElement('div');
   Object.assign(vignette.style, { position: 'absolute', inset: '0', pointerEvents: 'none', background: 'radial-gradient(ellipse 75% 70% at 50% 48%, transparent 55%, rgba(0,0,0,0.42) 100%)' });
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+  // a colour grade over the whole frame in the cover's two colours (soft light keeps the lyrics readable);
+  // two layers cross-fade so a song change eases from one grade to the next
+  const grades = [0, 1].map(() => {
+    const d = document.createElement('div');
+    Object.assign(d.style, { position: 'absolute', inset: '0', pointerEvents: 'none', mixBlendMode: 'soft-light', opacity: '0', transition: 'opacity 2.5s ease' });
+    container.appendChild(d); return d;
+  });
+  let gradeOn = 0, gradeLevel = 0.5;
+  function setGrade(a, b) {
+    const next = grades[1 - gradeOn];
+    next.style.background = a ? `radial-gradient(ellipse 90% 90% at 18% 22%, #${a.getHexString()} 0%, transparent 70%), radial-gradient(ellipse 90% 90% at 85% 80%, #${b.getHexString()} 0%, transparent 70%)` : 'none';
+    next.style.opacity = String(gradeLevel); grades[gradeOn].style.opacity = '0'; gradeOn = 1 - gradeOn;
+  }
   container.appendChild(vignette);
   const bulbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xffd6a0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
   bulbGlow.scale.setScalar(0.32); bulbGlow.position.copy(glow.position); scene.add(bulbGlow);
@@ -352,14 +418,18 @@ export function createScene(container, opts = {}) {
     return first && total > 0.03 ? { main: pick(first), second: pick(second), lum: lum / (n * n) } : null;   // a black-and-white cover keeps the warm lamp
   }
   const WARM = new THREE.Color(0xffb46e);
-  const mood = { lamp: WARM.clone(), wash: new THREE.Color(0xffc690), halo: new THREE.Color(0xd6a05c), sky: new THREE.Color(0xbfa88f), ground: new THREE.Color(0x140e0a), fill: new THREE.Color(0x8aa0c8), side: new THREE.Color(0xffb27a), wall: new THREE.Color(0xd8cbbb) };
+  const mood = { lamp: WARM.clone(), wash: new THREE.Color(0xffc690), halo: new THREE.Color(0xd6a05c), sky: new THREE.Color(0xbfa88f), ground: new THREE.Color(0x140e0a), fill: new THREE.Color(0x8aa0c8), side: new THREE.Color(0xffb27a), wall: new THREE.Color(0xd8cbbb), rim: new THREE.Color(0xffc690), rimOn: 0, desk: new THREE.Color(0xb58f72), exposure: 1 };
   function vivid(c, l) { const h = {}; c.getHSL(h); return new THREE.Color().setHSL(h.h, Math.min(1, h.s * 1.2 + 0.1), l); }
   function setMood(p) {
-    if (!p) { mood.lamp.copy(WARM); mood.wash.set(0xffc690); mood.halo.set(0xd6a05c); mood.sky.set(0xbfa88f); mood.ground.set(0x140e0a); mood.fill.set(0x8aa0c8); mood.side.set(0xffb27a); mood.wall.set(0xd8cbbb); return; }
-    mood.lamp.copy(WARM).lerp(vivid(p.main, 0.7), 0.6);               // still a lamp: warm, but in the cover's key
-    mood.wash.set(0xffd2a8).lerp(vivid(p.second, 0.68), 0.85);
+    if (!p) { mood.lamp.copy(WARM); mood.wash.set(0xffc690); mood.halo.set(0xd6a05c); mood.sky.set(0xbfa88f); mood.ground.set(0x140e0a); mood.fill.set(0x8aa0c8); mood.side.set(0xffb27a); mood.wall.set(0xd8cbbb); mood.rimOn = 0; mood.desk.set(0xb58f72); mood.exposure = 1; setGrade(null); return; }
+    mood.lamp.copy(WARM).lerp(vivid(p.main, 0.7), 0.75);               // still a lamp: warm, but in the cover's key
+    mood.wash.copy(vivid(p.second, 0.66));
     mood.side.copy(vivid(p.main, 0.6));
-    mood.wall.set(0xd8cbbb).lerp(vivid(p.main, 0.62), 0.4);
+    mood.wall.set(0xd8cbbb).lerp(vivid(p.main, 0.55), 0.5);
+    mood.desk.set(0xb58f72).lerp(vivid(p.main, 0.5), 0.3);
+    mood.rim.copy(vivid(p.second, 0.6)); mood.rimOn = 5;
+    mood.exposure = 0.86 + 0.3 * Math.min(1, p.lum / 0.6);   // dark covers make a darker room
+    setGrade(vivid(p.main, 0.5), vivid(p.second, 0.5));
     mood.halo.copy(vivid(p.main, 0.6));
     mood.sky.copy(vivid(p.second, 0.45)); mood.ground.copy(vivid(p.main, 0.06));
     mood.fill.copy(vivid(p.second, 0.6));
@@ -375,7 +445,7 @@ export function createScene(container, opts = {}) {
     scene.background.set(day ? 0xcfc4b4 : 0x0b0908);
     wallMat.color.set(day ? 0xf2ebe2 : 0xd8cbbb); side.material.color.copy(wallMat.color);
     lyrMat.emissiveIntensity = day ? 0 : 0.18;
-    side2.intensity = day ? 0 : 7; hemi.intensity = day ? 1.1 : 0.3; sun.intensity = day ? 2.4 : 0; fill.intensity = day ? 0.3 : 0.16;
+    side2.intensity = day ? 0 : 7; if (day) { rim.intensity = 0; deskMat.color.set(0xb58f72); } gradeLevel = day ? 0.25 : 0.5; outsideMat.color.set(day ? 0xffffff : 0xb0b0b0); moon.intensity = day ? 0 : 2.2; grades[gradeOn].style.opacity = String(gradeLevel); hemi.intensity = day ? 1.1 : 0.3; sun.intensity = day ? 2.4 : 0; fill.intensity = day ? 0.3 : 0.16;
     haloMat.opacity = day ? 0.25 : 0.85; pool.intensity = day ? 3 : 8; glow.intensity = day ? 0.25 : 0.6; wash.intensity = day ? 1.2 : 6;
     if (lampLightMat) lampLightMat.emissiveIntensity = day ? 1.5 : 6;
     renderer.toneMappingExposure = day ? 0.95 : 1.0;
@@ -426,7 +496,11 @@ export function createScene(container, opts = {}) {
     pool.color.lerp(mood.lamp, k); glow.color.copy(pool.color);
     wash.color.lerp(mood.wash, k); haloMat.color.lerp(mood.halo, k);
     hemi.color.lerp(mood.sky, k); hemi.groundColor.lerp(mood.ground, k); fill.color.lerp(mood.fill, k); side2.color.lerp(mood.side, k);
-    if (!state.day) { wallMat.color.lerp(mood.wall, k); side.material.color.copy(wallMat.color); }
+    if (!state.day) {
+      wallMat.color.lerp(mood.wall, k); side.material.color.copy(wallMat.color); deskMat.color.lerp(mood.desk, k);
+      rim.color.lerp(mood.rim, k); rim.intensity += (mood.rimOn - rim.intensity) * k;
+      renderer.toneMappingExposure += (mood.exposure - renderer.toneMappingExposure) * k;
+    }
 
     // camera: a slow, small drift, like a camera on a breathing tripod
     camera.position.set(CAM.x + Math.sin(t * 0.21) * 0.02, CAM.y + Math.sin(t * 0.17 + 1) * 0.008, CAM.z + Math.sin(t * 0.13) * 0.02);
