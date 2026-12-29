@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const DESK_Y = 0.74;                          // desk height
 const ASSETS = new URL('./assets/', import.meta.url).href;
-const LAMP = { x: 1.02, z: 0.16, turn: Math.PI / 2 + 0.35 };   // the arm lamp on the right, reaching over the desk
+const LAMP = { x: 1.38, z: 0.16, turn: Math.PI / 2 + 0.35 };   // the arm lamp on the right, reaching over the desk
 const rand = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();   // repeatable noise
 
 export function createScene(container, opts = {}) {
@@ -79,7 +79,7 @@ export function createScene(container, opts = {}) {
 
   /* ---------- the album cover, framed on the wall: a thin black frame standing off the wall on hidden
      posts, with a soft LED backlight in the cover's own colour spilling onto the plaster behind it ---------- */
-  const ART = { x: 0.36, y: 1.44, size: 0.46 };
+  const ART = { x: 0.84, y: 1.6, size: 0.34 };
   const coverMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, envMapIntensity: 0.35 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x111112, roughness: 0.35, metalness: 0.6, envMapIntensity: 0.6 });
   const art = new THREE.Group(); art.position.set(ART.x, ART.y, 0.035); scene.add(art);
@@ -93,8 +93,8 @@ export function createScene(container, opts = {}) {
     const r = g.createRadialGradient(128, 128, 40, 128, 128, 128); r.addColorStop(0, 'rgba(255,255,255,0.9)'); r.addColorStop(0.45, 'rgba(255,255,255,0.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = r; g.fillRect(0, 0, 256, 256);
   }, false);
-  const haloMat = new THREE.MeshBasicMaterial({ map: haloTex, color: 0xd6a05c, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(ART.size * 2.1, ART.size * 2.1), haloMat);
+  const haloMat = new THREE.MeshBasicMaterial({ map: haloTex, color: 0xd6a05c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(ART.size * 2.8, ART.size * 2.8), haloMat);
   halo.position.set(ART.x, ART.y, 0.002); scene.add(halo);
 
   /* ---------- turntable: walnut plinth, aluminium platter, black vinyl ---------- */
@@ -152,14 +152,17 @@ export function createScene(container, opts = {}) {
   /* ---------- light ---------- */
   const warm = new THREE.Color(0xffb46e);
   // the lamp's bulb: a spot pointing down from the lamp head (placed once the model has loaded) and a little glow
-  const pool = new THREE.SpotLight(warm, 14, 4, 0.95, 0.75, 2);
+  const pool = new THREE.SpotLight(warm, 8, 4, 0.95, 0.75, 2);
   pool.castShadow = true; pool.shadow.mapSize.set(2048, 2048); pool.shadow.bias = -0.0004; pool.shadow.normalBias = 0.01; pool.shadow.camera.near = 0.03;
   pool.position.set(LAMP.x - 0.25, DESK_Y + 0.68, LAMP.z + 0.05); pool.target.position.set(LAMP.x - 0.45, DESK_Y, 0.3);
   scene.add(pool, pool.target);
   const glow = new THREE.PointLight(warm, 0.9, 0, 2); glow.position.copy(pool.position); scene.add(glow);
-  const wash = new THREE.SpotLight(0xffc690, 4.2, 7, 0.55, 1, 2);   // soft light on the wall where the lyrics are
-  wash.position.set(0.9, 2.3, 2.6); wash.target.position.set(-0.4, 1.45, 0); scene.add(wash, wash.target);
-  const hemi = new THREE.HemisphereLight(0xbfa88f, 0x140e0a, 0.16); scene.add(hemi);
+  const wash = new THREE.SpotLight(0xffc690, 6, 7, 0.6, 1, 2);   // soft light on the wall where the lyrics are, in the cover's colour
+  wash.position.set(0.4, 2.4, 2.6); wash.target.position.set(-0.2, 1.4, 0); scene.add(wash, wash.target);
+  const hemi = new THREE.HemisphereLight(0xbfa88f, 0x140e0a, 0.3); scene.add(hemi);
+  // a coloured side light from the upper left, like a neon sign or a screen out of shot: the main mood light
+  const side2 = new THREE.SpotLight(0xffb27a, 7, 8, 0.85, 1, 2);
+  side2.position.set(-2.2, 2.7, 1.7); side2.target.position.set(-0.2, 1.2, 0.2); scene.add(side2, side2.target);
   const fill = new THREE.DirectionalLight(0x8aa0c8, 0.16); fill.position.set(-3, 2, 3); scene.add(fill);   // faint cool light from a window
   const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-3.5, 3.2, 2.2); sun.castShadow = false;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2, bottom: -1 }); sun.shadow.bias = -0.0004;
@@ -192,7 +195,7 @@ export function createScene(container, opts = {}) {
     pool.target.position.set(bulb.x - 0.12, DESK_Y, bulb.z + 0.08); pool.target.updateMatrixWorld();
   });
   place('book_encyclopedia_set_01', (o) => { o.position.set(-1.42, DESK_Y, 0.02); o.rotation.y = 0; });
-  place('potted_plant_04', (o) => { o.position.set(0.7, DESK_Y, 0.14); o.rotation.y = 0.6; o.scale.setScalar(1.15); });
+  place('potted_plant_04', (o) => { o.position.set(0.78, DESK_Y, 0.14); o.rotation.y = 0.6; o.scale.setScalar(1.15); });
   place('ceramic_vase_02', (o) => { o.position.set(-0.72, DESK_Y, 0.13); o.scale.setScalar(0.7); });
 
   /* ---------- soft contact shadows where things touch ---------- */
@@ -204,7 +207,7 @@ export function createScene(container, opts = {}) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: blob, color: 0x000000, transparent: true, opacity: o, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.rotation.z = ry; m.position.set(x, DESK_Y + 0.0006, z); m.renderOrder = 1; scene.add(m);
   }
-  contact(0.22, 0.4, 0.6, 0.48, 0.55, 0.18); contact(LAMP.x, LAMP.z, 0.3, 0.3, 0.5); contact(0.7, 0.14, 0.26, 0.26, 0.55);
+  contact(0.22, 0.4, 0.6, 0.48, 0.55, 0.18); contact(LAMP.x, LAMP.z, 0.3, 0.3, 0.5); contact(0.78, 0.14, 0.26, 0.26, 0.55);
   contact(-0.72, 0.13, 0.2, 0.2, 0.6); contact(-1.16, 0.04, 0.66, 0.22, 0.5);
   // the wall darkens just above the desk, and the desk just in front of the wall
   const fadeUp = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
@@ -231,13 +234,13 @@ export function createScene(container, opts = {}) {
   const lg = lyrCanvas.getContext('2d');
   const lyrTex = new THREE.CanvasTexture(lyrCanvas); lyrTex.colorSpace = THREE.SRGBColorSpace; lyrTex.anisotropy = maxAniso;
   const lyrMat = new THREE.MeshStandardMaterial({ map: lyrTex, transparent: true, roughness: 1, emissive: 0xffffff, emissiveMap: lyrTex, emissiveIntensity: 0.18, depthWrite: false });
-  const lyrPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55 * LH / LW), lyrMat);
-  lyrPlane.position.set(-0.8, 1.4, 0.003); lyrPlane.receiveShadow = true; scene.add(lyrPlane);
+  const lyrPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.65 * LH / LW), lyrMat);
+  lyrPlane.position.set(-0.17, 1.38, 0.003); lyrPlane.receiveShadow = true; scene.add(lyrPlane);
 
   const L = { lines: [], head: { title: '', artist: '' }, idx: -1, scroll: 0, target: 0, dirty: true, layout: null, ink: '#f4e9da', plain: false, note: '' };
   const FONT = '"Instrument Serif", Georgia, serif';
   function layout() {
-    const size = L.plain ? 92 : 118, lh = size * 1.06, maxW = LW - 120;
+    const size = L.plain ? 118 : 150, lh = size * 1.06, maxW = LW - 120;
     lg.font = `${size}px ${FONT}`;
     const blocks = [];
     const items = [{ i: -1, text: L.head.title || '', sub: L.head.artist || '' }, ...L.lines.map((l, i) => ({ i, text: l.text || '♪', rest: !l.text }))];
@@ -349,13 +352,15 @@ export function createScene(container, opts = {}) {
     return first && total > 0.03 ? { main: pick(first), second: pick(second), lum: lum / (n * n) } : null;   // a black-and-white cover keeps the warm lamp
   }
   const WARM = new THREE.Color(0xffb46e);
-  const mood = { lamp: WARM.clone(), wash: new THREE.Color(0xffc690), halo: new THREE.Color(0xd6a05c), sky: new THREE.Color(0xbfa88f), ground: new THREE.Color(0x140e0a), fill: new THREE.Color(0x8aa0c8) };
+  const mood = { lamp: WARM.clone(), wash: new THREE.Color(0xffc690), halo: new THREE.Color(0xd6a05c), sky: new THREE.Color(0xbfa88f), ground: new THREE.Color(0x140e0a), fill: new THREE.Color(0x8aa0c8), side: new THREE.Color(0xffb27a), wall: new THREE.Color(0xd8cbbb) };
   function vivid(c, l) { const h = {}; c.getHSL(h); return new THREE.Color().setHSL(h.h, Math.min(1, h.s * 1.2 + 0.1), l); }
   function setMood(p) {
-    if (!p) { mood.lamp.copy(WARM); mood.wash.set(0xffc690); mood.halo.set(0xd6a05c); mood.sky.set(0xbfa88f); mood.ground.set(0x140e0a); mood.fill.set(0x8aa0c8); return; }
-    mood.lamp.copy(WARM).lerp(vivid(p.main, 0.7), 0.5);               // still a lamp: warm, but in the cover's key
-    mood.wash.set(0xffd2a8).lerp(vivid(p.second, 0.72), 0.62);
-    mood.halo.copy(vivid(p.main, 0.55));
+    if (!p) { mood.lamp.copy(WARM); mood.wash.set(0xffc690); mood.halo.set(0xd6a05c); mood.sky.set(0xbfa88f); mood.ground.set(0x140e0a); mood.fill.set(0x8aa0c8); mood.side.set(0xffb27a); mood.wall.set(0xd8cbbb); return; }
+    mood.lamp.copy(WARM).lerp(vivid(p.main, 0.7), 0.6);               // still a lamp: warm, but in the cover's key
+    mood.wash.set(0xffd2a8).lerp(vivid(p.second, 0.68), 0.85);
+    mood.side.copy(vivid(p.main, 0.6));
+    mood.wall.set(0xd8cbbb).lerp(vivid(p.main, 0.62), 0.4);
+    mood.halo.copy(vivid(p.main, 0.6));
     mood.sky.copy(vivid(p.second, 0.45)); mood.ground.copy(vivid(p.main, 0.06));
     mood.fill.copy(vivid(p.second, 0.6));
   }
@@ -370,8 +375,8 @@ export function createScene(container, opts = {}) {
     scene.background.set(day ? 0xcfc4b4 : 0x0b0908);
     wallMat.color.set(day ? 0xf2ebe2 : 0xd8cbbb); side.material.color.copy(wallMat.color);
     lyrMat.emissiveIntensity = day ? 0 : 0.18;
-    hemi.intensity = day ? 1.1 : 0.16; sun.intensity = day ? 2.4 : 0; fill.intensity = day ? 0.3 : 0.16;
-    haloMat.opacity = day ? 0.2 : 0.55; pool.intensity = day ? 4 : 14; glow.intensity = day ? 0.3 : 0.9; wash.intensity = day ? 1.2 : 4.2;
+    side2.intensity = day ? 0 : 7; hemi.intensity = day ? 1.1 : 0.3; sun.intensity = day ? 2.4 : 0; fill.intensity = day ? 0.3 : 0.16;
+    haloMat.opacity = day ? 0.25 : 0.85; pool.intensity = day ? 3 : 8; glow.intensity = day ? 0.25 : 0.6; wash.intensity = day ? 1.2 : 6;
     if (lampLightMat) lampLightMat.emissiveIntensity = day ? 1.5 : 6;
     renderer.toneMappingExposure = day ? 0.95 : 1.0;
     vignette.style.opacity = day ? '0.5' : '1'; bulbGlow.material.opacity = day ? 0.2 : 0.85;
@@ -385,9 +390,9 @@ export function createScene(container, opts = {}) {
     camera.aspect = w / h;
     // narrow screens: step back and turn more square to the wall so the lyrics still fit
     const narrow = Math.max(0, 1.78 - camera.aspect);   // 16:9 is the reference framing
-    camera.fov = 36 + narrow * 20;
-    CAM.set(0.78 - narrow * 0.6, 1.24 + narrow * 0.2, 2.2 + narrow * 1.4);
-    LOOK.set(-0.2 - narrow * 0.05, 1.08 + narrow * 0.15, 0.1);
+    camera.fov = 33 + narrow * 20;
+    CAM.set(0.32 - narrow * 0.3, 1.3 + narrow * 0.15, 2.35 + narrow * 1.4);
+    LOOK.set(-0.08, 1.2 + narrow * 0.1, 0.05);
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize); resize();
@@ -420,7 +425,8 @@ export function createScene(container, opts = {}) {
     const k = Math.min(1, dt * 0.9);
     pool.color.lerp(mood.lamp, k); glow.color.copy(pool.color);
     wash.color.lerp(mood.wash, k); haloMat.color.lerp(mood.halo, k);
-    hemi.color.lerp(mood.sky, k); hemi.groundColor.lerp(mood.ground, k); fill.color.lerp(mood.fill, k);
+    hemi.color.lerp(mood.sky, k); hemi.groundColor.lerp(mood.ground, k); fill.color.lerp(mood.fill, k); side2.color.lerp(mood.side, k);
+    if (!state.day) { wallMat.color.lerp(mood.wall, k); side.material.color.copy(wallMat.color); }
 
     // camera: a slow, small drift, like a camera on a breathing tripod
     camera.position.set(CAM.x + Math.sin(t * 0.21) * 0.02, CAM.y + Math.sin(t * 0.17 + 1) * 0.008, CAM.z + Math.sin(t * 0.13) * 0.02);
