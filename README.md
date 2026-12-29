@@ -1,6 +1,6 @@
 # Fun Projects
 
-Seventeen small apps that run in your browser. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
+Eighteen small apps. There is no build step, no account and no server-side data. Each folder holds one app with its own README.
 
 The home page (live at https://preem-projects.vercel.app) is also the hub for the rest of my work:
 - `bi/`: a page per Power BI dashboard (from the [Analyst](https://github.com/preempareva/Analyst) repo): the story, what the data showed, the report screens and how it was built.
@@ -30,6 +30,7 @@ Home page search: type any words (all must match, including kinds such as `offli
 | 15 | [OpsPilot](15-opspilot/) | Operations workspace for a small manufacturer: reads purchase orders with field-level confidence and human review, an order board, a stock ledger with reservations, purchasing, quick capture of calls and payment claims, one exception queue and an audit trail. The folder is the browser prototype; `app/` is the real FastAPI, Postgres and Next.js application |
 | 16 | [MarketLens](16-marketlens/) | Indian share research and practice: watchlists and alerts, research with labelled fundamentals, a thesis tracker, portfolio P&L against NIFTY 50, a screener, a trade planner with position sizing, a strategy lab with an honest backtester, and SIMULATED paper trading with a risk engine. Never gives buy or sell advice. The folder is the browser prototype on SAMPLE data; `app/` is the real FastAPI, Postgres and Next.js application with delayed Yahoo prices |
 | 17 | [TenderBridge](17-tenderbridge/) | Tender, bid and contract workspace for a small Indian manufacturer: reads tenders with page and clause citations and confidence, checks eligibility against a document vault with expiry, compares corrigenda, runs bid tasks with review gates, a pricing worksheet with approvals, a readiness review and submission log, then contracts, deliveries, invoices and payments. The folder is the browser prototype; `app/` is the real FastAPI, Postgres and Next.js application |
+| 18 | [Record Room](18-record-room/) | Second monitor as a quiet room: the song playing in Spotify or Apple Music (read from Windows, no login), its cover, a spinning record and timed lyrics from LRCLIB on the wall. Windows bridge (`run.cmd`); the site shows a demo |
 
 ## Status tags
 Every app README has a status table. The tags mean:

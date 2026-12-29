@@ -883,6 +883,26 @@ async function run() {
       const ok = welcome && leads >= 5 && strong >= 2 && boq && l1 && dataTools && needs >= 8 && why >= 8 && timeline >= 3 && checks >= 6 && /left before you can submit/.test(left) && /1,20,000/.test(diff) && reopened === 'In progress' && acked && expiredShown >= 2 && cites >= 5 && injection && confirmed >= 1 && prebid && noZeroApprove && noApprove && staleFlag && ldLine && consultantCards === 1 && moneyHidden && segs >= 1 && blocker && msme && deposits && interest;
       log('tenderbridge', ok, `needs-you ${needs} (why ${why}); next 30 days ${timeline}; readiness ${checks} "${left.slice(0, 50)}"; diff has new EMD ${/1,20,000/.test(diff)}; EMD task ${reopened}; ack ${acked}; expired shown ${expiredShown}; cited reqs ${cites}; injection flagged ${injection}; confirmed ${confirmed}; pre-bid table ${pqRows.length} rows ${prebid}; no approve on unpriced ${noZeroApprove}; approve blocked by verbal ${noApprove}; stale approval ${staleFlag}; LD line ${ldLine}; consultant sees ${consultantCards}; money hidden ${moneyHidden}; aging segments ${segs}; blocker ${blocker}; MSME ${msme}; deposits ${deposits}; interest ${interest}; welcome ${welcome}; leads ${leads} (strong ${strong}); BOQ ${boq}; L1 history ${l1}; data tools ${dataTools}`); errs(w, 'tenderbridge');
     },
+    async recordroom() {
+      // demo song (original lyrics): the current line follows the clock, the record spins only while playing
+      const w = await frame('../18-record-room/?demo'); await sleep(600);
+      const d = w.document, q = s => d.querySelector(s);
+      const lines = d.querySelectorAll('#track .ln:not(.head)').length;
+      w.__rr.setDemoTime(30000); await sleep(400);
+      const nowLine = (q('#track .ln.now') || {}).textContent || '';
+      const spinning = w.getComputedStyle(q('#record')).animationPlayState === 'running' && !q('#room').classList.contains('paused');
+      w.__rr.pause(); await sleep(300);
+      const paused = q('#room').classList.contains('paused') && w.getComputedStyle(q('#record')).animationPlayState === 'paused';
+      const t1 = q('#t-now').textContent; await sleep(1200); const held = q('#t-now').textContent === t1;
+      w.__rr.play(); q('#b-late').click(); q('#b-late').click();
+      const offset = q('#offset').textContent;
+      const cover = /^data:image\/svg/.test(q('#cover').getAttribute('src') || '') && q('#label-art').getAttribute('src') === q('#cover').getAttribute('src');
+      const banner = !q('#banner').hidden && /run\.cmd/.test(q('#banner').textContent);
+      const toggle = !!q('[data-theme-toggle] #theme-toggle');
+      q('#b-help').click(); await sleep(100); const help = q('#help').open && /Apple Music/.test(q('#help').textContent); q('#help').close();
+      const ok = lines === 14 && nowLine === 'the night is not in a hurry' && spinning && paused && held && offset === '+0.5s' && cover && banner && toggle && help;
+      log('recordroom', ok, `lines ${lines}; at 0:30 "${nowLine}"; spinning ${spinning}; paused ${paused} clock held ${held}; offset ${offset}; cover ${cover}; demo banner ${banner}; theme toggle ${toggle}; help ${help}`); errs(w, 'recordroom');
+    },
     async seeds() {
       // first run with empty storage: each app shows its sample data, marked as sample; deleted samples stay deleted
       const keep = { ...localStorage };

@@ -1,0 +1,176 @@
+/* Record Room core: no DOM, no network. Used by the page (window.RecordRoom), the bridge and the unit tests. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RecordRoom = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ---- timed lyrics (LRC) ---- */
+  // "[01:02.34]line" or "[01:02:34]" or several stamps on one line; [offset:+250] shifts every line (ms).
+  function parseLrc(text) {
+    if (!text) return [];
+    let offset = 0;
+    const out = [];
+    for (const raw of String(text).replace(/\r/g, '').split('\n')) {
+      const off = raw.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/i);
+      if (off) { offset = +off[1]; continue; }
+      const stamps = [];
+      let rest = raw, m;
+      const re = /^\s*\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
+      while ((m = rest.match(re))) {
+        const frac = m[3] ? +(m[3] + '00').slice(0, 3) : 0;
+        stamps.push((+m[1]) * 60000 + (+m[2]) * 1000 + frac);
+        rest = rest.slice(m[0].length);
+      }
+      if (!stamps.length) continue;   // metadata like [ar:...] or plain text
+      const line = rest.replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, '').trim();   // drop word-level stamps
+      for (const t of stamps) out.push({ t: Math.max(0, t - offset), text: line });
+    }
+    out.sort((a, b) => a.t - b.t);
+    return out;
+  }
+
+  function plainLines(text) {
+    return String(text || '').replace(/\r/g, '').split('\n').map(s => s.trim()).filter(Boolean).map(text => ({ t: null, text }));
+  }
+
+  // Index of the line being sung at `ms` (-1 before the first line). Binary search.
+  function currentIndex(lines, ms) {
+    let lo = 0, hi = lines.length - 1, ans = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (lines[mid].t <= ms) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return ans;
+  }
+
+  // Unsynced lyrics: move through them evenly over the song, skipping the first and last 8%.
+  function plainIndex(count, ms, durMs) {
+    if (!count || !durMs) return -1;
+    const a = durMs * 0.08, b = durMs * 0.92;
+    if (ms < a) return -1;
+    return Math.min(count - 1, Math.floor(((ms - a) / Math.max(1, b - a)) * count));
+  }
+
+  /* ---- playback clock ---- */
+  // Windows gives a position and the time it was taken; while playing, add the time since then.
+  function livePosition(np, now) {
+    if (!np) return 0;
+    const dur = Math.max(0, (np.endMs || 0) - (np.startMs || 0));
+    let pos = Math.max(0, (np.posMs || 0) - (np.startMs || 0));
+    if (np.status === 'Playing' && np.updatedAt > 0) pos += Math.max(0, now - np.updatedAt);
+    return dur > 0 ? Math.min(pos, dur) : pos;
+  }
+
+  /* ---- song info ---- */
+  const APPS = [
+    [/spotify/i, 'Spotify'],
+    [/applemusic/i, 'Apple Music'],
+    [/itunes/i, 'iTunes'],
+    [/msedge/i, 'Edge'],
+    [/chrome/i, 'Chrome'],
+    [/firefox/i, 'Firefox'],
+    [/zune|media ?player/i, 'Media Player'],
+  ];
+  function appLabel(id) {
+    for (const [re, name] of APPS) if (re.test(id || '')) return name;
+    return id ? String(id).split(/[!\\/]/).pop().replace(/\.exe$/i, '') : '';
+  }
+
+  // Apple Music for Windows reports the artist as "Artist — Album" and leaves the album empty.
+  function cleanMeta(np) {
+    let title = (np.title || '').trim(), artist = (np.artist || '').trim(), album = (np.album || '').trim();
+    const split = artist.split(/\s+[—–]\s+/);
+    if (split.length >= 2 && (!album || album === split.slice(1).join(' — '))) {
+      artist = split[0].trim(); album = split.slice(1).join(' — ').trim();
+    }
+    if (!artist && np.albumArtist) artist = np.albumArtist.trim();
+    return { title, artist, album, app: appLabel(np.app), durMs: Math.max(0, (np.endMs || 0) - (np.startMs || 0)) };
+  }
+
+  // A plainer title for the lyrics search: no "(Remastered 2011)", "- Live", "[Explicit]" or "feat."
+  function searchTitle(title) {
+    return String(title || '')
+      .replace(/\s*[([][^)\]]*(remaster|live|version|edit|explicit|mono|stereo|deluxe|bonus|feat\.?|ft\.|with )[^)\]]*[)\]]/gi, '')
+      .replace(/\s+-\s+.*(remaster|live|version|edit|mix|mono|stereo).*$/i, '')
+      .replace(/\s+(feat\.?|ft\.)\s+.*$/i, '')
+      .trim();
+  }
+  function mainArtist(artist) {
+    return String(artist || '').split(/\s*(?:,|&| x | and |feat\.?|ft\.)\s*/i)[0].trim();
+  }
+
+  function trackKey(m) { return [m.title, m.artist, m.album].join('|').toLowerCase(); }
+
+  // Pick the best LRCLIB result: closest duration (within 4 s if we know it), synced lyrics preferred.
+  function pickLyrics(results, meta) {
+    if (!Array.isArray(results) || !results.length) return null;
+    const want = meta.durMs ? meta.durMs / 1000 : 0;
+    const t = searchTitle(meta.title).toLowerCase();
+    const scored = results
+      .filter(r => r && (r.syncedLyrics || r.plainLyrics || r.instrumental))
+      .filter(r => !(want && r.duration) || Math.abs(r.duration - want) <= 10)   // further off is another recording
+      .map(r => {
+        const dd = want && r.duration ? Math.abs(r.duration - want) : 0;
+        let score = 0;
+        if (r.syncedLyrics) score += 3;
+        if (want && r.duration) score += dd <= 2 ? 3 : dd <= 4 ? 1 : -5;
+        if (searchTitle(r.trackName || r.name || '').toLowerCase() === t) score += 2;
+        return { r, score };
+      })
+      .sort((a, b) => b.score - a.score);
+    return scored.length && scored[0].score > -3 ? scored[0].r : null;
+  }
+
+  function lyricsFromRecord(r) {
+    if (!r) return { kind: 'none', lines: [] };
+    if (r.instrumental) return { kind: 'instrumental', lines: [] };
+    const synced = parseLrc(r.syncedLyrics);
+    if (synced.length) return { kind: 'synced', lines: synced };
+    const plain = plainLines(r.plainLyrics);
+    return plain.length ? { kind: 'plain', lines: plain } : { kind: 'none', lines: [] };
+  }
+
+  /* ---- colour from the cover ---- */
+  // rgba pixel array -> a lively average colour [r, g, b], ignoring near-black and near-white pixels.
+  function accentFrom(data) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      const R = data[i], G = data[i + 1], B = data[i + 2];
+      const max = Math.max(R, G, B), min = Math.min(R, G, B);
+      if (max < 40 || min > 225) continue;
+      const w = 1 + (max - min) / 64;   // favour saturated pixels
+      r += R * w; g += G * w; b += B * w; n += w;
+    }
+    if (!n) return [214, 160, 92];
+    return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+  }
+
+  /* ---- demo song (original lyrics, made up for this app) ---- */
+  const DEMO = {
+    title: 'Paper Lanterns', artist: 'The Night Desk', album: 'Demo Sessions', app: 'Demo', durMs: 72000,
+    lrc: [
+      '[00:03.00]Paper lanterns on the balcony',
+      '[00:08.00]the city hums a song it never wrote',
+      '[00:13.00]you left the kettle singing',
+      '[00:17.50]and a record turning slow',
+      '[00:22.00]',
+      '[00:25.00]stay a little longer',
+      '[00:29.00]the night is not in a hurry',
+      '[00:33.50]count the cars like falling stars',
+      '[00:38.00]and let the morning worry',
+      '[00:43.00]',
+      '[00:46.00]paper lanterns, paper lanterns',
+      '[00:51.00]holding all the light we need',
+      '[00:56.00]paper lanterns, paper lanterns',
+      '[01:01.00]one more song, then we can sleep',
+    ].join('\n'),
+  };
+
+  function fmtTime(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  return { parseLrc, plainLines, currentIndex, plainIndex, livePosition, appLabel, cleanMeta, searchTitle, mainArtist, trackKey, pickLyrics, lyricsFromRecord, accentFrom, DEMO, fmtTime };
+});

@@ -1,0 +1,105 @@
+// Record Room: timed-lyrics parsing, the playback clock, Apple Music's song info and lyrics matching.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const R = require('../../18-record-room/core.js');
+
+test('parseLrc: stamps, several stamps on a line, offset, metadata and word stamps', () => {
+  const lines = R.parseLrc([
+    '[ar:Someone]', '[offset:+500]',
+    '[00:01.50]first line',
+    '[00:10.00][00:20.25]chorus <00:20.50>with <00:21.00>words',
+    '[01:02:3]third format',
+    'no stamp here',
+    '[00:05.00]',
+  ].join('\r\n'));
+  assert.deepEqual(lines.map(l => l.t), [1000, 4500, 9500, 19750, 61800]);
+  assert.equal(lines[2].text, 'chorus with words');
+  assert.equal(lines[1].text, '', 'an empty stamped line is a pause');
+  assert.equal(lines[4].text, 'third format');
+  assert.deepEqual(R.parseLrc(''), []);
+});
+
+test('currentIndex: the line being sung, -1 before the first', () => {
+  const lines = R.parseLrc(R.DEMO.lrc);
+  assert.equal(R.currentIndex(lines, 0), -1);
+  assert.equal(R.currentIndex(lines, 3000), 0);
+  assert.equal(R.currentIndex(lines, 7999), 0);
+  assert.equal(R.currentIndex(lines, 8000), 1);
+  assert.equal(lines[R.currentIndex(lines, 30000)].text, 'the night is not in a hurry');
+  assert.equal(R.currentIndex(lines, 999999), lines.length - 1);
+});
+
+test('plainIndex: unsynced lyrics move evenly through the middle of the song', () => {
+  assert.equal(R.plainIndex(10, 1000, 100000), -1);
+  assert.equal(R.plainIndex(10, 8000, 100000), 0);
+  assert.equal(R.plainIndex(10, 50000, 100000), 5);
+  assert.equal(R.plainIndex(10, 99000, 100000), 9);
+  assert.equal(R.plainIndex(0, 5000, 100000), -1);
+});
+
+test('livePosition: adds the time since Windows took the reading, only while playing, capped at the end', () => {
+  const np = { posMs: 10000, startMs: 0, endMs: 200000, updatedAt: 1000, status: 'Playing' };
+  assert.equal(R.livePosition(np, 4000), 13000);
+  assert.equal(R.livePosition({ ...np, status: 'Paused' }, 4000), 10000);
+  assert.equal(R.livePosition({ ...np, posMs: 199000 }, 9000), 200000);
+  assert.equal(R.livePosition(null, 5), 0);
+});
+
+test('cleanMeta: Apple Music puts "Artist — Album" in the artist field', () => {
+  const m = R.cleanMeta({ app: 'AppleInc.AppleMusicWin_nzyj5cx40ttqa!App', title: 'Night Drive', artist: 'The Example Band — Long Roads', album: '', startMs: 0, endMs: 215000 });
+  assert.deepEqual(m, { title: 'Night Drive', artist: 'The Example Band', album: 'Long Roads', app: 'Apple Music', durMs: 215000 });
+  const s = R.cleanMeta({ app: 'Spotify.exe', title: 'Night Drive', artist: 'The Example Band', album: 'Long Roads', endMs: 0 });
+  assert.equal(s.app, 'Spotify'); assert.equal(s.artist, 'The Example Band'); assert.equal(s.durMs, 0);
+  const hyphenated = R.cleanMeta({ app: 'Spotify.exe', title: 'x', artist: 'Jean-Luc', album: 'y' });
+  assert.equal(hyphenated.artist, 'Jean-Luc', 'a plain hyphen is not a separator');
+});
+
+test('appLabel: names the player', () => {
+  assert.equal(R.appLabel('Spotify.exe'), 'Spotify');
+  assert.equal(R.appLabel('AppleInc.AppleMusicWin_nzyj5cx40ttqa!App'), 'Apple Music');
+  assert.equal(R.appLabel('C:\\Program Files\\iTunes\\iTunes.exe'), 'iTunes');
+  assert.equal(R.appLabel('MSEdge.127.0.0.1_x'), 'Edge');
+  assert.equal(R.appLabel('Foobar2000.exe'), 'Foobar2000');
+  assert.equal(R.appLabel(''), '');
+});
+
+test('searchTitle and mainArtist: plainer keys for the lyrics search', () => {
+  assert.equal(R.searchTitle('Night Drive (Remastered 2011)'), 'Night Drive');
+  assert.equal(R.searchTitle('Night Drive - 2009 Remaster'), 'Night Drive');
+  assert.equal(R.searchTitle('Night Drive (feat. Someone)'), 'Night Drive');
+  assert.equal(R.searchTitle('Night Drive [Explicit]'), 'Night Drive');
+  assert.equal(R.searchTitle('Love (Song)'), 'Love (Song)', 'ordinary brackets stay');
+  assert.equal(R.mainArtist('A & B'), 'A');
+  assert.equal(R.mainArtist('A feat. B'), 'A');
+  assert.equal(R.mainArtist('A, B'), 'A');
+});
+
+test('pickLyrics: closest duration wins, synced preferred, far-off durations rejected', () => {
+  const meta = { title: 'Night Drive', artist: 'X', durMs: 200000 };
+  const a = { trackName: 'Night Drive', duration: 260, syncedLyrics: '[00:01.00]a' };
+  const b = { trackName: 'Night Drive', duration: 201, plainLyrics: 'b' };
+  const c = { trackName: 'Night Drive', duration: 199.5, syncedLyrics: '[00:01.00]c' };
+  assert.equal(R.pickLyrics([a, b, c], meta), c);
+  assert.equal(R.pickLyrics([a], meta), null, 'a minute off is a different recording');
+  assert.equal(R.pickLyrics([a], { ...meta, durMs: 0 }), a, 'no duration known: take it');
+  assert.equal(R.pickLyrics([], meta), null);
+});
+
+test('lyricsFromRecord: synced, plain, instrumental, none', () => {
+  assert.equal(R.lyricsFromRecord({ syncedLyrics: '[00:01.00]x' }).kind, 'synced');
+  assert.equal(R.lyricsFromRecord({ plainLyrics: 'x\n\ny' }).lines.length, 2);
+  assert.equal(R.lyricsFromRecord({ instrumental: true }).kind, 'instrumental');
+  assert.equal(R.lyricsFromRecord(null).kind, 'none');
+});
+
+test('accentFrom: ignores black and white, defaults to warm amber', () => {
+  const px = (r, g, b) => [r, g, b, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];   // one sampled pixel in every 4
+  assert.deepEqual(R.accentFrom([...px(0, 0, 0), ...px(255, 255, 255)]), [214, 160, 92]);
+  assert.deepEqual(R.accentFrom([...px(200, 40, 40), ...px(0, 0, 0)]), [200, 40, 40]);
+});
+
+test('fmtTime', () => {
+  assert.equal(R.fmtTime(0), '0:00');
+  assert.equal(R.fmtTime(65400), '1:05');
+  assert.equal(R.fmtTime(-5), '0:00');
+});
