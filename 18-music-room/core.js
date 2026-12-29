@@ -84,11 +84,24 @@
   // was taken, only when something changes (a new song, play/pause, a seek): each new report is the truth,
   // in either direction, so a seek back or forward lines up at once.
   const ROUNDED = /^(Apple Music|iTunes)$/;
+  const XFADE_MS = 2500, XFADE_MIN = 5000;   // within 2.5 s of the old song's clock, and past its first 5 s
   function syncClock(clock, np, now, key, app) {
     const playing = np.status === 'Playing', sample = livePosition(np, now);
     if (ROUNDED.test(app || '')) return smoothClock(clock, sample, now, playing, key);
     const stamp = np.posMs + '|' + np.updatedAt;
     if (clock && clock.key === key && clock.playing === playing && clock.stamp === stamp) return clock;   // the same report again
+    // Crossfade: when songs blend, browsers switch to the new song's title while the position still counts
+    // on from the old song (seen in Brave, Dec 30 2026), and send nothing more. Time the new song from the
+    // switch instead, and ignore reports that only continue the old song; any other report (a seek) counts.
+    const raw = Math.max(0, (np.posMs || 0) - (np.startMs || 0)) + (playing && np.updatedAt > 0 ? Math.max(0, now - np.updatedAt) : 0);   // not capped at the new song's length
+    if (clock && clock.xfade && clock.key === key) {
+      const old = clock.xfade.pos + (clock.playing ? now - clock.xfade.at : 0);
+      if (Math.abs(raw - old) < XFADE_MS) return { ...clock, stamp, playing, base: clockAt(clock, now), at: now, xfade: { pos: raw, at: now } };
+    } else if (clock && clock.key !== key && clock.playing && playing) {
+      // the old song's own clock, or, after an earlier blend, the browser's timeline that still runs on
+      const own = clockAt(clock, now), line = clock.xfade ? clock.xfade.pos + (now - clock.xfade.at) : own;
+      if (raw > XFADE_MIN && (Math.abs(raw - own) < XFADE_MS || Math.abs(raw - line) < XFADE_MS)) return { base: 0, at: now, playing, key, since: now, behind: 0, stamp, xfade: { pos: raw, at: now } };
+    }
     return { base: sample, at: now, playing, key, since: now, behind: 0, stamp };
   }
   // How far a player's reported position runs behind what you hear (+) or ahead of it (-).
@@ -129,8 +142,8 @@
   // A plainer title for the lyrics search: no "(Remastered 2011)", "- Live", "[Explicit]" or "feat."
   function searchTitle(title) {
     return String(title || '')
-      .replace(/\s*[([][^)\]]*(remaster|live|version|edit|explicit|mono|stereo|deluxe|bonus|feat\.?|ft\.|with )[^)\]]*[)\]]/gi, '')
-      .replace(/\s+-\s+.*(remaster|live|version|edit|mix|mono|stereo).*$/i, '')
+      .replace(/\s*[([][^)\]]*(remaster|live|version|edit|explicit|mono|stereo|deluxe|bonus|original|feat\.?|ft\.|with )[^)\]]*[)\]]/gi, '')
+      .replace(/\s+-\s+.*(remaster|live|version|edit|mix|mono|stereo|original).*$/i, '')
       .replace(/\s+(feat\.?|ft\.)\s+.*$/i, '')
       .trim();
   }
@@ -157,7 +170,18 @@
         return { r, score };
       })
       .sort((a, b) => b.score - a.score);
-    return scored.length && scored[0].score > -3 ? scored[0].r : null;
+    const titled = (r) => searchTitle(r.trackName || r.name || '').toLowerCase() === t;
+    // the right title first; another title only when no result has the right one at all
+    const pool = results.some(r => r && titled(r)) ? scored.filter(s => titled(s.r)) : scored;
+    if (pool.length && pool[0].score > -3) return pool[0].r;
+    // Browsers sometimes report a wrong length (Brave said 6:58 for a 4:21 song after a crossfade). Only for
+    // them, and only when at least two LRCLIB entries of the same title agree on one length, take that one.
+    if (!want || !/^(Brave|Chrome|Edge|Firefox)$/.test(meta.app || '')) return null;
+    const same = results.filter(r => r && (r.syncedLyrics || r.plainLyrics) && titled(r));
+    const votes = {}; same.forEach(r => { const d = Math.round(r.duration || 0); votes[d] = (votes[d] || 0) + 1; });
+    const common = +Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0];
+    if (!same.length || (votes[common] || 0) < 2) return null;
+    return same.filter(r => Math.abs((r.duration || 0) - common) <= 2).sort((a, b) => !!b.syncedLyrics - !!a.syncedLyrics)[0];
   }
 
   function lyricsFromRecord(r) {

@@ -110,7 +110,7 @@ async function findLyrics(meta) {
   const key = RR.trackKey(meta);
   if (memo.has(key)) return memo.get(key);
   const file = path.join(LYRICS_DIR, crypto.createHash('sha1').update(key).digest('hex') + '.json');
-  try { const hit = JSON.parse(fs.readFileSync(file, 'utf8')); memo.set(key, hit); return hit; } catch { /* not cached */ }
+  try { const hit = JSON.parse(fs.readFileSync(file, 'utf8')); if (hit.source) { memo.set(key, hit); return hit; } } catch { /* not cached */ }   // an old saved miss is looked up again
 
   const title = RR.searchTitle(meta.title), artist = meta.artist, main = RR.mainArtist(meta.artist);
   const dur = meta.durMs ? Math.round(meta.durMs / 1000) : '';
@@ -125,8 +125,10 @@ async function findLyrics(meta) {
     if (!record) record = RR.pickLyrics((await lrclib('/api/search', { q: `${title} ${main}`.trim() })) || [], meta);
   }
   const result = { ...RR.lyricsFromRecord(record), source: record ? 'LRCLIB' : '', matched: record ? `${record.trackName} · ${record.artistName}` : '' };
+  // keep what was found; a miss is remembered only for 10 minutes and never saved, so it is tried again
   memo.set(key, result);
-  try { fs.mkdirSync(LYRICS_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify(result)); } catch { /* cache is optional */ }
+  if (record) { try { fs.mkdirSync(LYRICS_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify(result)); } catch { /* cache is optional */ } }
+  else setTimeout(() => { if (memo.get(key) === result) memo.delete(key); }, 10 * 60 * 1000).unref();
   return result;
 }
 

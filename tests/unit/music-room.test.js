@@ -155,6 +155,43 @@ test('syncClock: exact players line up on every new report, in either direction'
   assert.equal(R.clockAt(p, 20000), 121000);                           // paused: holds
 });
 
+test('syncClock: a crossfade in the browser times the new song from the switch', () => {
+  // replay of Brave on Dec 30 2026: the title changes, the position keeps counting on from the old song
+  const np = (posMs, updatedAt, status = 'Playing', endMs = 225000) => ({ posMs, updatedAt, status, startMs: 0, endMs });
+  let c = R.syncClock(null, np(200029, 1), 1, 'popular', 'Brave');
+  c = R.syncClock(c, np(200029, 1, 'Playing', 150000), 16400, 'stuff', 'Brave');   // new title (a 2:30 song), old song's clock (216 s)
+  assert.equal(R.clockAt(c, 16400), 0);
+  c = R.syncClock(c, np(216786, 16776), 16800, 'stuff', 'Brave');           // reports that only continue the old song
+  c = R.syncClock(c, np(218021, 18100), 18200, 'stuff', 'Brave');
+  assert.equal(R.clockAt(c, 30400), 14000);                                 // 14 s into the new song
+  const paused = R.syncClock(c, np(230300, 30400, 'Paused'), 30400, 'stuff', 'Brave');
+  assert.equal(R.clockAt(paused, 40000), 14000);                            // a pause during it holds the new song's time
+  const resumed = R.syncClock(paused, np(230300, 40000), 40000, 'stuff', 'Brave');
+  assert.equal(R.clockAt(resumed, 41000), 15000);
+  const seek = R.syncClock(c, np(60000, 31000), 31000, 'stuff', 'Brave');   // a real seek still counts
+  assert.equal(R.clockAt(seek, 31000), 60000);
+  // the next song while the browser still counts on the old timeline (~400 s): timed from its switch too
+  const next = R.syncClock(c, np(400000, 200400), 200400, 'third', 'Brave');
+  assert.equal(R.clockAt(next, 205400), 5000);
+  // a normal song change (new song at 0) is not a crossfade
+  const normal = R.syncClock(R.syncClock(null, np(170000, 0), 0, 'a', 'Brave'), np(300, 10000), 10000, 'b', 'Brave');
+  assert.equal(R.clockAt(normal, 11000), 1300);
+});
+
+test('pickLyrics still finds the song when the browser reports a wrong length', () => {
+  // LRCLIB results for "Initiation (Original)" by The Weeknd (4:21); Brave reported 6:58 after a crossfade
+  const r = (trackName, duration, synced = true) => ({ trackName, artistName: 'The Weeknd', duration, syncedLyrics: synced ? '[00:01.00]x' : null, plainLyrics: 'x' });
+  const results = [r('Initiation (Original)', 261), r('Initiation - Original', 261), r('Initiation (Original)', 260.78), r('Something Else', 418)];
+  const meta = { title: 'Initiation (Original)', artist: 'The Weeknd', durMs: 418539, app: 'Brave' };
+  const hit = R.pickLyrics(results, meta);
+  assert.ok(hit && /Initiation/.test(hit.trackName) && Math.round(hit.duration) === 261);
+  assert.equal(R.pickLyrics(results.slice(0, 3), { ...meta, app: 'Spotify' }), null);   // apps with true lengths: no guessing
+  assert.equal(R.pickLyrics([r('Initiation', 261)], meta), null);                       // one entry alone is not enough
+  assert.equal(R.searchTitle('Initiation (Original)'), 'Initiation');
+  assert.equal(R.searchTitle('Initiation - Original Mix'), 'Initiation');
+  assert.equal(R.pickLyrics([r('Other Song', 200)], meta), null);   // a different title is still no match
+});
+
 test('syncClock keeps the rounding filter for Apple Music', () => {
   const np = (posMs, updatedAt) => ({ posMs, updatedAt, status: 'Playing', startMs: 0, endMs: 200000 });
   let c = R.syncClock(null, np(3000, 0), 0, 'a', 'Apple Music');
