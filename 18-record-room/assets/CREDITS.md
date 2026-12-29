@@ -1,6 +1,9 @@
 # Credits
 
-All textures and models in this folder are from [Poly Haven](https://polyhaven.com), released under the CC0 license (public domain; no attribution required, credited here anyway).
+All photos, textures and models in this folder are from [Poly Haven](https://polyhaven.com), released under the CC0 license (public domain; no attribution required, credited here anyway).
+
+## Room photo (`room/`)
+- Blue photo studio, backplate DSC_0579 (cropped to 16:9 and resized to 2560×1440): https://polyhaven.com/a/blue_photo_studio
 
 ## Textures (`textures/`)
 - Walnut veneer: https://polyhaven.com/a/walnut_veneer

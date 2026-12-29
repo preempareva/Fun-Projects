@@ -93,9 +93,18 @@
 <script src="app.js"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <script type="module">
-  // The 3D room. If WebGL or the library is not available, the flat room above stays.
-  const flat = new URLSearchParams(location.search).has('flat');
-  if (!flat) {
+  // The room: by default a real photograph with the lyrics on its wall (photo.js); ?room=3d gives the
+  // rendered 3D room (scene3d.js). If neither can start, the flat room above stays.
+  const q = new URLSearchParams(location.search);
+  const flat = q.has('flat');
+  if (!flat && q.get('room') !== '3d') {
+    try {
+      const { createPhotoRoom } = await import('./photo.js');
+      const view = createPhotoRoom(document.getElementById('stage'));
+      window.RecordRoomViews.add(view);
+      window.__rr3d = view;
+    } catch (e) { console.warn('Record Room: photo room unavailable, using the flat one.', e && e.message); }
+  } else if (!flat) {
     try {
       const test = document.createElement('canvas');
       if (!(test.getContext('webgl2') || test.getContext('webgl'))) throw new Error('no WebGL');

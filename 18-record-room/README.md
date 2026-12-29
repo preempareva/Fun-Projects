@@ -1,6 +1,6 @@
 # Record Room
 
-Your desktop wallpaper becomes a quiet, lamp-lit 3D room. Whatever is playing on this PC (Spotify, Apple Music, iTunes or a browser) shows up there: the album cover framed on the wall, a record turning on a turntable, an arm lamp, and the song's lyrics on the wall, line by line in time with the music. The room's light takes on the colours of the cover. It sits behind your desktop icons, like any wallpaper; it is not a window.
+Your desktop wallpaper becomes a quiet, lamp-lit room, built on a real photograph. Whatever is playing on this PC (Spotify, Apple Music, iTunes or a browser) shows up there: the album cover framed on the wall, a record turning on a turntable, an arm lamp, and the song's lyrics on the wall, line by line in time with the music. The room's light takes on the colours of the cover. It sits behind your desktop icons, like any wallpaper; it is not a window.
 
 It runs on Windows. The website shows a demo with a made-up song.
 
@@ -16,7 +16,8 @@ Start it with Windows as your wallpaper: `node bridge.mjs --startup on` in this 
 Keys (window mode): `Space` play/pause, `←` `→` previous/next song, `[` `]` lyrics 0.25 s earlier/later, `F` full screen, `?` help. Moving the mouse shows the controls; they hide again after 3 seconds.
 
 ## How it works
-- **The room:** a realistic real-time 3D room (`scene3d.js`, three.js) seen at an angle: a photo-scanned walnut desk and plaster wall, an arm lamp, books, a plant and a vase (from [Poly Haven](https://polyhaven.com), CC0; see `assets/CREDITS.md`), a turntable with a glossy record that spins up to 33⅓ rpm while the song plays and a tonearm that swings in, and the album cover framed on the wall with a backlight in the cover's colour. Physically based materials and soft shadows. The lyrics are painted on the wall in the lamp light; the current line is bright and the others fade and blur. Without WebGL (or with `?flat`) the page falls back to a flat CSS room.
+- **The room:** a real photograph of a dark room with a sofa, a plant and a floor lamp (`photo.js`; Poly Haven CC0 backplate, see `assets/CREDITS.md`). The cover's colours tint the whole photo through CSS blend layers, the lamp glows in the main colour, the album cover hangs in perspective on the side wall, and the lyrics are projected on the back wall: the current line bright, the others faded and blurred. The room drifts slowly so it feels alive.
+- **The 3D room** (`?room=3d`): a realistic real-time 3D room (`scene3d.js`, three.js) seen at an angle: a photo-scanned walnut desk and plaster wall, an arm lamp, books, a plant and a vase (from [Poly Haven](https://polyhaven.com), CC0; see `assets/CREDITS.md`), a turntable with a glossy record that spins up to 33⅓ rpm while the song plays and a tonearm that swings in, and the album cover framed on the wall with a backlight in the cover's colour. Physically based materials and soft shadows. The lyrics are painted on the wall in the lamp light; the current line is bright and the others fade and blur. Without WebGL (or with `?flat`) the page falls back to a flat CSS room.
 - **Lighting mood:** the lamp, the wall light, the frame's backlight and the shadows take their colours from the album cover, and ease to the new song's colours over a couple of seconds when the song changes.
 - **Performance:** shadows only redraw when something moves; it draws at 60 frames a second while playing and 24 when paused, and lowers its resolution automatically if the graphics card falls behind.
 - **Wallpaper:** `wallpaper.ps1` opens the page in its own Edge window (its own profile, so your normal Edge is never touched) and moves that window into the desktop layer behind the icons, the same layer Windows draws the wallpaper on. It handles the Windows 11 24H2+ layout, high-DPI screens, Edge's title bar (trimmed off), Explorer restarts (it re-attaches) and screen changes. Quitting closes that Edge and asks Windows to redraw your normal wallpaper. Its log is `%LOCALAPPDATA%\RecordRoom\wallpaper.log`.
@@ -33,7 +34,8 @@ Only the song's title, artist, album and length, sent to LRCLIB to find the lyri
 |---|---|---|
 | Now playing from Windows (Spotify, Apple Music, iTunes, browsers) | BUILT+TESTED | Checked with Apple Music (title, artist, position, cover art) and a test track in Edge. |
 | Timed lyrics from LRCLIB, cache, title clean-up | BUILT+TESTED | Unit tests on parsing, matching and the clock; lookups checked against LRCLIB; synced with Apple Music. |
-| 3D room (three.js) | BUILT | Checked by screenshots (headless at 1280×720, and the live wallpaper at 1920×1080). |
+| Photo room (default) | BUILT | Checked by screenshots at 1920×1080 with warm, neon and teal covers. |
+| 3D room (three.js, `?room=3d`) | BUILT | Checked by screenshots (headless at 1280×720, and the live wallpaper at 1920×1080). |
 | Desktop wallpaper behind the icons, tray icon | BUILT+TESTED | Checked on Windows 11 (build 26300, 125% scaling, one screen): attaches behind the icons, page fills the screen, quit closes everything and restores the wallpaper. Not yet checked with two screens or an Explorer restart. |
 | Window mode on the second monitor, start with Windows | BUILT | `run.cmd window`. Checked with one screen only. |
 | Flat room (no WebGL) | BUILT+TESTED | Smoke test on the demo. |
@@ -51,4 +53,4 @@ Only the song's title, artist, album and length, sent to LRCLIB to find the lyri
 - `wallpaper.ps1`: puts the room behind the desktop icons; the tray icon.
 - `media.ps1`: reads the Windows media session, prints one JSON line per change, takes play/pause/next/prev on stdin.
 - `core.js`: LRC parsing, current line, clock, song-info clean-up, lyrics matching, cover colour, the demo song. Tested by `tests/unit/record-room.test.js`.
-- `scene3d.js`: the 3D room. `assets/`: its textures and models (Poly Haven, CC0; `assets/CREDITS.md`). `index.html`, `style.css`, `app.js`: the page, the flat room and the controls.
+- `photo.js`: the photo room (the default). `scene3d.js`: the 3D room (`?room=3d`). `assets/`: its textures and models (Poly Haven, CC0; `assets/CREDITS.md`). `index.html`, `style.css`, `app.js`: the page, the flat room and the controls.
