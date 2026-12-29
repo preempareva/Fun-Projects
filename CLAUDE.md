@@ -5,7 +5,7 @@ Read this first. It exists so a session does not re-read the code to learn the l
 ## Repo
 - Personal repo github.com/preempareva/Fun-Projects; git identity Preem Pareva / prempareva12@gmail.com. Vercel deploys on push to main: https://preem-projects.vercel.app.
 - Personal projects only: no company data, tools, connectors or docs.
-- Static apps live in numbered folders `01-...` to `17-...`. `api/` holds the Vercel serverless routes (`chart.mjs`, `news.mjs`, `nse.mjs`, `search.mjs`, `_lib.mjs`), used mainly by MarketLens. `shared/run.mjs` and `run.cmd` are the local launcher.
+- Static apps live in numbered folders `01-...` to `18-...`. `18-record-room` (added Dec 2026 from another machine): the Windows desktop wallpaper is a room photo tinted by the playing album's cover, with time-synced lyrics; `media.ps1` reads the Windows media session, `wallpaper.ps1` pins an Edge window behind the icons, `bridge.mjs` is the local server, `scene3d.js` the three.js room (`?room=3d`), `photo.js` the default photo room; tests in `tests/unit/record-room.test.js`. Read its README before changing it. `api/` holds the Vercel serverless routes (`chart.mjs`, `news.mjs`, `nse.mjs`, `search.mjs`, `_lib.mjs`), used mainly by MarketLens. `shared/run.mjs` and `run.cmd` are the local launcher.
 - `.vercelignore` keeps the `app/` full-stack folders and local secrets (`16-marketlens/.dhan.local.json`, `.dhan-cache/`) off the site.
 
 ## Tests
