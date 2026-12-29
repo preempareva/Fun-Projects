@@ -18,6 +18,8 @@ export function createScene(container, opts = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.maxDpr || 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;   // the scene barely moves: shadows are redrawn only when the tonearm or the light changes
+  let shadowsDirty = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   container.appendChild(renderer.domElement);
@@ -122,7 +124,7 @@ export function createScene(container, opts = {}) {
 
   /* ---------- turntable ---------- */
   const tt = new THREE.Group(); tt.position.set(0.2, DESK_Y, 0.34); tt.rotation.y = -0.06; scene.add(tt);
-  const plinthMat = new THREE.MeshStandardMaterial({ color: 0xe7e0d4, roughness: 0.55, envMapIntensity: 0.4 });
+  const plinthMat = new THREE.MeshStandardMaterial({ map: oak, color: 0x8a5a3e, roughness: 0.38, envMapIntensity: 0.5 });   // lacquered walnut
   const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.075, 0.355, 4, 0.012), plinthMat);
   plinth.position.y = 0.045; plinth.castShadow = plinth.receiveShadow = true; tt.add(plinth);
   for (const [x, z] of [[-0.19, -0.14], [0.19, -0.14], [-0.19, 0.14], [0.19, 0.14]]) {
@@ -133,7 +135,7 @@ export function createScene(container, opts = {}) {
   const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.018, 96), alu);
   platter.position.set(-0.045, 0.092, 0); platter.castShadow = true; tt.add(platter);
   const spin = new THREE.Group(); spin.position.set(-0.045, 0.1025, 0); tt.add(spin);
-  const vinylMat = new THREE.MeshPhysicalMaterial({ map: grooves, color: 0xffffff, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.18, envMapIntensity: 0.9 });
+  const vinylMat = new THREE.MeshPhysicalMaterial({ map: grooves, color: 0xffffff, roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.22, envMapIntensity: 0.22 });
   const vinylSide = new THREE.MeshStandardMaterial({ color: 0x0b0a0a, roughness: 0.4 });
   const record = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.0025, 128), [vinylSide, vinylMat, vinylSide]);
   record.castShadow = true; record.receiveShadow = true; spin.add(record);
@@ -167,17 +169,71 @@ export function createScene(container, opts = {}) {
   const brass = new THREE.MeshStandardMaterial({ color: 0x8c6a3f, metalness: 1, roughness: 0.35, envMapIntensity: 0.8 });
   const lbase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.022, 48), brass); lbase.position.y = 0.011; lbase.castShadow = true; lamp.add(lbase);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.44, 16), brass); stem.position.y = 0.24; stem.castShadow = true; lamp.add(stem);
-  const shadeMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc6, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffb469, emissiveIntensity: 0.55 });
+  // linen shade: a woven texture, and light through the fabric that is strongest near the bulb and the lower rim
+  const linen = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#d9c4a4'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(90,70,50,${0.04 + rand() * 0.05})`; g.fillRect(0, y, w, 1); }
+    for (let x = 0; x < w; x += 2) { g.fillStyle = `rgba(255,250,240,${0.03 + rand() * 0.05})`; g.fillRect(x, 0, 1, h); }
+  });
+  linen.wrapS = THREE.RepeatWrapping; linen.repeat.set(3, 1);
+  const glowMap = canvasTex(64, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#5a4a3a'); gr.addColorStop(0.55, '#d8c0a0'); gr.addColorStop(0.92, '#fff2dc'); gr.addColorStop(1, '#8a7056');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const shadeMat = new THREE.MeshStandardMaterial({ map: linen, color: 0xffffff, roughness: 0.95, emissive: 0xff9f4a, emissiveMap: glowMap, emissiveIntensity: 0.6 });
   const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.15, 0.19, 64, 1, true), shadeMat);
   shade.position.y = 0.5; lamp.add(shade);
+  const shadeIn = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.149, 0.19, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc88e, side: THREE.BackSide }));
+  shadeIn.position.y = 0.5; lamp.add(shadeIn);
+  for (const [r, y] of [[0.085, 0.595], [0.15, 0.405]]) {   // thin brass rims top and bottom
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0018, 8, 96), brass); rim.rotation.x = Math.PI / 2; rim.position.y = y; lamp.add(rim);
+  }
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 24, 24), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd2a0, emissiveIntensity: 6 }));
   bulb.position.y = 0.45; lamp.add(bulb);
+
+  /* ---------- a mug and a couple of books ---------- */
+  const glaze = new THREE.MeshPhysicalMaterial({ color: 0x2e3d37, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 0.6 });
+  const mug = new THREE.Group(); mug.position.set(-0.2, DESK_Y, 0.52); mug.rotation.y = 0.9; scene.add(mug);
+  const prof = [[0, 0], [0.033, 0], [0.036, 0.004], [0.038, 0.088], [0.035, 0.09], [0.033, 0.01], [0, 0.01]].map(([x, y]) => new THREE.Vector2(x, y));
+  const cup = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), glaze); cup.castShadow = true; mug.add(cup);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 12, 32, Math.PI), glaze);
+  handle.rotation.z = -Math.PI / 2; handle.position.set(0.037, 0.047, 0); handle.castShadow = true; mug.add(handle);
+  const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.034, 32), new THREE.MeshStandardMaterial({ color: 0x1a0e07, roughness: 0.12 }));
+  coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.072; mug.add(coffee);
+
+  const pages = new THREE.MeshStandardMaterial({ color: 0xe2d6bf, roughness: 0.9 });
+  [[0x5b2420, 0.036, 0.25, 0.18, 0.12], [0x1f2a3a, 0.028, 0.22, 0.16, -0.05]].reduce((y, [col, th, w, d, ry]) => {
+    const cloth = new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 });
+    const book = new THREE.Mesh(new THREE.BoxGeometry(w, th, d), [pages, pages, cloth, cloth, cloth, pages]);
+    book.position.set(0.66, y + th / 2, 0.3); book.rotation.y = ry; book.castShadow = book.receiveShadow = true; scene.add(book);
+    return y + th;
+  }, DESK_Y);
+
+  /* ---------- soft contact shadows: what a real room has where things touch ---------- */
+  const blob = canvasTex(128, 128, (g) => {
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.5, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  }, false);
+  function contact(x, z, w, d, o = 0.55, ry = 0) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: blob, color: 0x000000, transparent: true, opacity: o, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = ry; m.position.set(x, DESK_Y + 0.0006, z); m.renderOrder = 1; scene.add(m);
+  }
+  contact(0.2, 0.34, 0.62, 0.5, 0.6, 0.06); contact(LX, 0.2, 0.26, 0.26, 0.6); contact(-0.2, 0.52, 0.12, 0.12, 0.7);
+  contact(0.66, 0.3, 0.36, 0.28, 0.5); contact(-0.6, 0.08, 0.42, 0.1, 0.55); contact(-1.0, 0.31, 0.45, 0.45, 0.45);
+  // the wall darkens just above the desk, and the desk just in front of the wall
+  const fadeUp = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+  const aoWall = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.22), new THREE.MeshBasicMaterial({ map: fadeUp, transparent: true, depthWrite: false }));
+  aoWall.position.set(0, DESK_Y + 0.11, 0.001); scene.add(aoWall);
+  const fadeIn = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+  const aoDesk = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.14), new THREE.MeshBasicMaterial({ map: fadeIn, transparent: true, depthWrite: false, opacity: 0.8 }));
+  aoDesk.rotation.x = -Math.PI / 2; aoDesk.position.set(0, DESK_Y + 0.0005, 0.07); scene.add(aoDesk);
 
   /* ---------- light ---------- */
   const warm = new THREE.Color(0xffb36b);
   const lampLight = new THREE.PointLight(warm, 3.4, 0, 2);
   lampLight.position.set(LX, DESK_Y + 0.45, 0.2); lampLight.castShadow = true;
-  lampLight.shadow.mapSize.set(2048, 2048); lampLight.shadow.bias = -0.0006; lampLight.shadow.radius = 4; lampLight.shadow.camera.near = 0.05;
+  lampLight.shadow.mapSize.set(1024, 1024); lampLight.shadow.bias = -0.0006; lampLight.shadow.radius = 4; lampLight.shadow.camera.near = 0.05;
   scene.add(lampLight);
   const pool = new THREE.SpotLight(warm, 9, 3, 0.9, 0.85, 2);   // the downward pool of light under the shade
   pool.position.set(LX, DESK_Y + 0.46, 0.2); pool.target.position.set(LX - 0.2, DESK_Y, 0.3); pool.castShadow = true;
@@ -187,7 +243,7 @@ export function createScene(container, opts = {}) {
   wash.position.set(0.7, 2.1, 2.2); wash.target.position.set(-0.3, 1.45, 0); scene.add(wash, wash.target);
   const hemi = new THREE.HemisphereLight(0xbfa88f, 0x1a120d, 0.22); scene.add(hemi);
   const fill = new THREE.DirectionalLight(0x8aa0c8, 0.12); fill.position.set(-3, 2, 3); scene.add(fill);   // faint cool light from a window
-  const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-3.5, 3.2, 2.2); sun.castShadow = true;
+  const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-3.5, 3.2, 2.2); sun.castShadow = false;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2, bottom: -1 }); sun.shadow.bias = -0.0004;
   scene.add(sun);
 
@@ -225,6 +281,30 @@ export function createScene(container, opts = {}) {
       y += h;
     }
     L.layout = blocks;
+    cache.clear();
+  }
+  // Each line is drawn once into its own small bitmap (sharp, and a blurred copy for the lines around
+  // the current one), so a scroll only copies bitmaps instead of re-rasterising blurred text every frame.
+  const cache = new Map();
+  function blockBitmap(b, blurred) {
+    const key = b.i + (blurred ? 'b' : 's');
+    let c = cache.get(key);
+    if (c) return c;
+    const pad = 24;
+    c = document.createElement('canvas'); c.width = LW; c.height = Math.ceil(b.h + pad * 2);
+    const g = c.getContext('2d');
+    if (blurred) { g.filter = 'blur(3px)'; g.drawImage(blockBitmap(b, false), 0, 0); }
+    else {
+      g.fillStyle = L.ink;
+      g.font = `${b.i < 0 || b.rest ? 'italic ' : ''}${b.rest ? Math.round(b.size * 0.6) : b.size}px ${FONT}`;
+      b.rows.forEach((r, k) => g.fillText(r, 60, pad + b.lh * (k + 1) - b.lh * 0.22));
+      if (b.sub) { g.font = '600 34px Inter, system-ui, sans-serif'; g.letterSpacing = '6px'; g.fillText(b.sub.toUpperCase(), 64, pad + b.lh * b.rows.length + 40); }
+    }
+    cache.set(key, c);
+    return c;
+  }
+  function trimCache() {   // keep only the lines near the current one
+    for (const k of cache.keys()) if (Math.abs(parseInt(k, 10) - L.idx) > 8) cache.delete(k);
   }
   function drawLyrics() {
     if (!L.layout) layout();
@@ -236,15 +316,12 @@ export function createScene(container, opts = {}) {
       const d = b.i - L.idx;
       const a = d === 0 ? 1 : d === 1 ? 0.34 : d === -1 ? 0.24 : d === 2 ? 0.16 : 0.06;
       const edge = Math.min(1, Math.max(0, top / 300), Math.max(0, (LH * 0.74 - top) / 340));   // fade near the top and bottom
+      if (a * edge < 0.01) continue;
       lg.globalAlpha = a * edge;
-      lg.filter = d === 0 ? 'none' : `blur(${Math.min(3, Math.abs(d) * 0.9)}px)`;
-      lg.fillStyle = L.ink;
-      lg.font = `${b.i < 0 || b.rest ? 'italic ' : ''}${b.rest ? Math.round(b.size * 0.6) : b.size}px ${FONT}`;
-      b.rows.forEach((r, k) => lg.fillText(r, 60, top + b.lh * (k + 1) - b.lh * 0.22));
-      if (b.sub) { lg.font = `600 34px Inter, system-ui, sans-serif`; lg.letterSpacing = '6px'; lg.fillText(b.sub.toUpperCase(), 64, top + b.lh * b.rows.length + 40); lg.letterSpacing = '0px'; }
+      lg.drawImage(blockBitmap(b, d !== 0), 0, top - 24);
     }
-    if (L.note) { lg.filter = 'none'; lg.globalAlpha = 0.55; lg.font = `30px Inter, system-ui, sans-serif`; lg.fillStyle = L.ink; lg.fillText(L.note, 64, LH - 40); }
-    lg.globalAlpha = 1; lg.filter = 'none';
+    if (L.note) { lg.globalAlpha = 0.55; lg.font = '30px Inter, system-ui, sans-serif'; lg.fillStyle = L.ink; lg.fillText(L.note, 64, LH - 40); }
+    lg.globalAlpha = 1;
     lyrTex.needsUpdate = true;
   }
   function retarget() {
@@ -297,20 +374,20 @@ export function createScene(container, opts = {}) {
   function setAccent(r, g, b) { state.accent.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace); }
   function setPlaying(p) { state.playing = !!p; }
   function setLyrics(lines, head, plain) { L.lines = lines || []; L.head = head || L.head; L.plain = !!plain; L.layout = null; L.idx = -1; retarget(); L.scroll = L.target; L.dirty = true; }
-  function setIndex(i) { if (i !== L.idx) { L.idx = i; retarget(); L.dirty = true; } }
+  function setIndex(i) { if (i !== L.idx) { L.idx = i; retarget(); trimCache(); L.dirty = true; } }
   function setNote(n) { if (n !== L.note) { L.note = n || ''; L.dirty = true; } }
   function setDay(day) {
     state.day = !!day;
-    L.ink = day ? '#2a2119' : '#f4e9da'; L.dirty = true;
+    L.ink = day ? '#2a2119' : '#f4e9da'; cache.clear(); L.dirty = true;
     scene.background.set(day ? 0xcfc4b4 : 0x0c0a09);
     wallMat.color.set(day ? 0xf2ebe2 : 0xffffff);
     lyrMat.emissiveIntensity = day ? 0 : 0.18;
     hemi.intensity = day ? 1.1 : 0.22; sun.intensity = day ? 2.4 : 0; fill.intensity = day ? 0.3 : 0.12;
     lampLight.intensity = day ? 1 : 3.4; pool.intensity = day ? 2 : 9; wash.intensity = day ? 1.2 : 5;
-    shadeMat.emissiveIntensity = day ? 0.15 : 0.55; bulb.material.emissiveIntensity = day ? 1.5 : 6;
+    shadeMat.emissiveIntensity = day ? 0.2 : 0.6; shadeIn.material.color.set(day ? 0xb8a890 : 0xffc88e); bulb.material.emissiveIntensity = day ? 1.5 : 6;
     renderer.toneMappingExposure = day ? 0.95 : 1.0;
     grade.uniforms.uVig.value = day ? 0.3 : 0.55;
-    dust.visible = !day;
+    dust.visible = !day; sun.castShadow = state.day; shadowsDirty = true;
   }
 
   /* ---------- size and loop ---------- */
@@ -328,19 +405,27 @@ export function createScene(container, opts = {}) {
   window.addEventListener('resize', resize); resize();
 
   const clock = new THREE.Clock();
-  let last = 0, running = true, fpsCap = opts.fps || 40;
+  let last = 0, running = true;
+  const fpsCap = opts.fps || 60, idleFps = Math.min(fpsCap, 24);
+  let dpr = renderer.getPixelRatio(), slow = 0;
   function loop() {
     if (!running) return;
     requestAnimationFrame(loop);
     const t = clock.getElapsedTime();
-    if (t - last < 1 / fpsCap) return;
+    // Even pacing: render on whole display frames. Paused and settled, the room only drifts, so it runs slower.
+    const busy = state.playing || state.speed > 0.01 || L.target !== L.scroll;
+    const interval = 1 / (busy ? fpsCap : idleFps);
+    if (t - last < interval - 0.004) return;
     const dt = Math.min(0.1, t - last); last = t;
+    // A GPU that cannot keep up gets fewer pixels rather than a stutter.
+    if (busy && dt > interval * 1.6) { if (++slow > 45 && dpr > 1) { dpr = 1; renderer.setPixelRatio(1); resize(); slow = 0; } } else slow = Math.max(0, slow - 1);
 
     // record: spins up and down like a real platter (33 1/3 rpm)
     const want = state.playing ? (2 * Math.PI * 33.333) / 60 : 0;
     state.speed += (want - state.speed) * Math.min(1, dt * (state.playing ? 1.6 : 1.1));
     spin.rotation.y -= state.speed * dt;
-    swing.rotation.y += ((state.playing ? ARM_PLAY : ARM_REST) - swing.rotation.y) * Math.min(1, dt * 1.2);
+    const armTo = state.playing ? ARM_PLAY : ARM_REST, armStep = (armTo - swing.rotation.y) * Math.min(1, dt * 1.2);
+    if (Math.abs(armStep) > 0.00005) { swing.rotation.y += armStep; shadowsDirty = true; }
     led.material.emissiveIntensity += ((state.playing ? 3 : 0) - led.material.emissiveIntensity) * Math.min(1, dt * 4);
 
     // lamp colour leans a little towards the cover
@@ -365,6 +450,7 @@ export function createScene(container, opts = {}) {
     if (L.dirty) { drawLyrics(); L.dirty = false; }
 
     grade.uniforms.uTime.value = t;
+    if (shadowsDirty) { renderer.shadowMap.needsUpdate = true; shadowsDirty = false; }
     composer.render();
   }
   loop();

@@ -100,7 +100,7 @@
       const test = document.createElement('canvas');
       if (!(test.getContext('webgl2') || test.getContext('webgl'))) throw new Error('no WebGL');
       const { createScene } = await import('./scene3d.js');
-      const view = createScene(document.getElementById('stage'), { fps: new URLSearchParams(location.search).has('wall') ? 30 : 45 });
+      const view = createScene(document.getElementById('stage'), { fps: 60 });
       window.RecordRoomViews.add(view);
       window.__rr3d = view;
     } catch (e) { console.warn('Record Room: 3D room unavailable, using the flat one.', e && e.message); }

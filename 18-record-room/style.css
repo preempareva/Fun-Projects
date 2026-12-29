@@ -230,7 +230,7 @@ dialog form button { padding: 8px 16px; border-radius: 99px; border: 1px solid v
 #stage { position: fixed; inset: 0; z-index: 0; display: none; }
 #stage canvas { display: block; width: 100% !important; height: 100% !important; }
 body.three #stage { display: block; }
-body.three #room > .wall, body.three #room > .desk { visibility: hidden; }
+body.three #room > .wall, body.three #room > .desk { display: none; }
 body.three .hud { z-index: 5; }
 
 /* ---------- desktop wallpaper: nothing but the room ---------- */
